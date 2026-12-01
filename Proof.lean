@@ -44,7 +44,7 @@ resolving core open problems listed in Andreas M. Hinz,
 9. **Exact Metric Dimension of `S_p^n` (`sierpinski_metric_dim_exact`):**
    Proves `dim(S_p^n) = p - 1` for ALL `2 ≤ p` and `1 ≤ n` (upper bound from `p - 1` extreme vertices;
    lower bound via twin-state equidistance `sierpinski_twin_equidist`).
-10. **Self-Inverse `S_3^n ≅ H_3^n` Isomorphism, Frame–Stewart Optimality & Super-Linear Hierarchy:**
+10. **Self-Inverse `S_3^n ≅ H_3^n` Isomorphism, Frame–Stewart Optimality (`p = 4` Complete for All `n ≥ 1`), & Super-Linear Hierarchy:**
     - `hanoi3_iso_sierpinski3`: explicit top-down parity involution `sierToHanoi3 : S_3^n ≅ H_3^n`,
       giving `hanoi3_diameter_exact` (`diam(H_3^n) = 2^n - 1`) and `hanoi3_metric_dim_exact` (`dim(H_3^n) = 2`).
     - `hanoi_frame_stewart_upper`: every pair of distinct extreme vertices of `H_p^n` (`3 ≤ p`)
@@ -56,6 +56,10 @@ resolving core open problems listed in Andreas M. Hinz,
       (completing `1 ≤ n ≤ p*(p-1)/2` via `hanoi_peg_stack_moves_lower`).
     - `hanoi_ext_dist_lower_iterated` (`v4.0.0`): arbitrary-depth super-linear lower-bound hierarchy
       `2^(m+1)*n + 1 ≤ k + 2*stackConst p m + 2^(m+1)` for ALL `p ≥ 3, n ≥ 1, m ≥ 0`.
+    - **Complete 4-Peg Frame–Stewart Resolution (`v5.0.0`, Section 1.21):** formalizes Bousch's (2014)
+      potential-function proof (`psi`, `phi4`, `hanoi4_walk_ge_psi`, Theorem 2.9), establishing
+      `frameStewart_4_eq_phi4` (`frameStewart 4 n = phi4 n`), `hanoi_4_ext_dist_exact` (`HasDist HanoiAdj (extState a) (extState b) (phi4 n)`),
+      and `hanoi_4_frame_stewart_optimal` (`HasDist HanoiAdj (extState a) (extState b) (frameStewart 4 n)`) for ALL `n ≥ 1`.
 11. **Exact `H_p^2` and `H_4^3` Distances, Diameters & Metric Dimensions:**
     - `hanoi_n2_dist_exact`, `hanoi_n2_diameter_exact` (`diam(H_p^2) = 3`), and
       `hanoi_n2_metric_dim_exact` (`dim(H_p^2) = p - 1` for ALL `3 ≤ p`, `v3.0.0`).
@@ -69,11 +73,10 @@ resolving core open problems listed in Andreas M. Hinz,
     - `dominator_chromatic_hanoi_n2_exact` (`χ_d(H_p^2) = 2 * p - 1` for ALL `2 ≤ p`) and
       `dominator_chromatic_n1_exact` (`χ_d(H_p^1) = p`).
 
-Open frontier in Hinz (2017) beyond this `v4.0.0` file: closed-form `γ(H_p^n)` for general
-`p ≥ 4, n ≥ 3` beyond `(4, 3)`, Frame–Stewart optimality for `p ≥ 4` beyond `n ≤ p*(p - 1)/2`
-(where `hanoi_ext_dist_lower_iterated` establishes arbitrarily steep exponential lower bounds),
-general `dim(H_p^n)` for `p ≥ 4, n ≥ 3` beyond `(4, 3)`, and exact `χ_d(H_p^n)` inside `[γ + p - 1, p + |D|]`
-for `p ≥ 4, n ≥ 3`.
+Open frontier in Hinz (2017) beyond this `v5.0.0` file: Frame–Stewart optimality for `p ≥ 5` beyond
+`n ≤ p*(p - 1)/2` (open since Frame & Stewart 1939/1941), closed-form `γ(H_p^n)` for general `p ≥ 4, n ≥ 3`
+beyond `(4, 3)`, general `dim(H_p^n)` for `p ≥ 4, n ≥ 3` beyond `(4, 3)`, and exact `χ_d(H_p^n)` inside
+`[γ + p - 1, p + |D|]` for `p ≥ 4, n ≥ 3`.
 -/
 
 namespace HanoiSierpinski
@@ -9219,6 +9222,7 @@ theorem dominator_chromatic_n1_exact {p : Nat} (hp : 1 ≤ p) :
 
 
 
+
 /-! ## Section 1.15: Exact Frame–Stewart Optimality for All `1 ≤ n ≤ p*(p-1)/2` (`p ≥ 3`) -/
 
 theorem argminRange_snd_le (f : Nat → Nat) : ∀ m k : Nat, k ≤ m → (argminRange f m).2 ≤ f k
@@ -13736,5 +13740,3259 @@ theorem hanoi_ext_dist_lower_iterated {p n k : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n
       _ = 2 ^ (m + 1) * (n - 1) + 2 ^ (m + 1) * 1 := Nat.mul_add ..
       _ = 2 ^ (m + 1) * (n - 1) + 2 ^ (m + 1) := by rw [Nat.mul_one]
   omega
+
+/-! ## Section 1.21: Complete Proof of Bousch's 4-Peg Frame–Stewart Theorem (`p = 4`, All `n ≥ 1`) -/
+
+/-! ### Part 1: Triangular numbers `delta`, triangular root `troot` (`∇`), and `phi4` -/
+
+def delta (r : Nat) : Nat := r * (r + 1) / 2
+
+theorem delta_zero : delta 0 = 0 := rfl
+
+theorem delta_succ (r : Nat) : delta (r + 1) = delta r + (r + 1) := by
+  dsimp only [delta]
+  have h : (r + 1) * (r + 1 + 1) = r * (r + 1) + (r + 1) * 2 := by
+    calc (r + 1) * (r + 1 + 1) = (r + 1) * (r + 2) := rfl
+      _ = (r + 1) * r + (r + 1) * 2 := Nat.mul_add (r + 1) r 2
+      _ = r * (r + 1) + (r + 1) * 2 := by rw [Nat.mul_comm (r + 1) r]
+  rw [h, Nat.add_mul_div_right _ _ (by decide : 0 < 2)]
+
+theorem delta_mono {a b : Nat} (h : a ≤ b) : delta a ≤ delta b := by
+  obtain ⟨d, rfl⟩ : ∃ d, b = a + d := ⟨b - a, by omega⟩
+  induction d with
+  | zero => exact Nat.le_refl _
+  | succ k ih =>
+      rw [← Nat.add_assoc, delta_succ]
+      exact Nat.le_trans (ih (by omega)) (by omega)
+
+theorem delta_strict_mono {a b : Nat} (h : a < b) : delta a < delta b := by
+  have h1 := delta_mono (a := a + 1) (b := b) h
+  rw [delta_succ] at h1
+  omega
+
+theorem lt_delta_succ_self : ∀ i : Nat, i < delta (i + 1)
+  | 0 => by decide
+  | i + 1 => by
+      have ih := lt_delta_succ_self i
+      rw [delta_succ]
+      omega
+
+def trootAux (i : Nat) : Nat → Nat
+  | 0 => 0
+  | r + 1 => if delta (r + 1) ≤ i then r + 1 else trootAux i r
+
+def troot (i : Nat) : Nat := trootAux i i
+
+theorem trootAux_spec (i : Nat) : ∀ m : Nat, i < delta (m + 1) →
+    delta (trootAux i m) ≤ i ∧ i < delta (trootAux i m + 1)
+  | 0, hm => by
+      dsimp only [trootAux]
+      exact ⟨Nat.zero_le i, hm⟩
+  | m + 1, hm => by
+      dsimp only [trootAux]
+      split
+      · rename_i h; exact ⟨h, hm⟩
+      · rename_i h; exact trootAux_spec i m (by omega)
+
+theorem delta_troot_le (i : Nat) : delta (troot i) ≤ i :=
+  (trootAux_spec i i (lt_delta_succ_self i)).1
+
+theorem lt_delta_troot_succ (i : Nat) : i < delta (troot i + 1) :=
+  (trootAux_spec i i (lt_delta_succ_self i)).2
+
+theorem le_troot_iff (r i : Nat) : r ≤ troot i ↔ delta r ≤ i := by
+  constructor
+  · intro h
+    exact Nat.le_trans (delta_mono h) (delta_troot_le i)
+  · intro h
+    apply Classical.byContradiction
+    intro hnr
+    have hlt : troot i + 1 ≤ r := by omega
+    have h1 := delta_mono hlt
+    have h2 := lt_delta_troot_succ i
+    omega
+
+theorem troot_lt_iff (r i : Nat) : troot i < r ↔ i < delta r := by
+  have h := le_troot_iff r i
+  omega
+
+theorem troot_mono {a b : Nat} (h : a ≤ b) : troot a ≤ troot b :=
+  (le_troot_iff (troot a) b).mpr (Nat.le_trans (delta_troot_le a) h)
+
+theorem troot_delta (r : Nat) : troot (delta r) = r := by
+  have h1 : r ≤ troot (delta r) := (le_troot_iff r (delta r)).mpr (Nat.le_refl _)
+  have h2 : troot (delta r) < r + 1 := (troot_lt_iff (r + 1) (delta r)).mpr (by rw [delta_succ]; omega)
+  omega
+
+theorem troot_mod (m p : Nat) (hp : p < m + 1) : troot (delta m + p) = m := by
+  have h1 : m ≤ troot (delta m + p) := (le_troot_iff m (delta m + p)).mpr (by omega)
+  have h2 : troot (delta m + p) < m + 1 :=
+    (troot_lt_iff (m + 1) (delta m + p)).mpr (by rw [delta_succ]; omega)
+  omega
+
+theorem troot_zero : troot 0 = 0 := rfl
+
+theorem troot_ge_two_of_ge_three {n : Nat} (hn : 3 ≤ n) : 2 ≤ troot n := by
+  apply (le_troot_iff 2 n).mpr
+  have : delta 2 = 3 := by decide
+  omega
+
+def phi4 (n : Nat) : Nat := ((List.range n).map (fun i => 2 ^ troot i)).sum
+
+theorem phi4_zero : phi4 0 = 0 := rfl
+
+theorem phi4_succ (n : Nat) : phi4 (n + 1) = phi4 n + 2 ^ troot n := by
+  dsimp only [phi4]
+  rw [List.range_succ, List.map_append, List.sum_append]
+  simp
+
+theorem phi4_mono {a b : Nat} (h : a ≤ b) : phi4 a ≤ phi4 b := by
+  obtain ⟨d, rfl⟩ : ∃ d, b = a + d := ⟨b - a, by omega⟩
+  induction d with
+  | zero => exact Nat.le_refl _
+  | succ k ih =>
+      rw [← Nat.add_assoc, phi4_succ]
+      exact Nat.le_trans (ih (by omega)) (Nat.le_add_right _ _)
+
+theorem phi4_add_const (m : Nat) : ∀ len : Nat, len ≤ m + 1 →
+    phi4 (delta m + len) = phi4 (delta m) + len * 2 ^ m
+  | 0, _ => by simp
+  | len + 1, h => by
+      have ih := phi4_add_const m len (by omega)
+      rw [show delta m + (len + 1) = (delta m + len) + 1 by omega, phi4_succ, ih, troot_mod m len h]
+      rw [Nat.succ_mul]
+      omega
+
+theorem phi4_delta : ∀ l : Nat, phi4 (delta l) + 2 ^ l = l * 2 ^ l + 1
+  | 0 => by decide
+  | l + 1 => by
+      have ih := phi4_delta l
+      rw [delta_succ, phi4_add_const l (l + 1) (Nat.le_refl _)]
+      have hpow : 2 ^ (l + 1) = 2 * 2 ^ l := by rw [Nat.pow_succ, Nat.mul_comm]
+      rw [hpow]
+      have hmul1 : (l + 1) * 2 ^ l = l * 2 ^ l + 2 ^ l := by rw [Nat.add_mul, Nat.one_mul]
+      have hmul2 : (l + 1) * (2 * 2 ^ l) = 2 * (l * 2 ^ l) + 2 * 2 ^ l := by
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_left_comm l 2 (2 ^ l)]
+      rw [hmul1, hmul2]
+      omega
+
+theorem phi4_mod (m p : Nat) (hp : p ≤ m + 1) :
+    phi4 (delta m + p) + 2 ^ m = (m + p) * 2 ^ m + 1 := by
+  rw [phi4_add_const m p hp]
+  have h1 := phi4_delta m
+  have h2 : (m + p) * 2 ^ m = m * 2 ^ m + p * 2 ^ m := Nat.add_mul ..
+  omega
+
+theorem le_delta : ∀ k : Nat, k ≤ delta k
+  | 0 => Nat.le_refl _
+  | k + 1 => by
+      have ih := le_delta k
+      rw [delta_succ]; omega
+
+theorem phi4_fs_rec (n : Nat) (hn : 1 ≤ n) :
+    let r := troot (n - 1) + 1
+    r ≤ n ∧ phi4 n = 2 * phi4 (n - r) + (2 ^ r - 1) := by
+  let m := troot (n - 1)
+  have hdm_le : delta m ≤ n - 1 := delta_troot_le (n - 1)
+  have hn_lt : n - 1 < delta (m + 1) := lt_delta_troot_succ (n - 1)
+  rw [delta_succ] at hn_lt
+  let p := n - delta m
+  have hp_pos : 1 ≤ p := by dsimp [p]; omega
+  have hp_le : p ≤ m + 1 := by dsimp [p]; omega
+  have hn_eq : n = delta m + p := by dsimp [p]; omega
+  have hr_le : m + 1 ≤ n := by
+    by_cases hm0 : m = 0
+    · omega
+    · have hdm := le_delta m
+      omega
+  refine ⟨hr_le, ?_⟩
+  by_cases hm0 : m = 0
+  · have hdm0 : delta m = 0 := by rw [hm0]; rfl
+    have hn1 : n = 1 := by omega
+    subst hn1
+    have ht0 : troot 0 = 0 := rfl
+    change phi4 1 = 2 * phi4 (1 - (troot 0 + 1)) + (2 ^ (troot 0 + 1) - 1)
+    rw [ht0]; decide
+  · obtain ⟨m', hm_eq⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+    have hdm_lt : delta m' < n - (m' + 1) := by
+      have hds := delta_succ m'
+      rw [← hm_eq] at hds
+      omega
+    have hn_sub : n - (m' + 1 + 1) = delta m' + (p - 1) := by
+      have hds := delta_succ m'
+      dsimp [p]
+      rw [← hm_eq] at hds
+      omega
+    have hp_le' : p ≤ (m' + 1) + 1 := by omega
+    have hmod_n := phi4_mod (m' + 1) p hp_le'
+    rw [← hm_eq, ← hn_eq] at hmod_n
+    have hmod_k := phi4_mod m' (p - 1) (by omega)
+    rw [← hn_sub] at hmod_k
+    have h2p : 2 ^ (m' + 1) = 2 * 2 ^ m' := by rw [Nat.pow_succ, Nat.mul_comm]
+    have h2r : 2 ^ (m' + 1 + 1) = 2 * 2 ^ (m' + 1) := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hpow_ge1 : 1 ≤ 2 ^ (m' + 1) := Nat.pow_pos (by omega)
+    have h2m : 2 ^ m = 2 * 2 ^ m' := by rw [hm_eq, h2p]
+    have hm1 : (m + p) * 2 ^ m = (m' + 1 + p) * 2 ^ (m' + 1) := by rw [hm_eq]
+    rw [hm1] at hmod_n
+    have hmul_eq : (m' + 1 + p) * 2 ^ (m' + 1) = 2 * ((m' + (p - 1)) * 2 ^ m') + 2 * 2 ^ (m' + 1) := by
+      have hsub : m' + 1 + p = (m' + (p - 1)) + 2 := by omega
+      rw [hsub, Nat.add_mul, h2p, Nat.mul_left_comm 2 (m' + (p - 1)) (2 ^ m')]
+    have htm : troot (n - 1) = m' + 1 := hm_eq
+    simp only [htm]
+    omega
+
+theorem frameStewart_4_le_phi4 : ∀ n : Nat, frameStewart 4 n ≤ phi4 n
+  | 0 => by simp [frameStewart, fsRow_zero, phi4_zero]
+  | n + 1 => by
+      have hrec := phi4_fs_rec (n + 1) (by omega)
+      change troot n + 1 ≤ n + 1 ∧ phi4 (n + 1) = 2 * phi4 (n + 1 - (troot n + 1)) + (2 ^ (troot n + 1) - 1) at hrec
+      let r := troot n + 1
+      let k := (n + 1) - r
+      have hk_lt : k < n + 1 := by
+        change (n + 1) - (troot n + 1) < n + 1
+        omega
+      have hfs := fsRow_succ_succ_le 0 n k (by omega)
+      have hsub_eq : n + 1 - k = r := by dsimp [k, r]; omega
+      rw [hsub_eq] at hfs
+      change fsRow 1 (n + 1) ≤ 2 * fsRow 1 k + fsRow 0 r at hfs
+      have ih := frameStewart_4_le_phi4 k
+      change fsRow 1 k ≤ phi4 k at ih
+      have hrow0 : fsRow 0 r = 2 ^ r - 1 := rfl
+      have hk_eq : k = n + 1 - (troot n + 1) := rfl
+      have hr_eq : r = troot n + 1 := rfl
+      rw [← hk_eq, ← hr_eq] at hrec
+      change fsRow 1 (n + 1) ≤ phi4 (n + 1)
+      omega
+
+/-! ### Part 2: Bousch's Potential `psi (E : List Nat) : Nat` -/
+
+def psiSum (l : Nat) (E : List Nat) : Nat :=
+  (E.map (fun i => 2 ^ min (troot i) l)).sum
+
+def psiAuxNat (l : Nat) (E : List Nat) : Nat :=
+  ((2 ^ l - 1) + psiSum l E) - l * 2 ^ l
+
+def psiBound (E : List Nat) : Nat :=
+  max E.length ((E.map troot).foldl max 0) + 1
+
+def psi (E : List Nat) : Nat :=
+  ((List.range (psiBound E)).map (fun l => psiAuxNat l E)).foldl max 0
+
+def gtCount (l : Nat) (E : List Nat) : Nat :=
+  (E.filter (fun i => decide (delta (l + 1) ≤ i))).length
+
+def nodupUnion (E1 E2 : List Nat) : List Nat :=
+  E1 ++ E2.filter (fun x => !E1.contains x)
+
+theorem foldl_max_ge_init : ∀ (l : List Nat) (acc : Nat), acc ≤ l.foldl max acc
+  | [], acc => Nat.le_refl _
+  | x :: xs, acc => by
+      simp only [List.foldl_cons]
+      exact Nat.le_trans (Nat.le_max_left acc x) (foldl_max_ge_init xs (max acc x))
+
+theorem mem_le_foldl_max : ∀ (l : List Nat) (acc x : Nat), x ∈ l → x ≤ l.foldl max acc
+  | [], _, _, hx => by cases hx
+  | a :: as, acc, x, hx => by
+      simp only [List.foldl_cons]
+      cases List.mem_cons.mp hx with
+      | inl h =>
+          subst h
+          exact Nat.le_trans (Nat.le_max_right acc x) (foldl_max_ge_init as (max acc x))
+      | inr h =>
+          exact mem_le_foldl_max as (max acc a) x h
+
+theorem foldl_max_eq_init_or_mem : ∀ (l : List Nat) (acc : Nat),
+    l.foldl max acc = acc ∨ ∃ x ∈ l, l.foldl max acc = x
+  | [], acc => Or.inl rfl
+  | a :: as, acc => by
+      simp only [List.foldl_cons]
+      rcases foldl_max_eq_init_or_mem as (max acc a) with h | ⟨x, hx, hfold⟩
+      · by_cases hca : acc ≤ a
+        · have hmax : max acc a = a := Nat.max_eq_right hca
+          rw [hmax] at h ⊢
+          exact Or.inr ⟨a, List.mem_cons_self .., h⟩
+        · have hmax : max acc a = acc := Nat.max_eq_left (by omega)
+          rw [hmax] at h ⊢
+          exact Or.inl h
+      · exact Or.inr ⟨x, List.mem_cons_of_mem _ hx, hfold⟩
+
+theorem psiBound_pos (E : List Nat) : 1 ≤ psiBound E := by
+  dsimp only [psiBound]; omega
+
+theorem psiAuxNat_le_of_lt_bound {l : Nat} {E : List Nat} (hl : l < psiBound E) :
+    psiAuxNat l E ≤ psi E := by
+  dsimp only [psi]
+  exact mem_le_foldl_max _ 0 _ (List.mem_map.mpr ⟨l, List.mem_range.mpr hl, rfl⟩)
+
+theorem psi_exists_argmax (E : List Nat) :
+    ∃ l, l < psiBound E ∧ psi E = psiAuxNat l E := by
+  dsimp only [psi]
+  rcases foldl_max_eq_init_or_mem ((List.range (psiBound E)).map (fun l => psiAuxNat l E)) 0 with h0 | ⟨v, hv, hfold⟩
+  · refine ⟨0, psiBound_pos E, ?_⟩
+    have h0_le : psiAuxNat 0 E ≤ ((List.range (psiBound E)).map (fun l => psiAuxNat l E)).foldl max 0 :=
+      mem_le_foldl_max _ 0 _ (List.mem_map.mpr ⟨0, List.mem_range.mpr (psiBound_pos E), rfl⟩)
+    rw [h0] at h0_le ⊢
+    omega
+  · obtain ⟨l, hl, rfl⟩ := List.mem_map.mp hv
+    exact ⟨l, List.mem_range.mp hl, hfold⟩
+
+theorem psiSum_le_mul_pow (l : Nat) (E : List Nat) :
+    psiSum l E ≤ E.length * 2 ^ l := by
+  have hs := sum_map_le_of_le E (fun i => 2 ^ min (troot i) l) (fun _ => 2 ^ l)
+    (fun _ _ => Nat.pow_le_pow_right (by omega) (Nat.min_le_right _ _))
+  rwa [sum_map_const_eq_mul] at hs
+
+theorem psiAuxNat_zero_of_ge_bound {l : Nat} {E : List Nat} (hl : psiBound E ≤ l) :
+    psiAuxNat l E = 0 := by
+  have hlen : E.length + 1 ≤ l := by
+    have : E.length + 1 ≤ psiBound E := by
+      dsimp only [psiBound]
+      have := Nat.le_max_left E.length ((E.map troot).foldl max 0)
+      omega
+    omega
+  have hsum_le := psiSum_le_mul_pow l E
+  have h1 : E.length * 2 ^ l + 2 ^ l = (E.length + 1) * 2 ^ l := by
+    rw [Nat.add_mul, Nat.one_mul]
+  have h2 : (E.length + 1) * 2 ^ l ≤ l * 2 ^ l := Nat.mul_le_mul_right (2 ^ l) hlen
+  have hpow : 1 ≤ 2 ^ l := Nat.pow_pos (by omega)
+  dsimp only [psiAuxNat]
+  omega
+
+theorem psiAuxNat_le_psi (l : Nat) (E : List Nat) : psiAuxNat l E ≤ psi E := by
+  by_cases hl : l < psiBound E
+  · exact psiAuxNat_le_of_lt_bound hl
+  · rw [psiAuxNat_zero_of_ge_bound (by omega)]; exact Nat.zero_le _
+
+theorem psi_nil : psi [] = 0 := by
+  obtain ⟨l, _, hl⟩ := psi_exists_argmax []
+  rw [hl]
+  dsimp only [psiAuxNat, psiSum]
+  simp only [List.map_nil, List.sum_nil, Nat.add_zero]
+  clear hl
+  induction l with
+  | zero => decide
+  | succ k ih =>
+      have hpow : 1 ≤ 2 ^ k := Nat.pow_pos (by omega)
+      have h2 : 2 ^ (k + 1) = 2 * 2 ^ k := by rw [Nat.pow_succ, Nat.mul_comm]
+      have hmul : (k + 1) * (2 * 2 ^ k) = 2 * (k * 2 ^ k) + 2 * 2 ^ k := by
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_left_comm k 2 (2 ^ k)]
+      rw [h2, hmul]
+      omega
+
+theorem psiSum_mono_subset (l : Nat) : ∀ {E1 E2 : List Nat},
+    E1.Nodup → (∀ x ∈ E1, x ∈ E2) → psiSum l E1 ≤ psiSum l E2
+  | [], E2, _, _ => Nat.zero_le _
+  | x :: xs, E2, hnd, hsub => by
+      have hnd' := List.nodup_cons.mp hnd
+      have hx2 : x ∈ E2 := hsub x (List.mem_cons_self ..)
+      have hsub' : ∀ y ∈ xs, y ∈ E2.erase x := fun y hy => by
+        have hne : y ≠ x := fun e => hnd'.1 (e ▸ hy)
+        exact mem_erase_of_ne (hsub y (List.mem_cons_of_mem _ hy)) hne
+      have ih := psiSum_mono_subset l hnd'.2 hsub'
+      have her := sum_map_erase_add (fun i => 2 ^ min (troot i) l) E2 x hx2
+      dsimp only [psiSum] at ih ⊢
+      simp only [List.map_cons, List.sum_cons]
+      omega
+
+theorem psi_sub {E1 E2 : List Nat} (hnd1 : E1.Nodup) (hsub : ∀ x ∈ E1, x ∈ E2) :
+    psi E1 ≤ psi E2 := by
+  obtain ⟨l, _, hl⟩ := psi_exists_argmax E1
+  rw [hl]
+  have hs := psiSum_mono_subset l hnd1 hsub
+  have h1 : psiAuxNat l E1 ≤ psiAuxNat l E2 := by
+    dsimp only [psiAuxNat]; omega
+  exact Nat.le_trans h1 (psiAuxNat_le_psi l E2)
+
+theorem nat_add_one_le_two_pow : ∀ k : Nat, k + 1 ≤ 2 ^ k
+  | 0 => by decide
+  | k + 1 => by
+      have ih := nat_add_one_le_two_pow k
+      rw [Nat.pow_succ, Nat.mul_comm]
+      omega
+
+theorem psi_exp (E : List Nat) : psi E ≤ 2 ^ E.length - 1 := by
+  obtain ⟨l, _, hpsi⟩ := psi_exists_argmax E
+  rw [hpsi]
+  dsimp only [psiAuxNat]
+  have hs := psiSum_le_mul_pow l E
+  have hm_pos : 1 ≤ 2 ^ E.length := Nat.pow_pos (by omega)
+  have hl_pos : 1 ≤ 2 ^ l := Nat.pow_pos (by omega)
+  by_cases hml : E.length ≤ l
+  · have h1 : E.length * 2 ^ l ≤ l * 2 ^ l := Nat.mul_le_mul_right (2 ^ l) hml
+    by_cases heq : E.length = l
+    · subst heq; omega
+    · have h2 : (E.length + 1) * 2 ^ l ≤ l * 2 ^ l := Nat.mul_le_mul_right (2 ^ l) (by omega)
+      have h3 : (E.length + 1) * 2 ^ l = E.length * 2 ^ l + 2 ^ l := by rw [Nat.add_mul, Nat.one_mul]
+      omega
+  · let d := E.length - l
+    have hdl : d + l = E.length := by dsimp [d]; omega
+    have hm_split : E.length * 2 ^ l = d * 2 ^ l + l * 2 ^ l := by
+      calc E.length * 2 ^ l = (d + l) * 2 ^ l := by rw [hdl]
+        _ = d * 2 ^ l + l * 2 ^ l := Nat.add_mul d l (2 ^ l)
+    have hd_pow := nat_add_one_le_two_pow d
+    have hmul_pow : (d + 1) * 2 ^ l ≤ 2 ^ d * 2 ^ l := Nat.mul_le_mul_right (2 ^ l) hd_pow
+    have h2dl : 2 ^ d * 2 ^ l = 2 ^ E.length := by
+      rw [← Nat.pow_add, hdl]
+    have hd1 : (d + 1) * 2 ^ l = d * 2 ^ l + 2 ^ l := by rw [Nat.add_mul, Nat.one_mul]
+    omega
+
+theorem psiSum_succ (l : Nat) (E : List Nat) :
+    (2 ^ (l + 1) - 1) + psiSum (l + 1) E =
+    ((2 ^ l - 1) + psiSum l E) + (gtCount l E + 1) * 2 ^ l := by
+  have hl_pos : 1 ≤ 2 ^ l := Nat.pow_pos (by omega)
+  have h2l : 2 ^ (l + 1) = 2 ^ l + 2 ^ l := by
+    rw [Nat.pow_succ, Nat.mul_comm, Nat.two_mul]
+  have hdiff : ∀ E : List Nat,
+      psiSum (l + 1) E = psiSum l E + gtCount l E * 2 ^ l := by
+    intro L
+    induction L with
+    | nil => simp [psiSum, gtCount]
+    | cons x xs ih =>
+        dsimp only [psiSum, gtCount] at ih ⊢
+        simp only [List.map_cons, List.sum_cons]
+        by_cases hgt : delta (l + 1) ≤ x
+        · have hlt : l + 1 ≤ troot x := (le_troot_iff (l + 1) x).mpr hgt
+          have hm1 : min (troot x) (l + 1) = l + 1 := Nat.min_eq_right hlt
+          have hm2 : min (troot x) l = l := Nat.min_eq_right (by omega)
+          have hd : decide (delta (l + 1) ≤ x) = true := decide_eq_true hgt
+          have hfl : (x :: xs).filter (fun i => decide (delta (l + 1) ≤ i)) =
+              x :: xs.filter (fun i => decide (delta (l + 1) ≤ i)) := by
+            rw [List.filter_cons, hd]; rfl
+          rw [hm1, hm2, hfl, List.length_cons, ih, h2l, Nat.succ_mul]
+          omega
+        · have hlt : troot x ≤ l := by
+            have := (troot_lt_iff (l + 1) x).mpr (by omega)
+            omega
+          have hm1 : min (troot x) (l + 1) = troot x := Nat.min_eq_left (by omega)
+          have hm2 : min (troot x) l = troot x := Nat.min_eq_left hlt
+          have hd : decide (delta (l + 1) ≤ x) = false := decide_eq_false hgt
+          have hfl : (x :: xs).filter (fun i => decide (delta (l + 1) ≤ i)) =
+              xs.filter (fun i => decide (delta (l + 1) ≤ i)) := by
+            rw [List.filter_cons, hd]; rfl
+          rw [hm1, hm2, hfl, ih]
+          omega
+  rw [hdiff E, h2l, Nat.add_mul, Nat.one_mul]
+  omega
+
+theorem psiAuxNat_succ_le {l : Nat} {E : List Nat} (h : gtCount l E ≤ l + 1) :
+    psiAuxNat (l + 1) E ≤ psiAuxNat l E := by
+  dsimp only [psiAuxNat]
+  have hs := psiSum_succ l E
+  have hstep : (gtCount l E + 1) * 2 ^ l ≤ (l + 2) * 2 ^ l :=
+    Nat.mul_le_mul_right (2 ^ l) (by omega)
+  have hg : (l + 1) * 2 ^ (l + 1) = l * 2 ^ l + (l + 2) * 2 ^ l := by
+    have h2l : 2 ^ (l + 1) = 2 * 2 ^ l := by rw [Nat.pow_succ, Nat.mul_comm]
+    rw [h2l, Nat.add_mul, Nat.one_mul, Nat.mul_left_comm l 2 (2 ^ l), Nat.add_mul l 2 (2 ^ l)]
+    omega
+  omega
+
+theorem psiAuxNat_le_succ {l : Nat} {E : List Nat} (h : l + 1 ≤ gtCount l E) :
+    psiAuxNat l E ≤ psiAuxNat (l + 1) E := by
+  dsimp only [psiAuxNat]
+  have hs := psiSum_succ l E
+  have hstep : (l + 2) * 2 ^ l ≤ (gtCount l E + 1) * 2 ^ l :=
+    Nat.mul_le_mul_right (2 ^ l) (by omega)
+  have hg : (l + 1) * 2 ^ (l + 1) = l * 2 ^ l + (l + 2) * 2 ^ l := by
+    have h2l : 2 ^ (l + 1) = 2 * 2 ^ l := by rw [Nat.pow_succ, Nat.mul_comm]
+    rw [h2l, Nat.add_mul, Nat.one_mul, Nat.mul_left_comm l 2 (2 ^ l), Nat.add_mul l 2 (2 ^ l)]
+    omega
+  omega
+
+theorem exists_list_max_nat : ∀ (S : List Nat), S ≠ [] →
+    ∃ dmax ∈ S, ∀ d ∈ S, d ≤ dmax
+  | [], hne => absurd rfl hne
+  | [x], _ => ⟨x, List.mem_cons_self .., fun d hd => by
+      cases List.mem_cons.mp hd with | inl h => subst h; exact Nat.le_refl _ | inr h => cases h⟩
+  | x :: y :: xs, _ => by
+      obtain ⟨m, hm_in, hm_max⟩ := exists_list_max_nat (y :: xs) (by intro h; cases h)
+      by_cases hxm : m ≤ x
+      · refine ⟨x, List.mem_cons_self .., fun d hd => ?_⟩
+        cases List.mem_cons.mp hd with
+        | inl h => subst h; exact Nat.le_refl _
+        | inr h => exact Nat.le_trans (hm_max d h) hxm
+      · refine ⟨m, List.mem_cons_of_mem _ hm_in, fun d hd => ?_⟩
+        cases List.mem_cons.mp hd with
+        | inl h => subst h; omega
+        | inr h => exact hm_max d h
+
+theorem nodup_pmap_fin (B : Nat) : ∀ (l : List Nat) (hlt : ∀ x ∈ l, x < B),
+    l.Nodup → (l.pmap (fun x h => (⟨x, h⟩ : Fin B)) hlt).Nodup
+  | [], _, _ => List.nodup_nil
+  | a :: as, hlt, hnd => by
+      have hnd' := List.nodup_cons.mp hnd
+      simp only [List.pmap_cons]
+      refine List.nodup_cons.mpr ⟨fun hmem => ?_, ?_⟩
+      · obtain ⟨b, hb_in, hba⟩ := List.mem_pmap.mp hmem
+        have : a = b := (Fin.mk.inj hba).symm
+        exact hnd'.1 (this ▸ hb_in)
+      · exact nodup_pmap_fin B as _ hnd'.2
+
+theorem nodup_nat_length_le_bound (l : List Nat) (B : Nat)
+    (hnd : l.Nodup) (hlt : ∀ x ∈ l, x < B) : l.length ≤ B := by
+  let gs : List (Fin B) := l.pmap (fun x h => ⟨x, h⟩) hlt
+  have hgs_nd : gs.Nodup := nodup_pmap_fin B l hlt hnd
+  have hlen : gs.length = l.length := List.length_pmap
+  have hsub := nodup_length_le_of_subset gs (List.finRange B) hgs_nd (fun x _ => List.mem_finRange x)
+  rw [List.length_finRange, hlen] at hsub
+  exact hsub
+
+theorem sum_range_mono_le_of_nodup (f : Nat → Nat) (hf : ∀ a b, a ≤ b → f a ≤ f b) :
+    ∀ (m : Nat) (E : List Nat), E.length = m → E.Nodup →
+      ((List.range m).map f).sum ≤ (E.map f).sum
+  | 0, E, hlen, _ => by simp [List.range_zero]
+  | m + 1, E, hlen, hnd => by
+      have hne : E ≠ [] := fun h => by rw [h] at hlen; cases hlen
+      obtain ⟨dmax, hdm_in, hdm_max⟩ := exists_list_max_nat E hne
+      let E' := E.erase dmax
+      have hnd' : E'.Nodup := nodup_erase_of_nodup hnd
+      have hlen_er := erase_length_of_mem hdm_in
+      have hlen' : E'.length = m := by dsimp [E']; omega
+      have hlt_dm : ∀ x ∈ E', x < dmax := fun x hx => by
+        have hne_dm : x ≠ dmax := fun e => not_mem_erase_self_of_nodup hnd (e ▸ hx)
+        have hle := hdm_max x (List.mem_of_mem_erase hx)
+        omega
+      have hm_le : m ≤ dmax := hlen' ▸ nodup_nat_length_le_bound E' dmax hnd' hlt_dm
+      have ih := sum_range_mono_le_of_nodup f hf m E' hlen' hnd'
+      have hfm : f m ≤ f dmax := hf m dmax hm_le
+      have hsum_er := sum_map_erase_add f E dmax hdm_in
+      rw [List.range_succ, List.map_append, List.sum_append]
+      change ((List.range m).map f).sum + [f m].sum ≤ (E.map f).sum
+      change (E.map f).sum = f dmax + (E'.map f).sum at hsum_er
+      simp only [List.sum_cons, List.sum_nil, Nat.add_zero]
+      omega
+
+theorem psiSum_range_le_of_nodup (l : Nat) {E : List Nat} (hnd : E.Nodup) :
+    psiSum l (List.range E.length) ≤ psiSum l E :=
+  sum_range_mono_le_of_nodup (fun i => 2 ^ min (troot i) l)
+    (fun a b h => Nat.pow_le_pow_right (by omega) (by have := troot_mono h; omega))
+    E.length E rfl hnd
+
+theorem psi_card_le {E : List Nat} (hnd : E.Nodup) :
+    psi (List.range E.length) ≤ psi E := by
+  obtain ⟨l, _, hl⟩ := psi_exists_argmax (List.range E.length)
+  rw [hl]
+  have hs := psiSum_range_le_of_nodup l hnd
+  have h1 : psiAuxNat l (List.range E.length) ≤ psiAuxNat l E := by
+    dsimp only [psiAuxNat]; omega
+  exact Nat.le_trans h1 (psiAuxNat_le_psi l E)
+
+theorem range_filter_ge_length (n a : Nat) :
+    ((List.range n).filter (fun i => decide (a ≤ i))).length = n - a := by
+  induction n with
+  | zero => simp
+  | succ k ih =>
+      rw [List.range_succ, List.filter_append, List.length_append]
+      by_cases h : a ≤ k
+      · have hd : decide (a ≤ k) = true := decide_eq_true h
+        have hf : ([k].filter (fun i => decide (a ≤ i))).length = 1 := by simp [hd]
+        rw [hf, ih]; omega
+      · have hd : decide (a ≤ k) = false := decide_eq_false h
+        have hf : ([k].filter (fun i => decide (a ≤ i))).length = 0 := by simp [hd]
+        rw [hf, ih]; omega
+
+theorem gtCount_range (l n : Nat) : gtCount l (List.range n) = n - delta (l + 1) :=
+  range_filter_ge_length n (delta (l + 1))
+
+theorem psiAuxNat_decr_of_ge {E : List Nat} {s : Nat}
+    (hcnt : ∀ l, s ≤ l + 1 → gtCount l E ≤ l + 1) :
+    ∀ {l₁ l₂ : Nat}, s - 1 ≤ l₁ → l₁ ≤ l₂ → psiAuxNat l₂ E ≤ psiAuxNat l₁ E
+  | l₁, l₂, hs, hle => by
+      obtain ⟨d, hd⟩ : ∃ d, l₂ = l₁ + d := ⟨l₂ - l₁, by omega⟩
+      subst hd
+      induction d with
+      | zero => exact Nat.le_refl _
+      | succ d ih =>
+          have h1 : psiAuxNat (l₁ + d + 1) E ≤ psiAuxNat (l₁ + d) E :=
+            psiAuxNat_succ_le (hcnt (l₁ + d) (by omega))
+          exact Nat.le_trans h1 (ih (by omega))
+
+theorem psiAuxNat_incr_of_le {E : List Nat} {B : Nat}
+    (hcnt : ∀ l, l < B → l + 1 ≤ gtCount l E) :
+    ∀ {l₁ l₂ : Nat}, l₁ ≤ l₂ → l₂ ≤ B → psiAuxNat l₁ E ≤ psiAuxNat l₂ E
+  | l₁, l₂, h12, h2B => by
+      obtain ⟨d, hd⟩ : ∃ d, l₂ = l₁ + d := ⟨l₂ - l₁, by omega⟩
+      subst hd
+      induction d with
+      | zero => exact Nat.le_refl _
+      | succ d ih =>
+          have hstep : psiAuxNat (l₁ + d) E ≤ psiAuxNat (l₁ + d + 1) E :=
+            psiAuxNat_le_succ (hcnt (l₁ + d) (by omega))
+          exact Nat.le_trans (ih (by omega) (by omega)) hstep
+
+theorem psi_range_eq (n : Nat) :
+    psi (List.range n) = psiAuxNat (troot n - 1) (List.range n) := by
+  by_cases hn : n = 0
+  · subst hn; simp [psi_nil, troot_zero, psiAuxNat, psiSum]
+  · obtain ⟨l, _, hpsi⟩ := psi_exists_argmax (List.range n)
+    have h1_le : delta 1 ≤ n := by
+      have hd1 : delta 1 = 1 := by decide
+      omega
+    have ht_pos : 1 ≤ troot n := (le_troot_iff 1 n).mpr h1_le
+    have hge : ∀ l1, troot n - 1 ≤ l1 → gtCount l1 (List.range n) ≤ l1 + 1 := fun l1 hl1 => by
+      rw [gtCount_range]
+      by_cases hdn : delta (l1 + 1) ≤ n
+      · have hn_lt : n < delta (troot n + 1) := lt_delta_troot_succ n
+        have hdm : delta (troot n + 1) ≤ delta (l1 + 2) := delta_mono (by omega)
+        have hds : delta (l1 + 2) = delta (l1 + 1) + (l1 + 2) := delta_succ (l1 + 1)
+        omega
+      · omega
+    have hlt : ∀ l1, l1 < troot n - 1 → l1 + 1 ≤ gtCount l1 (List.range n) := fun l1 hl1 => by
+      rw [gtCount_range]
+      have h1 : delta (l1 + 2) ≤ delta (troot n) := delta_mono (by omega)
+      have h2 := delta_troot_le n
+      have hds : delta (l1 + 2) = delta (l1 + 1) + (l1 + 2) := delta_succ (l1 + 1)
+      omega
+    have hle : psiAuxNat l (List.range n) ≤ psiAuxNat (troot n - 1) (List.range n) := by
+      by_cases hc : l ≤ troot n - 1
+      · exact psiAuxNat_incr_of_le hlt hc (Nat.le_refl _)
+      · have hc' : troot n - 1 ≤ l := by omega
+        exact psiAuxNat_decr_of_ge (fun l1 hl1 => hge l1 (by omega)) (Nat.le_refl _) hc'
+    have hup := psiAuxNat_le_psi (troot n - 1) (List.range n)
+    omega
+
+theorem psiSum_range_phi4 (l n : Nat) (hln : delta (l + 1) ≤ n) (_hn_lt : n < delta (l + 2)) :
+    psiSum l (List.range n) = phi4 (delta (l + 1)) + (n - delta (l + 1)) * 2 ^ l := by
+  have gen : ∀ d, d ≤ n →
+      psiSum l (List.range d) =
+      if d ≤ delta (l + 1) then phi4 d else phi4 (delta (l + 1)) + (d - delta (l + 1)) * 2 ^ l := by
+    intro d hd
+    induction d with
+    | zero => simp [psiSum, phi4_zero]
+    | succ k ih =>
+        have ih' := ih (by omega)
+        dsimp only [psiSum] at ih' ⊢
+        rw [List.range_succ, List.map_append, List.sum_append]
+        simp only [List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, Nat.add_zero]
+        by_cases hk : k + 1 ≤ delta (l + 1)
+        · have hk0 : k ≤ delta (l + 1) := by omega
+          simp only [hk0, ite_true] at ih'
+          simp only [hk, ite_true]
+          rw [phi4_succ]
+          have htk : troot k < l + 1 := (troot_lt_iff (l + 1) k).mpr (by omega)
+          have hm : min (troot k) l = troot k := Nat.min_eq_left (by omega)
+          rw [hm, ih']
+        · have hgk : delta (l + 1) ≤ k := by omega
+          simp only [hk, ite_false]
+          by_cases heq : k = delta (l + 1)
+          · subst heq
+            have hrefl : delta (l + 1) ≤ delta (l + 1) := Nat.le_refl _
+            simp only [hrefl, ite_true] at ih'
+            rw [ih']
+            have htk : l + 1 ≤ troot (delta (l + 1)) := by rw [troot_delta]; exact Nat.le_refl _
+            have hm : min (troot (delta (l + 1))) l = l := Nat.min_eq_right (by omega)
+            rw [hm, Nat.add_sub_cancel_left, Nat.one_mul]
+          · have hnot : ¬(k ≤ delta (l + 1)) := by omega
+            simp only [hnot, ite_false] at ih'
+            have htk : l + 1 ≤ troot k := (le_troot_iff (l + 1) k).mpr hgk
+            have hm : min (troot k) l = l := Nat.min_eq_right (by omega)
+            rw [hm, ih']
+            have hsub : k + 1 - delta (l + 1) = (k - delta (l + 1)) + 1 := by omega
+            rw [hsub, Nat.succ_mul]; omega
+  have g := gen n (Nat.le_refl _)
+  by_cases heq : n = delta (l + 1)
+  · simp [heq] at g ⊢; exact g
+  · have hnot : ¬(n ≤ delta (l + 1)) := by omega
+    simp only [hnot, ite_false] at g
+    exact g
+
+theorem psi_range_phi4 : ∀ n : Nat, 2 * psi (List.range n) + 1 = phi4 (n + 1)
+  | 0 => by simp [psi_nil, phi4_succ, phi4_zero, troot_zero]
+  | n + 1 => by
+      have h1_le : delta 1 ≤ n + 1 := by
+        have hd1 : delta 1 = 1 := by decide
+        omega
+      have hm_pos : 1 ≤ troot (n + 1) := (le_troot_iff 1 (n + 1)).mpr h1_le
+      let l := troot (n + 1) - 1
+      have hl_succ : l + 1 = troot (n + 1) := by dsimp [l]; omega
+      have hdm_le : delta (l + 1) ≤ n + 1 := by rw [hl_succ]; exact delta_troot_le (n + 1)
+      have hn_lt : n + 1 < delta (l + 2) := by
+        rw [show l + 2 = troot (n + 1) + 1 by omega]; exact lt_delta_troot_succ (n + 1)
+      have hpsi_eq := psi_range_eq (n + 1)
+      change psi (List.range (n + 1)) = psiAuxNat l (List.range (n + 1)) at hpsi_eq
+      rw [hpsi_eq]
+      dsimp only [psiAuxNat]
+      rw [psiSum_range_phi4 l (n + 1) hdm_le hn_lt]
+      let p := (n + 1) - delta (l + 1)
+      have hp_le : p ≤ l + 1 := by
+        have hds : delta (l + 2) = delta (l + 1) + (l + 2) := delta_succ (l + 1)
+        dsimp [p]; omega
+      have hn1_eq : n + 2 = delta (l + 1) + (p + 1) := by dsimp [p]; omega
+      have hmod1 := phi4_delta (l + 1)
+      have hmod2 := phi4_mod (l + 1) (p + 1) (by omega)
+      rw [← hn1_eq] at hmod2
+      have hpow_l : 1 ≤ 2 ^ l := Nat.pow_pos (by omega)
+      have h2l : 2 ^ (l + 1) = 2 * 2 ^ l := by rw [Nat.pow_succ, Nat.mul_comm]
+      have hmul1 : (l + 1) * 2 ^ (l + 1) = 2 * (l * 2 ^ l) + 2 * 2 ^ l := by
+        rw [h2l, Nat.add_mul, Nat.one_mul, Nat.mul_left_comm l 2 (2 ^ l)]
+      have hmul2 : (l + 1 + (p + 1)) * 2 ^ (l + 1) =
+          (l + 1) * 2 ^ (l + 1) + p * (2 * 2 ^ l) + 2 * 2 ^ l := by
+        rw [← h2l, show l + 1 + (p + 1) = (l + 1) + p + 1 by omega, Nat.add_mul, Nat.add_mul, Nat.one_mul, h2l]
+      have hp_mul : 2 * (p * 2 ^ l) = p * (2 * 2 ^ l) := by rw [Nat.mul_left_comm]
+      have hp_def : n + 1 - delta (l + 1) = p := rfl
+      rw [hp_def]
+      have hphi_d : phi4 (delta (l + 1)) = 2 * (l * 2 ^ l) + 1 := by omega
+      rw [hphi_d]
+      have hsub_cancel : (2 ^ l - 1) + (2 * (l * 2 ^ l) + 1 + p * 2 ^ l) - l * 2 ^ l =
+          2 ^ l + l * 2 ^ l + p * 2 ^ l := by omega
+      change 2 * (((2 ^ l - 1) + (2 * (l * 2 ^ l) + 1 + p * 2 ^ l)) - l * 2 ^ l) + 1 = phi4 (n + 2)
+      rw [hsub_cancel]
+      omega
+
+theorem psi_range_succ (n : Nat) :
+    psi (List.range (n + 1)) = psi (List.range n) + 2 ^ (troot (n + 1) - 1) := by
+  have h1 := psi_range_phi4 n
+  have h2 := psi_range_phi4 (n + 1)
+  rw [phi4_succ (n + 1)] at h2
+  have h1_le : delta 1 ≤ n + 1 := by
+    have hd1 : delta 1 = 1 := by decide
+    omega
+  have ht_pos : 1 ≤ troot (n + 1) := (le_troot_iff 1 (n + 1)).mpr h1_le
+  have hpow : 2 ^ troot (n + 1) = 2 * 2 ^ (troot (n + 1) - 1) := by
+    calc 2 ^ troot (n + 1) = 2 ^ ((troot (n + 1) - 1) + 1) := congrArg (2 ^ ·) (by omega)
+      _ = 2 ^ (troot (n + 1) - 1) * 2 := Nat.pow_succ ..
+      _ = 2 * 2 ^ (troot (n + 1) - 1) := Nat.mul_comm ..
+  omega
+
+theorem psi_range_mono {a b : Nat} (h : a ≤ b) : psi (List.range a) ≤ psi (List.range b) := by
+  obtain ⟨d, rfl⟩ : ∃ d, b = a + d := ⟨b - a, by omega⟩
+  induction d with
+  | zero => exact Nat.le_refl _
+  | succ k ih =>
+      rw [← Nat.add_assoc, psi_range_succ]
+      exact Nat.le_trans (ih (by omega)) (Nat.le_add_right _ _)
+
+theorem phi4_min_k (n : Nat) (hn : 1 ≤ n) :
+    ∀ k : Nat, k < n → phi4 n ≤ 2 * phi4 k + (2 ^ (n - k) - 1) := by
+  let m := troot (n - 1)
+  let r := m + 1
+  have hrec := phi4_fs_rec n hn
+  dsimp only at hrec
+  let k₀ := n - r
+  have hk0_le : k₀ ≤ n := Nat.sub_le n r
+  have hstep_dn : ∀ k : Nat, k < k₀ →
+      2 * phi4 (k + 1) + (2 ^ (n - (k + 1)) - 1) ≤ 2 * phi4 k + (2 ^ (n - k) - 1) := by
+    intro k hk
+    have hlt_exp : troot k + 1 ≤ n - (k + 1) := by
+      by_cases hm0 : m = 0
+      · have hdm0 : delta m = 0 := by rw [hm0]; rfl
+        have hn_lt' : n - 1 < 1 := by
+          have := lt_delta_troot_succ (n - 1)
+          change n - 1 < delta (m + 1) at this
+          rw [hm0] at this
+          exact this
+        have hr1 : r = 1 := by dsimp [r]; omega
+        have hk0z : k₀ = 0 := by dsimp [k₀]; omega
+        omega
+      · obtain ⟨m', hm_eq⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+        have hdm_le : delta (m' + 1) ≤ n - 1 := by rw [← hm_eq]; exact delta_troot_le (n - 1)
+        have hn_lt' : n - 1 < delta (m' + 1) + (m' + 2) := by
+          have := lt_delta_troot_succ (n - 1)
+          have hds := delta_succ (m' + 1)
+          change n - 1 < delta (m + 1) at this
+          rw [hm_eq, hds] at this
+          exact this
+        have hk_lt_dm : k < delta (m' + 1) := by
+          dsimp [k₀, r] at hk
+          rw [hm_eq] at hk
+          omega
+        have htk := (troot_lt_iff (m' + 1) k).mpr hk_lt_dm
+        dsimp [k₀, r] at hk
+        rw [hm_eq] at hk
+        omega
+    have hpow : 2 ^ (troot k + 1) ≤ 2 ^ (n - (k + 1)) := Nat.pow_le_pow_right (by omega) hlt_exp
+    have hpow_k : 2 ^ (troot k + 1) = 2 * 2 ^ troot k := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hpow_n : 2 ^ (n - k) = 2 * 2 ^ (n - (k + 1)) := by
+      rw [show n - k = (n - (k + 1)) + 1 by omega, Nat.pow_succ, Nat.mul_comm]
+    have hp1 : 1 ≤ 2 ^ (n - (k + 1)) := Nat.pow_pos (by omega)
+    rw [phi4_succ]
+    omega
+  have hstep_up : ∀ k : Nat, k₀ ≤ k → k + 1 < n →
+      2 * phi4 k + (2 ^ (n - k) - 1) ≤ 2 * phi4 (k + 1) + (2 ^ (n - (k + 1)) - 1) := by
+    intro k hk1 hk2
+    have hle_exp : n - (k + 1) ≤ troot k + 1 := by
+      by_cases hm0 : m = 0
+      · have hn_lt := lt_delta_troot_succ (n - 1)
+        have hdm1 : delta (m + 1) = 1 := by rw [hm0]; rfl
+        omega
+      · obtain ⟨m', hm_eq⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+        have hdm_le : delta (m' + 1) ≤ n - 1 := by rw [← hm_eq]; exact delta_troot_le (n - 1)
+        have hk_ge_dm' : delta m' ≤ k := by
+          have hds := delta_succ m'
+          dsimp [k₀, r] at hk1; omega
+        have htk : m' ≤ troot k := (le_troot_iff m' k).mpr hk_ge_dm'
+        dsimp [k₀, r] at hk1; omega
+    have hpow : 2 ^ (n - (k + 1)) ≤ 2 ^ (troot k + 1) := Nat.pow_le_pow_right (by omega) hle_exp
+    have hpow_k : 2 ^ (troot k + 1) = 2 * 2 ^ troot k := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hpow_n : 2 ^ (n - k) = 2 * 2 ^ (n - (k + 1)) := by
+      rw [show n - k = (n - (k + 1)) + 1 by omega, Nat.pow_succ, Nat.mul_comm]
+    have hp1 : 1 ≤ 2 ^ (n - (k + 1)) := Nat.pow_pos (by omega)
+    rw [phi4_succ]
+    omega
+  have hdn : ∀ d : Nat, d ≤ k₀ →
+      2 * phi4 k₀ + (2 ^ (n - k₀) - 1) ≤ 2 * phi4 (k₀ - d) + (2 ^ (n - (k₀ - d)) - 1) := by
+    intro d hd
+    induction d with
+    | zero => simp
+    | succ d ih =>
+        have ih' := ih (by omega)
+        have hk_sub : k₀ - d = (k₀ - (d + 1)) + 1 := by omega
+        have hstep := hstep_dn (k₀ - (d + 1)) (by omega)
+        rw [← hk_sub] at hstep
+        omega
+  have hup : ∀ d : Nat, k₀ + d < n →
+      2 * phi4 k₀ + (2 ^ (n - k₀) - 1) ≤ 2 * phi4 (k₀ + d) + (2 ^ (n - (k₀ + d)) - 1) := by
+    intro d hd
+    induction d with
+    | zero => simp
+    | succ d ih =>
+        have ih' := ih (by omega)
+        have hstep := hstep_up (k₀ + d) (by omega) hd
+        rw [show k₀ + (d + 1) = k₀ + d + 1 by omega]
+        omega
+  intro k hk
+  have hbase : phi4 n = 2 * phi4 k₀ + (2 ^ (n - k₀) - 1) := by
+    rw [show n - k₀ = r by dsimp [k₀]; omega]
+    exact hrec.2
+  rw [hbase]
+  by_cases hkc : k ≤ k₀
+  · have := hdn (k₀ - k) (by omega)
+    rwa [show k₀ - (k₀ - k) = k by omega] at this
+  · have := hup (k - k₀) (by omega)
+    rwa [show k₀ + (k - k₀) = k by omega] at this
+
+theorem phi4_leD (a : Nat) : ∀ b : Nat, phi4 (a + b) ≤ 2 * phi4 a + (2 ^ b - 1)
+  | 0 => by simp; omega
+  | b + 1 => by
+      have h := phi4_min_k (a + (b + 1)) (by omega) a (by omega)
+      rwa [show a + (b + 1) - a = b + 1 by omega] at h
+
+theorem psi_range_leD (a : Nat) : ∀ b : Nat,
+    psi (List.range (a + b)) ≤ 2 * psi (List.range a) + 2 ^ (b - 1)
+  | 0 => by simp only [Nat.add_zero, Nat.zero_sub, Nat.pow_zero]; omega
+  | b + 1 => by
+      have h1 := psi_range_phi4 a
+      have h2 := psi_range_phi4 (a + (b + 1))
+      have hle := phi4_leD (a + 1) (b + 1)
+      rw [show a + 1 + (b + 1) = a + (b + 1) + 1 by omega] at hle
+      have hp : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
+      have hp1 : 1 ≤ 2 ^ b := Nat.pow_pos (by omega)
+      rw [Nat.add_sub_cancel]
+      omega
+
+theorem psi_range_SS_le (n : Nat) : 2 ^ (troot n + 1) ≤ psi (List.range (n + 2)) := by
+  have hphi := psi_range_phi4 (n + 2)
+  let r := troot n
+  have hr_def : troot n = r := rfl
+  rw [hr_def]
+  have hdr_le : delta r ≤ n := delta_troot_le n
+  have hmono : phi4 (delta r + 3) ≤ phi4 (n + 3) := phi4_mono (by omega)
+  have hr_ge : 2 * 2 ^ (r + 1) + 1 ≤ phi4 (delta r + 3) := by
+    by_cases hr0 : r = 0
+    · rw [hr0]; decide
+    · by_cases hr1 : r = 1
+      · rw [hr1]; decide
+      · have hr2 : 2 ≤ r := by omega
+        have hadd : phi4 (delta r) + 3 * 2 ^ r ≤ phi4 (delta r + 3) := by
+          have hs0 := phi4_succ (delta r)
+          have hs1 := phi4_succ (delta r + 1)
+          have hs2 := phi4_succ (delta r + 2)
+          change phi4 (delta r + 2) = phi4 (delta r + 1) + 2 ^ troot (delta r + 1) at hs1
+          change phi4 (delta r + 3) = phi4 (delta r + 2) + 2 ^ troot (delta r + 2) at hs2
+          have ht0 : r ≤ troot (delta r) := by rw [troot_delta]; exact Nat.le_refl _
+          have ht1 : r ≤ troot (delta r + 1) := by
+            have := troot_mono (by omega : delta r ≤ delta r + 1)
+            rwa [troot_delta] at this
+          have ht2 : r ≤ troot (delta r + 2) := by
+            have := troot_mono (by omega : delta r ≤ delta r + 2)
+            rwa [troot_delta] at this
+          have hp0 : 2 ^ r ≤ 2 ^ troot (delta r) := Nat.pow_le_pow_right (by omega) ht0
+          have hp1 : 2 ^ r ≤ 2 ^ troot (delta r + 1) := Nat.pow_le_pow_right (by omega) ht1
+          have hp2 : 2 ^ r ≤ 2 ^ troot (delta r + 2) := Nat.pow_le_pow_right (by omega) ht2
+          omega
+        have hd := phi4_delta r
+        have h2r : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+        have hmul : 4 * 2 ^ r ≤ (r + 2) * 2 ^ r := Nat.mul_le_mul_right (2 ^ r) (by omega)
+        have hexp : (r + 2) * 2 ^ r = r * 2 ^ r + 2 * 2 ^ r := Nat.add_mul ..
+        omega
+  rw [show n + 2 + 1 = n + 3 by omega] at hphi
+  omega
+
+theorem nat_sub_add_le_add_sub (a b c d : Nat) : (a + (b + c)) - d ≤ ((a + c) - d) + b := by omega
+
+theorem psi_delta {E : List Nat} {s a : Nat} (hnd : E.Nodup)
+    (hle : (E.filter (fun i => decide (delta s ≤ i))).length ≤ s) (ha : a ∈ E) :
+    psi E ≤ psi (E.erase a) + 2 ^ (s - 1) := by
+  have hs_pos : 1 ≤ s := by
+    by_cases hs0 : s = 0
+    · subst hs0
+      have hall : ∀ L : List Nat, L.filter (fun i => decide (delta 0 ≤ i)) = L := by
+        intro L
+        induction L with
+        | nil => rfl
+        | cons x xs ih =>
+            have hx : decide (delta 0 ≤ x) = true := decide_eq_true (Nat.zero_le x)
+            have hfl : (x :: xs).filter (fun i => decide (delta 0 ≤ i)) =
+                x :: xs.filter (fun i => decide (delta 0 ≤ i)) := by
+              rw [List.filter_cons, hx]; rfl
+            rw [hfl, ih]
+      rw [hall E] at hle
+      cases E with
+      | nil => cases ha
+      | cons _ _ => simp at hle
+    · omega
+  obtain ⟨l, _, hpsi⟩ := psi_exists_argmax E
+  have hcnt : ∀ l1 : Nat, s ≤ l1 + 1 → gtCount l1 E ≤ l1 + 1 := fun l1 hl1 => by
+    dsimp only [gtCount]
+    have hnd_f : (E.filter (fun i => decide (delta (l1 + 1) ≤ i))).Nodup := nodup_filter_fin _ E hnd
+    have hsub : ∀ x ∈ E.filter (fun i => decide (delta (l1 + 1) ≤ i)),
+        x ∈ E.filter (fun i => decide (delta s ≤ i)) := fun x hx => by
+      have hm := List.mem_filter.mp hx
+      have hge := of_decide_eq_true hm.2
+      exact List.mem_filter.mpr ⟨hm.1, decide_eq_true (Nat.le_trans (delta_mono hl1) hge)⟩
+    have h1 := nodup_length_le_of_subset _ _ hnd_f hsub
+    omega
+  let l1 := min l (s - 1)
+  have hl_le : psiAuxNat l E ≤ psiAuxNat l1 E := by
+    by_cases hls : l ≤ s - 1
+    · have : l1 = l := Nat.min_eq_left hls
+      rw [this]; exact Nat.le_refl _
+    · have : l1 = s - 1 := Nat.min_eq_right (by omega)
+      rw [this]
+      exact psiAuxNat_decr_of_ge hcnt (Nat.le_refl _) (by omega)
+  have hsum_er := sum_map_erase_add (fun i => 2 ^ min (troot i) l1) E a ha
+  change psiSum l1 E = 2 ^ min (troot a) l1 + psiSum l1 (E.erase a) at hsum_er
+  have hpow_le : 2 ^ min (troot a) l1 ≤ 2 ^ (s - 1) :=
+    Nat.pow_le_pow_right (by omega) (Nat.le_trans (Nat.min_le_right _ _) (Nat.min_le_right _ _))
+  have hstep : psiAuxNat l1 E ≤ psiAuxNat l1 (E.erase a) + 2 ^ (s - 1) := by
+    dsimp only [psiAuxNat]
+    rw [hsum_er]
+    have h1 := nat_sub_add_le_add_sub (2 ^ l1 - 1) (2 ^ min (troot a) l1) (psiSum l1 (E.erase a)) (l1 * 2 ^ l1)
+    exact Nat.le_trans h1 (Nat.add_le_add_left hpow_le _)
+  have hup := psiAuxNat_le_psi l1 (E.erase a)
+  omega
+
+theorem mem_nodupUnion_iff {x : Nat} {E1 E2 : List Nat} :
+    x ∈ nodupUnion E1 E2 ↔ x ∈ E1 ∨ x ∈ E2 := by
+  dsimp only [nodupUnion]
+  rw [List.mem_append, List.mem_filter]
+  by_cases h : x ∈ E1
+  · simp [h]
+  · have hc : E1.contains x = false := by
+      cases hc0 : E1.contains x
+      · rfl
+      · exact absurd (List.mem_of_elem_eq_true hc0) h
+    simp only [h, hc, Bool.not_false, and_true, false_or]
+
+theorem nodup_nodupUnion {E1 E2 : List Nat} (h1 : E1.Nodup) (h2 : E2.Nodup) :
+    (nodupUnion E1 E2).Nodup := by
+  dsimp only [nodupUnion]
+  have hflt : (E2.filter (fun x => !E1.contains x)).Nodup := nodup_filter_fin _ E2 h2
+  refine List.nodup_append.mpr ⟨h1, hflt, fun a ha1 b hb2 hab => ?_⟩
+  subst hab
+  have hb := (List.mem_filter.mp hb2).2
+  have hc : E1.contains a = true := List.elem_eq_true_of_mem ha1
+  rw [hc] at hb
+  cases hb
+
+theorem sum_map_filter_le {α : Type} (p : α → Bool) (f : α → Nat) :
+    ∀ l : List α, ((l.filter p).map f).sum ≤ (l.map f).sum
+  | [] => Nat.le_refl _
+  | x :: xs => by
+      have ih := sum_map_filter_le p f xs
+      by_cases hp : p x = true
+      · have hfl : (x :: xs).filter p = x :: xs.filter p := by
+          rw [List.filter_cons]; split; rfl; contradiction
+        rw [hfl]; simp only [List.map_cons, List.sum_cons]; omega
+      · have hfl : (x :: xs).filter p = xs.filter p := by
+          rw [List.filter_cons]; split; contradiction; rfl
+        rw [hfl]; simp only [List.map_cons, List.sum_cons]; omega
+
+theorem filter_length_le_add {α : Type} (p : α → Bool) (l₁ l₂ : List α) :
+    ((l₁ ++ l₂).filter p).length ≤ (l₁.filter p).length + (l₂.filter p).length := by
+  rw [List.filter_append, List.length_append]; exact Nat.le_refl _
+
+theorem nodup_map_sub_ge (c : Nat) : ∀ l : List Nat, l.Nodup → (∀ x ∈ l, c ≤ x) →
+    (l.map (fun i => i - c)).Nodup
+  | [], _, _ => List.nodup_nil
+  | a :: as, hnd, hge => by
+      have hnd' := List.nodup_cons.mp hnd
+      simp only [List.map_cons]
+      refine List.nodup_cons.mpr ⟨fun hmem => ?_, ?_⟩
+      · obtain ⟨b, hb_in, hba⟩ := List.mem_map.mp hmem
+        have ha_ge := hge a (List.mem_cons_self ..)
+        have hb_ge := hge b (List.mem_cons_of_mem _ hb_in)
+        have heq : b = a := by omega
+        exact hnd'.1 (heq ▸ hb_in)
+      · exact nodup_map_sub_ge c as hnd'.2 (fun y hy => hge y (List.mem_cons_of_mem _ hy))
+
+theorem psi_add : ∀ (s : Nat) {E1 E2 : List Nat} {n : Nat},
+    E1.Nodup → E2.Nodup → (∀ i ∈ E1, i < n) → delta (s - 1) ≤ n → E2.length ≤ s →
+    psi (nodupUnion E1 E2) + psi (List.range n) ≤ psi E1 + psi (List.range (n + s))
+  | 0, E1, E2, n, _, _, _, _, hs => by
+      cases E2 with
+      | nil => simp [nodupUnion, Nat.add_zero]
+      | cons _ _ => simp at hs
+  | s + 1, E1, E2, n, hnd1, hnd2, hlt1, hdn, hs => by
+      cases E2 with
+      | nil =>
+          simp only [nodupUnion, List.filter_nil, List.append_nil]
+          have hm := psi_range_mono (a := n) (b := n + (s + 1)) (by omega)
+          omega
+      | cons x xs =>
+          have hnd_xs := (List.nodup_cons.mp hnd2).2
+          have hxs_len : xs.length ≤ s := by simp at hs; omega
+          have ih := psi_add s hnd1 hnd_xs hlt1
+            (Nat.le_trans (delta_mono (by omega)) hdn) hxs_len
+          by_cases hx1 : x ∈ E1
+          · have heq_mem : ∀ y, y ∈ nodupUnion E1 (x :: xs) ↔ y ∈ nodupUnion E1 xs := fun y => by
+              rw [mem_nodupUnion_iff, mem_nodupUnion_iff, List.mem_cons]
+              constructor
+              · rintro (h1 | rfl | h2)
+                · exact Or.inl h1
+                · exact Or.inl hx1
+                · exact Or.inr h2
+              · rintro (h1 | h2)
+                · exact Or.inl h1
+                · exact Or.inr (Or.inr h2)
+            have hnd_a := nodup_nodupUnion hnd1 hnd2
+            have hnd_b := nodup_nodupUnion hnd1 hnd_xs
+            have hle_ab : psi (nodupUnion E1 (x :: xs)) ≤ psi (nodupUnion E1 xs) :=
+              psi_sub hnd_a (fun y hy => (heq_mem y).mp hy)
+            have hmono := psi_range_mono (a := n + s) (b := n + (s + 1)) (by omega)
+            omega
+          · let U := nodupUnion E1 (x :: xs)
+            have hU_nd : U.Nodup := nodup_nodupUnion hnd1 hnd2
+            have hxU : x ∈ U := mem_nodupUnion_iff.mpr (Or.inr (List.mem_cons_self ..))
+            let U' := U.erase x
+            have hU'_nd : U'.Nodup := nodup_erase_of_nodup hU_nd
+            have heq_er : ∀ y ∈ U', y ∈ nodupUnion E1 xs := fun y hy => by
+              have hne : y ≠ x := fun e => not_mem_erase_self_of_nodup hU_nd (e ▸ hy)
+              have hyU := mem_nodupUnion_iff.mp (List.mem_of_mem_erase hy)
+              rcases hyU with hy1 | hx_mem
+              · exact mem_nodupUnion_iff.mpr (Or.inl hy1)
+              · cases List.mem_cons.mp hx_mem with
+                | inl e => exact absurd e hne
+                | inr hys => exact mem_nodupUnion_iff.mpr (Or.inr hys)
+            have hsub_er : psi U' ≤ psi (nodupUnion E1 xs) := psi_sub hU'_nd heq_er
+            let u := troot (n + s + 1)
+            have hu_ge_s1 : s + 1 ≤ u := (le_troot_iff (s + 1) (n + s + 1)).mpr (by
+              have hds := delta_succ s
+              change delta s ≤ n at hdn
+              omega)
+            have hlt_du1 : n + s + 1 < delta (u + 1) := lt_delta_troot_succ (n + s + 1)
+            have hds_u := delta_succ u
+            have hE1_cnt : (E1.filter (fun i => decide (delta u ≤ i))).length ≤ n - delta u := by
+              let F1 := E1.filter (fun i => decide (delta u ≤ i))
+              have hF1_nd : F1.Nodup := nodup_filter_fin _ E1 hnd1
+              have hF1_ge : ∀ y ∈ F1, delta u ≤ y := fun y hy =>
+                of_decide_eq_true (List.mem_filter.mp hy).2
+              have hm_nd : (F1.map (fun i => i - delta u)).Nodup :=
+                nodup_map_sub_ge (delta u) F1 hF1_nd hF1_ge
+              have hshift : ∀ y ∈ F1.map (fun i => i - delta u), y < n - delta u := fun y hy => by
+                obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hy
+                have hm := List.mem_filter.mp hi
+                have hlt := hlt1 i hm.1
+                have hge := of_decide_eq_true hm.2
+                omega
+              have hbound := nodup_nat_length_le_bound _ (n - delta u) hm_nd hshift
+              simpa [List.length_map] using hbound
+            have hU_cnt : (U.filter (fun i => decide (delta u ≤ i))).length ≤ u := by
+              have hUF_nd : (U.filter (fun i => decide (delta u ≤ i))).Nodup :=
+                nodup_filter_fin _ U hU_nd
+              have hsub_U : ∀ y ∈ U.filter (fun i => decide (delta u ≤ i)),
+                  y ∈ E1.filter (fun i => decide (delta u ≤ i)) ++ (x :: xs) := fun y hy => by
+                have hm := List.mem_filter.mp hy
+                rw [List.mem_append]
+                rcases mem_nodupUnion_iff.mp hm.1 with hy1 | hy2
+                · exact Or.inl (List.mem_filter.mpr ⟨hy1, hm.2⟩)
+                · exact Or.inr hy2
+              have hlen_sub := nodup_length_le_of_subset _ _ hUF_nd hsub_U
+              rw [List.length_append] at hlen_sub
+              omega
+            have hdel := psi_delta hU_nd hU_cnt hxU
+            have hsucc := psi_range_succ (n + s)
+            change psi (List.range (n + (s + 1))) = psi (List.range (n + s)) + 2 ^ (u - 1) at hsucc
+            change psi (U.erase x) ≤ psi (nodupUnion E1 xs) at hsub_er
+            change psi U + psi (List.range n) ≤ psi E1 + psi (List.range (n + (s + 1)))
+            omega
+
+theorem list_map_congr_mem {α β : Type} {f g : α → β} :
+    ∀ (L : List α), (∀ x ∈ L, f x = g x) → L.map f = L.map g
+  | [], _ => rfl
+  | a :: as, h => by
+      simp only [List.map_cons]
+      rw [h a (List.mem_cons_self ..), list_map_congr_mem as (fun x hx => h x (List.mem_cons_of_mem _ hx))]
+
+theorem psiSum_range_split (l : Nat) : ∀ d : Nat, delta l ≤ d →
+    psiSum l (List.range d) = phi4 (delta l) + (d - delta l) * 2 ^ l
+  | 0, hd => by
+      have hdl0 : delta l = 0 := Nat.eq_zero_of_le_zero hd
+      rw [hdl0]; simp [psiSum, phi4_zero]
+  | d + 1, hd => by
+      dsimp only [psiSum]
+      rw [List.range_succ, List.map_append, List.sum_append]
+      simp only [List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, Nat.add_zero]
+      by_cases heq : d < delta l
+      · have hdl : d + 1 = delta l := by omega
+        rw [← hdl]
+        have htl : troot d < l := (troot_lt_iff l d).mpr heq
+        have hmin : min (troot d) l = troot d := Nat.min_eq_left (by omega)
+        rw [hmin]
+        have hsum_d : ((List.range d).map (fun i => 2 ^ min (troot i) l)).sum = phi4 d := by
+          dsimp only [phi4]
+          congr 1
+          exact list_map_congr_mem (List.range d) (fun x hx => by
+            have hxd : x < delta l := Nat.lt_trans (List.mem_range.mp hx) heq
+            have htx : troot x < l := (troot_lt_iff l x).mpr hxd
+            rw [Nat.min_eq_left (by omega)])
+        rw [hsum_d, phi4_succ, Nat.sub_self, Nat.zero_mul, Nat.add_zero]
+      · have hge : delta l ≤ d := by omega
+        have ih := psiSum_range_split l d hge
+        dsimp only [psiSum] at ih
+        rw [ih]
+        have htl : l ≤ troot d := (le_troot_iff l d).mpr hge
+        have hmin : min (troot d) l = l := Nat.min_eq_right htl
+        rw [hmin]
+        have hsub : d + 1 - delta l = (d - delta l) + 1 := by omega
+        rw [hsub, Nat.succ_mul]
+        omega
+
+theorem psiSum_nodupUnion_le (l : Nat) (E1 E2 : List Nat) :
+    psiSum l (nodupUnion E1 E2) ≤ psiSum l E1 + psiSum l E2 := by
+  dsimp only [psiSum, nodupUnion]
+  rw [List.map_append, List.sum_append]
+  have hf := sum_map_filter_le (fun x => !E1.contains x) (fun i => 2 ^ min (troot i) l) E2
+  omega
+
+theorem psi_cap_arith (l p q : Nat) :
+    (l + 2 + p) * (4 * (q + 1)) + 1 + 4 * (2 * l * (q + 1)) =
+    8 * q + 4 * (l * (q + 1) + (2 * l + p) * (q + 1)) + 9 := by
+  have h1 : (l + 2 + p) * (4 * (q + 1)) = 4 * l * (q + 1) + 4 * p * (q + 1) + 8 * (q + 1) := by
+    calc (l + 2 + p) * (4 * (q + 1)) = ((l + 2 + p) * 4) * (q + 1) := (Nat.mul_assoc _ _ _).symm
+      _ = (4 * l + 4 * p + 8) * (q + 1) := by congr 1; omega
+      _ = (4 * l + 4 * p) * (q + 1) + 8 * (q + 1) := Nat.add_mul ..
+      _ = 4 * l * (q + 1) + 4 * p * (q + 1) + 8 * (q + 1) := by rw [Nat.add_mul]
+  have h2 : 4 * (2 * l * (q + 1)) = 8 * l * (q + 1) := by
+    calc 4 * (2 * l * (q + 1)) = (4 * (2 * l)) * (q + 1) := (Nat.mul_assoc _ _ _).symm
+      _ = (8 * l) * (q + 1) := by congr 1; omega
+  have h3 : 4 * (l * (q + 1) + (2 * l + p) * (q + 1)) =
+      4 * l * (q + 1) + 8 * l * (q + 1) + 4 * p * (q + 1) := by
+    calc 4 * (l * (q + 1) + (2 * l + p) * (q + 1))
+        = (4 * l) * (q + 1) + (4 * (2 * l + p)) * (q + 1) := by rw [Nat.mul_add, Nat.mul_assoc, Nat.mul_assoc]
+      _ = 4 * l * (q + 1) + (8 * l + 4 * p) * (q + 1) := by congr 2; omega
+      _ = 4 * l * (q + 1) + (8 * l * (q + 1) + 4 * p * (q + 1)) := by rw [Nat.add_mul]
+      _ = 4 * l * (q + 1) + 8 * l * (q + 1) + 4 * p * (q + 1) := (Nat.add_assoc ..).symm
+  rw [h1, h2, h3]
+  have h8 : 8 * (q + 1) = 8 * q + 8 := by rw [Nat.mul_succ]
+  omega
+
+theorem psi_cap_ge (E1 E2 : List Nat) (hnd1 : E1.Nodup) (hnd2 : E2.Nodup) :
+    phi4 ((nodupUnion E1 E2).length + 3) ≤ 4 * (psi E1 + psi E2) + 5 := by
+  let U := nodupUnion E1 E2
+  let m := U.length
+  let k := troot (m + 3)
+  have hk_ge : 2 ≤ k := troot_ge_two_of_ge_three (by omega)
+  let l := k - 2
+  have hk_eq : k = l + 2 := by dsimp [l]; omega
+  have hdk_le : delta (l + 2) ≤ m + 3 := by rw [← hk_eq]; exact delta_troot_le (m + 3)
+  have hmk_lt : m + 3 < delta (l + 3) := by
+    rw [show l + 3 = k + 1 by omega]; exact lt_delta_troot_succ (m + 3)
+  let p := (m + 3) - delta (l + 2)
+  have hds1 : delta (l + 1) = delta l + (l + 1) := delta_succ l
+  have hds2 : delta (l + 2) = delta (l + 1) + (l + 2) := delta_succ (l + 1)
+  have hds3 : delta (l + 3) = delta (l + 2) + (l + 3) := delta_succ (l + 2)
+  have hp_le : p ≤ (l + 2) + 1 := by dsimp [p]; omega
+  have hm_eq : m = delta l + 2 * l + p := by dsimp [p]; omega
+  have hdl_le_m : delta l ≤ m := by omega
+  have hsplit := psiSum_range_split l m hdl_le_m
+  have hmod_phi : phi4 (m + 3) + 2 ^ (l + 2) = (l + 2 + p) * 2 ^ (l + 2) + 1 := by
+    have hmp : m + 3 = delta (l + 2) + p := by omega
+    rw [hmp]
+    exact phi4_mod (l + 2) p hp_le
+  have hdel_l := phi4_delta l
+  have hpsi_rng : psiSum l (List.range m) ≤ psiSum l U :=
+    psiSum_range_le_of_nodup l (nodup_nodupUnion hnd1 hnd2)
+  have hpsi_un : psiSum l U ≤ psiSum l E1 + psiSum l E2 := psiSum_nodupUnion_le l E1 E2
+  have h1 := psiAuxNat_le_psi l E1
+  have h2 := psiAuxNat_le_psi l E2
+  dsimp only [psiAuxNat] at h1 h2
+  have hpow_pos : 1 ≤ 2 ^ l := Nat.pow_pos (by omega)
+  have h2l_eq : (2 ^ l - 1) + 1 = 2 ^ l := by omega
+  have h2l2_eq : 2 ^ (l + 2) = 4 * 2 ^ l := by
+    rw [Nat.pow_succ, Nat.pow_succ]; omega
+  have harith := psi_cap_arith l p (2 ^ l - 1)
+  rw [h2l_eq] at harith
+  have hm_sub : m - delta l = 2 * l + p := by omega
+  rw [hm_sub] at hsplit
+  rw [h2l2_eq] at hmod_phi
+  have h2l_assoc : 2 * (l * 2 ^ l) = 2 * l * 2 ^ l := (Nat.mul_assoc 2 l (2 ^ l)).symm
+  change phi4 (m + 3) ≤ 4 * (psi E1 + psi E2) + 5
+  omega
+
+/-! ### Part 3: Walk Splitting, Projection, and 3-Peg Avoid-Peg Subset Lower Bound -/
+
+/-- State reached at step `t ≤ k` along a `WalkData`. -/
+def WalkData.stateAt {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat}, WalkData Adj u v k → ∀ (t : Nat), t ≤ k → V
+  | u, _, 0, WalkData.nil _, 0, _ => u
+  | u, _, _ + 1, WalkData.cons _ _, 0, _ => u
+  | _, _, _ + 1, WalkData.cons _ rest, t + 1, ht =>
+      rest.stateAt t (Nat.le_of_succ_le_succ ht)
+
+theorem WalkData.stateAt_zero {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (h0 : 0 ≤ k),
+      W.stateAt 0 h0 = u
+  | _, _, 0, WalkData.nil _, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ _, _ => rfl
+
+theorem WalkData.stateAt_len {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (_hk : k ≤ k),
+      W.stateAt k _hk = v
+  | _, _, 0, WalkData.nil _, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ rest, _ => rest.stateAt_len _
+
+theorem WalkData.stateAt_step {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (t : Nat) (ht : t + 1 ≤ k),
+      Adj (W.stateAt t (Nat.le_trans (Nat.le_succ t) ht)) (W.stateAt (t + 1) ht)
+  | _, _, _ + 1, WalkData.cons hadj rest, 0, _ => by
+      simpa [WalkData.stateAt, rest.stateAt_zero] using hadj
+  | _, _, _ + 1, WalkData.cons _ rest, t + 1, ht =>
+      rest.stateAt_step t (Nat.le_of_succ_le_succ ht)
+
+theorem stepMoves_stateAt_eq {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (t : Nat) (ht : t + 1 ≤ k) (d : Fin n),
+      stepMoves (W.stateAt t (Nat.le_trans (Nat.le_succ t) ht)) (W.stateAt (t + 1) ht) d ≤
+      countDiscMoves W d
+  | _, _, _ + 1, WalkData.cons _ rest, 0, _, d => by
+      change stepMoves _ (rest.stateAt 0 _) d ≤ stepMoves _ _ d + countDiscMoves rest d
+      rw [rest.stateAt_zero]
+      exact Nat.le_add_right _ _
+  | _, _, _ + 1, WalkData.cons _ rest, t + 1, ht, d => by
+      change stepMoves (rest.stateAt t _) (rest.stateAt (t + 1) _) d ≤ _ + countDiscMoves rest d
+      exact Nat.le_trans (stepMoves_stateAt_eq rest t (Nat.le_of_succ_le_succ ht) d)
+        (Nat.le_add_left _ _)
+
+def WalkData.castEnd {V : Type} {Adj : V → V → Prop} {u v₁ v₂ : V} {k : Nat}
+    (h : v₁ = v₂) (W : WalkData Adj u v₁ k) : WalkData Adj u v₂ k :=
+  h ▸ W
+
+def WalkData.castLen {V : Type} {Adj : V → V → Prop} {u v : V} {k₁ k₂ : Nat}
+    (h : k₁ = k₂) (W : WalkData Adj u v k₁) : WalkData Adj u v k₂ :=
+  h ▸ W
+
+theorem WalkData.stateAt_castEnd {V : Type} {Adj : V → V → Prop}
+    {u v₁ v₂ : V} {k : Nat} (h : v₁ = v₂) (W : WalkData Adj u v₁ k) (t : Nat) (ht : t ≤ k) :
+    (W.castEnd h).stateAt t ht = W.stateAt t ht := by
+  subst h; rfl
+
+theorem WalkData.stateAt_castLen {V : Type} {Adj : V → V → Prop}
+    {u v : V} {k₁ k₂ : Nat} (h : k₁ = k₂) (W : WalkData Adj u v k₁) (t : Nat) (ht : t ≤ k₂) :
+    (W.castLen h).stateAt t ht = W.stateAt t (h ▸ ht) := by
+  subst h; rfl
+
+theorem countDiscMoves_castEnd {p n : Nat} {u v₁ v₂ : State p n} {k : Nat} (h : v₁ = v₂)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v₁ k) (d : Fin n) :
+    countDiscMoves (W.castEnd h) d = countDiscMoves W d := by
+  subst h; rfl
+
+theorem countDiscMoves_castLen {p n : Nat} {u v : State p n} {k₁ k₂ : Nat} (h : k₁ = k₂)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k₁) (d : Fin n) :
+    countDiscMoves (W.castLen h) d = countDiscMoves W d := by
+  subst h; rfl
+
+/-- Prefix subwalk `[0 .. t]` of a `WalkData`, landing definitionally at `W.stateAt t ht`. -/
+def WalkData.take {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (t : Nat) (ht : t ≤ k),
+      WalkData Adj u (W.stateAt t ht) t
+  | u, _, 0, WalkData.nil _, 0, _ => WalkData.nil u
+  | u, _, _ + 1, WalkData.cons _ _, 0, _ => WalkData.nil u
+  | _, _, _ + 1, WalkData.cons hadj rest, t + 1, ht =>
+      WalkData.cons hadj (rest.take t (Nat.le_of_succ_le_succ ht))
+
+/-- Suffix subwalk `[t .. k]` of a `WalkData`, starting definitionally at `W.stateAt t ht`. -/
+def WalkData.drop {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (t : Nat) (ht : t ≤ k),
+      WalkData Adj (W.stateAt t ht) v (k - t)
+  | u, _, 0, WalkData.nil _, 0, _ => WalkData.nil u
+  | _, _, _ + 1, WalkData.cons hadj rest, 0, _ => WalkData.cons hadj rest
+  | _, _, _ + 1, WalkData.cons _ rest, t + 1, ht =>
+      (rest.drop t (Nat.le_of_succ_le_succ ht)).castLen (Nat.succ_sub_succ _ _).symm
+
+theorem stateAt_congr_idx {V : Type} {Adj : V → V → Prop}
+    {u v : V} {k : Nat} (W : WalkData Adj u v k)
+    {t₁ t₂ : Nat} (h1 : t₁ ≤ k) (h2 : t₂ ≤ k) (heq : t₁ = t₂) :
+    W.stateAt t₁ h1 = W.stateAt t₂ h2 := by
+  subst heq; rfl
+
+theorem WalkData.take_stateAt {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (t : Nat) (ht : t ≤ k)
+      (s : Nat) (hs : s ≤ t),
+      (W.take t ht).stateAt s hs = W.stateAt s (Nat.le_trans hs ht)
+  | _, _, 0, WalkData.nil _, 0, _, 0, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ _, 0, _, 0, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ _, _ + 1, _, 0, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ rest, t + 1, ht, s + 1, hs =>
+      rest.take_stateAt t (Nat.le_of_succ_le_succ ht) s (Nat.le_of_succ_le_succ hs)
+
+theorem WalkData.stateAt_cons_succ {V : Type} {Adj : V → V → Prop}
+    {u w v : V} {k : Nat} (hadj : Adj u w) (rest : WalkData Adj w v k)
+    (t : Nat) (ht : t + 1 ≤ k + 1) :
+    (WalkData.cons hadj rest).stateAt (t + 1) ht = rest.stateAt t (Nat.le_of_succ_le_succ ht) := rfl
+
+theorem WalkData.stateAt_drop_cons_succ {V : Type} {Adj : V → V → Prop}
+    {u w v : V} {k : Nat} (hadj : Adj u w) (rest : WalkData Adj w v k)
+    (t : Nat) (ht : t + 1 ≤ k + 1) (s : Nat) (hs : s ≤ k + 1 - (t + 1)) :
+    ((WalkData.cons hadj rest).drop (t + 1) ht).stateAt s hs =
+    (rest.drop t (Nat.le_of_succ_le_succ ht)).stateAt s (Nat.le_trans hs (Nat.le_of_eq (Nat.succ_sub_succ k t))) :=
+  WalkData.stateAt_castLen (Nat.succ_sub_succ k t).symm (rest.drop t (Nat.le_of_succ_le_succ ht)) s hs
+
+theorem WalkData.drop_stateAt {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {k : Nat} (W : WalkData Adj u v k) (t : Nat) (ht : t ≤ k)
+      (s : Nat) (hs : s ≤ k - t),
+      (W.drop t ht).stateAt s hs = W.stateAt (t + s) (by omega)
+  | _, _, 0, WalkData.nil _, 0, _, 0, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ _, 0, _, s, hs =>
+      stateAt_congr_idx _ _ _ (Nat.zero_add s).symm
+  | _, _, k + 1, WalkData.cons hadj rest, t + 1, ht, s, hs => by
+      rw [WalkData.stateAt_drop_cons_succ, rest.drop_stateAt t (Nat.le_of_succ_le_succ ht) s]
+      have hidx : (WalkData.cons hadj rest).stateAt (t + 1 + s) (by omega) =
+          (WalkData.cons hadj rest).stateAt ((t + s) + 1) (Nat.succ_le_succ (by omega)) :=
+        stateAt_congr_idx _ _ _ (by omega)
+      rw [hidx, WalkData.stateAt_cons_succ]
+
+theorem countDiscMoves_drop_cons_succ {p n : Nat}
+    {u w v : State p n} {k : Nat} (hadj : HanoiAdj u w) (rest : WalkData (HanoiAdj (p := p) (n := n)) w v k)
+    (t : Nat) (ht : t + 1 ≤ k + 1) (d : Fin n) :
+    countDiscMoves ((WalkData.cons hadj rest).drop (t + 1) ht) d =
+    countDiscMoves (rest.drop t (Nat.le_of_succ_le_succ ht)) d :=
+  countDiscMoves_castLen (Nat.succ_sub_succ k t).symm (rest.drop t (Nat.le_of_succ_le_succ ht)) d
+
+theorem countDiscMoves_splitAt {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (t : Nat) (ht : t ≤ k) (d : Fin n),
+      countDiscMoves W d = countDiscMoves (W.take t ht) d + countDiscMoves (W.drop t ht) d
+  | _, _, 0, WalkData.nil _, 0, _, _ => rfl
+  | _, _, _ + 1, WalkData.cons _ _, 0, _, _ => by
+      change _ = 0 + _
+      exact (Nat.zero_add _).symm
+  | _, _, k + 1, WalkData.cons hadj rest, t + 1, ht, d => by
+      rw [countDiscMoves_drop_cons_succ]
+      change stepMoves _ _ d + countDiscMoves rest d =
+        (stepMoves _ _ d + countDiscMoves (rest.take t _) d) + countDiscMoves (rest.drop t _) d
+      rw [countDiscMoves_splitAt rest t (Nat.le_of_succ_le_succ ht) d]
+      omega
+
+/-- Subwalk of `W` on interval `[t₁ .. t₂]` with `t₁ ≤ t₂ ≤ k`. -/
+def WalkData.subwalk {V : Type} {Adj : V → V → Prop} {u v : V} {k : Nat}
+    (W : WalkData Adj u v k) (t₁ t₂ : Nat) (h12 : t₁ ≤ t₂) (h2k : t₂ ≤ k) :
+    WalkData Adj (W.stateAt t₁ (Nat.le_trans h12 h2k)) (W.stateAt t₂ h2k) (t₂ - t₁) :=
+  ((W.drop t₁ (Nat.le_trans h12 h2k)).take (t₂ - t₁) (by omega)).castEnd (by
+    rw [W.drop_stateAt t₁ (Nat.le_trans h12 h2k) (t₂ - t₁) (by omega)]
+    exact stateAt_congr_idx W _ _ (by omega))
+
+theorem WalkData.subwalk_stateAt {V : Type} {Adj : V → V → Prop} {u v : V} {k : Nat}
+    (W : WalkData Adj u v k) (t₁ t₂ : Nat) (h12 : t₁ ≤ t₂) (h2k : t₂ ≤ k)
+    (s : Nat) (hs : s ≤ t₂ - t₁) :
+    (W.subwalk t₁ t₂ h12 h2k).stateAt s hs = W.stateAt (t₁ + s) (by omega) := by
+  dsimp only [WalkData.subwalk]
+  rw [WalkData.stateAt_castEnd, WalkData.take_stateAt, W.drop_stateAt]
+
+theorem countDiscMoves_drop_congr {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+    {t₁ t₂ : Nat} (h1 : t₁ ≤ k) (h2 : t₂ ≤ k) (heq : t₁ = t₂) (d : Fin n) :
+    countDiscMoves (W.drop t₁ h1) d = countDiscMoves (W.drop t₂ h2) d := by
+  subst heq; rfl
+
+theorem countDiscMoves_drop_castLen {p n : Nat}
+    {u v : State p n} {k₁ k₂ : Nat} (h : k₁ = k₂)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k₁) (b : Nat) (hb : b ≤ k₂) (d : Fin n) :
+    countDiscMoves ((W.castLen h).drop b hb) d = countDiscMoves (W.drop b (h ▸ hb)) d := by
+  subst h; rfl
+
+theorem countDiscMoves_drop_drop_cons_succ {p n : Nat}
+    {u w v : State p n} {k : Nat} (hadj : HanoiAdj u w) (rest : WalkData (HanoiAdj (p := p) (n := n)) w v k)
+    (a b : Nat) (ha : a + 1 ≤ k + 1) (hb : b ≤ k + 1 - (a + 1)) (d : Fin n) :
+    countDiscMoves (((WalkData.cons hadj rest).drop (a + 1) ha).drop b hb) d =
+    countDiscMoves ((rest.drop a (Nat.le_of_succ_le_succ ha)).drop b (Nat.le_trans hb (Nat.le_of_eq (Nat.succ_sub_succ k a)))) d :=
+  countDiscMoves_drop_castLen (Nat.succ_sub_succ k a).symm (rest.drop a (Nat.le_of_succ_le_succ ha)) b hb d
+
+theorem countDiscMoves_drop_add {p n : Nat} :
+    ∀ {u₀ v₀ : State p n} {k₀ : Nat} (W₀ : WalkData (HanoiAdj (p := p) (n := n)) u₀ v₀ k₀)
+      (a b : Nat) (hab : a + b ≤ k₀) (d : Fin n),
+      countDiscMoves ((W₀.drop a (by omega)).drop b (by omega)) d =
+      countDiscMoves (W₀.drop (a + b) hab) d
+  | _, _, 0, WalkData.nil _, a, b, hab, d => by
+      have ha : a = 0 := by omega
+      have hb : b = 0 := by omega
+      subst ha; subst hb; rfl
+  | _, _, k + 1, WalkData.cons hadj rest, 0, b, hab, d => by
+      change countDiscMoves ((WalkData.cons hadj rest).drop b (by omega)) d =
+        countDiscMoves ((WalkData.cons hadj rest).drop (0 + b) hab) d
+      exact countDiscMoves_drop_congr _ _ _ (Nat.zero_add b).symm d
+  | _, _, k + 1, WalkData.cons hadj rest, a + 1, b, hab, d => by
+      rw [countDiscMoves_drop_drop_cons_succ, countDiscMoves_drop_add rest a b (by omega) d]
+      have hcongr := countDiscMoves_drop_congr (WalkData.cons hadj rest)
+        (t₁ := a + 1 + b) (t₂ := (a + b) + 1) hab (Nat.succ_le_succ (by omega)) (by omega) d
+      rw [hcongr, countDiscMoves_drop_cons_succ]
+
+theorem countDiscMoves_subwalk_split {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+    (t₁ t₂ : Nat) (h12 : t₁ ≤ t₂) (h2k : t₂ ≤ k) (d : Fin n) :
+    countDiscMoves (W.drop t₁ (Nat.le_trans h12 h2k)) d =
+    countDiscMoves (W.subwalk t₁ t₂ h12 h2k) d + countDiscMoves (W.drop t₂ h2k) d := by
+  dsimp only [WalkData.subwalk]
+  rw [countDiscMoves_castEnd]
+  have hs := countDiscMoves_splitAt (W.drop t₁ (Nat.le_trans h12 h2k)) (t₂ - t₁) (by omega) d
+  have hd := countDiscMoves_drop_add W t₁ (t₂ - t₁) (by omega) d
+  have hdrop_eq := countDiscMoves_drop_congr W (by omega) h2k (by omega : t₁ + (t₂ - t₁) = t₂) d
+  omega
+
+theorem countDiscMoves_subwalk_le_drop {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+    (t₁ t₂ : Nat) (h12 : t₁ ≤ t₂) (h2k : t₂ ≤ k) (d : Fin n) :
+    countDiscMoves (W.subwalk t₁ t₂ h12 h2k) d ≤ countDiscMoves (W.drop t₁ (Nat.le_trans h12 h2k)) d := by
+  have h := countDiscMoves_subwalk_split W t₁ t₂ h12 h2k d
+  omega
+
+theorem countDiscMoves_subwalk_disjoint_add {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+    (t₁ t₂ t₃ t₄ : Nat) (h12 : t₁ ≤ t₂) (h23 : t₂ ≤ t₃) (h34 : t₃ ≤ t₄) (h4k : t₄ ≤ k) (d : Fin n) :
+    countDiscMoves (W.subwalk t₁ t₂ h12 (by omega)) d +
+      countDiscMoves (W.subwalk t₃ t₄ h34 h4k) d ≤ countDiscMoves W d := by
+  have h01 : countDiscMoves (W.drop t₁ (by omega)) d ≤ countDiscMoves W d := by
+    have := countDiscMoves_splitAt W t₁ (by omega) d; omega
+  have h1 := countDiscMoves_subwalk_split W t₁ t₂ h12 (by omega) d
+  have h23_drop : countDiscMoves (W.drop t₃ (by omega)) d ≤ countDiscMoves (W.drop t₂ (by omega)) d := by
+    have hsp := countDiscMoves_subwalk_split W t₂ t₃ h23 (by omega) d
+    omega
+  have h3 := countDiscMoves_subwalk_le_drop W t₃ t₄ h34 h4k d
+  omega
+
+theorem hanoiAdj_unique_disc {p n : Nat} {u v : State p n}
+    (h : HanoiAdj u v) {d : Fin n} (hne : u d ≠ v d) :
+    (∀ i : Fin n, i ≠ d → u i = v i) ∧
+    (∀ j : Fin n, j.val < d.val → u j ≠ u d ∧ u j ≠ v d) := by
+  obtain ⟨d', hd'_ne, hd'_eq, hd'_top⟩ := h
+  have hd_eq : d' = d := by
+    apply Classical.byContradiction
+    intro hc
+    exact hne (hd'_eq d (fun e => hc e.symm))
+  subst hd_eq
+  exact ⟨hd'_eq, hd'_top⟩
+
+/-- Restrict a `State p n` to the `m ≤ n` smallest discs. -/
+def cutState {p n : Nat} (m : Nat) (hm : m ≤ n) (u : State p n) : State p m :=
+  fun i => u ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩
+
+theorem hanoiAdj_cut {p n : Nat} (m : Nat) (hm : m ≤ n) {u v : State p n} (h : HanoiAdj u v) :
+    (cutState m hm u = cutState m hm v ∧
+      ∀ i : Fin n, i.val < m → stepMoves u v i = 0) ∨
+    (HanoiAdj (cutState m hm u) (cutState m hm v) ∧
+      ∃ d : Fin m, stepMoves u v ⟨d.val, Nat.lt_of_lt_of_le d.isLt hm⟩ = 1 ∧
+        ∀ i : Fin m, i ≠ d → stepMoves u v ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ = 0) := by
+  obtain ⟨d, hd_ne, hd_eq, hd_top⟩ := h
+  by_cases hdm : d.val < m
+  · refine Or.inr ⟨⟨⟨d.val, hdm⟩, hd_ne, ?_, ?_⟩, ⟨d.val, hdm⟩, ?_, ?_⟩
+    · intro i hi
+      dsimp only [cutState]
+      apply hd_eq
+      intro e
+      apply hi
+      exact Fin.ext (congrArg (@Fin.val n) e)
+    · intro j hj
+      exact hd_top ⟨j.val, Nat.lt_of_lt_of_le j.isLt hm⟩ hj
+    · simp [stepMoves, hd_ne]
+    · intro i hi
+      have hne : (⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ : Fin n) ≠ d := fun e =>
+        hi (Fin.ext (congrArg (@Fin.val n) e))
+      simp [stepMoves, hd_eq _ hne]
+  · refine Or.inl ⟨?_, ?_⟩
+    · funext i
+      dsimp only [cutState]
+      apply hd_eq
+      intro e
+      have hev : i.val = d.val := congrArg (@Fin.val n) e
+      omega
+    · intro i hi
+      have hne : i ≠ d := fun e => by rw [e] at hi; omega
+      simp [stepMoves, hd_eq i hne]
+
+def WalkData.castStart {V : Type} {Adj : V → V → Prop} {u₁ u₂ v : V} {k : Nat}
+    (h : u₁ = u₂) (W : WalkData Adj u₁ v k) : WalkData Adj u₂ v k :=
+  h ▸ W
+
+theorem countDiscMoves_castStart {p n : Nat} {u₁ u₂ v : State p n} {k : Nat} (h : u₁ = u₂)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u₁ v k) (d : Fin n) :
+    countDiscMoves (W.castStart h) d = countDiscMoves W d := by
+  subst h; rfl
+
+/-- Project a `WalkData` on `H_p^n` down to the `m ≤ n` smallest discs, preserving per-disc move counts. -/
+def walkData_cut {p n : Nat} (m : Nat) (hm : m ≤ n) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      Σ k', { W' : WalkData (HanoiAdj (p := p) (n := m)) (cutState m hm u) (cutState m hm v) k' //
+        ∀ i : Fin m, countDiscMoves W' i = countDiscMoves W ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ }
+  | u, _, 0, WalkData.nil _ => ⟨0, WalkData.nil (cutState m hm u), fun _ => rfl⟩
+  | u, _, _, WalkData.cons (w := w) hadj rest =>
+      let ⟨k', W', hcnt⟩ := walkData_cut m hm rest
+      if hcut : cutState m hm u = cutState m hm w then
+        ⟨k', W'.castStart hcut.symm, fun i => by
+          have hs0 : stepMoves u w ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ = 0 := by
+            dsimp only [stepMoves]
+            have heq : u ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ = w ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ :=
+              congrFun hcut i
+            simp [heq]
+          change countDiscMoves (W'.castStart hcut.symm) i = stepMoves u w ⟨i.val, _⟩ + countDiscMoves rest ⟨i.val, _⟩
+          rw [countDiscMoves_castStart, hs0, Nat.zero_add]
+          exact hcnt i⟩
+      else
+        have hcut_adj : HanoiAdj (cutState m hm u) (cutState m hm w) := by
+          cases hanoiAdj_cut m hm hadj with
+          | inl hl => exact absurd hl.1 hcut
+          | inr hr => exact hr.1
+        ⟨k' + 1, WalkData.cons hcut_adj W', fun i => by
+          change stepMoves (cutState m hm u) (cutState m hm w) i + countDiscMoves W' i =
+            stepMoves u w ⟨i.val, _⟩ + countDiscMoves rest ⟨i.val, _⟩
+          rw [hcnt i]; rfl⟩
+
+theorem sum_map_subset_fin_le {α : Type} [DecidableEq α] (f : α → Nat) :
+    ∀ (S U : List α), S.Nodup → (∀ x ∈ S, x ∈ U) → (S.map f).sum ≤ (U.map f).sum
+  | [], _, _, _ => Nat.zero_le _
+  | a :: as, U, hnd, hsub => by
+      have hnd' := List.nodup_cons.mp hnd
+      have haU : a ∈ U := hsub a (List.mem_cons_self ..)
+      have hsub' : ∀ y ∈ as, y ∈ U.erase a := fun y hy =>
+        mem_erase_of_ne (hsub y (List.mem_cons_of_mem _ hy)) (fun e => hnd'.1 (e ▸ hy))
+      have ih := sum_map_subset_fin_le f as (U.erase a) hnd'.2 hsub'
+      have her := sum_map_erase_add f U a haU
+      simp only [List.map_cons, List.sum_cons]
+      omega
+
+theorem sum_map_disjoint_add_le {α : Type} [DecidableEq α] (f : α → Nat)
+    (S₁ S₂ U : List α) (hnd1 : S₁.Nodup) (hnd2 : S₂.Nodup)
+    (hdisj : ∀ x ∈ S₁, x ∉ S₂)
+    (h1U : ∀ x ∈ S₁, x ∈ U) (h2U : ∀ x ∈ S₂, x ∈ U) :
+    (S₁.map f).sum + (S₂.map f).sum ≤ (U.map f).sum := by
+  have hnd : (S₁ ++ S₂).Nodup :=
+    List.nodup_append.mpr ⟨hnd1, hnd2, fun a ha b hb hab => (hab ▸ hdisj a ha) hb⟩
+  have hsub : ∀ x ∈ S₁ ++ S₂, x ∈ U := fun x hx => by
+    cases List.mem_append.mp hx with
+    | inl h => exact h1U x h
+    | inr h => exact h2U x h
+  have hs := sum_map_subset_fin_le f (S₁ ++ S₂) U hnd hsub
+  rw [List.map_append, List.sum_append] at hs
+  exact hs
+
+theorem nodup_map_castLE (m n : Nat) (hm : m ≤ n) :
+    ∀ (L : List (Fin m)), L.Nodup →
+      (L.map (fun i => (⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩ : Fin n))).Nodup
+  | [], _ => List.nodup_nil
+  | a :: as, hnd => by
+      have hnd' := List.nodup_cons.mp hnd
+      simp only [List.map_cons]
+      refine List.nodup_cons.mpr ⟨fun hmem => ?_, nodup_map_castLE m n hm as hnd'.2⟩
+      obtain ⟨b, hb, hba⟩ := List.mem_map.mp hmem
+      have : a = b := Fin.ext (congrArg Fin.val hba).symm
+      exact hnd'.1 (this ▸ hb)
+
+theorem walkData_cut_len_eq {p n : Nat} (m : Nat) (hm : m ≤ n)
+    {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) :
+    let res := walkData_cut m hm W
+    res.1 = ((List.finRange m).map (fun i => countDiscMoves W ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩)).sum ∧
+    res.1 ≤ k := by
+  let res := walkData_cut m hm W
+  have hsum : res.1 = ((List.finRange m).map (countDiscMoves res.2.1)).sum :=
+    (countDiscMoves_sum_eq_len res.2.1).symm
+  have hmap : (List.finRange m).map (countDiscMoves res.2.1) =
+      (List.finRange m).map (fun i => countDiscMoves W ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩) :=
+    List.map_congr_left (fun i _ => res.2.2 i)
+  rw [hmap] at hsum
+  refine ⟨hsum, ?_⟩
+  let f : Fin n → Nat := countDiscMoves W
+  let L : List (Fin n) := (List.finRange m).map (fun i => ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩)
+  have hL_nd : L.Nodup := nodup_map_castLE m n hm (List.finRange m) (List.nodup_finRange m)
+  have hL_sum : (L.map f).sum =
+      ((List.finRange m).map (fun i => countDiscMoves W ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm⟩)).sum := by
+    dsimp only [L, f]
+    rw [List.map_map]
+    rfl
+  have hle := sum_map_subset_fin_le f L (List.finRange n) hL_nd (fun _ _ => List.mem_finRange _)
+  rw [countDiscMoves_sum_eq_len W, hL_sum] at hle
+  change res.1 ≤ k
+  omega
+
+/-- Least `t ≤ k` satisfying `P (a + t) = true`. -/
+def existsFirstAux (P : Nat → Bool) : ∀ a k : Nat,
+    (∃ t, t ≤ k ∧ P (a + t) = true) → { t : Nat // t ≤ k ∧ P (a + t) = true ∧ ∀ s, s < t → P (a + s) = false }
+  | a, 0, h =>
+      ⟨0, Nat.le_refl _, by
+        obtain ⟨t, ht, hpt⟩ := h
+        have ht0 : t = 0 := by omega
+        subst ht0; exact hpt, fun s hs => by omega⟩
+  | a, k + 1, h =>
+      if hp : P (a + 0) = true then
+        ⟨0, Nat.zero_le _, hp, fun s hs => by omega⟩
+      else
+        have hnext : ∃ t, t ≤ k ∧ P ((a + 1) + t) = true := by
+          obtain ⟨t, ht, hpt⟩ := h
+          cases t with
+          | zero => exact absurd hpt hp
+          | succ t' => exact ⟨t', by omega, by rwa [show (a + 1) + t' = a + (t' + 1) by omega]⟩
+        let ⟨t, ht, hpt, hmin⟩ := existsFirstAux P (a + 1) k hnext
+        ⟨t + 1, Nat.succ_le_succ ht, by rwa [show a + (t + 1) = (a + 1) + t by omega], fun s hs => by
+          cases s with
+          | zero =>
+              cases h0 : P (a + 0)
+              · rfl
+              · exact absurd h0 hp
+          | succ s' =>
+              have h1 := hmin s' (by omega)
+              rwa [show a + (s' + 1) = (a + 1) + s' by omega]⟩
+
+def exists_first_nat (P : Nat → Bool) (k : Nat) (h : ∃ t, t ≤ k ∧ P t = true) :
+    { t : Nat // t ≤ k ∧ P t = true ∧ ∀ s, s < t → P s = false } :=
+  let ⟨t, ht, hpt, hmin⟩ := existsFirstAux P 0 k (by
+    obtain ⟨t, ht, hpt⟩ := h
+    exact ⟨t, ht, by rwa [Nat.zero_add]⟩)
+  ⟨t, ht, by simpa using hpt, fun s hs => by simpa using hmin s hs⟩
+
+def exists_last_nat (P : Nat → Bool) : ∀ k : Nat,
+    (∃ t, t ≤ k ∧ P t = true) → { t : Nat // t ≤ k ∧ P t = true ∧ ∀ s, t < s → s ≤ k → P s = false }
+  | 0, h =>
+      ⟨0, Nat.le_refl _, by
+        obtain ⟨t, ht, hpt⟩ := h
+        have ht0 : t = 0 := by omega
+        subst ht0; exact hpt, fun s hs1 hs2 => by omega⟩
+  | k + 1, h =>
+      if hp : P (k + 1) = true then
+        ⟨k + 1, Nat.le_refl _, hp, fun s hs1 hs2 => by omega⟩
+      else
+        have hprev : ∃ t, t ≤ k ∧ P t = true := by
+          obtain ⟨t, ht, hpt⟩ := h
+          by_cases htk : t = k + 1
+          · subst htk; exact absurd hpt hp
+          · exact ⟨t, by omega, hpt⟩
+        let ⟨t, ht, hpt, hmax⟩ := exists_last_nat P k hprev
+        ⟨t, Nat.le_trans ht (Nat.le_succ k), hpt, fun s hs1 hs2 => by
+          by_cases hsk : s = k + 1
+          · subst hsk
+            cases hk1 : P (k + 1)
+            · rfl
+            · exact absurd hk1 hp
+          · exact hmax s hs1 (by omega)⟩
+
+theorem fin4_fourth_peg_all :
+    ∀ a b c : Fin 4, a ≠ b → a ≠ c → b ≠ c →
+      ∃ d : Fin 4, d ≠ a ∧ d ≠ b ∧ d ≠ c ∧ ∀ x : Fin 4, x = a ∨ x = b ∨ x = c ∨ x = d := by
+  decide
+
+theorem fin4_fourth_peg (a b c : Fin 4) (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) :
+    ∃ d : Fin 4, d ≠ a ∧ d ≠ b ∧ d ≠ c ∧ ∀ x : Fin 4, x = a ∨ x = b ∨ x = c ∨ x = d :=
+  fin4_fourth_peg_all a b c hab hac hbc
+
+theorem fin4_compl2_all :
+    ∀ a b : Fin 4, a ≠ b →
+      ∃ c d : Fin 4, c ≠ d ∧ c ≠ a ∧ c ≠ b ∧ d ≠ a ∧ d ≠ b ∧
+        ∀ x : Fin 4, x = a ∨ x = b ∨ x = c ∨ x = d := by
+  decide
+
+theorem fin4_compl2 (a b : Fin 4) (hab : a ≠ b) :
+    ∃ c d : Fin 4, c ≠ d ∧ c ≠ a ∧ c ≠ b ∧ d ≠ a ∧ d ≠ b ∧
+      ∀ x : Fin 4, x = a ∨ x = b ∨ x = c ∨ x = d :=
+  fin4_compl2_all a b hab
+
+theorem fin4_case3_split (p0 p1 np2 np3 c : Fin 4)
+    (h10 : p1 ≠ p0) (h20 : np2 ≠ p0) (h30 : np3 ≠ p0)
+    (h21 : np2 ≠ p1) (h31 : np3 ≠ p1) (h32 : np3 ≠ np2)
+    (hc2 : c ≠ np2) :
+    ∃ a b : Fin 4, a ≠ b ∧ a ≠ np2 ∧ a ≠ c ∧ b ≠ np2 ∧ b ≠ c ∧
+      (a = p0 ∨ a = np3) ∧ (b = p0 ∨ b = p1) := by
+  by_cases hc3 : c = np3
+  · refine ⟨p0, p1, h10.symm, h20.symm, ?_, h21.symm, ?_, Or.inl rfl, Or.inr rfl⟩
+    · rw [hc3]; exact h30.symm
+    · rw [hc3]; exact h31.symm
+  · by_cases hc0 : c = p0
+    · refine ⟨np3, p1, h31, h32, ?_, h21.symm, ?_, Or.inr rfl, Or.inr rfl⟩
+      · rw [hc0]; exact h30
+      · rw [hc0]; exact h10
+    · have hc1 : c = p1 := by
+        obtain ⟨d, hda, hdb, hdc, hcov⟩ := fin4_fourth_peg p0 np2 np3 h20.symm h30.symm h32.symm
+        rcases hcov c with rfl | rfl | rfl | rfl
+        · exact absurd rfl hc0
+        · exact absurd rfl hc2
+        · exact absurd rfl hc3
+        · rcases hcov p1 with rfl | rfl | rfl | rfl
+          · exact absurd rfl h10
+          · exact absurd rfl h21.symm
+          · exact absurd rfl h31.symm
+          · rfl
+      refine ⟨np3, p0, h30, h32, ?_, h20.symm, ?_, Or.inr rfl, Or.inl rfl⟩
+      · rw [hc1]; exact h31
+      · rw [hc1]; exact h10.symm
+
+theorem fin4_case4a_split (p0 p1 np2 np3 c d : Fin 4)
+    (h10 : p1 ≠ p0) (h20 : np2 ≠ p0) (h30 : np3 ≠ p0)
+    (h21 : np2 ≠ p1) (h31 : np3 ≠ p1) (h32 : np3 ≠ np2)
+    (hc2 : c ≠ np2) (hc3 : c ≠ np3) (hd3 : d ≠ np3) :
+    ∃ a b : Fin 4, a ≠ b ∧ a ≠ np3 ∧ a ≠ d ∧ b ≠ np3 ∧ b ≠ d ∧
+      (a = np2 ∨ a = c) ∧ (b = p0 ∨ b = p1) := by
+  by_cases hd2 : d = np2
+  · by_cases hc0 : c = p0
+    · refine ⟨p0, p1, h10.symm, h30.symm, ?_, h31.symm, ?_, Or.inr hc0.symm, Or.inr rfl⟩
+      · rw [hd2]; exact h20.symm
+      · rw [hd2]; exact h21.symm
+    · refine ⟨p1, p0, h10, h31.symm, ?_, h30.symm, ?_, Or.inr ?_, Or.inl rfl⟩
+      · rw [hd2]; exact h21.symm
+      · rw [hd2]; exact h20.symm
+      · obtain ⟨q, hq0, hq2, hq3, hcov⟩ := fin4_fourth_peg p0 np2 np3 h20.symm h30.symm h32.symm
+        rcases hcov c with rfl | rfl | rfl | rfl
+        · exact absurd rfl hc0
+        · exact absurd rfl hc2
+        · exact absurd rfl hc3
+        · rcases hcov p1 with rfl | rfl | rfl | rfl
+          · exact absurd rfl h10
+          · exact absurd rfl h21.symm
+          · exact absurd rfl h31.symm
+          · rfl
+  · by_cases hd0 : d = p0
+    · refine ⟨np2, p1, h21, h32.symm, ?_, h31.symm, ?_, Or.inl rfl, Or.inr rfl⟩
+      · rw [hd0]; exact h20
+      · rw [hd0]; exact h10
+    · have hd1 : d = p1 := by
+        obtain ⟨q, hq0, hq2, hq3, hcov⟩ := fin4_fourth_peg p0 np2 np3 h20.symm h30.symm h32.symm
+        rcases hcov d with rfl | rfl | rfl | rfl
+        · exact absurd rfl hd0
+        · exact absurd rfl hd2
+        · exact absurd rfl hd3
+        · rcases hcov p1 with rfl | rfl | rfl | rfl
+          · exact absurd rfl h10
+          · exact absurd rfl h21.symm
+          · exact absurd rfl h31.symm
+          · rfl
+      refine ⟨np2, p0, h20, h32.symm, ?_, h30.symm, ?_, Or.inl rfl, Or.inl rfl⟩
+      · rw [hd1]; exact h21
+      · rw [hd1]; exact h10.symm
+
+/-- 3-peg avoid-peg subset lower bound on `WalkData`: if `S` moves from `src` to `dst` avoiding `forb` in `H_4^n`, then `2 ^ S.length - 1 ≤ (S.map (countDiscMoves W)).sum`. -/
+theorem walkData_subset_avoid_peg_lower : ∀ (m : Nat) {n : Nat} (S : List (Fin n))
+    (_hnd : S.Nodup) (_hlen : S.length = m)
+    (src dst forb : Fin 4) (_hsd : src ≠ dst) (_hsf : src ≠ forb) (_hdf : dst ≠ forb)
+    {u v : State 4 n} {k : Nat} (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k),
+    (∀ d ∈ S, u d = src ∧ v d = dst) →
+    (∀ (t : Nat) (ht : t ≤ k) (d : Fin n), d ∈ S → W.stateAt t ht d ≠ forb) →
+    2 ^ m - 1 ≤ (S.map (countDiscMoves W)).sum
+  | 0, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ => by simp
+  | m + 1, n, S, hnd, hlen, src, dst, forb, hsd, hsf, hdf, u, v, k, W, huv, hforb => by
+      have hne : S ≠ [] := fun h => by rw [h] at hlen; cases hlen
+      obtain ⟨dmax, hdm_in, hdm_max⟩ := exists_list_max_fin S hne
+      let S' := S.erase dmax
+      have hnd' : S'.Nodup := nodup_erase_of_nodup hnd
+      have hlen' : S'.length = m := by
+        have := erase_length_of_mem hdm_in
+        dsimp [S']; omega
+      have hlt_dm : ∀ d ∈ S', d.val < dmax.val := fun d hd => by
+        have hne_d : d ≠ dmax := fun e => not_mem_erase_self_of_nodup hnd (e ▸ hd)
+        have hle := hdm_max d (List.mem_of_mem_erase hd)
+        have hne_v : d.val ≠ dmax.val := fun e => hne_d (Fin.ext e)
+        omega
+      have hu_dm : u dmax = src := (huv dmax hdm_in).1
+      have hv_dm : v dmax = dst := (huv dmax hdm_in).2
+      have hex_leave : ∃ (t : Nat) (ht : t ≤ k), decide (W.stateAt t ht dmax ≠ src) = true :=
+        ⟨k, Nat.le_refl k, decide_eq_true (by rw [W.stateAt_len, hv_dm]; exact hsd.symm)⟩
+      obtain ⟨t1s, ht1s_le, ht1s_prop, ht1s_min⟩ := exists_first_nat
+        (fun t => if h : t ≤ k then decide (W.stateAt t h dmax ≠ src) else false) k (by
+          obtain ⟨t, ht, hpt⟩ := hex_leave
+          exact ⟨t, ht, by simp only [ht, dite_true]; exact hpt⟩)
+      have ht1s_pos : 1 ≤ t1s := by
+        by_cases h0 : t1s = 0
+        · subst h0
+          simp only [Nat.zero_le, dite_true, decide_eq_true_eq] at ht1s_prop
+          rw [W.stateAt_zero, hu_dm] at ht1s_prop
+          exact absurd rfl ht1s_prop
+        · omega
+      let t1 := t1s - 1
+      have ht1_le : t1 + 1 ≤ k := by dsimp [t1]; omega
+      let w1 := W.stateAt t1 (by omega)
+      let w1s := W.stateAt (t1 + 1) ht1_le
+      have hw1_dm : w1 dmax = src := by
+        have hm := ht1s_min t1 (by dsimp [t1]; omega)
+        simp only [Nat.le_trans (Nat.le_succ t1) ht1_le, dite_true] at hm
+        exact Classical.byContradiction (fun hne => by
+          have : decide (W.stateAt t1 (Nat.le_trans (Nat.le_succ t1) ht1_le) dmax ≠ src) = true :=
+            decide_eq_true hne
+          rw [hm] at this; cases this)
+      have hw1s_dm : w1s dmax ≠ src := by
+        simp only [ht1s_le, dite_true, decide_eq_true_eq] at ht1s_prop
+        have heq : W.stateAt (t1 + 1) ht1_le = W.stateAt t1s ht1s_le :=
+          stateAt_congr_idx W ht1_le ht1s_le (by dsimp [t1]; omega)
+        change W.stateAt (t1 + 1) ht1_le dmax ≠ src
+        rw [heq]
+        exact ht1s_prop
+      have hadj1 : HanoiAdj w1 w1s := W.stateAt_step t1 ht1_le
+      have hdm_ne1 : w1 dmax ≠ w1s dmax := by rw [hw1_dm]; exact hw1s_dm.symm
+      have hw1s_forb : w1s dmax ≠ forb := hforb (t1 + 1) ht1_le dmax hdm_in
+      have hw1s_src : w1s dmax ≠ src := hw1s_dm
+      obtain ⟨aux1, haux1_src, haux1_w1s, haux1_forb, hcov1⟩ :=
+        fin4_fourth_peg src (w1s dmax) forb hw1s_src.symm hsf hw1s_forb
+      have hS'_w1 : ∀ d ∈ S', w1 d = aux1 := fun d hd => by
+        have htop := (hanoiAdj_unique_disc hadj1 hdm_ne1).2 d (hlt_dm d hd)
+        have hnf : w1 d ≠ forb := hforb t1 (by omega) d (List.mem_of_mem_erase hd)
+        rw [hw1_dm] at htop
+        rcases hcov1 (w1 d) with h | h | h | h
+        · exact absurd h htop.1
+        · exact absurd h htop.2
+        · exact absurd h hnf
+        · exact h
+      have hex_stay : ∃ (t : Nat) (ht : t ≤ k), decide (W.stateAt t ht dmax ≠ dst) = true :=
+        ⟨0, Nat.zero_le k, decide_eq_true (by rw [W.stateAt_zero, hu_dm]; exact hsd)⟩
+      obtain ⟨t2p, ht2p_le, ht2p_prop, ht2p_max⟩ := exists_last_nat
+        (fun t => if h : t ≤ k then decide (W.stateAt t h dmax ≠ dst) else false) k (by
+          obtain ⟨t, ht, hpt⟩ := hex_stay
+          exact ⟨t, ht, by simp only [ht, dite_true]; exact hpt⟩)
+      have ht2p_lt : t2p + 1 ≤ k := by
+        by_cases htk : t2p = k
+        · subst htk
+          simp only [Nat.le_refl, dite_true, decide_eq_true_eq] at ht2p_prop
+          rw [W.stateAt_len, hv_dm] at ht2p_prop
+          exact absurd rfl ht2p_prop
+        · omega
+      let t2 := t2p + 1
+      let w2p := W.stateAt t2p (by omega)
+      let w2 := W.stateAt t2 ht2p_lt
+      have hw2p_dm : w2p dmax ≠ dst := by
+        simp only [ht2p_le, dite_true, decide_eq_true_eq] at ht2p_prop
+        exact ht2p_prop
+      have hw2_dm : w2 dmax = dst := by
+        have ht2_le : t2 ≤ k := ht2p_lt
+        have hm := ht2p_max t2 (by dsimp [t2]; omega) ht2_le
+        dsimp only [t2] at hm
+        simp only [ht2p_lt, dite_true] at hm
+        exact Classical.byContradiction (fun hne => by
+          have : decide (W.stateAt t2 ht2p_lt dmax ≠ dst) = true := decide_eq_true hne
+          change decide (W.stateAt (t2p + 1) ht2p_lt dmax ≠ dst) = true at this
+          rw [hm] at this; cases this)
+      have hadj2 : HanoiAdj w2p w2 := W.stateAt_step t2p ht2p_lt
+      have hdm_ne2 : w2p dmax ≠ w2 dmax := by rw [hw2_dm]; exact hw2p_dm
+      have hw2p_forb : w2p dmax ≠ forb := hforb t2p (by omega) dmax hdm_in
+      obtain ⟨aux2, haux2_dst, haux2_w2p, haux2_forb, hcov2⟩ :=
+        fin4_fourth_peg dst (w2p dmax) forb hw2p_dm.symm hdf hw2p_forb
+      have hS'_w2 : ∀ d ∈ S', w2 d = aux2 := fun d hd => by
+        have hd_in := List.mem_of_mem_erase hd
+        have heq_last := (hanoiAdj_unique_disc hadj2 hdm_ne2).1 d (fun e => not_mem_erase_self_of_nodup hnd (e ▸ hd))
+        have htop := (hanoiAdj_unique_disc hadj2 hdm_ne2).2 d (hlt_dm d hd)
+        have hnf : w2p d ≠ forb := hforb t2p (by omega) d hd_in
+        rw [hw2_dm] at htop
+        rw [← heq_last]
+        rcases hcov2 (w2p d) with h | h | h | h
+        · exact absurd h htop.2
+        · exact absurd h htop.1
+        · exact absurd h hnf
+        · exact h
+      have ht1_lt_t2 : t1 < t2 := by
+        apply Classical.byContradiction
+        intro hnot
+        have ht2_le_t1 : t2 ≤ t1 := by omega
+        have hm : ∀ (s : Nat) (hs2 : s ≤ k), t2 ≤ s → W.stateAt s hs2 dmax = dst := fun s hs2 hs1 => by
+          by_cases hseq : s = t2
+          · subst hseq; exact hw2_dm
+          · have hm' := ht2p_max s (by dsimp [t2] at hs1; omega) hs2
+            simp only [hs2, dite_true] at hm'
+            exact Classical.byContradiction (fun hne => by
+              have : decide (W.stateAt s hs2 dmax ≠ dst) = true := decide_eq_true hne
+              rw [hm'] at this; cases this)
+        have hw1_dst := hm t1 (by omega) ht2_le_t1
+        change w1 dmax = dst at hw1_dst
+        rw [hw1_dm] at hw1_dst
+        exact hsd hw1_dst
+      let W1 := W.subwalk 0 t1 (Nat.zero_le _) (by omega)
+      let W2 := W.subwalk t2 k ht2p_lt (Nat.le_refl _)
+      have ih1 := walkData_subset_avoid_peg_lower m S' hnd' hlen' src aux1 forb
+        haux1_src.symm hsf haux1_forb W1
+        (fun d hd => by
+          have hd_in := List.mem_of_mem_erase hd
+          refine ⟨?_, hS'_w1 d hd⟩
+          rw [W.stateAt_zero]; exact (huv d hd_in).1)
+        (fun s hs d hd => by
+          rw [W.subwalk_stateAt]
+          exact hforb (0 + s) (by omega) d (List.mem_of_mem_erase hd))
+      have ih2 := walkData_subset_avoid_peg_lower m S' hnd' hlen' aux2 dst forb
+        haux2_dst haux2_forb hdf W2
+        (fun d hd => by
+          have hd_in := List.mem_of_mem_erase hd
+          refine ⟨hS'_w2 d hd, ?_⟩
+          rw [W.stateAt_len]; exact (huv d hd_in).2)
+        (fun s hs d hd => by
+          rw [W.subwalk_stateAt]
+          exact hforb (t2 + s) (by omega) d (List.mem_of_mem_erase hd))
+      have hdisj : ∀ d : Fin n, countDiscMoves W1 d + countDiscMoves W2 d ≤ countDiscMoves W d :=
+        fun d => countDiscMoves_subwalk_disjoint_add W 0 t1 t2 k (Nat.zero_le _) (by omega) ht2p_lt (Nat.le_refl _) d
+      have hsum_disj : (S'.map (countDiscMoves W1)).sum + (S'.map (countDiscMoves W2)).sum ≤
+          (S'.map (countDiscMoves W)).sum := by
+        have ha := sum_map_add S' (countDiscMoves W1) (countDiscMoves W2)
+        have hm := sum_map_le_of_le S' (fun d => countDiscMoves W1 d + countDiscMoves W2 d) (countDiscMoves W)
+          (fun d _ => hdisj d)
+        omega
+      have hdm_ge1 : 1 ≤ countDiscMoves W dmax := by
+        have hs := stepMoves_stateAt_eq W t1 ht1_le dmax
+        have hs1 : stepMoves w1 w1s dmax = 1 := by simp [stepMoves, hdm_ne1]
+        exact hs1 ▸ hs
+      have her := sum_map_erase_add (countDiscMoves W) S dmax hdm_in
+      change (S.map (countDiscMoves W)).sum = countDiscMoves W dmax + (S'.map (countDiscMoves W)).sum at her
+      have hm_pow : 1 ≤ 2 ^ m := Nat.pow_pos (by omega)
+      have h2m1 : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [Nat.pow_succ, Nat.mul_comm]
+      omega
+
+
+/-! ### Part 4: Bousch's Theorem 2.9 and Complete 4-Peg Frame–Stewart Optimality -/
+
+/-- Disc indices (as `Nat`) placed on peg `p` in state `u : State 4 n`. -/
+def pegEqVals {n : Nat} (u : State 4 n) (p : Fin 4) : List Nat :=
+  ((List.finRange n).filter (fun i => decide (u i = p))).map Fin.val
+
+theorem nodup_map_fin_val {n : Nat} : ∀ (L : List (Fin n)), L.Nodup → (L.map Fin.val).Nodup
+  | [], _ => List.nodup_nil
+  | a :: as, hnd => by
+      have hnd' := List.nodup_cons.mp hnd
+      simp only [List.map_cons]
+      refine List.nodup_cons.mpr ⟨fun hmem => ?_, nodup_map_fin_val as hnd'.2⟩
+      obtain ⟨b, hb, hba⟩ := List.mem_map.mp hmem
+      have : a = b := Fin.ext hba.symm
+      exact hnd'.1 (this ▸ hb)
+
+theorem nodup_pegEqVals {n : Nat} (u : State 4 n) (p : Fin 4) : (pegEqVals u p).Nodup :=
+  nodup_map_fin_val _ (nodup_filter_fin _ (List.finRange n) (List.nodup_finRange n))
+
+theorem mem_pegEqVals_iff {n : Nat} (u : State 4 n) (p : Fin 4) (x : Nat) :
+    x ∈ pegEqVals u p ↔ ∃ (hx : x < n), u ⟨x, hx⟩ = p := by
+  dsimp only [pegEqVals]
+  rw [List.mem_map]
+  constructor
+  · rintro ⟨i, hi, rfl⟩
+    have hm := List.mem_filter.mp hi
+    exact ⟨i.isLt, of_decide_eq_true hm.2⟩
+  · rintro ⟨hx, hux⟩
+    exact ⟨⟨x, hx⟩, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true hux⟩, rfl⟩
+
+theorem pegEqVals_lt {n : Nat} (u : State 4 n) (p : Fin 4) :
+    ∀ x ∈ pegEqVals u p, x < n := fun x hx =>
+  (mem_pegEqVals_iff u p x).mp hx |>.1
+
+theorem mem_range_subset_pegEqVals_ext (n : Nat) (p : Fin 4) :
+    ∀ x ∈ List.range n, x ∈ pegEqVals (extState (n := n) p) p := fun x hx =>
+  (mem_pegEqVals_iff _ _ x).mpr ⟨List.mem_range.mp hx, rfl⟩
+
+theorem pegEqVals_cutState_iff {n m : Nat} (hm : m ≤ n) (u : State 4 n) (p : Fin 4) (x : Nat) :
+    x ∈ pegEqVals (cutState m hm u) p ↔ x ∈ pegEqVals u p ∧ x < m := by
+  rw [mem_pegEqVals_iff, mem_pegEqVals_iff]
+  constructor
+  · rintro ⟨hx, hux⟩
+    exact ⟨⟨Nat.lt_of_lt_of_le hx hm, hux⟩, hx⟩
+  · rintro ⟨⟨_, hux⟩, hx⟩
+    exact ⟨hx, hux⟩
+
+/-- Boolean check: whether disc `i` visits peg `pg` at some step `t ≤ k` along `W`. -/
+def discVisitsPeg {n : Nat} {u v : State 4 n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) (i : Fin n) (pg : Fin 4) : Bool :=
+  (List.range (k + 1)).any (fun t => if h : t ≤ k then decide (W.stateAt t h i = pg) else false)
+
+theorem discVisitsPeg_eq_true_iff {n : Nat} {u v : State 4 n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) (i : Fin n) (pg : Fin 4) :
+    discVisitsPeg W i pg = true ↔ ∃ (t : Nat) (ht : t ≤ k), W.stateAt t ht i = pg := by
+  dsimp only [discVisitsPeg]
+  rw [List.any_eq_true]
+  constructor
+  · rintro ⟨t, ht_rng, ht_p⟩
+    have htk : t ≤ k := Nat.lt_succ_iff.mp (List.mem_range.mp ht_rng)
+    simp only [htk, dite_true, decide_eq_true_eq] at ht_p
+    exact ⟨t, htk, ht_p⟩
+  · rintro ⟨t, htk, ht_p⟩
+    refine ⟨t, List.mem_range.mpr (Nat.lt_succ_of_le htk), ?_⟩
+    simp only [htk, dite_true, decide_eq_true_eq]
+    exact ht_p
+
+theorem discVisitsPeg_eq_false_iff {n : Nat} {u v : State 4 n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) (i : Fin n) (pg : Fin 4) :
+    discVisitsPeg W i pg = false ↔ ∀ (t : Nat) (ht : t ≤ k), W.stateAt t ht i ≠ pg := by
+  have h := discVisitsPeg_eq_true_iff W i pg
+  constructor
+  · intro hf t ht e
+    have htr : discVisitsPeg W i pg = true := h.mpr ⟨t, ht, e⟩
+    rw [hf] at htr; cases htr
+  · intro hall
+    cases hres : discVisitsPeg W i pg
+    · rfl
+    · obtain ⟨t, ht, e⟩ := h.mp hres
+      exact absurd e (hall t ht)
+
+theorem case3_s_sub_le (n : Nat) : troot (n + 1) - 1 ≤ troot n := by
+  have hn : n < delta (troot n + 1) := lt_delta_troot_succ n
+  have hlt : n + 1 < delta (troot n + 2) := by
+    rw [show troot n + 2 = (troot n + 1) + 1 by rfl, delta_succ]
+    omega
+  have ht := (troot_lt_iff (troot n + 2) (n + 1)).mpr hlt
+  omega
+
+theorem case4a_s_sub_le (T K : Nat) (hTK : delta K ≤ T) :
+    troot (T + K + 1) - 1 ≤ troot T := by
+  have hT : T < delta (troot T + 1) := lt_delta_troot_succ T
+  have hK : K ≤ troot T := (le_troot_iff K T).mpr hTK
+  have hlt : T + K + 1 < delta (troot T + 2) := by
+    rw [show troot T + 2 = (troot T + 1) + 1 by rfl, delta_succ]
+    omega
+  have ht := (troot_lt_iff (troot T + 2) (T + K + 1)).mpr hlt
+  omega
+
+theorem case2_psi_bound {n K T : Nat} (E : List Nat) (hnd : E.Nodup) (hn_in : n ∈ E)
+    (hTK : T < delta K) (hcnt : (E.filter (fun i => decide (T < i))).length ≤ K) :
+    psi E ≤ psi (E.erase n) + 2 ^ (K - 1) := by
+  have hnd_f : (E.filter (fun i => decide (delta K ≤ i))).Nodup := nodup_filter_fin _ E hnd
+  have hsub : ∀ i ∈ E.filter (fun i => decide (delta K ≤ i)),
+      i ∈ E.filter (fun i => decide (T < i)) := fun i hi => by
+    have hm := List.mem_filter.mp hi
+    have hge := of_decide_eq_true hm.2
+    exact List.mem_filter.mpr ⟨hm.1, decide_eq_true (by omega)⟩
+  have hlen := Nat.le_trans (nodup_length_le_of_subset _ _ hnd_f hsub) hcnt
+  exact psi_delta hnd hlen hn_in
+
+theorem case34_psi_bound {n K T : Nat} (E : List Nat) (hnd : E.Nodup) (hn_in : n ∈ E)
+    (hTK : delta K ≤ T) (hcnt : (E.filter (fun i => decide (T < i))).length ≤ K) :
+    let s := troot (T + K + 1)
+    1 ≤ s ∧ psi E ≤ psi (E.erase n) + 2 ^ (s - 1) := by
+  let s := troot (T + K + 1)
+  have hKs : K + 1 ≤ s := (le_troot_iff (K + 1) (T + K + 1)).mpr (by
+    have hds := delta_succ K; omega)
+  have hs_pos : 1 ≤ s := by omega
+  refine ⟨hs_pos, ?_⟩
+  have hlt_s1 : T + K + 1 < delta (s + 1) := lt_delta_troot_succ (T + K + 1)
+  have hds := delta_succ s
+  let F := E.filter (fun i => decide (delta s ≤ i))
+  let F_lo := F.filter (fun i => decide (i ≤ T))
+  let F_hi := F.filter (fun i => decide (T < i))
+  have hF_nd : F.Nodup := nodup_filter_fin _ E hnd
+  have hFlo_nd : F_lo.Nodup := nodup_filter_fin _ F hF_nd
+  have hFhi_nd : F_hi.Nodup := nodup_filter_fin _ F hF_nd
+  have hFlo_len : F_lo.length ≤ (T + 1) - delta s := by
+    have hge : ∀ i ∈ F_lo, delta s ≤ i := fun i hi =>
+      of_decide_eq_true (List.mem_filter.mp (List.mem_filter.mp hi).1).2
+    have hm_nd := nodup_map_sub_ge (delta s) F_lo hFlo_nd hge
+    have hshift : ∀ y ∈ F_lo.map (fun i => i - delta s), y < (T + 1) - delta s := fun y hy => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hy
+      have hm1 := List.mem_filter.mp hi
+      have hle := of_decide_eq_true hm1.2
+      have hgei := of_decide_eq_true (List.mem_filter.mp hm1.1).2
+      omega
+    have hbd := nodup_nat_length_le_bound _ ((T + 1) - delta s) hm_nd hshift
+    simpa [List.length_map] using hbd
+  have hFhi_len : F_hi.length ≤ K := by
+    have hsub : ∀ i ∈ F_hi, i ∈ E.filter (fun i => decide (T < i)) := fun i hi => by
+      have hm1 := List.mem_filter.mp hi
+      have hm2 := List.mem_filter.mp hm1.1
+      exact List.mem_filter.mpr ⟨hm2.1, hm1.2⟩
+    exact Nat.le_trans (nodup_length_le_of_subset _ _ hFhi_nd hsub) hcnt
+  have hF_sub : ∀ i ∈ F, i ∈ F_lo ++ F_hi := fun i hi => by
+    rw [List.mem_append]
+    by_cases hle : i ≤ T
+    · exact Or.inl (List.mem_filter.mpr ⟨hi, decide_eq_true hle⟩)
+    · exact Or.inr (List.mem_filter.mpr ⟨hi, decide_eq_true (by omega)⟩)
+  have hF_len : F.length ≤ s := by
+    have hs1 := nodup_length_le_of_subset _ _ hF_nd hF_sub
+    rw [List.length_append] at hs1
+    omega
+  exact psi_delta hnd hF_len hn_in
+
+theorem bousch_case34a_combine {s r r_len tz0 k : Nat} {E A B : List Nat}
+    (h38 : psi E ≤ tz0 + 2 ^ (s - 1))
+    (hs_le : s - 1 ≤ r)
+    (hss : 2 ^ (r + 1) ≤ psi (List.range (r_len + 2)))
+    (hlen : r_len ≤ (nodupUnion A B).length)
+    (hcap : phi4 ((nodupUnion A B).length + 3) ≤ 4 * (psi A + psi B) + 5)
+    (hwalk : tz0 + psi A + psi B + 2 ≤ k) :
+    psi E ≤ k := by
+  have hp1 : 2 ^ (s - 1) ≤ 2 ^ r := Nat.pow_le_pow_right (by omega) hs_le
+  have hphi_rng := psi_range_phi4 (r_len + 2)
+  have hphi_mono : phi4 (r_len + 3) ≤ phi4 ((nodupUnion A B).length + 3) :=
+    phi4_mono (by omega)
+  have h2r : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+  rw [show r_len + 2 + 1 = r_len + 3 by omega] at hphi_rng
+  have hp_ab : 2 ^ r ≤ psi A + psi B + 1 := by omega
+  omega
+
+theorem bousch_case4b_combine {K T k len : Nat} {E E_leT A B : List Nat}
+    (hK_pos : 1 ≤ K)
+    (hpH : psi E + psi (List.range T) ≤ psi E_leT + psi (List.range (T + K + 1)))
+    (hlen : T + (K - 1) ≤ len)
+    (hcap : phi4 (len + 3) ≤ 4 * (psi A + psi B) + 5)
+    (hleD : psi (List.range (T + K + 1)) ≤ 2 * psi (List.range T) + 2 ^ ((K + 1) - 1))
+    (hwalk : psi E_leT + (psi A + psi B) + 2 ^ (K - 1) + 1 ≤ k) :
+    psi E ≤ k := by
+  have hphi_rng := psi_range_phi4 (T + K + 1)
+  have hphi_mono : phi4 (T + K + 2) ≤ phi4 (len + 3) := phi4_mono (by omega)
+  have hAB : psi (List.range (T + K + 1)) ≤ 2 * (psi A + psi B) + 2 := by
+    rw [show T + K + 1 + 1 = T + K + 2 by omega] at hphi_rng
+    omega
+  have h2K : 2 ^ K = 2 * 2 ^ (K - 1) := by
+    calc 2 ^ K = 2 ^ ((K - 1) + 1) := congrArg (2 ^ ·) (by omega)
+      _ = 2 ^ (K - 1) * 2 := Nat.pow_succ ..
+      _ = 2 * 2 ^ (K - 1) := Nat.mul_comm ..
+  rw [show (K + 1) - 1 = K by omega, h2K] at hleD
+  omega
+
+theorem fin4_cover_of_compl_all :
+    ∀ x1 x2 y1 y2 : Fin 4, x1 ≠ x2 → y1 ≠ y2 → y1 ≠ x1 → y1 ≠ x2 → y2 ≠ x1 → y2 ≠ x2 →
+      ∀ z : Fin 4, z = x1 ∨ z = x2 ∨ z = y1 ∨ z = y2 := by
+  decide
+
+theorem fin4_cover_of_compl {x1 x2 y1 y2 : Fin 4}
+    (hx : x1 ≠ x2) (hy : y1 ≠ y2) (h11 : y1 ≠ x1) (h12 : y1 ≠ x2) (h21 : y2 ≠ x1) (h22 : y2 ≠ x2)
+    (z : Fin 4) : z = x1 ∨ z = x2 ∨ z = y1 ∨ z = y2 :=
+  fin4_cover_of_compl_all x1 x2 y1 y2 hx hy h11 h12 h21 h22 z
+
+theorem countDiscMoves_pos_of_ne {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (d : Fin n),
+      u d ≠ v d → 1 ≤ countDiscMoves W d
+  | _, _, 0, WalkData.nil _, _, h => absurd rfl h
+  | u, v, _ + 1, WalkData.cons (w := w) _ rest, d, h => by
+      change 1 ≤ (if u d = w d then 0 else 1) + countDiscMoves rest d
+      by_cases huw : u d = w d
+      · have hrest : 1 ≤ countDiscMoves rest d :=
+          countDiscMoves_pos_of_ne rest d (by rwa [← huw])
+        omega
+      · simp only [huw, ite_false]; omega
+
+/-- Bousch's Theorem 2.9 (`gdist_le_psi`): for any walk `u ~> v` in `H_4^n` whose target `v` avoids two distinct pegs (takes values in `{p2, p3}` with `p0 ∉ {p2, p3}`), `psi (pegEqVals u p0) ≤ k`. -/
+theorem hanoi4_walk_ge_psi_strong : ∀ (B n : Nat), n ≤ B →
+    ∀ {u v : State 4 n} {k : Nat} (p0 p2 p3 : Fin 4),
+      p3 ≠ p2 → p3 ≠ p0 → p2 ≠ p0 →
+      (∀ i : Fin n, v i = p2 ∨ v i = p3) →
+      WalkData (HanoiAdj (p := 4) (n := n)) u v k →
+      psi (pegEqVals u p0) ≤ k
+  | B, 0, _, u, _, k, p0, _, _, _, _, _, _, _ => by
+      have h0 : pegEqVals u p0 = [] := rfl
+      rw [h0, psi_nil]; exact Nat.zero_le k
+  | 0, n + 1, hnB, _, _, _, _, _, _, _, _, _, _, _ => by omega
+  | B + 1, n + 1, hnB, u, v, k, p0, p2, p3, h32, h30, h20, hv, W => by
+      let N : Fin (n + 1) := ⟨n, Nat.lt_succ_self n⟩
+      by_cases huN : u N = p0
+      · -- `u N = p0`
+        let np2 : Fin 4 := v N
+        have hnp2_0 : np2 ≠ p0 := by
+          dsimp only [np2]; rcases hv N with h | h <;> rw [h] <;> assumption
+        let np3 : Fin 4 := if np2 = p2 then p3 else p2
+        have hnp3_def : np3 = if np2 = p2 then p3 else p2 := rfl
+        have hnp3_2 : np3 ≠ np2 := by
+          by_cases h : np2 = p2
+          · rw [hnp3_def]; simp only [h, ite_true]; exact h32
+          · rw [hnp3_def]; simp only [h, ite_false]; exact fun e => h e.symm
+        have hnp3_0 : np3 ≠ p0 := by
+          by_cases h : np2 = p2
+          · rw [hnp3_def]; simp only [h, ite_true]; exact h30
+          · rw [hnp3_def]; simp only [h, ite_false]; exact h20
+        have hv' : ∀ i : Fin (n + 1), v i = np2 ∨ v i = np3 := fun i => by
+          rcases hv i with h | h
+          · by_cases h2 : np2 = p2
+            · left; exact h2 ▸ h
+            · right; rw [hnp3_def]; simp only [h2, ite_false]; exact h
+          · by_cases h2 : np2 = p2
+            · right; rw [hnp3_def]; simp only [h2, ite_true]; exact h
+            · have hnp23 : np2 = p3 := by
+                rcases hv N with hm | hm
+                · exact absurd hm h2
+                · exact hm
+              left; exact hnp23 ▸ h
+        obtain ⟨p1, h10, h12, h13, hcov4⟩ :=
+          fin4_fourth_peg p0 np2 np3 hnp2_0.symm hnp3_0.symm hnp3_2.symm
+        let E_fin := (List.finRange (n + 1)).filter (fun i => decide (u i = p0))
+        have hE_fin_nd : E_fin.Nodup :=
+          nodup_filter_fin _ (List.finRange (n + 1)) (List.nodup_finRange (n + 1))
+        let E := pegEqVals u p0
+        have hE_eq : E = E_fin.map Fin.val := rfl
+        have hE_nd : E.Nodup := nodup_pegEqVals u p0
+        have hN_in_fin : N ∈ E_fin :=
+          List.mem_filter.mpr ⟨List.mem_finRange N, decide_eq_true huN⟩
+        have hn_in_E : n ∈ E := (mem_pegEqVals_iff u p0 n).mpr ⟨Nat.lt_succ_self n, huN⟩
+        let E_vis := E_fin.filter (fun i => discVisitsPeg W i np3)
+        by_cases hvis : E_vis = []
+        · -- Case 1: no disc in `E_fin` ever visits `np3`
+          have hno_vis : ∀ (t : Nat) (ht : t ≤ k) (d : Fin (n + 1)),
+              d ∈ E_fin → W.stateAt t ht d ≠ np3 := fun t ht d hd => by
+            have hnot_vis : discVisitsPeg W d np3 = false := by
+              cases hdv : discVisitsPeg W d np3
+              · rfl
+              · have hm : d ∈ E_vis := List.mem_filter.mpr ⟨hd, hdv⟩
+                rw [hvis] at hm; cases hm
+            exact (discVisitsPeg_eq_false_iff W d np3).mp hnot_vis t ht
+          have huv_E : ∀ d ∈ E_fin, u d = p0 ∧ v d = np2 := fun d hd => by
+            have hud := of_decide_eq_true (List.mem_filter.mp hd).2
+            have hvn3 : v d ≠ np3 := by
+              rw [← W.stateAt_len (Nat.le_refl k)]
+              exact hno_vis k (Nat.le_refl k) d hd
+            have hvd : v d = np2 := (match hv' d with | Or.inl h => h | Or.inr h => absurd h hvn3)
+            exact ⟨hud, hvd⟩
+          have hlow := walkData_subset_avoid_peg_lower E_fin.length E_fin hE_fin_nd rfl
+            p0 np2 np3 hnp2_0.symm hnp3_0.symm hnp3_2.symm W huv_E hno_vis
+          have hsum_le := sum_map_subset_fin_le (countDiscMoves W) E_fin (List.finRange (n + 1))
+            hE_fin_nd (fun _ _ => List.mem_finRange _)
+          rw [countDiscMoves_sum_eq_len W] at hsum_le
+          change psi E ≤ k
+          have hexp := psi_exp E
+          have hlen_E : E.length = E_fin.length := by rw [hE_eq, List.length_map]
+          have hpow_E : 2 ^ E.length = 2 ^ E_fin.length := congrArg (2 ^ ·) hlen_E
+          have hpow_pos : 1 ≤ 2 ^ E_fin.length := Nat.pow_pos (by omega)
+          omega
+        · -- `E_vis ≠ []`: take maximal disc `T ∈ E_vis`
+          obtain ⟨T, hT_vis, hT_max⟩ := exists_list_max_fin E_vis hvis
+          have hT_fin : T ∈ E_fin := (List.mem_filter.mp hT_vis).1
+          have hT_v : discVisitsPeg W T np3 = true := (List.mem_filter.mp hT_vis).2
+          have huT : u T = p0 := of_decide_eq_true (List.mem_filter.mp hT_fin).2
+          let E'' := E_fin.filter (fun i => decide (T.val < i.val))
+          have hE''_nd : E''.Nodup := nodup_filter_fin _ E_fin hE_fin_nd
+          let K := E''.length
+          have hno_vis_hi : ∀ d ∈ E'', ∀ (t : Nat) (ht : t ≤ k), W.stateAt t ht d ≠ np3 :=
+            fun d hd t ht => by
+              have hm := List.mem_filter.mp hd
+              have hd_fin := hm.1
+              have hTd := of_decide_eq_true hm.2
+              have hnot_v : discVisitsPeg W d np3 = false := by
+                cases hdv : discVisitsPeg W d np3
+                · rfl
+                · have hle := hT_max d (List.mem_filter.mpr ⟨hd_fin, hdv⟩)
+                  omega
+              exact (discVisitsPeg_eq_false_iff W d np3).mp hnot_v t ht
+          -- Timestamp `tx3`: first step where `T` reaches `np3`
+          obtain ⟨tx3, htx3_le, htx3_prop, htx3_min⟩ := exists_first_nat
+            (fun t => if h : t ≤ k then decide (W.stateAt t h T = np3) else false) k (by
+              obtain ⟨t, ht, hpt⟩ := (discVisitsPeg_eq_true_iff W T np3).mp hT_v
+              exact ⟨t, ht, by simp only [ht, dite_true, decide_eq_true_eq]; exact hpt⟩)
+          have hx3_T : W.stateAt tx3 htx3_le T = np3 := by
+            simp only [htx3_le, dite_true, decide_eq_true_eq] at htx3_prop
+            exact htx3_prop
+          have htx3_pos : 1 ≤ tx3 := by
+            by_cases h0 : tx3 = 0
+            · subst h0
+              rw [W.stateAt_zero, huT] at hx3_T
+              exact absurd hx3_T.symm hnp3_0
+            · omega
+          let x3p := W.stateAt (tx3 - 1) (by omega)
+          let x3 := W.stateAt tx3 htx3_le
+          have hx3p_T : x3p T ≠ np3 := by
+            have hm := htx3_min (tx3 - 1) (by omega)
+            simp only [Nat.le_trans (Nat.le_succ (tx3 - 1)) (by omega : tx3 - 1 + 1 ≤ k), dite_true] at hm
+            intro e
+            have htr : decide (x3p T = np3) = true := decide_eq_true e
+            change decide (W.stateAt (tx3 - 1) _ T = np3) = true at htr
+            rw [htr] at hm; cases hm
+          have hadj_x3 : HanoiAdj x3p x3 := by
+            have hs := W.stateAt_step (tx3 - 1) (by omega : tx3 - 1 + 1 ≤ k)
+            have heq : W.stateAt (tx3 - 1 + 1) (by omega) = x3 :=
+              stateAt_congr_idx W (by omega) htx3_le (by omega)
+            exact heq ▸ hs
+          have hx3_ne : x3p T ≠ x3 T := by change x3p T ≠ W.stateAt tx3 htx3_le T; rw [hx3_T]; exact hx3p_T
+          -- Timestamp `tx0`: last step before `T` first leaves `p0`
+          obtain ⟨tx0s, htx0s_le, htx0s_prop, htx0s_min⟩ := exists_first_nat
+            (fun t => if h : t ≤ k then decide (W.stateAt t h T ≠ p0) else false) k
+            ⟨tx3, htx3_le, by simp only [htx3_le, dite_true, decide_eq_true_eq]; rw [hx3_T]; exact hnp3_0⟩
+          have htx0s_pos : 1 ≤ tx0s := by
+            by_cases h0 : tx0s = 0
+            · subst h0
+              simp only [Nat.zero_le, dite_true, decide_eq_true_eq] at htx0s_prop
+              rw [W.stateAt_zero, huT] at htx0s_prop
+              exact absurd rfl htx0s_prop
+            · omega
+          let tx0 := tx0s - 1
+          have htx0_lt_tx3 : tx0 < tx3 := by
+            apply Classical.byContradiction
+            intro hnot
+            have hle : tx3 < tx0s := by dsimp [tx0] at hnot; omega
+            have hm := htx0s_min tx3 hle
+            simp only [htx3_le, dite_true] at hm
+            have htr : decide (W.stateAt tx3 htx3_le T ≠ p0) = true := by
+              rw [hx3_T]; exact decide_eq_true hnp3_0
+            rw [htr] at hm; cases hm
+          have htx0_le : tx0 + 1 ≤ k := by omega
+          let x0 := W.stateAt tx0 (by omega)
+          let x0s := W.stateAt (tx0 + 1) htx0_le
+          have hx0_T : x0 T = p0 := by
+            have hm := htx0s_min tx0 (by dsimp [tx0]; omega)
+            simp only [Nat.le_trans (Nat.le_succ tx0) htx0_le, dite_true] at hm
+            exact Classical.byContradiction (fun hne => by
+              have htr := decide_eq_true hne
+              change decide (W.stateAt tx0 _ T ≠ p0) = true at htr
+              rw [htr] at hm; cases hm)
+          have hx0s_T : x0s T ≠ p0 := by
+            simp only [htx0s_le, dite_true, decide_eq_true_eq] at htx0s_prop
+            have heq := stateAt_congr_idx W htx0_le htx0s_le (by dsimp [tx0]; omega)
+            change W.stateAt (tx0 + 1) htx0_le T ≠ p0
+            rw [heq]; exact htx0s_prop
+          have hadj_x0 : HanoiAdj x0 x0s := W.stateAt_step tx0 htx0_le
+          have hx0_ne : x0 T ≠ x0s T := by rw [hx0_T]; exact hx0s_T.symm
+          -- Timestamp `tz0`: last step before `N` first leaves `p0`
+          have hvN_np2 : v N = np2 := rfl
+          obtain ⟨tz0s, htz0s_le, htz0s_prop, htz0s_min⟩ := exists_first_nat
+            (fun t => if h : t ≤ k then decide (W.stateAt t h N ≠ p0) else false) k
+            ⟨k, Nat.le_refl k, by
+              simp only [Nat.le_refl, dite_true, decide_eq_true_eq]
+              rw [W.stateAt_len]; exact hnp2_0⟩
+          have htz0s_pos : 1 ≤ tz0s := by
+            by_cases h0 : tz0s = 0
+            · subst h0
+              simp only [Nat.zero_le, dite_true, decide_eq_true_eq] at htz0s_prop
+              rw [W.stateAt_zero, huN] at htz0s_prop
+              exact absurd rfl htz0s_prop
+            · omega
+          let tz0 := tz0s - 1
+          have htz0_le : tz0 + 1 ≤ k := by dsimp [tz0]; omega
+          let z0 := W.stateAt tz0 (by omega)
+          let z0s := W.stateAt (tz0 + 1) htz0_le
+          have hz0_N : z0 N = p0 := by
+            have hm := htz0s_min tz0 (by dsimp [tz0]; omega)
+            simp only [Nat.le_trans (Nat.le_succ tz0) htz0_le, dite_true] at hm
+            exact Classical.byContradiction (fun hne => by
+              have htr := decide_eq_true hne
+              change decide (W.stateAt tz0 _ N ≠ p0) = true at htr
+              rw [htr] at hm; cases hm)
+          have hz0s_N : z0s N ≠ p0 := by
+            simp only [htz0s_le, dite_true, decide_eq_true_eq] at htz0s_prop
+            have heq := stateAt_congr_idx W htz0_le htz0s_le (by dsimp [tz0]; omega)
+            change W.stateAt (tz0 + 1) htz0_le N ≠ p0
+            rw [heq]; exact htz0s_prop
+          have hadj_z0 : HanoiAdj z0 z0s := W.stateAt_step tz0 htz0_le
+          have hz0_ne : z0 N ≠ z0s N := by rw [hz0_N]; exact hz0s_N.symm
+          -- Timestamp `tz2`: first step after which `N` stays at `np2`
+          obtain ⟨tz2p, htz2p_le, htz2p_prop, htz2p_max⟩ := exists_last_nat
+            (fun t => if h : t ≤ k then decide (W.stateAt t h N ≠ np2) else false) k
+            ⟨0, Nat.zero_le k, by
+              simp only [Nat.zero_le, dite_true, decide_eq_true_eq]
+              rw [W.stateAt_zero, huN]; exact hnp2_0.symm⟩
+          have htz2p_lt : tz2p + 1 ≤ k := by
+            by_cases htk : tz2p = k
+            · subst htk
+              simp only [Nat.le_refl, dite_true, decide_eq_true_eq] at htz2p_prop
+              rw [W.stateAt_len] at htz2p_prop
+              exact absurd rfl htz2p_prop
+            · omega
+          let tz2 := tz2p + 1
+          let z2p := W.stateAt tz2p (by omega)
+          let z2 := W.stateAt tz2 htz2p_lt
+          have hz2p_N : z2p N ≠ np2 := by
+            simp only [htz2p_le, dite_true, decide_eq_true_eq] at htz2p_prop
+            exact htz2p_prop
+          have hz2_N : z2 N = np2 := by
+            have hm := htz2p_max tz2 (by dsimp [tz2]; omega) htz2p_lt
+            dsimp only [tz2] at hm
+            simp only [htz2p_lt, dite_true] at hm
+            exact Classical.byContradiction (fun hne => by
+              have htr : decide (W.stateAt (tz2p + 1) htz2p_lt N ≠ np2) = true := decide_eq_true hne
+              rw [hm] at htr; cases htr)
+          have hadj_z2 : HanoiAdj z2p z2 := W.stateAt_step tz2p htz2p_lt
+          have hz2_ne : z2p N ≠ z2 N := by rw [hz2_N]; exact hz2p_N
+          have htz0_lt_tz2 : tz0 < tz2 := by
+            apply Classical.byContradiction
+            intro hnot
+            have hle : tz2 ≤ tz0 := by omega
+            have hm : W.stateAt tz0 (by omega) N = np2 := by
+              by_cases hseq : tz0 = tz2
+              · have := stateAt_congr_idx W (by omega : tz0 ≤ k) htz2p_lt hseq
+                rw [this]; exact hz2_N
+              · have hm' := htz2p_max tz0 (by dsimp [tz2] at hle; omega) (by omega)
+                simp only [Nat.le_trans (Nat.le_succ tz0) htz0_le, dite_true] at hm'
+                exact Classical.byContradiction (fun hne => by
+                  have htr := decide_eq_true hne
+                  change decide (W.stateAt tz0 _ N ≠ np2) = true at htr
+                  rw [hm'] at htr; cases htr)
+            change z0 N = np2 at hm
+            rw [hz0_N] at hm
+            exact hnp2_0 hm.symm
+          -- Universal bound (3.3): `psi (E.erase n) ≤ tz0`
+          have h33 : psi (E.erase n) ≤ tz0 := by
+            obtain ⟨q2, q3, hq32, hq20, hq2s, hq30, hq3s, hcovq⟩ := fin4_compl2 p0 (z0s N) hz0s_N.symm
+            let W_tz0 := (walkData_cut n (Nat.le_succ n) (W.take tz0 (by omega))).2.1
+            have hcut_z0 : ∀ i : Fin n, cutState n (Nat.le_succ n) z0 i = q2 ∨
+                cutState n (Nat.le_succ n) z0 i = q3 := fun i => by
+              have htop := (hanoiAdj_unique_disc hadj_z0 hz0_ne).2 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ i.isLt
+              rw [hz0_N] at htop
+              rcases hcovq (cutState n (Nat.le_succ n) z0 i) with h | h | h | h
+              · exact absurd h htop.1
+              · exact absurd h htop.2
+              · exact Or.inl h
+              · exact Or.inr h
+            have hih := hanoi4_walk_ge_psi_strong B n (by omega) p0 q2 q3 hq32.symm hq30 hq20
+              hcut_z0 W_tz0
+            have hlen_tz0 := (walkData_cut_len_eq n (Nat.le_succ n) (W.take tz0 (by omega))).2
+            have hsub_er : ∀ x ∈ E.erase n, x ∈ pegEqVals (cutState n (Nat.le_succ n) u) p0 := fun x hx => by
+              have hne : x ≠ n := fun e => not_mem_erase_self_of_nodup hE_nd (e ▸ hx)
+              have hxE := List.mem_of_mem_erase hx
+              have hx_lt := pegEqVals_lt u p0 x hxE
+              exact (pegEqVals_cutState_iff (Nat.le_succ n) u p0 x).mpr ⟨hxE, by omega⟩
+            have hpsi_er := psi_sub (nodup_erase_of_nodup hE_nd) hsub_er
+            omega
+          -- Universal bound (3.4): `psi (E.filter (< T.val)) ≤ countMoves(< T, W.take tx0)`
+          let E_leT := E.filter (fun i => decide (i < T.val))
+          have hE_leT_nd : E_leT.Nodup := nodup_filter_fin _ E hE_nd
+          have h34 : psi E_leT ≤
+              ((List.finRange T.val).map (fun i =>
+                countDiscMoves (W.take tx0 (by omega)) ⟨i.val, Nat.lt_of_lt_of_le i.isLt (Nat.le_of_lt T.isLt)⟩)).sum := by
+            obtain ⟨q2, q3, hq32, hq20, hq2s, hq30, hq3s, hcovq⟩ := fin4_compl2 p0 (x0s T) hx0s_T.symm
+            have hTn : T.val ≤ n + 1 := Nat.le_of_lt T.isLt
+            let W_tx0 := (walkData_cut T.val hTn (W.take tx0 (by omega))).2.1
+            have hcut_x0 : ∀ i : Fin T.val, cutState T.val hTn x0 i = q2 ∨
+                cutState T.val hTn x0 i = q3 := fun i => by
+              have htop := (hanoiAdj_unique_disc hadj_x0 hx0_ne).2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn⟩ i.isLt
+              rw [hx0_T] at htop
+              rcases hcovq (cutState T.val hTn x0 i) with h | h | h | h
+              · exact absurd h htop.1
+              · exact absurd h htop.2
+              · exact Or.inl h
+              · exact Or.inr h
+            have hih := hanoi4_walk_ge_psi_strong B T.val (by have := T.isLt; omega) p0 q2 q3
+              hq32.symm hq30 hq20 hcut_x0 W_tx0
+            have hlen_tx0 := (walkData_cut_len_eq T.val hTn (W.take tx0 (by omega))).1
+            have hsub_leT : ∀ x ∈ E_leT, x ∈ pegEqVals (cutState T.val hTn u) p0 := fun x hx => by
+              have hm := List.mem_filter.mp hx
+              exact (pegEqVals_cutState_iff hTn u p0 x).mpr ⟨hm.1, of_decide_eq_true hm.2⟩
+            have hpsi_leT := psi_sub hE_leT_nd hsub_leT
+            omega
+          -- Helper fact: `E''` count matches `(E.filter (T.val < ·)).length`
+          have hE_hi_len : (E.filter (fun i => decide (T.val < i))).length ≤ K := by
+            have hflt_nd : (E.filter (fun i => decide (T.val < i))).Nodup := nodup_filter_fin _ E hE_nd
+            have hsub : ∀ x ∈ E.filter (fun i => decide (T.val < i)), x ∈ E''.map Fin.val := fun x hx => by
+              have hm := List.mem_filter.mp hx
+              obtain ⟨hx_lt, hux⟩ := (mem_pegEqVals_iff u p0 x).mp hm.1
+              have hTx := of_decide_eq_true hm.2
+              exact List.mem_map.mpr ⟨⟨x, hx_lt⟩,
+                List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true hux⟩,
+                  decide_eq_true hTx⟩, rfl⟩
+            have hs := nodup_length_le_of_subset _ _ hflt_nd hsub
+            simpa [K, List.length_map] using hs
+          by_cases hTK : T.val < delta K
+          · -- Case 2: `T.val < delta K`
+            have hN_in_E'' : N ∈ E'' :=
+              List.mem_filter.mpr ⟨hN_in_fin, decide_eq_true (by
+                have hTn : T.val ≠ n := by
+                  intro e
+                  have hE''_nil : E'' = [] := by
+                    cases hL : E'' with
+                    | nil => rfl
+                    | cons x _ =>
+                        have hmem_x : x ∈ E'' := by rw [hL]; exact List.mem_cons_self
+                        have hx := List.mem_filter.mp hmem_x
+                        have hxt := of_decide_eq_true hx.2
+                        have := x.isLt
+                        omega
+                  have hK0 : K = 0 := by dsimp [K]; rw [hE''_nil]; rfl
+                  rw [hK0] at hTK
+                  cases hTK
+                change T.val < n
+                have := T.isLt
+                omega)⟩
+            have h1_le_K : 1 ≤ K := by
+              cases hE'' : E'' with
+              | nil => rw [hE''] at hN_in_E''; cases hN_in_E''
+              | cons _ _ => dsimp [K]; rw [hE'']; exact Nat.succ_le_succ (Nat.zero_le _)
+            have hc2 := case2_psi_bound E hE_nd hn_in_E hTK hE_hi_len
+            have hz2p_not_np3 : z2p N ≠ np3 := hno_vis_hi N hN_in_E'' tz2p (by omega)
+            obtain ⟨b, hb_2, hb_c, hb_3, hcov_b⟩ :=
+              fin4_fourth_peg np2 (z2p N) np3 hz2p_N.symm hnp3_2.symm hz2p_not_np3
+            let S_hi := E''.erase N
+            have hShi_nd : S_hi.Nodup := nodup_erase_of_nodup hE''_nd
+            have hShi_len : S_hi.length = K - 1 := by
+              have := erase_length_of_mem hN_in_E''; dsimp [S_hi, K]; omega
+            have huv_Shi : ∀ d ∈ S_hi, z2 d = b ∧ v d = np2 := fun d hd => by
+              have hd_in := List.mem_of_mem_erase hd
+              have hd_neN : d ≠ N := fun e => not_mem_erase_self_of_nodup hE''_nd (e ▸ hd)
+              have hd_ltN : d.val < N.val := by
+                have := d.isLt
+                have hne_v : d.val ≠ n := fun e => hd_neN (Fin.ext e)
+                change d.val < n; omega
+              have heq_last := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 d hd_neN
+              have htop := (hanoiAdj_unique_disc hadj_z2 hz2_ne).2 d hd_ltN
+              rw [hz2_N] at htop
+              have hnd_3 : z2p d ≠ np3 := hno_vis_hi d hd_in tz2p (by omega)
+              have hdz2 : z2 d = b := by
+                rw [← heq_last]
+                rcases hcov_b (z2p d) with h | h | h | h
+                · exact absurd h htop.2
+                · exact absurd h htop.1
+                · exact absurd h hnd_3
+                · exact h
+              have hvn3 : v d ≠ np3 := by
+                rw [← W.stateAt_len (Nat.le_refl k)]
+                exact hno_vis_hi d hd_in k (Nat.le_refl k)
+              have hdv : v d = np2 := (match hv' d with | Or.inl h => h | Or.inr h => absurd h hvn3)
+              exact ⟨hdz2, hdv⟩
+            let W_drop_tz2 := W.drop tz2 htz2p_lt
+            have hlow_hi := walkData_subset_avoid_peg_lower (K - 1) S_hi hShi_nd hShi_len b np2 np3
+              hb_2 hb_3 hnp3_2.symm W_drop_tz2 huv_Shi (fun t ht d hd => by
+                rw [W.drop_stateAt]
+                exact hno_vis_hi d (List.mem_of_mem_erase hd) (tz2 + t) (by omega))
+            have hsum_drop := sum_map_subset_fin_le (countDiscMoves W_drop_tz2) S_hi (List.finRange (n + 1))
+              hShi_nd (fun _ _ => List.mem_finRange _)
+            rw [countDiscMoves_sum_eq_len W_drop_tz2] at hsum_drop
+            have hpow_pos : 1 ≤ 2 ^ (K - 1) := Nat.pow_pos (by omega)
+            change psi E ≤ k
+            have htz2_def : tz2 = tz2p + 1 := rfl
+            have h2k_drop : 2 ^ (K - 1) - 1 ≤ k - tz2 := Nat.le_trans hlow_hi hsum_drop
+            omega
+          · -- `delta K ≤ T.val`: Cases 3, 4a, 4b
+            have hTK' : delta K ≤ T.val := by omega
+            let s := troot (T.val + K + 1)
+            obtain ⟨hs_pos, hc34⟩ := case34_psi_bound E hE_nd hn_in_E hTK' hE_hi_len
+            have h38 : psi E ≤ tz0 + 2 ^ (s - 1) := Nat.le_trans hc34 (Nat.add_le_add_right h33 _)
+            by_cases hK0 : K = 0
+            · -- Case 3: `K = 0`, so `T = N`
+              have hTN : T = N := by
+                apply Classical.byContradiction
+                intro hne
+                have hT_lt : T.val < n := by
+                  have := T.isLt
+                  have hne_v : T.val ≠ n := fun e => hne (Fin.ext e)
+                  omega
+                have hmem : N ∈ E'' := List.mem_filter.mpr ⟨hN_in_fin, decide_eq_true hT_lt⟩
+                have hpos : 0 < K := by
+                  cases hE'' : E'' with
+                  | nil => rw [hE''] at hmem; cases hmem
+                  | cons _ _ => dsimp [K]; rw [hE'']; exact Nat.zero_lt_succ _
+                omega
+              have htx3_lt_tz2 : tx3 < tz2 := by
+                apply Classical.byContradiction
+                intro hnot
+                have hle : tz2 ≤ tx3 := by omega
+                have hz_at : W.stateAt tx3 htx3_le N = np2 := by
+                  by_cases hseq : tx3 = tz2
+                  · rw [stateAt_congr_idx W htx3_le htz2p_lt hseq]; exact hz2_N
+                  · have hm' := htz2p_max tx3 (by dsimp [tz2] at hle; omega) htx3_le
+                    simp only [htx3_le, dite_true] at hm'
+                    exact Classical.byContradiction (fun hne => by
+                      have htr : decide (W.stateAt tx3 htx3_le N ≠ np2) = true := decide_eq_true hne
+                      rw [hm'] at htr; cases htr)
+                have hTN_eq : W.stateAt tx3 htx3_le T = W.stateAt tx3 htx3_le N :=
+                  congrArg (fun d => W.stateAt tx3 htx3_le d) hTN
+                rw [hx3_T, hz_at] at hTN_eq
+                exact hnp3_2 hTN_eq
+              have htz0_lt_tx3 : tz0 < tx3 := by
+                apply Classical.byContradiction
+                intro hnot
+                have hle : tx3 < tz0s := by dsimp [tz0] at hnot; omega
+                have hm := htz0s_min tx3 hle
+                simp only [htx3_le, dite_true] at hm
+                have htr : decide (W.stateAt tx3 htx3_le N ≠ p0) = true := by
+                  have hTN_eq : W.stateAt tx3 htx3_le N = np3 := by rw [← hTN]; exact hx3_T
+                  rw [hTN_eq]; exact decide_eq_true hnp3_0
+                rw [hm] at htr; cases htr
+              obtain ⟨a, b, hab, hanp2, hac, hbnp2, hbc, ha_or, hb_or⟩ :=
+                fin4_case3_split p0 p1 np2 np3 (z2p N) h10 hnp2_0 hnp3_0 h12.symm h13.symm hnp3_2 hz2p_N
+              let A := pegEqVals (cutState n (Nat.le_succ n) z2) a
+              let Bset := pegEqVals (cutState n (Nat.le_succ n) z2) b
+              have hA_nd : A.Nodup := nodup_pegEqVals _ _
+              have hB_nd : Bset.Nodup := nodup_pegEqVals _ _
+              have hAB_len : n ≤ (nodupUnion A Bset).length := by
+                have hsub_rng : ∀ x ∈ List.range n, x ∈ nodupUnion A Bset := fun x hx => by
+                  have hxn := List.mem_range.mp hx
+                  have hneN : (⟨x, Nat.lt_succ_of_lt hxn⟩ : Fin (n + 1)) ≠ N := fun e => by
+                    have : x = n := congrArg Fin.val e; omega
+                  have heq_N := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 ⟨x, Nat.lt_succ_of_lt hxn⟩ hneN
+                  have htop := (hanoiAdj_unique_disc hadj_z2 hz2_ne).2 ⟨x, Nat.lt_succ_of_lt hxn⟩ hxn
+                  rw [hz2_N] at htop
+                  have hcov := fin4_cover_of_compl hz2p_N.symm hab hanp2 hac hbnp2 hbc (z2p ⟨x, Nat.lt_succ_of_lt hxn⟩)
+                  rw [mem_nodupUnion_iff]
+                  rcases hcov with h | h | h | h
+                  · exact absurd h htop.2
+                  · exact absurd h htop.1
+                  · left; exact (mem_pegEqVals_iff _ _ x).mpr ⟨hxn, by change z2 ⟨x, _⟩ = a; rw [← heq_N]; exact h⟩
+                  · right; exact (mem_pegEqVals_iff _ _ x).mpr ⟨hxn, by change z2 ⟨x, _⟩ = b; rw [← heq_N]; exact h⟩
+                have hnd_rng : (List.range n).Nodup := List.nodup_range
+                have hs := nodup_length_le_of_subset _ _ hnd_rng hsub_rng
+                simpa [List.length_range] using hs
+              have hcut_z2p_eq : cutState n (Nat.le_succ n) z2p = cutState n (Nat.le_succ n) z2 := by
+                funext i
+                exact (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (fun e => by
+                  have : i.val = n := congrArg Fin.val e; have := i.isLt; omega)
+              have hpsiA : psi A + 2 ≤ tz2 - tz0 := by
+                rcases ha_or with ha_eq | ha_eq
+                · -- `a = p0`: reverse & cut `W.subwalk (tz0 + 1) (tz2 - 1)`
+                  obtain ⟨q2, q3, hq32, hq20, hq2s, hq30, hq3s, hcovq⟩ := fin4_compl2 p0 (z0s N) hz0s_N.symm
+                  have hlen_sub : tz0 + 1 ≤ tz2 - 1 := by omega
+                  let W_sub := W.subwalk (tz0 + 1) (tz2 - 1) hlen_sub (by omega)
+                  let W_rev := WalkData.symm hanoiAdj_symm W_sub
+                  let W_cut := (walkData_cut n (Nat.le_succ n) W_rev).2.1
+                  have hcut_z0s : cutState n (Nat.le_succ n) z0s = cutState n (Nat.le_succ n) z0 := by
+                    funext i
+                    exact ((hanoiAdj_unique_disc hadj_z0 hz0_ne).1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (fun e => by
+                      have : i.val = n := congrArg Fin.val e; have := i.isLt; omega)).symm
+                  have hcut_end : ∀ i : Fin n, cutState n (Nat.le_succ n) z0s i = q2 ∨
+                      cutState n (Nat.le_succ n) z0s i = q3 := fun i => by
+                    rw [hcut_z0s]
+                    have htop := (hanoiAdj_unique_disc hadj_z0 hz0_ne).2 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ i.isLt
+                    rw [hz0_N] at htop
+                    rcases hcovq (cutState n (Nat.le_succ n) z0 i) with h | h | h | h
+                    · exact absurd h htop.1
+                    · exact absurd h htop.2
+                    · exact Or.inl h
+                    · exact Or.inr h
+                  have hih := hanoi4_walk_ge_psi_strong B n (by omega) p0 q2 q3
+                    hq32.symm hq30 hq20 hcut_end W_cut
+                  have hz2p_eq : W.stateAt (tz2 - 1) (by omega) = z2p :=
+                    stateAt_congr_idx W (by omega) htz2p_le (by omega)
+                  have hih' : psi (pegEqVals (cutState n (Nat.le_succ n) z2p) p0) ≤
+                      (walkData_cut n (Nat.le_succ n) W_rev).1 := by
+                    have heq_psi : psi (pegEqVals (cutState n (Nat.le_succ n) z2p) p0) =
+                        psi (pegEqVals (cutState n (Nat.le_succ n) (W.stateAt (tz2 - 1) (by omega))) p0) :=
+                      congrArg (fun s => psi (pegEqVals (cutState n (Nat.le_succ n) s) p0)) hz2p_eq.symm
+                    rw [heq_psi]
+                    exact hih
+                  have hcut_len := (walkData_cut_len_eq n (Nat.le_succ n) W_rev).2
+                  have hA_eq : ∀ x ∈ A, x ∈ pegEqVals (cutState n (Nat.le_succ n) z2p) p0 := fun x hx => by
+                    dsimp [A] at hx; rw [ha_eq] at hx; rwa [hcut_z2p_eq]
+                  have hpsi_le := psi_sub hA_nd hA_eq
+                  omega
+                · -- `a = np3`: reverse & cut `W.subwalk tx3 (tz2 - 1)`
+                  have hx3_neN : x3p N ≠ x3 N := by rw [← hTN]; exact hx3_ne
+                  have hx3_Nnp3 : x3 N = np3 := by rw [← hTN]; exact hx3_T
+                  obtain ⟨q2, q3, hq32, hq2n3, hq2s, hq3n3, hq3s, hcovq⟩ :=
+                    fin4_compl2 np3 (x3p N) (by rw [← hx3_Nnp3]; exact hx3_neN.symm)
+                  have hlen_sub : tx3 ≤ tz2 - 1 := by omega
+                  let W_sub := W.subwalk tx3 (tz2 - 1) hlen_sub (by omega)
+                  let W_rev := WalkData.symm hanoiAdj_symm W_sub
+                  let W_cut := (walkData_cut n (Nat.le_succ n) W_rev).2.1
+                  have hcut_end : ∀ i : Fin n, cutState n (Nat.le_succ n) x3 i = q2 ∨
+                      cutState n (Nat.le_succ n) x3 i = q3 := fun i => by
+                    have heq_N := (hanoiAdj_unique_disc hadj_x3 hx3_ne).1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (fun e => by
+                      have : i.val = T.val := congrArg Fin.val e
+                      rw [hTN] at this; dsimp only [N] at this; have := i.isLt; omega)
+                    have htop := (hanoiAdj_unique_disc hadj_x3 hx3_ne).2 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+                      (by rw [hTN]; exact i.isLt)
+                    change x3p ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ ≠ x3p T ∧ x3p ⟨i.val, _⟩ ≠ x3 T at htop
+                    rw [hTN, hx3_Nnp3] at htop
+                    change x3 ⟨i.val, _⟩ = q2 ∨ x3 ⟨i.val, _⟩ = q3
+                    rw [← heq_N]
+                    rcases hcovq (x3p ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩) with h | h | h | h
+                    · exact absurd h htop.2
+                    · exact absurd h htop.1
+                    · exact Or.inl h
+                    · exact Or.inr h
+                  have hih := hanoi4_walk_ge_psi_strong B n (by omega) np3 q2 q3
+                    hq32.symm hq3n3 hq2n3 hcut_end W_cut
+                  have hz2p_eq : W.stateAt (tz2 - 1) (by omega) = z2p :=
+                    stateAt_congr_idx W (by omega) htz2p_le (by omega)
+                  have hih' : psi (pegEqVals (cutState n (Nat.le_succ n) z2p) np3) ≤
+                      (walkData_cut n (Nat.le_succ n) W_rev).1 := by
+                    have heq_psi : psi (pegEqVals (cutState n (Nat.le_succ n) z2p) np3) =
+                        psi (pegEqVals (cutState n (Nat.le_succ n) (W.stateAt (tz2 - 1) (by omega))) np3) :=
+                      congrArg (fun s => psi (pegEqVals (cutState n (Nat.le_succ n) s) np3)) hz2p_eq.symm
+                    rw [heq_psi]
+                    exact hih
+                  have hcut_len := (walkData_cut_len_eq n (Nat.le_succ n) W_rev).2
+                  have hA_eq : ∀ x ∈ A, x ∈ pegEqVals (cutState n (Nat.le_succ n) z2p) np3 := fun x hx => by
+                    dsimp [A] at hx; rw [ha_eq] at hx; rwa [hcut_z2p_eq]
+                  have hpsi_le := psi_sub hA_nd hA_eq
+                  omega
+              have hpsiB : psi Bset ≤ k - tz2 := by
+                have hb_n2 : b ≠ np2 := hbnp2
+                have hb_n3 : b ≠ np3 := by
+                  rcases hb_or with hb_eq | hb_eq <;> rw [hb_eq]
+                  · exact hnp3_0.symm
+                  · exact h13
+                let W_drop := W.drop tz2 htz2p_lt
+                let W_cut := (walkData_cut n (Nat.le_succ n) W_drop).2.1
+                have hcut_v : ∀ i : Fin n, cutState n (Nat.le_succ n) v i = np2 ∨
+                    cutState n (Nat.le_succ n) v i = np3 := fun i => hv' ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+                have hih := hanoi4_walk_ge_psi_strong B n (by omega) b np2 np3
+                  hnp3_2 hb_n3.symm hb_n2.symm hcut_v W_cut
+                have hih' : psi Bset ≤ (walkData_cut n (Nat.le_succ n) W_drop).1 := hih
+                have hcut_len := (walkData_cut_len_eq n (Nat.le_succ n) W_drop).2
+                omega
+              have hTn : T.val = n := congrArg Fin.val hTN
+              exact bousch_case34a_combine h38 (by simpa [s, hK0, hTn] using case3_s_sub_le n)
+                (psi_range_SS_le n) hAB_len (psi_cap_ge A Bset hA_nd hB_nd) (by
+                  dsimp only [tz2] at hpsiA hpsiB htz0_lt_tz2
+                  have htz2_k : tz2p + 1 ≤ k := htz2p_lt
+                  omega)
+            · -- Case 4 (`1 ≤ K`): hence `T.val < n` and `N ∈ E''`
+              have h1_le_K : 1 ≤ K := by omega
+              have hT_lt_n : T.val < n := by
+                have hTn : T.val ≠ n := by
+                  intro e
+                  have hE''_nil : E'' = [] := by
+                    cases hL : E'' with
+                    | nil => rfl
+                    | cons x _ =>
+                        have hmem_x : x ∈ E'' := by rw [hL]; exact List.mem_cons_self
+                        have hx := List.mem_filter.mp hmem_x
+                        have hxt := of_decide_eq_true hx.2
+                        have := x.isLt; omega
+                  have : K = 0 := by dsimp [K]; rw [hE''_nil]; rfl
+                  omega
+                have := T.isLt; omega
+              have hTn_le : T.val ≤ n + 1 := Nat.le_of_lt T.isLt
+              have hN_in_E'' : N ∈ E'' := List.mem_filter.mpr ⟨hN_in_fin, decide_eq_true hT_lt_n⟩
+              have hTN_ne : T ≠ N := fun e => by rw [e] at hT_lt_n; exact Nat.lt_irrefl n hT_lt_n
+              have hz2p_not_np3 : z2p N ≠ np3 := hno_vis_hi N hN_in_E'' tz2p (by omega)
+              have hz0s_not_np3 : z0s N ≠ np3 := hno_vis_hi N hN_in_E'' (tz0 + 1) htz0_le
+              have htz2_ne_tx3 : tz2 ≠ tx3 := by
+                intro e
+                have heq_p := stateAt_congr_idx W (by omega : tz2p ≤ k) (by omega : tx3 - 1 ≤ k) (by dsimp [tz2] at e; omega)
+                have heq_c := stateAt_congr_idx W htz2p_lt htx3_le e
+                have hsame := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 T hTN_ne
+                change z2p T = z2 T at hsame
+                change z2p = x3p at heq_p
+                change z2 = x3 at heq_c
+                rw [heq_p, heq_c] at hsame
+                exact hx3_ne hsame
+              by_cases hord : tz2 < tx3
+              · -- Case 4a: `tz2 < tx3`
+                obtain ⟨a, b, hab, hanp3, had, hbnp3, hbd, ha_or, hb_or⟩ :=
+                  fin4_case4a_split p0 p1 np2 np3 (z2p N) (x3p T) h10 hnp2_0 hnp3_0
+                    h12.symm h13.symm hnp3_2 hz2p_N hz2p_not_np3 hx3p_T
+                let A := pegEqVals (cutState T.val hTn_le x3) a
+                let Bset := pegEqVals (cutState T.val hTn_le x3) b
+                have hA_nd : A.Nodup := nodup_pegEqVals _ _
+                have hB_nd : Bset.Nodup := nodup_pegEqVals _ _
+                have hAB_len : T.val ≤ (nodupUnion A Bset).length := by
+                  have hsub_rng : ∀ x ∈ List.range T.val, x ∈ nodupUnion A Bset := fun x hx => by
+                    have hxT := List.mem_range.mp hx
+                    have hneT : (⟨x, Nat.lt_of_lt_of_le hxT hTn_le⟩ : Fin (n + 1)) ≠ T := fun e => by
+                      have : x = T.val := congrArg Fin.val e; omega
+                    have heq_T := (hanoiAdj_unique_disc hadj_x3 hx3_ne).1 ⟨x, Nat.lt_of_lt_of_le hxT hTn_le⟩ hneT
+                    have htop := (hanoiAdj_unique_disc hadj_x3 hx3_ne).2 ⟨x, Nat.lt_of_lt_of_le hxT hTn_le⟩ hxT
+                    change x3p ⟨x, _⟩ ≠ x3p T ∧ x3p ⟨x, _⟩ ≠ x3 T at htop
+                    have hx3_T' : x3 T = np3 := hx3_T
+                    rw [hx3_T'] at htop
+                    have hcov := fin4_cover_of_compl hx3p_T.symm hab hanp3 had hbnp3 hbd
+                      (x3p ⟨x, Nat.lt_of_lt_of_le hxT hTn_le⟩)
+                    rw [mem_nodupUnion_iff]
+                    rcases hcov with h | h | h | h
+                    · exact absurd h htop.2
+                    · exact absurd h htop.1
+                    · left; exact (mem_pegEqVals_iff _ _ x).mpr ⟨hxT, by change x3 ⟨x, _⟩ = a; rw [← heq_T]; exact h⟩
+                    · right; exact (mem_pegEqVals_iff _ _ x).mpr ⟨hxT, by change x3 ⟨x, _⟩ = b; rw [← heq_T]; exact h⟩
+                  have hnd_rng : (List.range T.val).Nodup := List.nodup_range
+                  have hs := nodup_length_le_of_subset _ _ hnd_rng hsub_rng
+                  simpa [List.length_range] using hs
+                have hcut_x3p_eq : cutState T.val hTn_le x3p = cutState T.val hTn_le x3 := by
+                  funext i
+                  exact (hanoiAdj_unique_disc hadj_x3 hx3_ne).1 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ (fun e => by
+                    have : i.val = T.val := congrArg Fin.val e; have := i.isLt; omega)
+                have hpsiA : psi A + 1 ≤ tx3 - tz2 := by
+                  obtain ⟨q2, q3, hq32, hq2n2, hq2c, hq3n2, hq3c, hcovq⟩ :=
+                    fin4_compl2 np2 (z2p N) hz2p_N.symm
+                  have ha_n2 : a ≠ q2 := by
+                    rcases ha_or with ha_eq | ha_eq <;> rw [ha_eq]
+                    · exact hq2n2.symm
+                    · exact hq2c.symm
+                  have ha_n3 : a ≠ q3 := by
+                    rcases ha_or with ha_eq | ha_eq <;> rw [ha_eq]
+                    · exact hq3n2.symm
+                    · exact hq3c.symm
+                  let W_sub := W.subwalk tz2 (tx3 - 1) (by omega) (by omega)
+                  let W_rev := WalkData.symm hanoiAdj_symm W_sub
+                  let W_cut := (walkData_cut T.val hTn_le W_rev).2.1
+                  have hcut_end : ∀ i : Fin T.val, cutState T.val hTn_le z2 i = q2 ∨
+                      cutState T.val hTn_le z2 i = q3 := fun i => by
+                    have hi_ltN : i.val < N.val := Nat.lt_trans i.isLt hT_lt_n
+                    have hi_neN : (⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ : Fin (n + 1)) ≠ N := fun e => by
+                      have : i.val = n := congrArg Fin.val e; change i.val < n at hi_ltN; omega
+                    have heq_N := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ hi_neN
+                    have htop := (hanoiAdj_unique_disc hadj_z2 hz2_ne).2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ hi_ltN
+                    rw [hz2_N] at htop
+                    change z2 ⟨i.val, _⟩ = q2 ∨ z2 ⟨i.val, _⟩ = q3
+                    rw [← heq_N]
+                    rcases hcovq (z2p ⟨i.val, _⟩) with h | h | h | h
+                    · exact absurd h htop.2
+                    · exact absurd h htop.1
+                    · exact Or.inl h
+                    · exact Or.inr h
+                  have hih := hanoi4_walk_ge_psi_strong B T.val (by have := T.isLt; omega) a q2 q3
+                    hq32.symm ha_n3.symm ha_n2.symm hcut_end W_cut
+                  have hx3p_eq : W.stateAt (tx3 - 1) (by omega) = x3p :=
+                    stateAt_congr_idx W (by omega) (by omega) rfl
+                  have hih' : psi (pegEqVals (cutState T.val hTn_le x3p) a) ≤
+                      (walkData_cut T.val hTn_le W_rev).1 := by
+                    have heq_psi : psi (pegEqVals (cutState T.val hTn_le x3p) a) =
+                        psi (pegEqVals (cutState T.val hTn_le (W.stateAt (tx3 - 1) (by omega))) a) :=
+                      congrArg (fun s => psi (pegEqVals (cutState T.val hTn_le s) a)) hx3p_eq.symm
+                    rw [heq_psi]
+                    exact hih
+                  have hcut_len := (walkData_cut_len_eq T.val hTn_le W_rev).2
+                  have hA_eq : ∀ x ∈ A, x ∈ pegEqVals (cutState T.val hTn_le x3p) a := fun x hx => by
+                    dsimp [A] at hx; rwa [hcut_x3p_eq]
+                  have hpsi_le := psi_sub hA_nd hA_eq
+                  omega
+                have hpsiB : psi Bset ≤ k - tx3 := by
+                  have hb_n2 : b ≠ np2 := by
+                    rcases hb_or with hb_eq | hb_eq <;> rw [hb_eq]
+                    · exact hnp2_0.symm
+                    · exact h12
+                  have hb_n3 : b ≠ np3 := hbnp3
+                  let W_drop := W.drop tx3 htx3_le
+                  let W_cut := (walkData_cut T.val hTn_le W_drop).2.1
+                  have hcut_v : ∀ i : Fin T.val, cutState T.val hTn_le v i = np2 ∨
+                      cutState T.val hTn_le v i = np3 := fun i =>
+                    hv' ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩
+                  have hih := hanoi4_walk_ge_psi_strong B T.val (by have := T.isLt; omega) b np2 np3
+                    hnp3_2 hb_n3.symm hb_n2.symm hcut_v W_cut
+                  have hih' : psi Bset ≤ (walkData_cut T.val hTn_le W_drop).1 := hih
+                  have hcut_len := (walkData_cut_len_eq T.val hTn_le W_drop).2
+                  omega
+                exact bousch_case34a_combine h38 (case4a_s_sub_le T.val K hTK')
+                  (psi_range_SS_le T.val) hAB_len (psi_cap_ge A Bset hA_nd hB_nd) (by
+                    have htx3_k : tx3 ≤ k := htx3_le
+                    omega)
+              · -- Case 4b: `tx3 < tz2`
+                have htx3_lt_tz2 : tx3 < tz2 := by omega
+                obtain ⟨b, hb_2, hb_c, hb_3, hcov_b⟩ :=
+                  fin4_fourth_peg np2 (z2p N) np3 hz2p_N.symm hnp3_2.symm hz2p_not_np3
+                let A := pegEqVals (cutState T.val hTn_le z2) np3
+                let Bset := pegEqVals (cutState n (Nat.le_succ n) z2) b
+                have hA_nd : A.Nodup := nodup_pegEqVals _ _
+                have hB_nd : Bset.Nodup := nodup_pegEqVals _ _
+                let S_mid := E''.erase N
+                have hSmid_nd : S_mid.Nodup := nodup_erase_of_nodup hE''_nd
+                have hSmid_len : S_mid.length = K - 1 := by
+                  have := erase_length_of_mem hN_in_E''; dsimp [S_mid, K]; omega
+                have hSmid_bounds : ∀ d ∈ S_mid, T.val < d.val ∧ d.val < n := fun d hd => by
+                  have hd_in := List.mem_of_mem_erase hd
+                  have hd_neN : d ≠ N := fun e => not_mem_erase_self_of_nodup hE''_nd (e ▸ hd)
+                  have hTd := of_decide_eq_true (List.mem_filter.mp hd_in).2
+                  have hd_ltN : d.val < n := by
+                    have := d.isLt
+                    have hne_v : d.val ≠ n := fun e => hd_neN (Fin.ext e)
+                    omega
+                  exact ⟨hTd, hd_ltN⟩
+                have hAB_len : T.val + (K - 1) ≤ (nodupUnion A Bset).length := by
+                  let L := List.range T.val ++ S_mid.map Fin.val
+                  have hL_nd : L.Nodup := by
+                    refine List.nodup_append.mpr ⟨List.nodup_range, nodup_map_fin_val S_mid hSmid_nd, ?_⟩
+                    intro x hx y hy hxy
+                    subst hxy
+                    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hy
+                    have hx_lt := List.mem_range.mp hx
+                    have hdb := (hSmid_bounds d hd).1
+                    omega
+                  have hL_sub : ∀ x ∈ L, x ∈ nodupUnion A Bset := fun x hx => by
+                    rw [mem_nodupUnion_iff]
+                    cases List.mem_append.mp hx with
+                    | inl hxT =>
+                        have hltT := List.mem_range.mp hxT
+                        have hltN : x < n := Nat.lt_trans hltT hT_lt_n
+                        have hneN : (⟨x, Nat.lt_succ_of_lt hltN⟩ : Fin (n + 1)) ≠ N := fun e => by
+                          have : x = n := congrArg Fin.val e; omega
+                        have heq_N := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 ⟨x, Nat.lt_succ_of_lt hltN⟩ hneN
+                        have htop := (hanoiAdj_unique_disc hadj_z2 hz2_ne).2 ⟨x, Nat.lt_succ_of_lt hltN⟩ hltN
+                        rw [hz2_N] at htop
+                        rcases hcov_b (z2p ⟨x, Nat.lt_succ_of_lt hltN⟩) with h | h | h | h
+                        · exact absurd h htop.2
+                        · exact absurd h htop.1
+                        · left; exact (mem_pegEqVals_iff _ _ x).mpr ⟨hltT, by change z2 ⟨x, _⟩ = np3; rw [← heq_N]; exact h⟩
+                        · right; exact (mem_pegEqVals_iff _ _ x).mpr ⟨hltN, by change z2 ⟨x, _⟩ = b; rw [← heq_N]; exact h⟩
+                    | inr hx_hi =>
+                        obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hx_hi
+                        have hd_in := List.mem_of_mem_erase hd
+                        have ⟨_, hdn⟩ := hSmid_bounds d hd
+                        have hd_neN : d ≠ N := fun e => not_mem_erase_self_of_nodup hE''_nd (e ▸ hd)
+                        have heq_N := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 d hd_neN
+                        have htop := (hanoiAdj_unique_disc hadj_z2 hz2_ne).2 d hdn
+                        rw [hz2_N] at htop
+                        have hd_n3 : z2p d ≠ np3 := hno_vis_hi d hd_in tz2p (by omega)
+                        right
+                        refine (mem_pegEqVals_iff _ _ d.val).mpr ⟨hdn, ?_⟩
+                        change z2 d = b
+                        rw [← heq_N]
+                        rcases hcov_b (z2p d) with h | h | h | h
+                        · exact absurd h htop.2
+                        · exact absurd h htop.1
+                        · exact absurd h hd_n3
+                        · exact h
+                  have hs := nodup_length_le_of_subset _ _ hL_nd hL_sub
+                  simpa [L, List.length_append, List.length_range, List.length_map, hSmid_len] using hs
+                have hpH : psi E + psi (List.range T.val) ≤ psi E_leT + psi (List.range (T.val + K + 1)) := by
+                  let E_geT := T.val :: E''.map Fin.val
+                  have hEgeT_nd : E_geT.Nodup := by
+                    refine List.nodup_cons.mpr ⟨fun hmem => ?_, nodup_map_fin_val E'' hE''_nd⟩
+                    obtain ⟨d, hd, hdT⟩ := List.mem_map.mp hmem
+                    have hTd := of_decide_eq_true (List.mem_filter.mp hd).2
+                    omega
+                  have hEgeT_len : E_geT.length = K + 1 := by simp [E_geT, K]
+                  have hEleT_lt : ∀ i ∈ E_leT, i < T.val := fun i hi =>
+                    of_decide_eq_true (List.mem_filter.mp hi).2
+                  have hadd := psi_add (K + 1) hE_leT_nd hEgeT_nd hEleT_lt
+                    (by simpa using hTK') (by omega)
+                  have hadd' : psi (nodupUnion E_leT E_geT) + psi (List.range T.val) ≤
+                      psi E_leT + psi (List.range (T.val + K + 1)) := by
+                    simpa [Nat.add_assoc] using hadd
+                  have hE_sub : ∀ x ∈ E, x ∈ nodupUnion E_leT E_geT := fun x hx => by
+                    rw [mem_nodupUnion_iff]
+                    by_cases hltT : x < T.val
+                    · left; exact List.mem_filter.mpr ⟨hx, decide_eq_true hltT⟩
+                    · right
+                      by_cases heqT : x = T.val
+                      · subst heqT; exact List.mem_cons_self
+                      · have hx_hi : T.val < x := by omega
+                        obtain ⟨hx_lt, hux⟩ := (mem_pegEqVals_iff u p0 x).mp hx
+                        refine List.mem_cons_of_mem _ (List.mem_map.mpr ⟨⟨x, hx_lt⟩, ?_, rfl⟩)
+                        exact List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true hux⟩,
+                          decide_eq_true hx_hi⟩
+                  have hsub_psi := psi_sub hE_nd hE_sub
+                  omega
+                -- Combined lower bound on `W_tz2 := W.take tz2 htz2p_lt`
+                let W_tz2 := W.take tz2 htz2p_lt
+                have hwalk_tz2 : psi E_leT + psi A + 2 ^ (K - 1) + 1 ≤ tz2 := by
+                  let W_0 := W_tz2.subwalk 0 tx0 (Nat.zero_le _) (by omega)
+                  have hpsi_EleT : psi E_leT ≤
+                      ((List.finRange T.val).map (fun i =>
+                        countDiscMoves W_0 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)).sum := by
+                    obtain ⟨q2, q3, hq32, hq20, hq2s, hq30, hq3s, hcovq⟩ := fin4_compl2 p0 (x0s T) hx0s_T.symm
+                    let W_cut := (walkData_cut T.val hTn_le W_0).2.1
+                    have hcut_end : ∀ i : Fin T.val, cutState T.val hTn_le (W_tz2.stateAt tx0 (by omega)) i = q2 ∨
+                        cutState T.val hTn_le (W_tz2.stateAt tx0 (by omega)) i = q3 := fun i => by
+                      rw [W.take_stateAt]
+                      have htop := (hanoiAdj_unique_disc hadj_x0 hx0_ne).2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ i.isLt
+                      rw [hx0_T] at htop
+                      rcases hcovq (cutState T.val hTn_le x0 i) with h | h | h | h
+                      · exact absurd h htop.1
+                      · exact absurd h htop.2
+                      · exact Or.inl h
+                      · exact Or.inr h
+                    have hih := hanoi4_walk_ge_psi_strong B T.val (by have := T.isLt; omega) p0 q2 q3
+                      hq32.symm hq30 hq20 hcut_end W_cut
+                    have hlen_c := (walkData_cut_len_eq T.val hTn_le W_0).1
+                    have hsub_0 : ∀ x ∈ E_leT, x ∈ pegEqVals (cutState T.val hTn_le (W_tz2.stateAt 0 (Nat.zero_le _))) p0 :=
+                      fun x hx => by
+                        rw [W.take_stateAt, W.stateAt_zero]
+                        have hm := List.mem_filter.mp hx
+                        exact (pegEqVals_cutState_iff hTn_le u p0 x).mpr ⟨hm.1, of_decide_eq_true hm.2⟩
+                    have hpsi_sub := psi_sub hE_leT_nd hsub_0
+                    omega
+                  let W_mid := W_tz2.subwalk tx3 (tz2 - 1) (by omega) (by omega)
+                  have hpsi_A : psi A ≤
+                      ((List.finRange T.val).map (fun i =>
+                        countDiscMoves W_mid ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)).sum := by
+                    obtain ⟨q2, q3, hq32, hq2n3, hq2s, hq3n3, hq3s, hcovq⟩ :=
+                      fin4_compl2 np3 (x3p T) hx3p_T.symm
+                    let W_rev := WalkData.symm hanoiAdj_symm W_mid
+                    let W_cut := (walkData_cut T.val hTn_le W_rev).2.1
+                    have hcut_end : ∀ i : Fin T.val, cutState T.val hTn_le (W_tz2.stateAt tx3 (by omega)) i = q2 ∨
+                        cutState T.val hTn_le (W_tz2.stateAt tx3 (by omega)) i = q3 := fun i => by
+                      have hx3_st : W_tz2.stateAt tx3 (by omega) = x3 :=
+                        (W.take_stateAt tz2 htz2p_lt tx3 (by omega)).trans (stateAt_congr_idx W (by omega) htx3_le rfl)
+                      have hi_neT : (⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ : Fin (n + 1)) ≠ T := fun e => by
+                        have : i.val = T.val := congrArg Fin.val e; have := i.isLt; omega
+                      have heq_T := (hanoiAdj_unique_disc hadj_x3 hx3_ne).1 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ hi_neT
+                      have htop := (hanoiAdj_unique_disc hadj_x3 hx3_ne).2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ i.isLt
+                      change x3p ⟨i.val, _⟩ ≠ x3p T ∧ x3p ⟨i.val, _⟩ ≠ x3 T at htop
+                      have hx3_T' : x3 T = np3 := hx3_T
+                      rw [hx3_T'] at htop
+                      dsimp only [cutState]
+                      rw [hx3_st]
+                      change x3 ⟨i.val, _⟩ = q2 ∨ x3 ⟨i.val, _⟩ = q3
+                      rw [← heq_T]
+                      rcases hcovq (x3p ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩) with h | h | h | h
+                      · exact absurd h htop.2
+                      · exact absurd h htop.1
+                      · exact Or.inl h
+                      · exact Or.inr h
+                    have hih := hanoi4_walk_ge_psi_strong B T.val (by have := T.isLt; omega) np3 q2 q3
+                      hq32.symm hq3n3 hq2n3 hcut_end W_cut
+                    have hlen_c := (walkData_cut_len_eq T.val hTn_le W_rev).1
+                    have hcnt_rev : ∀ d, countDiscMoves W_rev d = countDiscMoves W_mid d :=
+                      fun d => countDiscMoves_symm W_mid d
+                    have hcut_z2p_T : cutState T.val hTn_le (W_tz2.stateAt (tz2 - 1) (by omega)) = cutState T.val hTn_le z2 := by
+                      funext i
+                      rw [W.take_stateAt]
+                      have heq_p := stateAt_congr_idx W (by omega : tz2 - 1 ≤ k) (by omega : tz2p ≤ k) (by omega)
+                      rw [heq_p]
+                      have hi_ltN : i.val < n := Nat.lt_trans i.isLt hT_lt_n
+                      exact (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩ (fun e => by
+                        have : i.val = n := congrArg Fin.val e; omega)
+                    have hA_eq : ∀ x ∈ A, x ∈ pegEqVals (cutState T.val hTn_le (W_tz2.stateAt (tz2 - 1) (by omega))) np3 :=
+                      fun x hx => by dsimp [A] at hx; rwa [hcut_z2p_T]
+                    have hpsi_sub := psi_sub hA_nd hA_eq
+                    have hih' : psi (pegEqVals (cutState T.val hTn_le (W_tz2.stateAt (tz2 - 1) (by omega))) np3) ≤
+                        (walkData_cut T.val hTn_le W_rev).1 := hih
+                    have hsum_rev : ((List.finRange T.val).map (fun i => countDiscMoves W_rev ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)).sum =
+                        ((List.finRange T.val).map (fun i => countDiscMoves W_mid ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)).sum :=
+                      congrArg List.sum (List.map_congr_left (fun i _ => hcnt_rev _))
+                    omega
+                  let S_lo : List (Fin (n + 1)) := (List.finRange T.val).map (fun i => ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)
+                  have hSlo_nd : S_lo.Nodup := nodup_map_castLE T.val (n + 1) hTn_le (List.finRange T.val) (List.nodup_finRange T.val)
+                  have hdisj_lt : ∀ d : Fin (n + 1),
+                      countDiscMoves W_0 d + countDiscMoves W_mid d ≤ countDiscMoves W_tz2 d :=
+                    fun d => countDiscMoves_subwalk_disjoint_add W_tz2 0 tx0 tx3 (tz2 - 1)
+                      (Nat.zero_le _) (by omega) (by omega) (by omega) d
+                  have hsum_lo : psi E_leT + psi A ≤ (S_lo.map (countDiscMoves W_tz2)).sum := by
+                    have h1 := sum_map_add (List.finRange T.val)
+                      (fun i => countDiscMoves W_0 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)
+                      (fun i => countDiscMoves W_mid ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)
+                    have h2 := sum_map_le_of_le (List.finRange T.val)
+                      (fun i => countDiscMoves W_0 ⟨i.val, _⟩ + countDiscMoves W_mid ⟨i.val, _⟩)
+                      (fun i => countDiscMoves W_tz2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)
+                      (fun i _ => hdisj_lt ⟨i.val, _⟩)
+                    have h3 : (S_lo.map (countDiscMoves W_tz2)).sum =
+                        ((List.finRange T.val).map (fun i => countDiscMoves W_tz2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hTn_le⟩)).sum := by
+                      dsimp only [S_lo]; rw [List.map_map]; rfl
+                    omega
+                  have hT_ge1 : 1 ≤ countDiscMoves W_tz2 T := by
+                    have h_pos := countDiscMoves_pos_of_ne (W_tz2.take tx3 (by omega)) T (by
+                      rw [huT, W.take_stateAt, hx3_T]; exact hnp3_0.symm)
+                    have h_sp := countDiscMoves_splitAt W_tz2 tx3 (by omega) T
+                    omega
+                  have hN_ge1 : 1 ≤ countDiscMoves W_tz2 N := by
+                    have h_step := stepMoves_stateAt_eq W_tz2 tz2p (by dsimp [tz2]; omega) N
+                    have hw1 : W_tz2.stateAt tz2p (by omega) N = z2p N := by rw [W.take_stateAt]
+                    have hw2 : W_tz2.stateAt (tz2p + 1) (by dsimp [tz2]; omega) N = z2 N :=
+                      congrArg (fun s => s N) ((W.take_stateAt tz2 htz2p_lt (tz2p + 1) (by omega)).trans
+                        (stateAt_congr_idx W (by omega) htz2p_lt rfl))
+                    have hs1 : stepMoves (W_tz2.stateAt tz2p (by omega)) (W_tz2.stateAt (tz2p + 1) (by dsimp [tz2]; omega)) N = 1 := by
+                      dsimp only [stepMoves]; rw [hw1, hw2]; simp only [hz2_ne, ite_false]
+                    omega
+                  obtain ⟨np1, hnp1_0, hnp1_z0s, hnp1_3, hcov_np1⟩ :=
+                    fin4_fourth_peg p0 (z0s N) np3 hz0s_N.symm hnp3_0.symm hz0s_not_np3
+                  let W_0tz0 := W_tz2.subwalk 0 tz0 (Nat.zero_le _) (by omega)
+                  have huv_Smid : ∀ d ∈ S_mid, W_tz2.stateAt 0 (Nat.zero_le _) d = p0 ∧
+                      W_tz2.stateAt tz0 (by omega) d = np1 := fun d hd => by
+                    have hd_in := List.mem_of_mem_erase hd
+                    have hd_ltN := (hSmid_bounds d hd).2
+                    have hd_neN : d ≠ N := fun e => not_mem_erase_self_of_nodup hE''_nd (e ▸ hd)
+                    have hud : u d = p0 := of_decide_eq_true (List.mem_filter.mp (List.mem_filter.mp hd_in).1).2
+                    have htop := (hanoiAdj_unique_disc hadj_z0 hz0_ne).2 d hd_ltN
+                    rw [hz0_N] at htop
+                    have hdn3 : z0 d ≠ np3 := hno_vis_hi d hd_in tz0 (by omega)
+                    refine ⟨by rw [W.take_stateAt, W.stateAt_zero]; exact hud, ?_⟩
+                    rw [W.take_stateAt]
+                    rcases hcov_np1 (z0 d) with h | h | h | h
+                    · exact absurd h htop.1
+                    · exact absurd h htop.2
+                    · exact absurd h hdn3
+                    · exact h
+                  have hlow_mid := walkData_subset_avoid_peg_lower (K - 1) S_mid hSmid_nd hSmid_len
+                    p0 np1 np3 hnp1_0.symm hnp3_0.symm hnp1_3 W_0tz0 huv_Smid (fun t ht d hd => by
+                      rw [W_tz2.subwalk_stateAt, W.take_stateAt]
+                      exact hno_vis_hi d (List.mem_of_mem_erase hd) (0 + t) (by omega))
+                  have hmid_le_tz2 : (S_mid.map (countDiscMoves W_tz2)).sum ≥ 2 ^ (K - 1) - 1 := by
+                    have hm := sum_map_le_of_le S_mid (countDiscMoves W_0tz0) (countDiscMoves W_tz2) (fun d _ => by
+                      have h1 : countDiscMoves W_0tz0 d ≤ countDiscMoves (W_tz2.drop 0 (Nat.zero_le _)) d :=
+                        countDiscMoves_subwalk_le_drop W_tz2 0 tz0 (Nat.zero_le _) (by omega) d
+                      have h2 := countDiscMoves_splitAt W_tz2 0 (Nat.zero_le _) d
+                      omega)
+                    omega
+                  let S_all := S_lo ++ [T, N] ++ S_mid
+                  have hSall_nd : S_all.Nodup := by
+                    have hTN_nd : ([T, N] : List (Fin (n + 1))).Nodup := by simp [hTN_ne]
+                    have h12_nd : (S_lo ++ [T, N]).Nodup := by
+                      refine List.nodup_append.mpr ⟨hSlo_nd, hTN_nd, fun a ha c hc hac => ?_⟩
+                      subst hac
+                      obtain ⟨i, _, rfl⟩ := List.mem_map.mp ha
+                      have hi := i.isLt
+                      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+                      rcases hc with he | he
+                      · have : i.val = T.val := congrArg Fin.val he; omega
+                      · have : i.val = N.val := congrArg Fin.val he; dsimp only [N] at this; omega
+                    refine List.nodup_append.mpr ⟨h12_nd, hSmid_nd, fun a ha c hc hac => ?_⟩
+                    subst hac
+                    have hcb := hSmid_bounds a hc
+                    rcases List.mem_append.mp ha with ha1 | ha2
+                    · obtain ⟨i, _, rfl⟩ := List.mem_map.mp ha1; have := i.isLt; change T.val < i.val ∧ i.val < n at hcb; omega
+                    · simp only [List.mem_cons, List.not_mem_nil, or_false] at ha2
+                      rcases ha2 with he | he
+                      · rw [he] at hcb; omega
+                      · rw [he] at hcb; dsimp only [N] at hcb; omega
+                  have hsum_all := sum_map_subset_fin_le (countDiscMoves W_tz2) S_all (List.finRange (n + 1))
+                    hSall_nd (fun _ _ => List.mem_finRange _)
+                  rw [countDiscMoves_sum_eq_len W_tz2] at hsum_all
+                  dsimp only [S_all] at hsum_all
+                  rw [List.map_append, List.map_append, List.sum_append, List.sum_append] at hsum_all
+                  simp only [List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, Nat.add_zero] at hsum_all
+                  have hpow_pos : 1 ≤ 2 ^ (K - 1) := Nat.pow_pos (by omega)
+                  omega
+                have hpsiB : psi Bset ≤ k - tz2 := by
+                  have hb_n2 : b ≠ np2 := hb_2
+                  have hb_n3 : b ≠ np3 := hb_3
+                  let W_drop := W.drop tz2 htz2p_lt
+                  let W_cut := (walkData_cut n (Nat.le_succ n) W_drop).2.1
+                  have hcut_v : ∀ i : Fin n, cutState n (Nat.le_succ n) v i = np2 ∨
+                      cutState n (Nat.le_succ n) v i = np3 := fun i => hv' ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+                  have hih := hanoi4_walk_ge_psi_strong B n (by omega) b np2 np3
+                    hnp3_2 hb_n3.symm hb_n2.symm hcut_v W_cut
+                  have hih' : psi Bset ≤ (walkData_cut n (Nat.le_succ n) W_drop).1 := hih
+                  have hcut_len := (walkData_cut_len_eq n (Nat.le_succ n) W_drop).2
+                  omega
+                exact bousch_case4b_combine h1_le_K hpH hAB_len (psi_cap_ge A Bset hA_nd hB_nd)
+                  (psi_range_leD T.val (K + 1)) (by
+                    have htz2_k : tz2 ≤ k := htz2p_lt
+                    omega)
+      · -- Case 0: `u N ≠ p0`
+        let W_cut := (walkData_cut n (Nat.le_succ n) W).2.1
+        have hcut_v : ∀ i : Fin n, cutState n (Nat.le_succ n) v i = p2 ∨
+            cutState n (Nat.le_succ n) v i = p3 := fun i =>
+          hv ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+        have hih := hanoi4_walk_ge_psi_strong B n (by omega) p0 p2 p3 h32 h30 h20 hcut_v W_cut
+        have hlen := (walkData_cut_len_eq n (Nat.le_succ n) W).2
+        have hsub : ∀ x ∈ pegEqVals u p0, x ∈ pegEqVals (cutState n (Nat.le_succ n) u) p0 := fun x hx => by
+          obtain ⟨hx_lt, hux⟩ := (mem_pegEqVals_iff u p0 x).mp hx
+          have hxn : x ≠ n := fun e => by
+            subst e
+            exact huN hux
+          exact (pegEqVals_cutState_iff (Nat.le_succ n) u p0 x).mpr ⟨hx, by omega⟩
+        have hpsi_le := psi_sub (nodup_pegEqVals u p0) hsub
+        omega
+
+
+/-- Bousch's Theorem 2.9: any walk `u ~> v` in `H_4^n` whose target `v` avoids `p0` and a fourth peg takes at least `psi (pegEqVals u p0)` steps. -/
+theorem hanoi4_walk_ge_psi {n : Nat} {u v : State 4 n} {k : Nat}
+    (p0 p2 p3 : Fin 4) (h32 : p3 ≠ p2) (h30 : p3 ≠ p0) (h20 : p2 ≠ p0)
+    (hv : ∀ i : Fin n, v i = p2 ∨ v i = p3)
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) :
+    psi (pegEqVals u p0) ≤ k :=
+  hanoi4_walk_ge_psi_strong n n (Nat.le_refl n) p0 p2 p3 h32 h30 h20 hv W
+
+/-- Bousch (2014) lower bound on `H_4^n` extreme-state distance for ALL `n`: `phi4 n ≤ k`. -/
+theorem hanoi_4_ext_dist_lower : ∀ {n k : Nat} {a b : Fin 4}, a ≠ b →
+    Walk (HanoiAdj (p := 4) (n := n)) (extState a) (extState b) k → phi4 n ≤ k
+  | 0, k, _, _, _, _ => by rw [phi4_zero]; exact Nat.zero_le k
+  | n + 1, k, a, b, hab, hWalk => by
+      obtain ⟨W⟩ := hWalk.toNonempty
+      let N : Fin (n + 1) := ⟨n, Nat.lt_succ_self n⟩
+      obtain ⟨tz0s, htz0s_le, htz0s_prop, htz0s_min⟩ := exists_first_nat
+        (fun t => if h : t ≤ k then decide (W.stateAt t h N ≠ a) else false) k
+        ⟨k, Nat.le_refl k, by
+          simp only [Nat.le_refl, dite_true, decide_eq_true_eq]
+          rw [W.stateAt_len]; exact hab.symm⟩
+      have htz0s_pos : 1 ≤ tz0s := by
+        by_cases h0 : tz0s = 0
+        · subst h0
+          simp only [Nat.zero_le, dite_true, decide_eq_true_eq] at htz0s_prop
+          rw [W.stateAt_zero] at htz0s_prop
+          exact absurd rfl htz0s_prop
+        · omega
+      let tz0 := tz0s - 1
+      have htz0_le : tz0 + 1 ≤ k := by dsimp [tz0]; omega
+      let z0 := W.stateAt tz0 (by omega)
+      let z0s := W.stateAt (tz0 + 1) htz0_le
+      have hz0_N : z0 N = a := by
+        have hm := htz0s_min tz0 (by dsimp [tz0]; omega)
+        simp only [Nat.le_trans (Nat.le_succ tz0) htz0_le, dite_true] at hm
+        exact Classical.byContradiction (fun hne => by
+          have htr := decide_eq_true hne
+          change decide (W.stateAt tz0 _ N ≠ a) = true at htr
+          rw [htr] at hm; cases hm)
+      have hz0s_N : z0s N ≠ a := by
+        simp only [htz0s_le, dite_true, decide_eq_true_eq] at htz0s_prop
+        have heq := stateAt_congr_idx W htz0_le htz0s_le (by dsimp [tz0]; omega)
+        change W.stateAt (tz0 + 1) htz0_le N ≠ a
+        rw [heq]; exact htz0s_prop
+      have hadj_z0 : HanoiAdj z0 z0s := W.stateAt_step tz0 htz0_le
+      have hz0_ne : z0 N ≠ z0s N := by rw [hz0_N]; exact hz0s_N.symm
+      obtain ⟨tz2p, htz2p_le, htz2p_prop, htz2p_max⟩ := exists_last_nat
+        (fun t => if h : t ≤ k then decide (W.stateAt t h N ≠ b) else false) k
+        ⟨0, Nat.zero_le k, by
+          simp only [Nat.zero_le, dite_true, decide_eq_true_eq]
+          rw [W.stateAt_zero]; exact hab⟩
+      have htz2p_lt : tz2p + 1 ≤ k := by
+        by_cases htk : tz2p = k
+        · subst htk
+          simp only [Nat.le_refl, dite_true, decide_eq_true_eq] at htz2p_prop
+          rw [W.stateAt_len] at htz2p_prop
+          exact absurd rfl htz2p_prop
+        · omega
+      let tz2 := tz2p + 1
+      let z2p := W.stateAt tz2p (by omega)
+      let z2 := W.stateAt tz2 htz2p_lt
+      have hz2p_N : z2p N ≠ b := by
+        simp only [htz2p_le, dite_true, decide_eq_true_eq] at htz2p_prop
+        exact htz2p_prop
+      have hz2_N : z2 N = b := by
+        have hm := htz2p_max tz2 (by dsimp [tz2]; omega) htz2p_lt
+        dsimp only [tz2] at hm
+        simp only [htz2p_lt, dite_true] at hm
+        exact Classical.byContradiction (fun hne => by
+          have htr : decide (W.stateAt (tz2p + 1) htz2p_lt N ≠ b) = true := decide_eq_true hne
+          rw [hm] at htr; cases htr)
+      have hadj_z2 : HanoiAdj z2p z2 := W.stateAt_step tz2p htz2p_lt
+      have hz2_ne : z2p N ≠ z2 N := by
+        change z2p N ≠ z2 N
+        rw [hz2_N]; exact hz2p_N
+      have htz0_lt_tz2 : tz0 < tz2 := by
+        apply Classical.byContradiction
+        intro hnot
+        have hle : tz2 ≤ tz0 := by omega
+        have hm : W.stateAt tz0 (by omega) N = b := by
+          by_cases hseq : tz0 = tz2
+          · rw [stateAt_congr_idx W (by omega : tz0 ≤ k) htz2p_lt hseq]; exact hz2_N
+          · have hm' := htz2p_max tz0 (by dsimp [tz2] at hle; omega) (by omega)
+            simp only [Nat.le_trans (Nat.le_succ tz0) htz0_le, dite_true] at hm'
+            exact Classical.byContradiction (fun hne => by
+              have htr := decide_eq_true hne
+              change decide (W.stateAt tz0 _ N ≠ b) = true at htr
+              rw [hm'] at htr; cases htr)
+        change z0 N = b at hm
+        rw [hz0_N] at hm
+        exact hab hm
+      have hlow1 : psi (List.range n) ≤ tz0 := by
+        obtain ⟨q2, q3, hq32, hq2a, _, hq3a, _, hcov⟩ := fin4_compl2 a (z0s N) hz0s_N.symm
+        let W_cut := (walkData_cut n (Nat.le_succ n) (W.take tz0 (by omega))).2.1
+        have hcut_z0 : ∀ i : Fin n, cutState n (Nat.le_succ n) z0 i = q2 ∨
+            cutState n (Nat.le_succ n) z0 i = q3 := fun i => by
+          have htop := (hanoiAdj_unique_disc hadj_z0 hz0_ne).2 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ i.isLt
+          rw [hz0_N] at htop
+          rcases hcov (cutState n (Nat.le_succ n) z0 i) with h | h | h | h
+          · exact absurd h htop.1
+          · exact absurd h htop.2
+          · exact Or.inl h
+          · exact Or.inr h
+        have hih := hanoi4_walk_ge_psi a q2 q3 hq32.symm hq3a hq2a hcut_z0 W_cut
+        have hlen := (walkData_cut_len_eq n (Nat.le_succ n) (W.take tz0 (by omega))).2
+        have hsub := psi_sub List.nodup_range (fun x hx => by
+          exact (pegEqVals_cutState_iff (Nat.le_succ n) (extState a) a x).mpr
+            ⟨mem_range_subset_pegEqVals_ext (n + 1) a x (List.mem_range.mpr (Nat.lt_succ_of_lt (List.mem_range.mp hx))),
+              List.mem_range.mp hx⟩)
+        omega
+      have hlow2 : psi (List.range n) ≤ k - tz2 := by
+        obtain ⟨q2, q3, hq32, hq2b, _, hq3b, _, hcov⟩ := fin4_compl2 b (z2p N) hz2p_N.symm
+        let W_rev := WalkData.symm hanoiAdj_symm (W.drop tz2 htz2p_lt)
+        let W_cut := (walkData_cut n (Nat.le_succ n) W_rev).2.1
+        have hcut_z2 : ∀ i : Fin n, cutState n (Nat.le_succ n) z2 i = q2 ∨
+            cutState n (Nat.le_succ n) z2 i = q3 := fun i => by
+          have hneN : (⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ : Fin (n + 1)) ≠ N := fun e => by
+            have : i.val = n := congrArg Fin.val e; have := i.isLt; omega
+          have heq_N := (hanoiAdj_unique_disc hadj_z2 hz2_ne).1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ hneN
+          have htop := (hanoiAdj_unique_disc hadj_z2 hz2_ne).2 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ i.isLt
+          rw [hz2_N] at htop
+          have hcov_i := hcov (z2p ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩)
+          rw [heq_N] at hcov_i
+          dsimp only [cutState]
+          rcases hcov_i with h | h | h | h
+          · exact absurd (heq_N.symm ▸ h) htop.2
+          · exact absurd (heq_N.symm ▸ h) htop.1
+          · exact Or.inl h
+          · exact Or.inr h
+        have hih := hanoi4_walk_ge_psi b q2 q3 hq32.symm hq3b hq2b hcut_z2 W_cut
+        have hlen := (walkData_cut_len_eq n (Nat.le_succ n) W_rev).2
+        have hsub := psi_sub List.nodup_range (fun x hx => by
+          exact (pegEqVals_cutState_iff (Nat.le_succ n) (extState b) b x).mpr
+            ⟨mem_range_subset_pegEqVals_ext (n + 1) b x (List.mem_range.mpr (Nat.lt_succ_of_lt (List.mem_range.mp hx))),
+              List.mem_range.mp hx⟩)
+        omega
+      have hphi := psi_range_phi4 n
+      omega
+
+/-- Exact closed-form equality `frameStewart 4 n = phi4 n` for ALL `n : Nat`. -/
+theorem frameStewart_4_eq_phi4 (n : Nat) : frameStewart 4 n = phi4 n := by
+  have hup := frameStewart_4_le_phi4 n
+  have hwalk := hanoi_frame_stewart_upper (p := 4) (n := n) (by decide) 0 1 (by decide)
+  have hlow := hanoi_4_ext_dist_lower (by decide : (0 : Fin 4) ≠ 1) hwalk
+  omega
+
+/-- Complete closed-form extreme-state distance `HasDist HanoiAdj (extState a) (extState b) (phi4 n)` in `H_4^n` for ALL `n : Nat`. -/
+theorem hanoi_4_ext_dist_exact {n : Nat} (a b : Fin 4) (hab : a ≠ b) :
+    HasDist (HanoiAdj (p := 4) (n := n)) (extState a) (extState b) (phi4 n) := by
+  refine ⟨?_, fun k hW => hanoi_4_ext_dist_lower hab hW⟩
+  rw [← frameStewart_4_eq_phi4 n]
+  exact hanoi_frame_stewart_upper (p := 4) (n := n) (by decide) a b hab
+
+/-- Complete solution to the 4-peg Frame–Stewart Conjecture (Bousch 2014):
+    for ALL `n : Nat` and distinct pegs `a ≠ b : Fin 4`,
+    `HasDist (HanoiAdj (p := 4) (n := n)) (extState a) (extState b) (frameStewart 4 n)`. -/
+theorem hanoi_4_frame_stewart_optimal {n : Nat} (a b : Fin 4) (hab : a ≠ b) :
+    HasDist (HanoiAdj (p := 4) (n := n)) (extState a) (extState b) (frameStewart 4 n) := by
+  rw [frameStewart_4_eq_phi4 n]
+  exact hanoi_4_ext_dist_exact a b hab
 
 end HanoiSierpinski

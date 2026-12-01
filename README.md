@@ -3,7 +3,7 @@
 [![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24722276.svg)](https://doi.org/10.5281/zenodo.24722276)
 
-Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **13,740 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **2,649 environment declarations (`1,154` non-internal)** verified by `leanchecker` using only `[propext, Classical.choice, Quot.sound]`) together with an 18-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
+Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **16,998 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **3,374 environment declarations (`1,369` non-internal)** verified by `leanchecker` using only `[propext, Classical.choice, Quot.sound]`) together with a 19-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
 
 > Andreas M. Hinz, *"Open Problems for Hanoi and Sierpiński Graphs"*, *Electronic Notes in Discrete Mathematics* **63** (2017), 23–31. `doi:10.1016/j.endm.2017.10.058`
 
@@ -31,7 +31,8 @@ Submitted to Unsolved Science (`FORM-20490`) via [PR #3293](https://github.com/O
    - $d_{S_p^n}(v, \mathrm{ext}_a) = \sum_{v_i \neq a} 2^i$, $\mathrm{diam}(S_p^n) = 2^n - 1$ for $p \ge 2, n \ge 1$, and exact metric dimension $\dim(S_p^n) = p - 1$ for all $p \ge 2, n \ge 1$.
 7. **Exact Graph Isomorphism $S_3^n \cong H_3^n$, Diameter & Metric Dimension (`hanoi3_iso_sierpinski3`, `hanoi3_diameter_exact`, `hanoi3_metric_dim_exact`)**:
    - Self-inverse isomorphism `sierToHanoi3 : S_3^n -> H_3^n` yielding $\mathrm{diam}(H_3^n) = 2^n - 1$ ($n \ge 1$) and $\dim(H_3^n) = 2$ ($n \ge 1$).
-8. **Constructive Frame–Stewart Optimality ($n \le p(p-1)/2$) & Arbitrary-Depth Super-Linear Hierarchy ($p \ge 3$)**:
+8. **Complete 4-Peg Frame–Stewart Optimality (All $n \ge 1$), General $p \ge 3$ ($n \le p(p-1)/2$), & Super-Linear Hierarchy**:
+   - **Complete 4-Peg Frame–Stewart Conjecture (`v5.0.0`, Section 1.21)**: Complete machine-checked formalization of Thierry Bousch's (2014) potential-function proof (`psi`, `phi4`, `hanoi4_walk_ge_psi`, Theorem 2.9), proving **`frameStewart_4_eq_phi4`** (`frameStewart 4 n = phi4 n`), **`hanoi_4_ext_dist_exact`** ($\mathrm{HasDist}(\mathrm{ext}_a, \mathrm{ext}_b, \Phi_4(n))$ in $H_4^n$), and **`hanoi_4_frame_stewart_optimal`** ($d_{H_4^n}(\mathrm{ext}_a, \mathrm{ext}_b) = \mathrm{frameStewart}(4, n)$) for **ALL $n \ge 1$**.
    - Constructive `AllowedWalk`-certified Frame–Stewart recursion upper bound `hanoi_frame_stewart_upper` plus `WalkData` disc-move splitting and peg-stack lower bound `hanoi_ext_dist_lower_ge_p` ($4n - 2p + 1 \le d$), proving exact extreme-vertex optimality `hanoi_ext_dist_exact_lt_p` ($2n - 1$ for $1 \le n < p$), `hanoi_ext_dist_exact_quadratic` ($4n - 2p + 1$ for $p \le n \le p(p-1)/2$), and `hanoi_frame_stewart_optimal_le_choose2` ($d_{H_p^n}(\mathrm{ext}_a, \mathrm{ext}_b) = \Phi(p, n)$ across the full linear + quadratic regimes $1 \le n \le p(p-1)/2$).
    - **Arbitrary-depth super-linear lower-bound hierarchy (`hanoi_ext_dist_lower_iterated`, `v4.0.0`)**: For ALL $p \ge 3$, $n \ge 1$, and EVERY recursion depth $m \ge 0$, every legal $\mathrm{ext}_a \to \mathrm{ext}_b$ walk of length $k$ satisfies $2^{m+1} n + 1 \le k + 2 \cdot \mathrm{stackConst}(p, m) + 2^{m+1}$, recovering $2n - 1$ at $m = 0$ and $4n - 2p + 1$ at $m = 1$ while achieving arbitrarily steep exponential slopes $2^{m+1}$ beyond every fixed linear slope.
 9. **Exact Distances, Diameters, and Metric Dimensions of $H_p^2$ and $H_4^3$**:
@@ -43,9 +44,9 @@ Submitted to Unsolved Science (`FORM-20490`) via [PR #3293](https://github.com/O
 
 ## Open Frontier Beyond This Repository
 
-The following narrowed open questions from Hinz (2017) remain open beyond this `v4.0.0` formalization:
+The following narrowed classic open questions from Hinz (2017) remain open beyond this `v5.0.0` formalization:
+- Frame–Stewart distance optimality for $p \ge 5$ pegs beyond $n \le p(p - 1)/2$ (open since Frame & Stewart 1939/1941; $p = 3$ and $p = 4$ are completely solved for all $n \ge 1$, while `hanoi_ext_dist_lower_iterated` here establishes arbitrary super-linear exponential lower bounds for all $p \ge 3$);
 - Closed-form $\gamma(H_p^n)$ for general $(p, n)$ with $p \ge 4, n \ge 3$ beyond $(4, 3)$;
-- Frame–Stewart distance optimality for $n > p(p - 1)/2$ with $p \ge 4$ (beyond $p = 3$ and the complete $1 \le n \le p(p - 1)/2$ regime, while `hanoi_ext_dist_lower_iterated` here establishes arbitrary super-linear exponential lower bounds for all $p \ge 3$);
 - General exact metric dimension $\dim(H_p^n)$ for $p \ge 4, n \ge 3$ beyond $H_4^3$;
 - General exact dominator chromatic number $\chi_d(H_p^n)$ inside $[\gamma + p - 1, p + |D|]$ for $p \ge 4, n \ge 3$ (with $\chi_d(S_p^n)$ completely solved for all $p, n \ge 1$, $\chi_d(H_3^n)$ completely solved for all $n \ge 1$, and $\chi_d(H_p^n)$ solved for $n \le 2$).
 

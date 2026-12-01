@@ -17,6 +17,7 @@
     "dominator_chromatic_sierpinski_hanoi3_complete": true,
     "hanoi_4_3_dist_diam_dim_exact": true,
     "hanoi_superlinear_hierarchy": true,
+    "hanoi_4_bousch_frame_stewart_all_n": true,
     "proof_static_audit": true
   },
   "details": {
@@ -481,7 +482,8 @@
       "R43_resolves": true,
       "no_3_resolving": true
     },
-    "superlin_cases_checked": 1202
+    "superlin_cases_checked": 1202,
+    "bousch_4peg_cases_checked": 46
   },
   "forbidden_tokens_found": [],
   "missing_theorems": [],

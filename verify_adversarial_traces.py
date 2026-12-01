@@ -500,7 +500,24 @@ def main():
     superlin_checks.append(2 ** 3 * 15 + 1 - 2 * stack_const(4, 2) - 2 ** 3 == 85)  # strictly > 4*15 - 2*4 + 1 = 53
     res["hanoi_superlinear_hierarchy"] = all(superlin_checks)
 
-    # 14. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 14. Complete 4-peg Frame-Stewart Optimality for ALL n >= 1 (Section 1.21: Bousch 2014).
+    def troot(i):
+        r = 0
+        while (r + 1) * (r + 2) // 2 <= i:
+            r += 1
+        return r
+
+    def phi4(n):
+        return sum(2 ** troot(i) for i in range(n))
+
+    bousch_checks = [phi4(n) == frame_stewart(4, n) for n in range(0, 41)]
+    for n in range(1, 6):
+        V4 = states(4, n)
+        d04 = bfs_dist(V4, hanoi_closed_nb, 4, (0,) * n)
+        bousch_checks.append(d04[(1,) * n] == phi4(n) == frame_stewart(4, n))
+    res["hanoi_4_bousch_frame_stewart_all_n"] = all(bousch_checks)
+
+    # 15. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -543,6 +560,14 @@ def main():
         "hanoi_4_3_metric_dim_exact",
         "hanoi_subset_moves_lower_iter",
         "hanoi_ext_dist_lower_iterated",
+        "frameStewart_4_le_phi4",
+        "psi_add",
+        "psi_cap_ge",
+        "hanoi4_walk_ge_psi",
+        "hanoi_4_ext_dist_lower",
+        "frameStewart_4_eq_phi4",
+        "hanoi_4_ext_dist_exact",
+        "hanoi_4_frame_stewart_optimal",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -552,7 +577,8 @@ def main():
                        "sier_metric": sier_metric, "iso3": iso3, "hanoi_fs": hanoi_fs,
                        "hanoi_n2": hanoi_n2, "dom_chrom": dom_chrom,
                        "chi_complete": chi_complete, "hanoi43_exact": hanoi43_exact,
-                       "superlin_cases_checked": len(superlin_checks)},
+                       "superlin_cases_checked": len(superlin_checks),
+                       "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
            "all_criteria_passed": all(res.values())}
     print(json.dumps(out, indent=2, default=str))
