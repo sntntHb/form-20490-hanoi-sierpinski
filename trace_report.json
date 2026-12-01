@@ -14,6 +14,9 @@
     "hanoi_fs_le_choose2_exact": true,
     "hanoi_n2_dist_diam_dim_exact": true,
     "dominator_chromatic_sharp_exact": true,
+    "dominator_chromatic_sierpinski_hanoi3_complete": true,
+    "hanoi_4_3_dist_diam_dim_exact": true,
+    "hanoi_superlinear_hierarchy": true,
     "proof_static_audit": true
   },
   "details": {
@@ -464,7 +467,21 @@
       "n2:7": true,
       "n2:8": true,
       "n2_sharp_lb_check": true
-    }
+    },
+    "chi_complete": {
+      "S_2^3_no_4_col": true,
+      "S_2^3_5_col": true,
+      "S_3^3_10_col": true,
+      "S_3^4_30_col": true,
+      "H_3^3_iso_dom": true,
+      "formula_consistency": true
+    },
+    "hanoi43_exact": {
+      "diam_5": true,
+      "R43_resolves": true,
+      "no_3_resolving": true
+    },
+    "superlin_cases_checked": 1202
   },
   "forbidden_tokens_found": [],
   "missing_theorems": [],

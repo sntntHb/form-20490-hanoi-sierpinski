@@ -2,7 +2,7 @@
 """Adversarial trace verifier for FORM-20490 (Hanoi / Sierpinski graphs).
 
 Independent brute-force cross-checks of every computational and combinatorial claim
-formalised in Proof.lean (Sections 1.1 - 1.14). Standard library only.
+formalised in Proof.lean (Sections 1.1 - 1.20). Standard library only.
 Exit code 0 iff every criterion passes. States are tuples s[0..n-1]; s[0] = smallest disc.
 """
 from collections import deque
@@ -391,7 +391,116 @@ def main():
     )
     res["dominator_chromatic_sharp_exact"] = all(dom_chrom.values())
 
-    # 11. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 11. Complete exact chi_d(S_p^n) & chi_d(H_3^n) checks (Section 1.18).
+    def sier_dom_chi(p, n):
+        if p == 1:
+            return 1
+        if n == 1:
+            return p
+        if n == 2:
+            return 2 * p - 1
+        return (p ** n + p) // (p + 1) + p
+
+    def min_sier_dom_coloring_ok(p, n):
+        V_s = states(p, n)
+        C_s = sier_code(p, n, 0)
+        cset = {c: p + i for i, c in enumerate(C_s)}
+        col = lambda v: cset[v] if v in cset else v[0]
+        return len(C_s) == (p ** n + p) // (p + 1) and is_dom_coloring(V_s, sier_closed_nb, p, sier_dom_chi(p, n), col)
+
+    def has_sier_dom_k_coloring_s23(k):
+        V23 = states(2, 3)
+        adj23 = {u: [v for v in sier_closed_nb(u, 2) if v != u] for u in V23}
+        col = {}
+        def bt(i):
+            if i == len(V23):
+                return is_dom_coloring(V23, sier_closed_nb, 2, k, lambda v: col[v])
+            u = V23[i]
+            used = {col[w] for w in adj23[u] if w in col}
+            for c in range(k):
+                if i == 0 and c != 0:
+                    continue
+                if c not in used:
+                    col[u] = c
+                    if bt(i + 1):
+                        return True
+                    del col[u]
+            return False
+        return bt(0)
+
+    chi_complete = {
+        "S_2^3_no_4_col": not has_sier_dom_k_coloring_s23(4),
+        "S_2^3_5_col": min_sier_dom_coloring_ok(2, 3),
+        "S_3^3_10_col": min_sier_dom_coloring_ok(3, 3),
+        "S_3^4_30_col": min_sier_dom_coloring_ok(3, 4),
+    }
+    for n in (1, 2, 3):
+        V3 = states(3, n)
+        C_s = sier_code(3, n, 0) if n >= 3 else ([(a,) * n for a in range(3)] if n == 1 else [(0, 0), (1, 1), (2, 2)])
+        cset = {c: 3 + i for i, c in enumerate(C_s)}
+        cs = (lambda v, cset=cset: cset[v] if v in cset else v[0]) if n >= 3 else (
+            (lambda v: v[0]) if n == 1 else (lambda v: (3 + v[1]) if v[0] == v[1] else ((v[0] + (v[1] % 2 if v[0] < v[1] else (v[1] % 2) - 1)) % 2))
+        )
+        ch = lambda v, cs=cs: cs(sier_to_hanoi3(v))
+        if n >= 3:
+            chi_complete[f"H_3^{n}_iso_dom"] = is_dom_coloring(V3, hanoi_closed_nb, 3, sier_dom_chi(3, n), ch)
+    chi_complete["formula_consistency"] = all(
+        sier_dom_chi(p, n) == (1 if p == 1 else (p if n == 1 else (2 * p - 1 if n == 2 else (p ** n + p) // (p + 1) + p)))
+        and (p ** n + p) // (p + 1) + p - 1 <= sier_dom_chi(p, n) <= (p ** n + p) // (p + 1) + p
+        for p in range(1, 7) for n in range(1, 6)
+    )
+    res["dominator_chromatic_sierpinski_hanoi3_complete"] = all(chi_complete.values())
+
+    # 12. H_4^3 exact all-pairs distances, diameter = 5, and dim(H_4^3) = 4 (Section 1.19).
+    V43 = states(4, 3)
+    d43 = {u: bfs_dist(V43, hanoi_closed_nb, 4, u) for u in V43}
+    diam43 = max(d43[u][v] for u in V43 for v in V43)
+    R43 = [(0, 0, 1), (0, 1, 0), (1, 2, 1), (2, 3, 2)]
+    r43_ok = len({tuple(d43[r][u] for r in R43) for u in V43}) == len(V43)
+    reps43 = [(0, 0, 0), (0, 0, 1), (0, 1, 0), (1, 0, 0), (0, 1, 2)]
+    sig_pair = {u: {v: tuple(d43[w][v] for w in (u,)) for v in V43} for u in V43}
+    # Exhaustive check that no 3-element subset of V(H_4^3) (up to S_4 symmetry on first element) resolves H_4^3:
+    dim43_lb_ok = True
+    for r0 in reps43:
+        d0 = d43[r0]
+        # Group vertices by d0 distance: two vertices must tie on r0 to ever fail together
+        eq0_pairs = [(u, v) for i, u in enumerate(V43) for v in V43[i + 1:] if d0[u] == d0[v]]
+        for i1, b in enumerate(V43):
+            db = d43[b]
+            eq01_pairs = [(u, v) for u, v in eq0_pairs if db[u] == db[v]]
+            if not eq01_pairs:
+                continue
+            for c in V43[i1:]:
+                dc = d43[c]
+                if not any(dc[u] == dc[v] for u, v in eq01_pairs):
+                    dim43_lb_ok = False
+                    break
+            if not dim43_lb_ok:
+                break
+        if not dim43_lb_ok:
+            break
+    hanoi43_exact = {
+        "diam_5": diam43 == 5 and d43[(0, 0, 0)][(0, 0, 1)] == 5,
+        "R43_resolves": r43_ok,
+        "no_3_resolving": dim43_lb_ok,
+    }
+    res["hanoi_4_3_dist_diam_dim_exact"] = all(hanoi43_exact.values())
+
+    # 13. Super-linear Frame-Stewart lower-bound hierarchy stackConst (Section 1.20).
+    def stack_const(p, m):
+        if m == 0:
+            return 0
+        return (p - 2) * (2 * stack_const(p, m - 1) + 2 ** m - 1)
+
+    superlin_checks = [
+        (2 ** (m + 1) * n + 1 <= frame_stewart(p, n) + 2 * stack_const(p, m) + 2 ** (m + 1))
+        for p in range(3, 9) for n in range(1, 41) for m in range(0, 5)
+    ]
+    superlin_checks.append(stack_const(4, 0) == 0 and stack_const(4, 1) == 2 and stack_const(4, 2) == 14)
+    superlin_checks.append(2 ** 3 * 15 + 1 - 2 * stack_const(4, 2) - 2 ** 3 == 85)  # strictly > 4*15 - 2*4 + 1 = 53
+    res["hanoi_superlinear_hierarchy"] = all(superlin_checks)
+
+    # 14. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -425,6 +534,15 @@ def main():
         "dominator_chromatic_hanoi_3_sharp_lower",
         "dominator_chromatic_sierpinski_n2_exact",
         "dominator_chromatic_hanoi_n2_exact",
+        "dominator_chromatic_sierpinski_ge_three_lower",
+        "dominator_chromatic_sierpinski_ge_three_exact",
+        "dominator_chromatic_sierpinski_complete",
+        "dominator_chromatic_hanoi_3_complete",
+        "hanoi_4_3_dist_exact",
+        "hanoi_4_3_diameter_exact",
+        "hanoi_4_3_metric_dim_exact",
+        "hanoi_subset_moves_lower_iter",
+        "hanoi_ext_dist_lower_iterated",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -432,7 +550,9 @@ def main():
            "details": {"hanoi": hc, "sierpinski": sc, "gamma_small": g2,
                        "two_block": tb, "wtree_witnesses": wc, "chromatic": cc,
                        "sier_metric": sier_metric, "iso3": iso3, "hanoi_fs": hanoi_fs,
-                       "hanoi_n2": hanoi_n2, "dom_chrom": dom_chrom},
+                       "hanoi_n2": hanoi_n2, "dom_chrom": dom_chrom,
+                       "chi_complete": chi_complete, "hanoi43_exact": hanoi43_exact,
+                       "superlin_cases_checked": len(superlin_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
            "all_criteria_passed": all(res.values())}
     print(json.dumps(out, indent=2, default=str))

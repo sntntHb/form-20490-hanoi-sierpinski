@@ -3,7 +3,7 @@
 [![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24718176.svg)](https://doi.org/10.5281/zenodo.24718176)
 
-Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **11,328 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **2,274 environment declarations (`1,035` non-internal)** verified by `leanchecker` using only `[propext, Classical.choice, Quot.sound]`) together with a 15-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
+Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **13,740 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **2,649 environment declarations (`1,154` non-internal)** verified by `leanchecker` using only `[propext, Classical.choice, Quot.sound]`) together with an 18-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
 
 > Andreas M. Hinz, *"Open Problems for Hanoi and Sierpiński Graphs"*, *Electronic Notes in Discrete Mathematics* **63** (2017), 23–31. `doi:10.1016/j.endm.2017.10.058`
 
@@ -31,20 +31,23 @@ Submitted to Unsolved Science (`FORM-20490`) via [PR #3293](https://github.com/O
    - $d_{S_p^n}(v, \mathrm{ext}_a) = \sum_{v_i \neq a} 2^i$, $\mathrm{diam}(S_p^n) = 2^n - 1$ for $p \ge 2, n \ge 1$, and exact metric dimension $\dim(S_p^n) = p - 1$ for all $p \ge 2, n \ge 1$.
 7. **Exact Graph Isomorphism $S_3^n \cong H_3^n$, Diameter & Metric Dimension (`hanoi3_iso_sierpinski3`, `hanoi3_diameter_exact`, `hanoi3_metric_dim_exact`)**:
    - Self-inverse isomorphism `sierToHanoi3 : S_3^n -> H_3^n` yielding $\mathrm{diam}(H_3^n) = 2^n - 1$ ($n \ge 1$) and $\dim(H_3^n) = 2$ ($n \ge 1$).
-8. **Constructive Frame–Stewart Optimality for ALL $1 \le n \le p(p-1)/2$ ($p \ge 3$)**:
+8. **Constructive Frame–Stewart Optimality ($n \le p(p-1)/2$) & Arbitrary-Depth Super-Linear Hierarchy ($p \ge 3$)**:
    - Constructive `AllowedWalk`-certified Frame–Stewart recursion upper bound `hanoi_frame_stewart_upper` plus `WalkData` disc-move splitting and peg-stack lower bound `hanoi_ext_dist_lower_ge_p` ($4n - 2p + 1 \le d$), proving exact extreme-vertex optimality `hanoi_ext_dist_exact_lt_p` ($2n - 1$ for $1 \le n < p$), `hanoi_ext_dist_exact_quadratic` ($4n - 2p + 1$ for $p \le n \le p(p-1)/2$), and `hanoi_frame_stewart_optimal_le_choose2` ($d_{H_p^n}(\mathrm{ext}_a, \mathrm{ext}_b) = \Phi(p, n)$ across the full linear + quadratic regimes $1 \le n \le p(p-1)/2$).
-9. **Exact Distances, Diameter, and Metric Dimension of $H_p^2$ (`hanoi_n2_dist_exact`, `hanoi_n2_diameter_exact`, `hanoi_n2_metric_dim_exact`)**:
-   - Closed-form shortest-path distance `hanoi2Dist`, exact diameter $\mathrm{diam}(H_p^2) = 3$, and exact metric dimension $\dim(H_p^2) = p - 1$ for ALL $p \ge 3$ (completing the $n = 2$ regime alongside $p = 3$ via `hanoi3_metric_dim_exact`).
-10. **Sharp Dominator Chromatic Lower Bounds and Exact $\chi_d(S_p^2) = \chi_d(H_p^2) = 2p - 1$**:
-   - Universal bounds `dominator_chromatic_sierpinski_bounds` and `dominator_chromatic_hanoi_bounds`, exact $n = 1$ equality `dominator_chromatic_n1_exact`, sharp general lower bounds `dominator_chromatic_sierpinski_sharp_lower` ($\chi_d(S_p^n) \ge \gamma(S_p^n) + p - 1$) and `dominator_chromatic_hanoi_3_sharp_lower` ($\chi_d(H_3^n) \ge (3^n + 3)/4 + 2$), plus exact $n = 2$ values `dominator_chromatic_sierpinski_n2_exact` and `dominator_chromatic_hanoi_n2_exact` ($\chi_d(S_p^2) = \chi_d(H_p^2) = 2p - 1$ for all $p \ge 2$).
+   - **Arbitrary-depth super-linear lower-bound hierarchy (`hanoi_ext_dist_lower_iterated`, `v4.0.0`)**: For ALL $p \ge 3$, $n \ge 1$, and EVERY recursion depth $m \ge 0$, every legal $\mathrm{ext}_a \to \mathrm{ext}_b$ walk of length $k$ satisfies $2^{m+1} n + 1 \le k + 2 \cdot \mathrm{stackConst}(p, m) + 2^{m+1}$, recovering $2n - 1$ at $m = 0$ and $4n - 2p + 1$ at $m = 1$ while achieving arbitrarily steep exponential slopes $2^{m+1}$ beyond every fixed linear slope.
+9. **Exact Distances, Diameters, and Metric Dimensions of $H_p^2$ and $H_4^3$**:
+   - `hanoi_n2_dist_exact`, `hanoi_n2_diameter_exact` ($\mathrm{diam}(H_p^2) = 3$), and `hanoi_n2_metric_dim_exact` ($\dim(H_p^2) = p - 1$ for ALL $p \ge 3$).
+   - **`hanoi_4_3_dist_exact`, `hanoi_4_3_diameter_exact`, and `hanoi_4_3_metric_dim_exact` (`v4.0.0`)**: Resolves the 4-peg 3-disc Hanoi graph $H_4^3$ completely via $S_4$-orbit distance tables and an 84-pair greedy hitting-set certificate: exact all-pairs distance `dist43`, exact diameter $\mathrm{diam}(H_4^3) = 5$, and exact metric dimension **$\dim(H_4^3) = 4$** (resolved by `[(0,0,1), (0,1,0), (1,2,1), (2,3,2)]`, with no 3-vertex resolving set).
+10. **Complete Exact Dominator Chromatic Numbers $\chi_d(S_p^n)$ ($p, n \ge 1$) and $\chi_d(H_3^n)$ ($n \ge 1$) (`v4.0.0`)**:
+    - Universal bounds `dominator_chromatic_sierpinski_bounds` and `dominator_chromatic_hanoi_bounds`, exact $n = 1$ equality `dominator_chromatic_n1_exact`, sharp general lower bounds `dominator_chromatic_sierpinski_sharp_lower` and `dominator_chromatic_hanoi_3_sharp_lower`, plus exact $n = 2$ values `dominator_chromatic_sierpinski_n2_exact` and `dominator_chromatic_hanoi_n2_exact` ($\chi_d(S_p^2) = \chi_d(H_p^2) = 2p - 1$ for all $p \ge 2$).
+    - **`dominator_chromatic_sierpinski_complete` & `dominator_chromatic_hanoi_3_complete` (`v4.0.0`)**: Resolves the unit-gap $n \ge 3$ regime completely by ruling out 2-element dominated classes sharing two dominators (`sierpinski_dom_class_two_unique_dom` + triple-bound arithmetic `dominator_chromatic_sierpinski_ge_three_lower`), proving exact **$\chi_d(S_p^n) = \mathrm{sierDomChi}(p, n)$** (`1` if $p=1$; $p$ if $n=1$; $2p-1$ if $n=2$; $\lfloor (p^n+p)/(p+1) \rfloor + p$ for ALL $p \ge 2, n \ge 3$) across ALL $p, n \ge 1$, and exact **$\chi_d(H_3^n) = \mathrm{sierDomChi}(3, n)$** for ALL $n \ge 1$ via `sierToHanoi3`.
 
 ## Open Frontier Beyond This Repository
 
-The following narrowed open questions from Hinz (2017) remain open beyond this formalization:
+The following narrowed open questions from Hinz (2017) remain open beyond this `v4.0.0` formalization:
 - Closed-form $\gamma(H_p^n)$ for general $(p, n)$ with $p \ge 4, n \ge 3$ beyond $(4, 3)$;
-- Frame–Stewart distance optimality for $n > p(p - 1)/2$ with $p \ge 4$ (beyond $p = 3$ and the complete $1 \le n \le p(p - 1)/2$ regime proved here);
-- Exact metric dimension $\dim(H_p^n)$ for $p \ge 4, n \ge 3$ (beyond $p = 3$ and all $n \le 2$);
-- Exact dominator chromatic number $\chi_d(G)$ for $n \ge 3$ (beyond $n \le 2$ solved completely and the sharp lower bounds proved for all $S_p^n$ and $H_3^n$).
+- Frame–Stewart distance optimality for $n > p(p - 1)/2$ with $p \ge 4$ (beyond $p = 3$ and the complete $1 \le n \le p(p - 1)/2$ regime, while `hanoi_ext_dist_lower_iterated` here establishes arbitrary super-linear exponential lower bounds for all $p \ge 3$);
+- General exact metric dimension $\dim(H_p^n)$ for $p \ge 4, n \ge 3$ beyond $H_4^3$;
+- General exact dominator chromatic number $\chi_d(H_p^n)$ inside $[\gamma + p - 1, p + |D|]$ for $p \ge 4, n \ge 3$ (with $\chi_d(S_p^n)$ completely solved for all $p, n \ge 1$, $\chi_d(H_3^n)$ completely solved for all $n \ge 1$, and $\chi_d(H_p^n)$ solved for $n \le 2$).
 
 ## Local Verification
 

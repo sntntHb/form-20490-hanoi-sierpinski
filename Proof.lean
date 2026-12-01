@@ -44,7 +44,7 @@ resolving core open problems listed in Andreas M. Hinz,
 9. **Exact Metric Dimension of `S_p^n` (`sierpinski_metric_dim_exact`):**
    Proves `dim(S_p^n) = p - 1` for ALL `2 ≤ p` and `1 ≤ n` (upper bound from `p - 1` extreme vertices;
    lower bound via twin-state equidistance `sierpinski_twin_equidist`).
-10. **Self-Inverse `S_3^n ≅ H_3^n` Isomorphism & Frame–Stewart Optimality up to `p*(p-1)/2`:**
+10. **Self-Inverse `S_3^n ≅ H_3^n` Isomorphism, Frame–Stewart Optimality & Super-Linear Hierarchy:**
     - `hanoi3_iso_sierpinski3`: explicit top-down parity involution `sierToHanoi3 : S_3^n ≅ H_3^n`,
       giving `hanoi3_diameter_exact` (`diam(H_3^n) = 2^n - 1`) and `hanoi3_metric_dim_exact` (`dim(H_3^n) = 2`).
     - `hanoi_frame_stewart_upper`: every pair of distinct extreme vertices of `H_p^n` (`3 ≤ p`)
@@ -54,20 +54,26 @@ resolving core open problems listed in Andreas M. Hinz,
       exact optimality `HasDist HanoiAdj (extState a) (extState b) (4 * n - 2 * p + 1)` and
       `HasDist HanoiAdj (extState a) (extState b) (frameStewart p n)` for ALL `3 ≤ p` and `p ≤ n ≤ p*(p-1)/2`
       (completing `1 ≤ n ≤ p*(p-1)/2` via `hanoi_peg_stack_moves_lower`).
-11. **Exact `H_p^2` Distances, Diameter & Metric Dimension (`v3.0.0`):**
-    `hanoi_n2_dist_exact` (exact closed-form `hanoi2Dist u v ∈ {0,1,2,3}`), `hanoi_n2_diameter_exact`
-    (`diam(H_p^2) = 3` for `3 ≤ p`), and `hanoi_n2_metric_dim_exact` (`dim(H_p^2) = p - 1` for ALL `3 ≤ p`).
-12. **Sharp Dominator Chromatic Lower Bounds & Exact `n = 2` Equality (`v3.0.0`):**
-    `dominator_chromatic_sierpinski_bounds` / `dominator_chromatic_hanoi_bounds`,
-    `dominator_chromatic_n1_exact` (`χ_d(S_p^1) = χ_d(H_p^1) = p`),
-    `dominator_chromatic_sierpinski_sharp_lower` (`(p^n + p)/(p + 1) + p - 1 ≤ k` for ALL `1 ≤ p, 1 ≤ n`),
-    `dominator_chromatic_hanoi_3_sharp_lower` (`(3^n + 3)/4 + 2 ≤ k` for ALL `1 ≤ n`), and exact
-    `dominator_chromatic_sierpinski_n2_exact` / `dominator_chromatic_hanoi_n2_exact` (`χ_d(S_p^2) = χ_d(H_p^2) = 2 * p - 1` for ALL `2 ≤ p`).
+    - `hanoi_ext_dist_lower_iterated` (`v4.0.0`): arbitrary-depth super-linear lower-bound hierarchy
+      `2^(m+1)*n + 1 ≤ k + 2*stackConst p m + 2^(m+1)` for ALL `p ≥ 3, n ≥ 1, m ≥ 0`.
+11. **Exact `H_p^2` and `H_4^3` Distances, Diameters & Metric Dimensions:**
+    - `hanoi_n2_dist_exact`, `hanoi_n2_diameter_exact` (`diam(H_p^2) = 3`), and
+      `hanoi_n2_metric_dim_exact` (`dim(H_p^2) = p - 1` for ALL `3 ≤ p`, `v3.0.0`).
+    - `hanoi_4_3_dist_exact`, `hanoi_4_3_diameter_exact` (`diam(H_4^3) = 5`), and
+      `hanoi_4_3_metric_dim_exact` (`dim(H_4^3) = 4`, `v4.0.0`, resolving the `H_4^3` 4-peg 3-disc barrier
+      via exact `S_4`-orbit distances and 84-pair hitting-set certificate).
+12. **Complete Exact Dominator Chromatic Number `χ_d(S_p^n)` & `χ_d(H_3^n)` (`v4.0.0`):**
+    - `dominator_chromatic_sierpinski_complete`: exact `χ_d(S_p^n) = sierDomChi p n` for ALL `p ≥ 1, n ≥ 1`
+      (`1` for `p = 1`; `p` for `n = 1`; `2 * p - 1` for `n = 2`; `(p^n + p)/(p + 1) + p` for ALL `p ≥ 2, n ≥ 3`).
+    - `dominator_chromatic_hanoi_3_complete`: exact `χ_d(H_3^n) = sierDomChi 3 n` for ALL `n ≥ 1`.
+    - `dominator_chromatic_hanoi_n2_exact` (`χ_d(H_p^2) = 2 * p - 1` for ALL `2 ≤ p`) and
+      `dominator_chromatic_n1_exact` (`χ_d(H_p^1) = p`).
 
-Open frontier in Hinz (2017) beyond this `v3.0.0` file: closed-form `γ(H_p^n)` for general
-`p ≥ 4, n ≥ 3` beyond `(4, 3)`, Frame–Stewart distance optimality for `p ≥ 4` with `n > p*(p - 1)/2`,
-`dim(H_p^n)` for `p ≥ 4, n ≥ 3`, and closing the unit/small-gap band for `χ_d(S_p^n)` (`n ≥ 3`)
-and `χ_d(H_p^n)` (`p ≥ 3, n ≥ 3`) above `γ + p - 1`.
+Open frontier in Hinz (2017) beyond this `v4.0.0` file: closed-form `γ(H_p^n)` for general
+`p ≥ 4, n ≥ 3` beyond `(4, 3)`, Frame–Stewart optimality for `p ≥ 4` beyond `n ≤ p*(p - 1)/2`
+(where `hanoi_ext_dist_lower_iterated` establishes arbitrarily steep exponential lower bounds),
+general `dim(H_p^n)` for `p ≥ 4, n ≥ 3` beyond `(4, 3)`, and exact `χ_d(H_p^n)` inside `[γ + p - 1, p + |D|]`
+for `p ≥ 4, n ≥ 3`.
 -/
 
 namespace HanoiSierpinski
@@ -9207,6 +9213,12 @@ theorem dominator_chromatic_n1_exact {p : Nat} (hp : 1 ≤ p) :
 
 
 
+
+
+
+
+
+
 /-! ## Section 1.15: Exact Frame–Stewart Optimality for All `1 ≤ n ≤ p*(p-1)/2` (`p ≥ 3`) -/
 
 theorem argminRange_snd_le (f : Nat → Nat) : ∀ m k : Nat, k ≤ m → (argminRange f m).2 ≤ f k
@@ -11324,5 +11336,2405 @@ theorem dominator_chromatic_hanoi_n2_exact {p : Nat} (hp : 2 ≤ p) :
       simpa [restPegs] using this
     simp only [List.length_append, List.length_map, List.length_finRange, colsK, colsE] at hle_k
     omega
+
+/-! ## Section 1.18: Complete Exact Dominator Chromatic Number `χ_d(S_p^n)` (`1 ≤ p, 1 ≤ n`) and `χ_d(H_3^n)` (`1 ≤ n`) -/
+
+def sierAdjB {p n : Nat} (u v : State p n) : Bool :=
+  (List.finRange n).any (fun h =>
+    !(u h == v h) &&
+    (List.finRange n).all (fun i => !(h.val < i.val) || (u i == v i)) &&
+    (List.finRange n).all (fun j => !(j.val < h.val) || ((u j == v h) && (v j == u h))))
+
+theorem sierAdjB_iff {p n : Nat} (u v : State p n) :
+    sierAdjB u v = true ↔ SierpinskiAdj u v := by
+  simp only [sierAdjB, List.any_eq_true, List.mem_finRange, true_and, Bool.and_eq_true,
+    Bool.or_eq_true, List.all_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq]
+  constructor
+  · rintro ⟨h, ⟨⟨hne, hout⟩, hin⟩⟩
+    refine ⟨h, hne, fun i hi => ?_, fun j hj => ?_⟩
+    · rcases hout i True.intro with hlt | heq
+      · simp only [decide_eq_false_iff_not] at hlt; exact absurd hi hlt
+      · exact heq
+    · rcases hin j True.intro with hlt | ⟨h1, h2⟩
+      · simp only [decide_eq_false_iff_not] at hlt; exact absurd hj hlt
+      · exact ⟨h1, h2⟩
+  · rintro ⟨h, hne, hout, hin⟩
+    refine ⟨h, ⟨⟨hne, fun i _ => ?_⟩, fun j _ => ?_⟩⟩
+    · by_cases hi : h.val < i.val
+      · exact Or.inr (hout i hi)
+      · exact Or.inl (decide_eq_false hi)
+    · by_cases hj : j.val < h.val
+      · exact Or.inr (hin j hj)
+      · exact Or.inl (decide_eq_false hj)
+
+def closedNbSierB {p n : Nat} (u v : State p n) : Bool :=
+  (u == v) || sierAdjB u v
+
+theorem closedNbSierB_iff {p n : Nat} (u v : State p n) :
+    closedNbSierB u v = true ↔ ClosedNb (SierpinskiAdj (p := p) (n := n)) u v := by
+  simp only [closedNbSierB, Bool.or_eq_true, beq_iff_eq, sierAdjB_iff, ClosedNb]
+
+theorem allStates_length_s18 {p : Nat} : ∀ n : Nat, (allStates p n).length = p ^ n
+  | 0 => by simp [allStates]
+  | n + 1 => by
+      have ih := allStates_length_s18 (p := p) n
+      have hgen : ∀ l : List (Fin p),
+          (l.flatMap (fun a => (allStates p n).map (prependState a))).length = l.length * p ^ n := by
+        intro l
+        induction l with
+        | nil => simp
+        | cons a as ihl =>
+            simp only [List.flatMap_cons, List.length_append, List.length_map, List.length_cons, ih, ihl]
+            rw [Nat.succ_mul]; omega
+      simp only [allStates]
+      rw [hgen (List.finRange p), List.length_finRange, Nat.pow_succ']
+
+theorem sierpinskiAdj_ext_unique {p n : Nat} (hn : 1 ≤ n) {u v₁ v₂ : State p n}
+    (h₁ : ∃ h : Fin n, 0 < h.val ∧ u h ≠ v₁ h ∧ (∀ i, h.val < i.val → u i = v₁ i) ∧
+      (∀ j, j.val < h.val → u j = v₁ h ∧ v₁ j = u h))
+    (h₂ : ∃ h : Fin n, 0 < h.val ∧ u h ≠ v₂ h ∧ (∀ i, h.val < i.val → u i = v₂ i) ∧
+      (∀ j, j.val < h.val → u j = v₂ h ∧ v₂ j = u h)) :
+    v₁ = v₂ := by
+  obtain ⟨k₁, hk1_pos, hk1_ne, hk1_out, hk1_in⟩ := h₁
+  obtain ⟨k₂, hk2_pos, hk2_ne, hk2_out, hk2_in⟩ := h₂
+  have hk_eq : k₁ = k₂ := by
+    apply Fin.ext
+    apply Classical.byContradiction
+    intro hval
+    cases Nat.lt_or_gt_of_ne hval with
+    | inl hlt =>
+        have h0_1 := (hk1_in ⟨0, hn⟩ hk1_pos).1
+        have h0_2 := (hk2_in ⟨0, hn⟩ hk2_pos).1
+        have hk_2 := (hk2_in k₁ hlt).1
+        exact hk1_ne (hk_2.trans (h0_2.symm.trans h0_1))
+    | inr hgt =>
+        have h0_1 := (hk1_in ⟨0, hn⟩ hk1_pos).1
+        have h0_2 := (hk2_in ⟨0, hn⟩ hk2_pos).1
+        have hk_1 := (hk1_in k₂ hgt).1
+        exact hk2_ne (hk_1.trans (h0_1.symm.trans h0_2))
+  subst hk_eq
+  funext i
+  by_cases hlt : i.val < k₁.val
+  · exact (hk1_in i hlt).2.trans (hk2_in i hlt).2.symm
+  · by_cases heq : i.val = k₁.val
+    · have hi : i = k₁ := Fin.ext heq; subst hi
+      exact (hk1_in ⟨0, hn⟩ hk1_pos).1.symm.trans (hk2_in ⟨0, hn⟩ hk2_pos).1
+    · have hgt : k₁.val < i.val := by omega
+      exact (hk1_out i hgt).symm.trans (hk2_out i hgt)
+
+theorem sierpinskiAdj_base_clique_edge_unique {p n : Nat} (hn : 1 ≤ n)
+    {x₁ x₂ y₁ y₂ : State p n}
+    (hx_tail : ∀ i : Fin n, 0 < i.val → x₁ i = x₂ i)
+    (hy_tail : ∀ i : Fin n, 0 < i.val → y₁ i = y₂ i)
+    (hdiff : ∃ i : Fin n, 0 < i.val ∧ x₁ i ≠ y₁ i)
+    (hadj1 : SierpinskiAdj x₁ y₁) (hadj2 : SierpinskiAdj x₂ y₂) :
+    x₁ = x₂ ∧ y₁ = y₂ := by
+  obtain ⟨h₁, hne1, hout1, hin1⟩ := hadj1
+  obtain ⟨h₂, hne2, hout2, hin2⟩ := hadj2
+  have hh1_pos : 0 < h₁.val := by
+    obtain ⟨i, hi_pos, hi_ne⟩ := hdiff
+    by_cases hz : h₁.val = 0
+    · exact absurd (hout1 i (by omega)) hi_ne
+    · omega
+  have hh2_pos : 0 < h₂.val := by
+    obtain ⟨i, hi_pos, hi_ne⟩ := hdiff
+    by_cases hz : h₂.val = 0
+    · have hi2 : x₂ i = y₂ i := hout2 i (by omega)
+      exact absurd ((hx_tail i hi_pos).trans (hi2.trans (hy_tail i hi_pos).symm)) hi_ne
+    · omega
+  have hh_eq : h₁ = h₂ := by
+    apply Fin.ext
+    apply Classical.byContradiction
+    intro hne
+    cases Nat.lt_or_gt_of_ne hne with
+    | inl hlt =>
+        have hxy1 : x₁ h₂ = y₁ h₂ := hout1 h₂ hlt
+        exact hne2 ((hx_tail h₂ hh2_pos).symm.trans (hxy1.trans (hy_tail h₂ hh2_pos)))
+    | inr hgt =>
+        have hxy2 : x₂ h₁ = y₂ h₁ := hout2 h₁ hgt
+        exact hne1 ((hx_tail h₁ hh1_pos).trans (hxy2.trans (hy_tail h₁ hh1_pos).symm))
+  subst hh_eq
+  have hx0 : x₁ ⟨0, hn⟩ = x₂ ⟨0, hn⟩ := by
+    have h1 := (hin1 ⟨0, hn⟩ hh1_pos).1
+    have h2 := (hin2 ⟨0, hn⟩ hh1_pos).1
+    exact h1.trans ((hy_tail h₁ hh1_pos).trans h2.symm)
+  have hy0 : y₁ ⟨0, hn⟩ = y₂ ⟨0, hn⟩ := by
+    have h1 := (hin1 ⟨0, hn⟩ hh1_pos).2
+    have h2 := (hin2 ⟨0, hn⟩ hh1_pos).2
+    exact h1.trans ((hx_tail h₁ hh1_pos).trans h2.symm)
+  constructor <;> funext i <;> by_cases hi : i.val = 0
+  · exact (congrArg x₁ (Fin.ext hi)).trans (hx0.trans (congrArg x₂ (Fin.ext hi)).symm)
+  · exact hx_tail i (by omega)
+  · exact (congrArg y₁ (Fin.ext hi)).trans (hy0.trans (congrArg y₂ (Fin.ext hi)).symm)
+  · exact hy_tail i (by omega)
+
+def replace0 {p n : Nat} (u : State p n) (a : Fin p) : State p n :=
+  fun i => if i.val = 0 then a else u i
+
+theorem replace0_eq {p n : Nat} (u : State p n) (v : State p n) (hv : ∀ i : Fin n, 0 < i.val → u i = v i) (hn : 1 ≤ n) :
+    replace0 u (v ⟨0, hn⟩) = v := by
+  funext i
+  by_cases hi : i.val = 0
+  · simp only [replace0, hi, ite_true]; exact congrArg v (Fin.ext hi.symm)
+  · simp [replace0, hi, hv i (by omega)]
+
+theorem replace0_adj {p n : Nat} (u v₁ v₂ : State p n) (hn : 1 ≤ n)
+    (hv1 : ∀ i : Fin n, 0 < i.val → u i = v₁ i)
+    (hv2 : ∀ i : Fin n, 0 < i.val → u i = v₂ i) (hne : v₁ ≠ v₂) :
+    SierpinskiAdj v₁ v₂ := by
+  have h0ne : v₁ ⟨0, hn⟩ ≠ v₂ ⟨0, hn⟩ := fun h0 => hne (by
+    funext i
+    by_cases hi : i.val = 0
+    · exact (congrArg v₁ (Fin.ext hi)).trans (h0.trans (congrArg v₂ (Fin.ext hi)).symm)
+    · exact (hv1 i (by omega)).symm.trans (hv2 i (by omega)))
+  refine ⟨⟨0, hn⟩, h0ne, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+  exact (hv1 i hi).symm.trans (hv2 i hi)
+
+theorem sierpinski_closedNb_card_le {p n : Nat} (hn : 1 ≤ n) (u : State p n) :
+    ((allStates p n).filter (fun v => closedNbSierB u v)).length ≤ p + 1 := by
+  let L := (allStates p n).filter (fun v => closedNbSierB u v)
+  have hL_nd : L.Nodup := nodup_filter_fin _ (allStates p n) (allStates_nodup n)
+  let base := (List.finRange p).map (replace0 u)
+  by_cases hex : ∃ vext : State p n, ∃ h : Fin n, 0 < h.val ∧ u h ≠ vext h ∧
+      (∀ i, h.val < i.val → u i = vext i) ∧ (∀ j, j.val < h.val → u j = vext h ∧ vext j = u h)
+  · obtain ⟨vext, hvext⟩ := hex
+    have hsub : ∀ v ∈ L, v ∈ vext :: base := fun v hv => by
+      have hnb := (closedNbSierB_iff u v).mp (List.mem_filter.mp hv).2
+      rcases hnb with rfl | ⟨h, hne, hout, hin⟩
+      · refine List.mem_cons_of_mem _ (List.mem_map.mpr ⟨u ⟨0, hn⟩, List.mem_finRange _, ?_⟩)
+        exact replace0_eq u u (fun _ _ => rfl) hn
+      · by_cases hz : h.val = 0
+        · refine List.mem_cons_of_mem _ (List.mem_map.mpr ⟨v ⟨0, hn⟩, List.mem_finRange _, ?_⟩)
+          exact replace0_eq u v (fun i hi => hout i (by omega)) hn
+        · exact List.mem_cons.mpr (Or.inl (sierpinskiAdj_ext_unique hn ⟨h, by omega, hne, hout, hin⟩ hvext))
+    have hle := nodup_length_le_of_subset L (vext :: base) hL_nd hsub
+    simp only [List.length_cons, List.length_map, List.length_finRange, base] at hle
+    exact hle
+  · have hsub : ∀ v ∈ L, v ∈ base := fun v hv => by
+      have hnb := (closedNbSierB_iff u v).mp (List.mem_filter.mp hv).2
+      rcases hnb with rfl | ⟨h, hne, hout, hin⟩
+      · exact List.mem_map.mpr ⟨u ⟨0, hn⟩, List.mem_finRange _, replace0_eq u u (fun _ _ => rfl) hn⟩
+      · by_cases hz : h.val = 0
+        · exact List.mem_map.mpr ⟨v ⟨0, hn⟩, List.mem_finRange _, replace0_eq u v (fun i hi => hout i (by omega)) hn⟩
+        · exact absurd ⟨v, h, by omega, hne, hout, hin⟩ hex
+    have hle := nodup_length_le_of_subset L base hL_nd hsub
+    simp only [List.length_map, List.length_finRange, base] at hle
+    dsimp only [L] at hle
+    omega
+
+theorem sierpinski_dom_class_card_le_two {p n k : Nat} (hn : 1 ≤ n)
+    (c : State p n → Fin k) (hc : IsProperColoring (SierpinskiAdj (p := p) (n := n)) k c)
+    (w : State p n) (j : Fin k) (hdom : ∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) w y) :
+    ((allStates p n).filter (fun y => c y == j)).length ≤ 2 := by
+  let L := (allStates p n).filter (fun y => c y == j)
+  have hL_nd : L.Nodup := nodup_filter_fin _ (allStates p n) (allStates_nodup n)
+  apply Classical.byContradiction
+  intro hgt
+  have hge3 : 3 ≤ L.length := by dsimp only [L]; omega
+  obtain ⟨y₁, y₂, y₃, rest, hLeq⟩ : ∃ y₁ y₂ y₃ rest, L = y₁ :: y₂ :: y₃ :: rest := by
+    cases h1 : L with
+    | nil => simp [h1] at hge3
+    | cons a l1 =>
+        cases h2 : l1 with
+        | nil => simp [h1, h2] at hge3
+        | cons b l2 =>
+            cases h3 : l2 with
+            | nil => simp [h1, h2, h3] at hge3
+            | cons d rest => exact ⟨a, b, d, rest, rfl⟩
+  have hnd3 : y₁ ≠ y₂ ∧ y₁ ≠ y₃ ∧ y₂ ≠ y₃ := by
+    rw [hLeq] at hL_nd
+    have ha := List.nodup_cons.mp hL_nd
+    have hb := List.nodup_cons.mp ha.2
+    exact ⟨fun e => ha.1 (e ▸ List.mem_cons_self ..),
+      fun e => ha.1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..)),
+      fun e => hb.1 (e ▸ List.mem_cons_self ..)⟩
+  have hcol : c y₁ = j ∧ c y₂ = j ∧ c y₃ = j := by
+    have hm : ∀ x ∈ L, c x = j := fun x hx => beq_iff_eq.mp (List.mem_filter.mp hx).2
+    rw [hLeq] at hm
+    exact ⟨hm y₁ (List.mem_cons_self ..),
+      hm y₂ (List.mem_cons_of_mem _ (List.mem_cons_self ..)),
+      hm y₃ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))⟩
+  have split_nb : ∀ y, c y = j → (∀ i : Fin n, 0 < i.val → w i = y i) ∨
+      (∃ h : Fin n, 0 < h.val ∧ w h ≠ y h ∧ (∀ i, h.val < i.val → w i = y i) ∧
+        (∀ l, l.val < h.val → w l = y h ∧ y l = w h)) := by
+    intro y hy
+    rcases hdom y hy with rfl | ⟨h, hne, hout, hin⟩
+    · left; intro _ _; rfl
+    · by_cases hz : h.val = 0
+      · left; intro i hi; exact hout i (by omega)
+      · right; exact ⟨h, by omega, hne, hout, hin⟩
+  have not_two_base : ∀ a b, a ≠ b → c a = j → c b = j →
+      (∀ i : Fin n, 0 < i.val → w i = a i) → (∀ i : Fin n, 0 < i.val → w i = b i) → False := by
+    intro a b hab ha hb hba hbb
+    exact hc a b (replace0_adj w a b hn hba hbb hab) (ha.trans hb.symm)
+  rcases split_nb y₁ hcol.1 with hb1 | he1 <;> rcases split_nb y₂ hcol.2.1 with hb2 | he2
+  · exact not_two_base y₁ y₂ hnd3.1 hcol.1 hcol.2.1 hb1 hb2
+  · rcases split_nb y₃ hcol.2.2 with hb3 | he3
+    · exact not_two_base y₁ y₃ hnd3.2.1 hcol.1 hcol.2.2 hb1 hb3
+    · exact hnd3.2.2 (sierpinskiAdj_ext_unique hn he2 he3)
+  · rcases split_nb y₃ hcol.2.2 with hb3 | he3
+    · exact not_two_base y₂ y₃ hnd3.2.2 hcol.2.1 hcol.2.2 hb2 hb3
+    · exact hnd3.2.1 (sierpinskiAdj_ext_unique hn he1 he3)
+  · exact hnd3.1 (sierpinskiAdj_ext_unique hn he1 he2)
+
+theorem sierpinski_dom_class_two_unique_dom {p n k : Nat} (hn : 1 ≤ n)
+    (c : State p n → Fin k) (hc : IsProperColoring (SierpinskiAdj (p := p) (n := n)) k c)
+    {a b w₁ w₂ : State p n} {j : Fin k} (hab : a ≠ b) (hca : c a = j) (hcb : c b = j)
+    (hw1 : ∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) w₁ y)
+    (hw2 : ∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) w₂ y) :
+    w₁ = w₂ := by
+  have hab_diff : ∃ i : Fin n, 0 < i.val ∧ a i ≠ b i := by
+    apply Classical.byContradiction
+    intro hno
+    have htail : ∀ i : Fin n, 0 < i.val → a i = b i := fun i hi =>
+      Classical.byContradiction (fun e => hno ⟨i, hi, e⟩)
+    exact hc a b (replace0_adj a a b hn (fun _ _ => rfl) htail hab) (hca.trans hcb.symm)
+  have hnb_classify : ∀ w, (∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) w y) →
+      ((∀ i : Fin n, 0 < i.val → w i = a i) ∧ SierpinskiAdj w b) ∨
+      ((∀ i : Fin n, 0 < i.val → w i = b i) ∧ SierpinskiAdj w a) := by
+    intro w hw
+    have ha_nb := hw a hca
+    have hb_nb := hw b hcb
+    have class_one : ∀ y, ClosedNb (SierpinskiAdj (p := p) (n := n)) w y →
+        (∀ i : Fin n, 0 < i.val → w i = y i) ∨
+        (∃ h : Fin n, 0 < h.val ∧ w h ≠ y h ∧ (∀ i, h.val < i.val → w i = y i) ∧
+          (∀ l, l.val < h.val → w l = y h ∧ y l = w h)) := by
+      intro y hy
+      rcases hy with rfl | ⟨h, hne, hout, hin⟩
+      · left; exact fun _ _ => rfl
+      · by_cases hz : h.val = 0
+        · left; exact fun i hi => hout i (by omega)
+        · right; exact ⟨h, by omega, hne, hout, hin⟩
+    rcases class_one a ha_nb with hta | hea
+    · rcases class_one b hb_nb with htb | heb
+      · exfalso
+        exact hc a b (replace0_adj w a b hn hta htb hab) (hca.trans hcb.symm)
+      · obtain ⟨h, _, hne, hout, hin⟩ := heb
+        exact Or.inl ⟨hta, ⟨h, hne, hout, hin⟩⟩
+    · rcases class_one b hb_nb with htb | heb
+      · obtain ⟨h, _, hne, hout, hin⟩ := hea
+        exact Or.inr ⟨htb, ⟨h, hne, hout, hin⟩⟩
+      · exfalso
+        exact hab (sierpinskiAdj_ext_unique hn hea heb)
+  rcases hnb_classify w₁ hw1 with ⟨ht1, had1⟩ | ⟨ht1, had1⟩ <;>
+  rcases hnb_classify w₂ hw2 with ⟨ht2, had2⟩ | ⟨ht2, had2⟩
+  · have hdiff1 : ∃ i : Fin n, 0 < i.val ∧ w₁ i ≠ b i := by
+      obtain ⟨i, hi, he⟩ := hab_diff
+      exact ⟨i, hi, fun e => he ((ht1 i hi).symm.trans e)⟩
+    exact (sierpinskiAdj_base_clique_edge_unique hn (fun i hi => (ht1 i hi).trans (ht2 i hi).symm)
+      (fun _ _ => rfl) hdiff1 had1 had2).1
+  · exfalso
+    have hdiff1 : ∃ i : Fin n, 0 < i.val ∧ w₁ i ≠ b i := by
+      obtain ⟨i, hi, he⟩ := hab_diff
+      exact ⟨i, hi, fun e => he ((ht1 i hi).symm.trans e)⟩
+    have hcross := sierpinskiAdj_base_clique_edge_unique hn
+      ht1 (fun i hi => (ht2 i hi).symm) hdiff1 had1 (sierpinskiAdj_symm had2)
+    exact hc a b (hcross.1 ▸ had1) (hca.trans hcb.symm)
+  · exfalso
+    have hdiff1 : ∃ i : Fin n, 0 < i.val ∧ w₁ i ≠ a i := by
+      obtain ⟨i, hi, he⟩ := hab_diff
+      exact ⟨i, hi, fun e => he ((ht1 i hi).symm.trans e).symm⟩
+    have hcross := sierpinskiAdj_base_clique_edge_unique hn
+      ht1 (fun i hi => (ht2 i hi).symm) hdiff1 had1 (sierpinskiAdj_symm had2)
+    exact hc b a (hcross.1 ▸ had1) (hcb.trans hca.symm)
+  · have hdiff1 : ∃ i : Fin n, 0 < i.val ∧ w₁ i ≠ a i := by
+      obtain ⟨i, hi, he⟩ := hab_diff
+      exact ⟨i, hi, fun e => he ((ht1 i hi).symm.trans e).symm⟩
+    exact (sierpinskiAdj_base_clique_edge_unique hn (fun i hi => (ht1 i hi).trans (ht2 i hi).symm)
+      (fun _ _ => rfl) hdiff1 had1 had2).1
+
+theorem sum_filter_eq_length {α β : Type} [DecidableEq β] (xs : List α) (ys : List β) (g : α → β)
+    (hnd : ys.Nodup) (hcov : ∀ x ∈ xs, g x ∈ ys) :
+    (ys.map (fun y => (xs.filter (fun x => decide (g x = y))).length)).sum = xs.length := by
+  induction xs with
+  | nil =>
+      simp only [List.length_nil, List.filter_nil]
+      clear hnd hcov
+      induction ys with
+      | nil => rfl
+      | cons _ ts ih =>
+          simp only [List.map_cons, List.sum_cons]
+          omega
+  | cons a as ih =>
+      have hcov_as : ∀ x ∈ as, g x ∈ ys := fun x hx => hcov x (List.mem_cons_of_mem _ hx)
+      have ha_in := hcov a (List.mem_cons_self ..)
+      have iha := ih hcov_as
+      have hstep : ∀ zs : List β, zs.Nodup → g a ∈ zs →
+          (zs.map (fun y => ((a :: as).filter (fun x => decide (g x = y))).length)).sum =
+          1 + (zs.map (fun y => (as.filter (fun x => decide (g x = y))).length)).sum := by
+        intro zs hzs ha_zs
+        induction zs with
+        | nil => cases ha_zs
+        | cons y ys' ihy =>
+            have hzs' := List.nodup_cons.mp hzs
+            by_cases hya : g a = y
+            · have hnot : g a ∉ ys' := hya ▸ hzs'.1
+              have hsame : ys'.map (fun z => ((a :: as).filter (fun x => decide (g x = z))).length) =
+                  ys'.map (fun z => (as.filter (fun x => decide (g x = z))).length) := by
+                apply List.map_congr_left
+                intro z hz
+                have hne : g a ≠ z := fun e => hnot (e ▸ hz)
+                rw [List.filter_cons]; simp [hne]
+              simp only [List.map_cons, List.sum_cons]
+              have hft : ((a :: as).filter (fun x => decide (g x = y))).length =
+                  1 + (as.filter (fun x => decide (g x = y))).length := by
+                rw [List.filter_cons]; simp [hya, List.length_cons]; omega
+              rw [hft, hsame]
+              omega
+            · have ha_ys' : g a ∈ ys' := by
+                cases List.mem_cons.mp ha_zs with | inl h => exact absurd h hya | inr h => exact h
+              have ihy' := ihy hzs'.2 ha_ys'
+              have hff : (a :: as).filter (fun x => decide (g x = y)) =
+                  as.filter (fun x => decide (g x = y)) := by
+                rw [List.filter_cons]; simp [hya]
+              simp only [List.map_cons, List.sum_cons]
+              rw [hff, ihy']
+              omega
+      rw [List.length_cons, hstep ys hnd ha_in, iha]
+      omega
+
+theorem sum_map_le_const_mul {α : Type} (l : List α) (f : α → Nat) (M : Nat) (h : ∀ x ∈ l, f x ≤ M) :
+    (l.map f).sum ≤ M * l.length := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.map_cons, List.sum_cons, List.length_cons]
+      have hx := h x (List.mem_cons_self ..)
+      have hxs := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+      rw [Nat.mul_succ]; omega
+
+theorem sum_map_ge_const_mul {α : Type} (l : List α) (f : α → Nat) (M : Nat) (h : ∀ x ∈ l, M ≤ f x) :
+    M * l.length ≤ (l.map f).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.map_cons, List.sum_cons, List.length_cons]
+      have hx := h x (List.mem_cons_self ..)
+      have hxs := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+      rw [Nat.mul_succ]; omega
+
+theorem filter_flatMap_length {α β : Type} (l : List α) (g : α → List β) (p : β → Bool) :
+    ((l.flatMap g).filter p).length = (l.map (fun x => ((g x).filter p).length)).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.flatMap_cons, List.filter_append, List.length_append, List.map_cons, List.sum_cons, ih]
+
+theorem find?_some_filter_mem {α : Type} {l : List α} {p : α → Bool} {w : α} (h : l.find? p = some w) :
+    w ∈ l ∧ p w = true := by
+  induction l with
+  | nil => simp at h
+  | cons x xs ih =>
+      simp only [List.find?] at h
+      by_cases hx : p x = true
+      · simp only [hx] at h
+        cases h
+        exact ⟨List.mem_cons_self .., hx⟩
+      · have hfx : p x = false := Bool.eq_false_iff.mpr hx
+        simp only [hfx] at h
+        obtain ⟨hm, hp⟩ := ih h
+        exact ⟨List.mem_cons_of_mem _ hm, hp⟩
+
+theorem filter_add_not_len {α : Type} (l : List α) (p : α → Bool) :
+    (l.filter p).length + (l.filter (fun x => !p x)).length = l.length := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      by_cases ha : p a = true
+      · have hf1 : (a :: as).filter p = a :: as.filter p := by rw [List.filter_cons]; simp [ha]
+        have hf2 : (a :: as).filter (fun x => !p x) = as.filter (fun x => !p x) := by rw [List.filter_cons]; simp [ha]
+        rw [hf1, hf2, List.length_cons, List.length_cons]; omega
+      · have hfa : p a = false := Bool.eq_false_iff.mpr ha
+        have hf1 : (a :: as).filter p = as.filter p := by rw [List.filter_cons]; simp [hfa]
+        have hf2 : (a :: as).filter (fun x => !p x) = a :: as.filter (fun x => !p x) := by rw [List.filter_cons]; simp [hfa]
+        rw [hf1, hf2, List.length_cons, List.length_cons]; omega
+
+/-- Sharp lower bound for `n ≥ 3, p ≥ 2`: `γ(S_p^n) + p ≤ χ_d(S_p^n)`. -/
+theorem dominator_chromatic_sierpinski_ge_three_lower {p n k : Nat} (hp : 2 ≤ p) (hn : 3 ≤ n)
+    (c : State p n → Fin k) (hc : IsDominatorColoring (SierpinskiAdj (p := p) (n := n)) k c) :
+    (p ^ n + p) / (p + 1) + p ≤ k := by
+  have hp1 : 1 ≤ p := by omega
+  have hn1 : 1 ≤ n := by omega
+  apply Classical.byContradiction
+  intro hlt
+  have hk_le : k ≤ (p ^ n + p) / (p + 1) + p - 1 := by omega
+  let V := allStates p n
+  have hV_nd : V.Nodup := allStates_nodup n
+  have hV_len : V.length = p ^ n := allStates_length n
+  have hc_proper : IsProperColoring (SierpinskiAdj (p := p) (n := n)) k c := hc.1
+  let isDomCol : Fin k → Bool := fun j =>
+    (V.any (fun v => V.all (fun y => !(c y == j) || closedNbSierB v y))) &&
+    (V.any (fun y => c y == j))
+  have isDomCol_iff : ∀ j : Fin k, isDomCol j = true ↔
+      (∃ v, ∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) v y) ∧ (∃ y, c y = j) := by
+    intro j
+    simp only [isDomCol, Bool.and_eq_true, List.any_eq_true, List.all_eq_true,
+      Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq]
+    constructor
+    · rintro ⟨⟨v, _, hv⟩, ⟨y, _, hy⟩⟩
+      refine ⟨⟨v, fun u hu => ?_⟩, ⟨y, hy⟩⟩
+      rcases hv u (allStates_complete n u) with hne | hnb
+      · exact absurd hu hne
+      · exact (closedNbSierB_iff v u).mp hnb
+    · rintro ⟨⟨v, hv⟩, ⟨y, hy⟩⟩
+      refine ⟨⟨v, allStates_complete n v, fun u _ => ?_⟩, ⟨y, allStates_complete n y, hy⟩⟩
+      by_cases hu : c u = j
+      · exact Or.inr ((closedNbSierB_iff v u).mpr (hv u hu))
+      · exact Or.inl hu
+  let D := (List.finRange k).filter isDomCol
+  let U := (List.finRange k).filter (fun j => !isDomCol j)
+  have hD_nd : D.Nodup := nodup_filter_fin isDomCol _ (List.nodup_finRange k)
+  have hU_nd : U.Nodup := nodup_filter_fin (fun j => !isDomCol j) _ (List.nodup_finRange k)
+  have hDU_len : D.length + U.length = k := by
+    have hsum := filter_add_not_len (List.finRange k) isDomCol
+    simpa [List.length_finRange, D, U] using hsum
+  let classLen : Fin k → Nat := fun j => (V.filter (fun y => c y == j)).length
+  let D1 := D.filter (fun j => classLen j == 1)
+  let D2 := D.filter (fun j => !(classLen j == 1))
+  have hD1_nd : D1.Nodup := nodup_filter_fin _ D hD_nd
+  have hD2_nd : D2.Nodup := nodup_filter_fin _ D hD_nd
+  have hD12_len : D1.length + D2.length = D.length :=
+    filter_add_not_len D (fun j => classLen j == 1)
+  have hD_card_ge1 : ∀ j ∈ D, 1 ≤ classLen j := fun j hj => by
+    obtain ⟨_, ⟨y, hy⟩⟩ := (isDomCol_iff j).mp (List.mem_filter.mp hj).2
+    have hy_in : y ∈ V.filter (fun z => c z == j) :=
+      List.mem_filter.mpr ⟨allStates_complete n y, beq_iff_eq.mpr hy⟩
+    cases hfl : V.filter (fun z => c z == j) with
+    | nil => rw [hfl] at hy_in; cases hy_in
+    | cons _ _ => simp only [classLen, hfl, List.length_cons]; omega
+  have hD_card_le2 : ∀ j ∈ D, classLen j ≤ 2 := fun j hj => by
+    obtain ⟨⟨w, hw⟩, _⟩ := (isDomCol_iff j).mp (List.mem_filter.mp hj).2
+    exact sierpinski_dom_class_card_le_two hn1 c hc_proper w j hw
+  -- Bound 1: γ(S_p^n) ≤ D.length
+  let pickDom : List (State p n) := D.filterMap (fun j => V.find? (fun y => c y == j))
+  have hpick_dom : IsDomList (SierpinskiAdj (p := p) (n := n)) pickDom := fun v => by
+    obtain ⟨j, ⟨y₀, hy0⟩, hdom_v⟩ := hc.2 v
+    have hj_D : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j, (isDomCol_iff j).mpr ⟨⟨v, hdom_v⟩, ⟨y₀, hy0⟩⟩⟩
+    have hex_w : ∃ w, V.find? (fun y => c y == j) = some w := by
+      cases hf : V.find? (fun y => c y == j) with
+      | some w => exact ⟨w, rfl⟩
+      | none =>
+          exfalso
+          have hbad := find?_eq_none_prop (fun y => c y == j) hf y₀ (allStates_complete n y₀)
+          simp [hy0] at hbad
+    obtain ⟨w, hw⟩ := hex_w
+    have hw_col : c w = j := beq_iff_eq.mp (find?_some_filter_mem hw).2
+    have hw_in : w ∈ pickDom := List.mem_filterMap.mpr ⟨j, hj_D, hw⟩
+    exact ⟨w, hw_in, closedNb_symm sierpinskiAdj_symm (hdom_v w hw_col)⟩
+  have hgam_le : (p ^ n + p) / (p + 1) ≤ D.length := by
+    have h1 := (domination_sierpinski_exact hp1 hn1).2 pickDom hpick_dom
+    have h2 : pickDom.length ≤ D.length := List.length_filterMap_le _ _
+    omega
+  -- Bound 2: p^n ≤ (p + 1) * D1.length + D2.length
+  let domOfV : State p n → Fin k := fun v => Classical.choose (hc.2 v)
+  have hdomOfV_D : ∀ v ∈ V, domOfV v ∈ D := fun v _ => by
+    have hsp := Classical.choose_spec (hc.2 v)
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, (isDomCol_iff (domOfV v)).mpr ⟨⟨v, hsp.2⟩, hsp.1⟩⟩
+  have hpart_V : (D.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum = p ^ n := by
+    rw [sum_filter_eq_length V D domOfV hD_nd hdomOfV_D, hV_len]
+  have hsplit_sum : (D.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum =
+      (D1.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum +
+      (D2.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum := by
+    have gen : ∀ l : List (Fin k), ∀ g : Fin k → Nat,
+        (l.map g).sum = ((l.filter (fun j => classLen j == 1)).map g).sum +
+        ((l.filter (fun j => !(classLen j == 1))).map g).sum := by
+      intro l g
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          by_cases ha : (classLen a == 1) = true
+          · have hf1 : (a :: as).filter (fun j => classLen j == 1) = a :: as.filter (fun j => classLen j == 1) := by
+              rw [List.filter_cons]; simp [ha]
+            have hf2 : (a :: as).filter (fun j => !(classLen j == 1)) = as.filter (fun j => !(classLen j == 1)) := by
+              rw [List.filter_cons]; simp [ha]
+            simp only [List.map_cons, List.sum_cons]
+            rw [hf1, hf2, List.map_cons, List.sum_cons, ih]; omega
+          · have hfa : (classLen a == 1) = false := Bool.eq_false_iff.mpr ha
+            have hf1 : (a :: as).filter (fun j => classLen j == 1) = as.filter (fun j => classLen j == 1) := by
+              rw [List.filter_cons]; simp [hfa]
+            have hf2 : (a :: as).filter (fun j => !(classLen j == 1)) = a :: as.filter (fun j => !(classLen j == 1)) := by
+              rw [List.filter_cons]; simp [hfa]
+            simp only [List.map_cons, List.sum_cons]
+            rw [hf1, hf2, List.map_cons, List.sum_cons, ih]; omega
+    exact gen D (fun j => (V.filter (fun v => decide (domOfV v = j))).length)
+  have hD1_dom_le : ∀ j ∈ D1, (V.filter (fun v => decide (domOfV v = j))).length ≤ p + 1 := fun j hj => by
+    have hjD : j ∈ D := (List.mem_filter.mp hj).1
+    obtain ⟨_, ⟨y, hy⟩⟩ := (isDomCol_iff j).mp (List.mem_filter.mp hjD).2
+    have hnd_L : (V.filter (fun v => decide (domOfV v = j))).Nodup := nodup_filter_fin _ V hV_nd
+    have hsub : ∀ v ∈ V.filter (fun v => decide (domOfV v = j)),
+        v ∈ V.filter (fun v => closedNbSierB y v) := fun v hv => by
+      have heq : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+      have hnb_vy : ClosedNb (SierpinskiAdj (p := p) (n := n)) v y :=
+        (Classical.choose_spec (hc.2 v)).2 y (hy.trans heq.symm)
+      exact List.mem_filter.mpr ⟨allStates_complete n v,
+        (closedNbSierB_iff y v).mpr (closedNb_symm sierpinskiAdj_symm hnb_vy)⟩
+    have hle := nodup_length_le_of_subset _ _ hnd_L hsub
+    exact Nat.le_trans hle (sierpinski_closedNb_card_le hn1 y)
+  have hD2_dom_le : ∀ j ∈ D2, (V.filter (fun v => decide (domOfV v = j))).length ≤ 1 := fun j hj => by
+    have hflt := List.mem_filter.mp hj
+    have hjD : j ∈ D := hflt.1
+    have hlen_ge1 := hD_card_ge1 j hjD
+    have hlen_le2 := hD_card_le2 j hjD
+    have hne1 : classLen j ≠ 1 := by
+      have hbf := hflt.2
+      simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at hbf
+      exact hbf
+    have hlen2 : classLen j = 2 := by omega
+    dsimp only [classLen] at hlen2
+    obtain ⟨a, b, rest, hfeq⟩ : ∃ a b rest, V.filter (fun y => c y == j) = a :: b :: rest := by
+      cases hf1 : V.filter (fun y => c y == j) with
+      | nil => simp [hf1] at hlen2
+      | cons x l1 =>
+          cases hf2 : l1 with
+          | nil => simp [hf1, hf2] at hlen2
+          | cons y rest => exact ⟨x, y, rest, rfl⟩
+    have hL_nd : (V.filter (fun y => c y == j)).Nodup := nodup_filter_fin _ V hV_nd
+    rw [hfeq] at hL_nd
+    have hab : a ≠ b := fun e => (List.nodup_cons.mp hL_nd).1 (e ▸ List.mem_cons_self ..)
+    have ha_mem : a ∈ V.filter (fun y => c y == j) := by rw [hfeq]; exact List.mem_cons_self ..
+    have hb_mem : b ∈ V.filter (fun y => c y == j) := by
+      rw [hfeq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+    have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_mem).2
+    have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_mem).2
+    have hLdom_nd : (V.filter (fun v => decide (domOfV v = j))).Nodup := nodup_filter_fin _ V hV_nd
+    cases hL : V.filter (fun v => decide (domOfV v = j)) with
+    | nil => simp
+    | cons w₁ lrest =>
+        cases hL2 : lrest with
+        | nil => simp
+        | cons w₂ _ =>
+            have hw1_in : w₁ ∈ V.filter (fun v => decide (domOfV v = j)) := by
+              rw [hL]; exact List.mem_cons_self ..
+            have hw2_in : w₂ ∈ V.filter (fun v => decide (domOfV v = j)) := by
+              rw [hL, hL2]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+            rw [hL, hL2] at hLdom_nd
+            have hw12 : w₁ ≠ w₂ := fun e => (List.nodup_cons.mp hLdom_nd).1 (e ▸ List.mem_cons_self ..)
+            have hw1_eq : domOfV w₁ = j := of_decide_eq_true (List.mem_filter.mp hw1_in).2
+            have hw2_eq : domOfV w₂ = j := of_decide_eq_true (List.mem_filter.mp hw2_in).2
+            have hw1_spec : ∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) w₁ y :=
+              fun y hy => (Classical.choose_spec (hc.2 w₁)).2 y (hy.trans hw1_eq.symm)
+            have hw2_spec : ∀ y, c y = j → ClosedNb (SierpinskiAdj (p := p) (n := n)) w₂ y :=
+              fun y hy => (Classical.choose_spec (hc.2 w₂)).2 y (hy.trans hw2_eq.symm)
+            exact absurd (sierpinski_dom_class_two_unique_dom hn1 c hc_proper hab hca hcb hw1_spec hw2_spec) hw12
+  have hB2_aux1 := sum_map_le_const_mul D1 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) (p + 1) hD1_dom_le
+  have hB2_aux2 := sum_map_le_const_mul D2 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 1 hD2_dom_le
+  have hBound2 : p ^ n ≤ (p + 1) * D1.length + D2.length := by omega
+  -- Bound 3: (p - U.length) * p^(n-1) ≤ D1.length + 2 * D2.length
+  let n' := n - 1
+  have hn_succ : n = n' + 1 := by omega
+  let mkQ : State p n' → Fin p → State p n := fun q a i =>
+    if hi : i.val = 0 then a else q ⟨i.val - 1, by omega⟩
+  have hmkQ_inj : ∀ q₁ q₂ a₁ a₂, mkQ q₁ a₁ = mkQ q₂ a₂ → q₁ = q₂ ∧ a₁ = a₂ := by
+    intro q₁ q₂ a₁ a₂ h
+    constructor
+    · funext j
+      have hj : j.val + 1 < n := by omega
+      have := congrFun h ⟨j.val + 1, hj⟩
+      dsimp only [mkQ] at this
+      split at this
+      · omega
+      · have hfin : (⟨j.val + 1 - 1, by omega⟩ : Fin n') = j := Fin.ext (Nat.add_sub_cancel j.val 1)
+        rwa [hfin] at this
+    · have := congrFun h ⟨0, hn1⟩
+      simpa [mkQ] using this
+  have hmkQ_adj : ∀ q a₁ a₂, a₁ ≠ a₂ → SierpinskiAdj (mkQ q a₁) (mkQ q a₂) := by
+    intro q a₁ a₂ ha
+    refine ⟨⟨0, hn1⟩, by simpa [mkQ] using ha, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+    have hi0 : i.val ≠ 0 := by omega
+    simp [mkQ, hi0]
+  let qs := allStates p n'
+  have hqs_nd : qs.Nodup := allStates_nodup n'
+  have hqs_len : qs.length = p ^ n' := allStates_length_s18 n'
+  let cliqueList : State p n' → List (State p n) := fun q => (List.finRange p).map (mkQ q)
+  have hcli_nd : ∀ q ∈ qs, (cliqueList q).Nodup := fun q _ =>
+    nodup_map_inj (mkQ q) (fun _ _ h => (hmkQ_inj q q _ _ h).2) (List.nodup_finRange p)
+  have hcli_disj : ∀ q₁ q₂ v, q₁ ∈ qs → q₂ ∈ qs → v ∈ cliqueList q₁ → v ∈ cliqueList q₂ → q₁ = q₂ := by
+    intro q₁ q₂ v _ _ hv1 hv2
+    obtain ⟨a₁, _, h1⟩ := List.mem_map.mp hv1
+    obtain ⟨a₂, _, h2⟩ := List.mem_map.mp hv2
+    exact (hmkQ_inj q₁ q₂ a₁ a₂ (h1.trans h2.symm)).1
+  let allCli := qs.flatMap cliqueList
+  have hallCli_nd : allCli.Nodup := nodup_flatMap_disj hqs_nd cliqueList hcli_nd hcli_disj
+  have hcli_dom_ge : ∀ q ∈ qs, p - U.length ≤ ((cliqueList q).filter (fun v => isDomCol (c v))).length := by
+    intro q _
+    let colsQ := (cliqueList q).map c
+    have hcols_nd : colsQ.Nodup := by
+      dsimp only [colsQ]
+      have hmap_eq : (cliqueList q).map c = (List.finRange p).map (fun a => c (mkQ q a)) := by
+        simp [cliqueList, List.map_map]
+      rw [hmap_eq]
+      refine nodup_map_inj (fun a => c (mkQ q a)) (fun a₁ a₂ h => ?_) (List.nodup_finRange p)
+      by_cases ha : a₁ = a₂
+      · exact ha
+      · exact absurd h (hc_proper _ _ (hmkQ_adj q a₁ a₂ ha))
+    have hsplit_q : (colsQ.filter isDomCol).length + (colsQ.filter (fun j => !isDomCol j)).length = p := by
+      have hs := filter_add_not_len colsQ isDomCol
+      have hlen : colsQ.length = p := by simp [colsQ, cliqueList]
+      omega
+    have hU_le : (colsQ.filter (fun j => !isDomCol j)).length ≤ U.length := by
+      have hnd_f := nodup_filter_fin (fun j => !isDomCol j) colsQ hcols_nd
+      refine nodup_length_le_of_subset _ U hnd_f (fun j hj => ?_)
+      exact List.mem_filter.mpr ⟨List.mem_finRange j, (List.mem_filter.mp hj).2⟩
+    have hf_len : ((cliqueList q).filter (fun v => isDomCol (c v))).length = (colsQ.filter isDomCol).length := by
+      have hgen : ∀ l : List (Fin p),
+          ((l.map (mkQ q)).filter (fun v => isDomCol (c v))).length =
+          (((l.map (mkQ q)).map c).filter isDomCol).length := by
+        intro l
+        induction l with
+        | nil => simp
+        | cons a as ih =>
+            dsimp only [List.map]
+            by_cases hc0 : isDomCol (c (mkQ q a)) = true
+            · have h1 : (mkQ q a :: List.map (mkQ q) as).filter (fun v => isDomCol (c v)) =
+                  mkQ q a :: (List.map (mkQ q) as).filter (fun v => isDomCol (c v)) := by
+                rw [List.filter_cons]; split; rfl; contradiction
+              have h2 : (c (mkQ q a) :: List.map c (List.map (mkQ q) as)).filter isDomCol =
+                  c (mkQ q a) :: (List.map c (List.map (mkQ q) as)).filter isDomCol := by
+                rw [List.filter_cons]; split; rfl; contradiction
+              rw [h1, h2]; exact congrArg (· + 1) ih
+            · have h1 : (mkQ q a :: List.map (mkQ q) as).filter (fun v => isDomCol (c v)) =
+                  (List.map (mkQ q) as).filter (fun v => isDomCol (c v)) := by
+                rw [List.filter_cons]; split; contradiction; rfl
+              have h2 : (c (mkQ q a) :: List.map c (List.map (mkQ q) as)).filter isDomCol =
+                  (List.map c (List.map (mkQ q) as)).filter isDomCol := by
+                rw [List.filter_cons]; split; contradiction; rfl
+              rw [h1, h2]; exact ih
+      exact hgen (List.finRange p)
+    omega
+  have hallCli_ge : (p - U.length) * p ^ n' ≤ (allCli.filter (fun v => isDomCol (c v))).length := by
+    have hsum := sum_map_ge_const_mul qs (fun q => ((cliqueList q).filter (fun v => isDomCol (c v))).length)
+      (p - U.length) hcli_dom_ge
+    rw [hqs_len] at hsum
+    rw [filter_flatMap_length]
+    exact hsum
+  have hallCli_le_V : (allCli.filter (fun v => isDomCol (c v))).length ≤ (V.filter (fun v => isDomCol (c v))).length := by
+    have hnd_a := nodup_filter_fin (fun v => isDomCol (c v)) allCli hallCli_nd
+    exact nodup_length_le_of_subset _ _ hnd_a (fun v hv =>
+      List.mem_filter.mpr ⟨allStates_complete n v, (List.mem_filter.mp hv).2⟩)
+  have hVD_sum : (V.filter (fun v => isDomCol (c v))).length =
+      (D1.map classLen).sum + (D2.map classLen).sum := by
+    let VD := V.filter (fun v => isDomCol (c v))
+    have hcov_VD : ∀ v ∈ VD, c v ∈ D := fun v hv =>
+      List.mem_filter.mpr ⟨List.mem_finRange _, (List.mem_filter.mp hv).2⟩
+    have hpart_VD := sum_filter_eq_length VD D c hD_nd hcov_VD
+    have hsame_D : D.map (fun j => (VD.filter (fun v => decide (c v = j))).length) = D.map classLen := by
+      apply List.map_congr_left
+      intro j hj
+      have hj_dom : isDomCol j = true := (List.mem_filter.mp hj).2
+      have hflt_eq : VD.filter (fun v => decide (c v = j)) = V.filter (fun v => c v == j) := by
+        have hgen : ∀ L : List (State p n),
+            (L.filter (fun v => isDomCol (c v))).filter (fun v => decide (c v = j)) =
+            L.filter (fun v => c v == j) := by
+          intro L
+          induction L with
+          | nil => simp
+          | cons x xs ihv =>
+              have flt_t : ∀ {α : Type} (p : α → Bool) (y : α) (ys : List α),
+                  p y = true → (y :: ys).filter p = y :: ys.filter p := by
+                intro α p y ys hp'; rw [List.filter_cons]; split; rfl; contradiction
+              have flt_f : ∀ {α : Type} (p : α → Bool) (y : α) (ys : List α),
+                  p y ≠ true → (y :: ys).filter p = ys.filter p := by
+                intro α p y ys hp'; rw [List.filter_cons]; split; contradiction; rfl
+              by_cases hcx : c x = j
+              · have hdx : isDomCol (c x) = true := hcx ▸ hj_dom
+                rw [flt_t _ x xs hdx, flt_t _ x _ (decide_eq_true hcx),
+                  flt_t (fun v => c v == j) x xs (beq_iff_eq.mpr hcx)]
+                exact congrArg (x :: ·) ihv
+              · by_cases hdx : isDomCol (c x) = true
+                · rw [flt_t _ x xs hdx, flt_f _ x _ (fun h => hcx (of_decide_eq_true h)),
+                    flt_f (fun v => c v == j) x xs (fun h => hcx (beq_iff_eq.mp h))]
+                  exact ihv
+                · rw [flt_f _ x xs hdx,
+                    flt_f (fun v => c v == j) x xs (fun h => hcx (beq_iff_eq.mp h))]
+                  exact ihv
+        exact hgen V
+      simp only [classLen, hflt_eq]
+    have gen : ∀ l : List (Fin k), ∀ g : Fin k → Nat,
+        (l.map g).sum = ((l.filter (fun j => classLen j == 1)).map g).sum +
+        ((l.filter (fun j => !(classLen j == 1))).map g).sum := by
+      intro l g
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          by_cases ha : (classLen a == 1) = true
+          · have hf1 : (a :: as).filter (fun j => classLen j == 1) = a :: as.filter (fun j => classLen j == 1) := by
+              rw [List.filter_cons]; simp [ha]
+            have hf2 : (a :: as).filter (fun j => !(classLen j == 1)) = as.filter (fun j => !(classLen j == 1)) := by
+              rw [List.filter_cons]; simp [ha]
+            simp only [List.map_cons, List.sum_cons]
+            rw [hf1, hf2, List.map_cons, List.sum_cons, ih]; omega
+          · have hfa : (classLen a == 1) = false := Bool.eq_false_iff.mpr ha
+            have hf1 : (a :: as).filter (fun j => classLen j == 1) = as.filter (fun j => classLen j == 1) := by
+              rw [List.filter_cons]; simp [hfa]
+            have hf2 : (a :: as).filter (fun j => !(classLen j == 1)) = a :: as.filter (fun j => !(classLen j == 1)) := by
+              rw [List.filter_cons]; simp [hfa]
+            simp only [List.map_cons, List.sum_cons]
+            rw [hf1, hf2, List.map_cons, List.sum_cons, ih]; omega
+    change VD.length = (D1.map classLen).sum + (D2.map classLen).sum
+    rw [← hpart_VD, hsame_D]
+    exact gen D classLen
+  have hD1_sz : (D1.map classLen).sum ≤ 1 * D1.length :=
+    sum_map_le_const_mul D1 classLen 1 (fun j hj => by
+      have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+  have hD2_sz : (D2.map classLen).sum ≤ 2 * D2.length :=
+    sum_map_le_const_mul D2 classLen 2 (fun j hj => hD_card_le2 j (List.mem_filter.mp hj).1)
+  have hBound3 : (p - U.length) * p ^ n' ≤ D1.length + 2 * D2.length := by omega
+  -- Arithmetic contradiction
+  let γ := (p ^ n + p) / (p + 1)
+  let s := D.length - γ
+  have hD_eq : D.length = γ + s := by dsimp [γ, s]; omega
+  have hs_diff : 1 + s ≤ p - U.length := by omega
+  have hp_pow_eq : p * p ^ n' = p ^ n := by rw [hn_succ, Nat.pow_succ, Nat.mul_comm]
+  have hB2' : p ^ n ≤ p * D1.length + (γ + s) := by
+    have hmul : (p + 1) * D1.length = p * D1.length + D1.length := by rw [Nat.add_mul, Nat.one_mul]
+    omega
+  have hB3' : (1 + s) * p ^ n' ≤ 2 * (γ + s) - D1.length := by
+    have hmul := Nat.mul_le_mul_right (p ^ n') hs_diff
+    omega
+  have hcomb : (2 + s) * p ^ n ≤ (2 * p + 1) * (γ + s) := by
+    have hm1 := Nat.mul_le_mul_left p hB3'
+    have h1 : (1 + s) * p ^ n ≤ p * (2 * (γ + s) - D1.length) := by
+      calc (1 + s) * p ^ n = (1 + s) * (p * p ^ n') := by rw [hp_pow_eq]
+        _ = p * ((1 + s) * p ^ n') := by rw [Nat.mul_left_comm]
+        _ ≤ p * (2 * (γ + s) - D1.length) := hm1
+    have hle_2d : D1.length ≤ 2 * (γ + s) := by omega
+    have h2 : p * (2 * (γ + s) - D1.length) = 2 * p * (γ + s) - p * D1.length := by
+      rw [Nat.mul_sub, ← Nat.mul_assoc, Nat.mul_comm p 2, Nat.mul_assoc]
+    have hadd : (2 + s) * p ^ n = p ^ n + (1 + s) * p ^ n := by
+      calc (2 + s) * p ^ n = (1 + (1 + s)) * p ^ n := by rw [show 2 + s = 1 + (1 + s) by omega]
+        _ = 1 * p ^ n + (1 + s) * p ^ n := Nat.add_mul ..
+        _ = p ^ n + (1 + s) * p ^ n := by rw [Nat.one_mul]
+    have hpD : p * D1.length ≤ 2 * p * (γ + s) := by
+      calc p * D1.length ≤ p * (2 * (γ + s)) := Nat.mul_le_mul_left p hle_2d
+        _ = 2 * p * (γ + s) := by rw [← Nat.mul_assoc, Nat.mul_comm p 2, Nat.mul_assoc]
+    have hsum_step : p ^ n + (1 + s) * p ^ n ≤ (p * D1.length + (γ + s)) + (2 * p * (γ + s) - p * D1.length) :=
+      Nat.add_le_add hB2' (h2 ▸ h1)
+    have hrhs_eq : (p * D1.length + (γ + s)) + (2 * p * (γ + s) - p * D1.length) = (2 * p + 1) * (γ + s) := by
+      have hsub_add : p * D1.length + (2 * p * (γ + s) - p * D1.length) = 2 * p * (γ + s) := Nat.add_sub_cancel' hpD
+      calc (p * D1.length + (γ + s)) + (2 * p * (γ + s) - p * D1.length)
+          = (p * D1.length + (2 * p * (γ + s) - p * D1.length)) + (γ + s) := by omega
+        _ = 2 * p * (γ + s) + 1 * (γ + s) := by rw [hsub_add, Nat.one_mul]
+        _ = (2 * p + 1) * (γ + s) := (Nat.add_mul (2 * p) 1 (γ + s)).symm
+    omega
+  have hmul_p1 := Nat.mul_le_mul_left (p + 1) hcomb
+  have hp2_ge : 2 * p ≤ p * p := Nat.mul_le_mul_right p hp
+  have hp3_eq : p ^ 3 = p * (p * p) := by simp [Nat.pow_succ, Nat.mul_assoc]
+  have hp3_ge_2pp : p * (2 * p) ≤ p ^ 3 := hp3_eq ▸ Nat.mul_le_mul_left p hp2_ge
+  have h4p_le_2pp : 4 * p ≤ p * (2 * p) := by
+    calc 4 * p = 2 * (2 * p) := by omega
+      _ ≤ p * (2 * p) := Nat.mul_le_mul_right (2 * p) hp
+  have hp3_gt : 2 * p + 1 < p ^ 3 := by
+    have : 2 * p + 1 < 4 * p := by omega
+    omega
+  by_cases hn3 : n = 3
+  · subst hn3
+    have hgam3 : (p + 1) * γ = p ^ 3 + 1 := by
+      have hpp1_mul : (p * p - p + 1) * (p + 1) = p ^ 3 + 1 := by
+        have h_eq : (p * p - p + 1) * p = (p * p - p) * p + p := by rw [Nat.add_mul, Nat.one_mul]
+        have h_sub : (p * p - p) * p = p * p * p - p * p := Nat.sub_mul ..
+        have hp_le_pp : p ≤ p * p := Nat.le_mul_self p
+        have hpp_le_ppp : p * p ≤ p * p * p := Nat.le_mul_of_pos_right _ (by omega)
+        have hm : (p * p - p + 1) * (p + 1) = (p * p - p + 1) * p + (p * p - p + 1) * 1 := Nat.mul_add ..
+        have h_p3 : p ^ 3 = p * p * p := by simp [Nat.pow_succ]
+        rw [hm, h_eq, h_sub, Nat.mul_one, ← h_p3]
+        omega
+      have hfac : p ^ 3 + p = (p - 1) + (p * p - p + 1) * (p + 1) := by rw [hpp1_mul]; omega
+      have hdiv3 : (p ^ 3 + p) / (p + 1) = p * p - p + 1 := by
+        rw [hfac, Nat.add_mul_div_right _ _ (by omega : 0 < p + 1), Nat.div_eq_of_lt (by omega), Nat.zero_add]
+      dsimp only [γ] at *
+      rw [hdiv3, Nat.mul_comm]
+      exact hpp1_mul
+    have hrhs_bound : (p + 1) * ((2 * p + 1) * (γ + s)) =
+        (2 * p + 1) * (p ^ 3 + 1) + s * ((2 * p + 1) * (p + 1)) := by
+      calc (p + 1) * ((2 * p + 1) * (γ + s))
+          = (p + 1) * ((2 * p + 1) * γ) + (p + 1) * ((2 * p + 1) * s) := by
+            rw [Nat.mul_add (2 * p + 1) γ s, Nat.mul_add (p + 1)]
+        _ = (2 * p + 1) * ((p + 1) * γ) + s * ((2 * p + 1) * (p + 1)) := by
+            rw [Nat.mul_left_comm (p + 1) (2 * p + 1) γ,
+              Nat.mul_comm (2 * p + 1) s, Nat.mul_left_comm (p + 1) s (2 * p + 1),
+              Nat.mul_comm (p + 1) (2 * p + 1)]
+        _ = (2 * p + 1) * (p ^ 3 + 1) + s * ((2 * p + 1) * (p + 1)) := by rw [hgam3]
+    have hlhs_expand : (p + 1) * ((2 + s) * p ^ 3) =
+        2 * ((p + 1) * p ^ 3) + s * ((p + 1) * p ^ 3) := by
+      rw [Nat.add_mul 2 s (p ^ 3), Nat.mul_add (p + 1), Nat.mul_left_comm (p + 1) 2 (p ^ 3), Nat.mul_left_comm (p + 1) s (p ^ 3)]
+    have hlt_main : (2 * p + 1) * (p ^ 3 + 1) < 2 * ((p + 1) * p ^ 3) := by
+      have h_1 : 2 * ((p + 1) * p ^ 3) = (2 * p + 1) * p ^ 3 + p ^ 3 := by
+        calc 2 * ((p + 1) * p ^ 3) = (2 * (p + 1)) * p ^ 3 := (Nat.mul_assoc ..).symm
+          _ = (2 * p + 1 + 1) * p ^ 3 := by rw [Nat.mul_add, Nat.mul_one]
+          _ = (2 * p + 1) * p ^ 3 + 1 * p ^ 3 := Nat.add_mul ..
+          _ = (2 * p + 1) * p ^ 3 + p ^ 3 := by rw [Nat.one_mul]
+      have h_2 : (2 * p + 1) * (p ^ 3 + 1) = (2 * p + 1) * p ^ 3 + (2 * p + 1) := by
+        rw [Nat.mul_add, Nat.mul_one]
+      omega
+    have hlt_s : s * ((2 * p + 1) * (p + 1)) ≤ s * ((p + 1) * p ^ 3) := by
+      apply Nat.mul_le_mul_left s
+      rw [Nat.mul_comm (2 * p + 1) (p + 1)]
+      exact Nat.mul_le_mul_left (p + 1) (Nat.le_of_lt hp3_gt)
+    omega
+  · have hn4 : 4 ≤ n := by omega
+    have hgam_le_mul : (p + 1) * γ ≤ p ^ n + p := by
+      exact Nat.mul_div_le (p ^ n + p) (p + 1)
+    have hrhs_bound : (p + 1) * ((2 * p + 1) * (γ + s)) ≤
+        (2 * p + 1) * (p ^ n + p) + s * ((2 * p + 1) * (p + 1)) := by
+      have h1 : (p + 1) * ((2 * p + 1) * (γ + s)) =
+          (2 * p + 1) * ((p + 1) * γ) + s * ((2 * p + 1) * (p + 1)) := by
+        calc (p + 1) * ((2 * p + 1) * (γ + s))
+            = (p + 1) * ((2 * p + 1) * γ) + (p + 1) * ((2 * p + 1) * s) := by
+              rw [Nat.mul_add (2 * p + 1) γ s, Nat.mul_add (p + 1)]
+          _ = (2 * p + 1) * ((p + 1) * γ) + s * ((2 * p + 1) * (p + 1)) := by
+              rw [Nat.mul_left_comm (p + 1) (2 * p + 1) γ,
+                Nat.mul_comm (2 * p + 1) s, Nat.mul_left_comm (p + 1) s (2 * p + 1),
+                Nat.mul_comm (p + 1) (2 * p + 1)]
+      rw [h1]
+      exact Nat.add_le_add_right (Nat.mul_le_mul_left (2 * p + 1) hgam_le_mul) _
+    have hpow4_le : p ^ 4 ≤ p ^ n := Nat.pow_le_pow_right hp1 hn4
+    have hpow3_le : p ^ 3 ≤ p ^ n := Nat.pow_le_pow_right hp1 hn
+    have hp4_eq : p ^ 4 = p * p ^ 3 := Nat.pow_succ' ..
+    have h2pp_le_pn : (2 * p + 1) * p < p ^ n := by
+      have h1 : (2 * p + 1) * p < p ^ 3 * p := Nat.mul_lt_mul_of_pos_right hp3_gt (by omega)
+      have h2 : p ^ 3 * p = p ^ 4 := by rw [hp4_eq, Nat.mul_comm]
+      omega
+    have hlt_main : (2 * p + 1) * (p ^ n + p) < 2 * ((p + 1) * p ^ n) := by
+      have h_1 : 2 * ((p + 1) * p ^ n) = (2 * p + 1) * p ^ n + p ^ n := by
+        calc 2 * ((p + 1) * p ^ n) = (2 * (p + 1)) * p ^ n := (Nat.mul_assoc ..).symm
+          _ = (2 * p + 1 + 1) * p ^ n := by rw [Nat.mul_add, Nat.mul_one]
+          _ = (2 * p + 1) * p ^ n + 1 * p ^ n := Nat.add_mul (2 * p + 1) 1 (p ^ n)
+          _ = (2 * p + 1) * p ^ n + p ^ n := by rw [Nat.one_mul]
+      have h_2 : (2 * p + 1) * (p ^ n + p) = (2 * p + 1) * p ^ n + (2 * p + 1) * p := Nat.mul_add ..
+      omega
+    have hlt_s : s * ((2 * p + 1) * (p + 1)) ≤ s * ((p + 1) * p ^ n) := by
+      apply Nat.mul_le_mul_left s
+      rw [Nat.mul_comm (2 * p + 1) (p + 1)]
+      exact Nat.mul_le_mul_left (p + 1) (Nat.le_trans (Nat.le_of_lt hp3_gt) hpow3_le)
+    have hlhs_expand : (p + 1) * ((2 + s) * p ^ n) =
+        2 * ((p + 1) * p ^ n) + s * ((p + 1) * p ^ n) := by
+      rw [Nat.add_mul 2 s (p ^ n), Nat.mul_add (p + 1), Nat.mul_left_comm (p + 1) 2 (p ^ n), Nat.mul_left_comm (p + 1) s (p ^ n)]
+    omega
+
+/-- Exact dominator chromatic number of `S_p^n` for ALL `2 ≤ p, 3 ≤ n`:
+    `χ_d(S_p^n) = (p ^ n + p) / (p + 1) + p`. -/
+theorem dominator_chromatic_sierpinski_ge_three_exact {p n : Nat} (hp : 2 ≤ p) (hn : 3 ≤ n) :
+    (∃ c : State p n → Fin ((p ^ n + p) / (p + 1) + p),
+      IsDominatorColoring (SierpinskiAdj (p := p) (n := n)) ((p ^ n + p) / (p + 1) + p) c) ∧
+    (∀ k (c : State p n → Fin k),
+      IsDominatorColoring (SierpinskiAdj (p := p) (n := n)) k c → (p ^ n + p) / (p + 1) + p ≤ k) := by
+  have hp1 : 1 ≤ p := by omega
+  have hn1 : 1 ≤ n := by omega
+  constructor
+  · obtain ⟨k, hkle, c, hc⟩ := (dominator_chromatic_sierpinski_bounds hp1 hn1).1
+    have hk_ge := dominator_chromatic_sierpinski_ge_three_lower hp hn c hc
+    have hkeq : k = (p ^ n + p) / (p + 1) + p := by omega
+    subst hkeq; exact ⟨c, hc⟩
+  · exact fun k c hc => dominator_chromatic_sierpinski_ge_three_lower hp hn c hc
+
+/-- Closed-form dominator chromatic value of `S_p^n` for ALL `p ≥ 1, n ≥ 1`. -/
+def sierDomChi (p n : Nat) : Nat :=
+  if p = 1 then 1
+  else if n = 1 then p
+  else if n = 2 then 2 * p - 1
+  else (p ^ n + p) / (p + 1) + p
+
+/-- Complete classification of `χ_d(S_p^n) = sierDomChi p n` across ALL `1 ≤ p, 1 ≤ n`. -/
+theorem dominator_chromatic_sierpinski_complete {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    (∃ c : State p n → Fin (sierDomChi p n),
+      IsDominatorColoring (SierpinskiAdj (p := p) (n := n)) (sierDomChi p n) c) ∧
+    (∀ k (c : State p n → Fin k),
+      IsDominatorColoring (SierpinskiAdj (p := p) (n := n)) k c → sierDomChi p n ≤ k) := by
+  by_cases hp1 : p = 1
+  · subst hp1
+    have hval : sierDomChi 1 n = 1 := by simp [sierDomChi]
+    rw [hval]
+    have h1 := dominator_chromatic_sierpinski_bounds (p := 1) (n := n) (by decide) hn
+    have hdiv1 : (1 ^ n + 1) / (1 + 1) = 1 := by simp
+    rw [hdiv1] at h1
+    constructor
+    · refine ⟨fun _ => ⟨0, by decide⟩, ?_, ?_⟩
+      · intro u v ⟨h, hne, _⟩
+        exfalso
+        have hu := (u h).isLt; have hv := (v h).isLt
+        exact hne (Fin.ext (by omega))
+      · intro v
+        refine ⟨⟨0, by decide⟩, ⟨v, rfl⟩, fun u _ => ?_⟩
+        left; funext i; exact Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+    · intro k c hc; exact (h1.2 k c hc).1
+  · by_cases hn1 : n = 1
+    · subst hn1
+      have hval : sierDomChi p 1 = p := by simp [sierDomChi, hp1]
+      rw [hval]; exact (dominator_chromatic_n1_exact hp).1
+    · by_cases hn2 : n = 2
+      · subst hn2
+        have hval : sierDomChi p 2 = 2 * p - 1 := by simp [sierDomChi, hp1]
+        rw [hval]; exact dominator_chromatic_sierpinski_n2_exact (by omega)
+      · have hp2 : 2 ≤ p := by omega
+        have hn3 : 3 ≤ n := by omega
+        have hval : sierDomChi p n = (p ^ n + p) / (p + 1) + p := by simp [sierDomChi, hp1, hn1, hn2]
+        rw [hval]; exact dominator_chromatic_sierpinski_ge_three_exact hp2 hn3
+
+/-- Complete exact dominator chromatic number of ALL 3-peg Hanoi graphs `H_3^n` (`1 ≤ n`):
+    `χ_d(H_3^1) = 3`, `χ_d(H_3^2) = 5`, and `χ_d(H_3^n) = (3 ^ n + 3) / 4 + 3` for ALL `3 ≤ n`. -/
+theorem dominator_chromatic_hanoi_3_complete {n : Nat} (hn : 1 ≤ n) :
+    (∃ c : State 3 n → Fin (sierDomChi 3 n),
+      IsDominatorColoring (HanoiAdj (p := 3) (n := n)) (sierDomChi 3 n) c) ∧
+    (∀ k (c : State 3 n → Fin k),
+      IsDominatorColoring (HanoiAdj (p := 3) (n := n)) k c → sierDomChi 3 n ≤ k) := by
+  have hs := dominator_chromatic_sierpinski_complete (p := 3) (n := n) (by decide) hn
+  constructor
+  · obtain ⟨cs, hcs⟩ := hs.1
+    refine ⟨fun u => cs (sierToHanoi3 u), fun u v hadj => hcs.1 _ _ ((hanoi3_iso_sierpinski3 _ _).mpr ?_), fun v => ?_⟩
+    · rwa [sierToHanoi3_invol, sierToHanoi3_invol]
+    · obtain ⟨j, ⟨y, hy⟩, hdom⟩ := hcs.2 (sierToHanoi3 v)
+      refine ⟨j, ⟨sierToHanoi3 y, by dsimp only; rwa [sierToHanoi3_invol]⟩, fun u hu => ?_⟩
+      rcases hdom (sierToHanoi3 u) hu with heq | hadj
+      · left; have := congrArg sierToHanoi3 heq; rwa [sierToHanoi3_invol, sierToHanoi3_invol] at this
+      · right
+        have h' := (hanoi3_iso_sierpinski3 (sierToHanoi3 v) (sierToHanoi3 u)).mp hadj
+        rwa [sierToHanoi3_invol, sierToHanoi3_invol] at h'
+  · intro k c hc
+    let cs : State 3 n → Fin k := fun u => c (sierToHanoi3 u)
+    refine hs.2 k cs ⟨fun u v hadj => hc.1 _ _ ((hanoi3_iso_sierpinski3 u v).mp hadj), fun v => ?_⟩
+    obtain ⟨j, ⟨y, hy⟩, hdom⟩ := hc.2 (sierToHanoi3 v)
+    refine ⟨j, ⟨sierToHanoi3 y, by dsimp [cs]; rwa [sierToHanoi3_invol]⟩, fun u hu => ?_⟩
+    rcases hdom (sierToHanoi3 u) hu with heq | hadj
+    · left; have := congrArg sierToHanoi3 heq; rwa [sierToHanoi3_invol, sierToHanoi3_invol] at this
+    · right; exact (hanoi3_iso_sierpinski3 v u).mpr hadj
+
+/-! ## Section 1.19: Exact Distances, Diameter `5`, and Metric Dimension `dim(H_4^3) = 4` -/
+
+def code43 (u : State 4 3) : Fin 64 :=
+  ⟨(u ⟨0, by decide⟩).val * 16 + (u ⟨1, by decide⟩).val * 4 + (u ⟨2, by decide⟩).val, by
+    have h0 := (u ⟨0, by decide⟩).isLt
+    have h1 := (u ⟨1, by decide⟩).isLt
+    have h2 := (u ⟨2, by decide⟩).isLt
+    omega⟩
+
+def decode43 (c : Fin 64) : State 4 3 := fun i =>
+  if i.val = 0 then ⟨c.val / 16, by have := c.isLt; omega⟩
+  else if i.val = 1 then ⟨(c.val / 4) % 4, Nat.mod_lt _ (by decide)⟩
+  else ⟨c.val % 4, Nat.mod_lt _ (by decide)⟩
+
+theorem decode43_code43 (u : State 4 3) : decode43 (code43 u) = u := by
+  funext i
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have hi := i.isLt
+  apply Fin.ext
+  rcases (by omega : i.val = 0 ∨ i.val = 1 ∨ i.val = 2) with h | h | h
+  · have hi0 : i = ⟨0, by decide⟩ := Fin.ext h; subst hi0
+    change (code43 u).val / 16 = (u ⟨0, by decide⟩).val
+    dsimp only [code43]; omega
+  · have hi1 : i = ⟨1, by decide⟩ := Fin.ext h; subst hi1
+    change ((code43 u).val / 4) % 4 = (u ⟨1, by decide⟩).val
+    dsimp only [code43]; omega
+  · have hi2 : i = ⟨2, by decide⟩ := Fin.ext h; subst hi2
+    change (code43 u).val % 4 = (u ⟨2, by decide⟩).val
+    dsimp only [code43]; omega
+
+theorem code43_decode43 (c : Fin 64) : code43 (decode43 c) = c := by
+  apply Fin.ext
+  change (decode43 c ⟨0, by decide⟩).val * 16 + (decode43 c ⟨1, by decide⟩).val * 4 + (decode43 c ⟨2, by decide⟩).val = c.val
+  have hdec : ∀ (n : Nat), n < 64 → (n / 16) * 16 + ((n / 4) % 4) * 4 + n % 4 = n := by
+    intro n _; omega
+  dsimp [decode43]; exact hdec c.val c.isLt
+
+def perm24 (k : Fin 24) (x : Fin 4) : Fin 4 :=
+  match k.val / 6 with
+  | 0 => match k.val % 6 with
+    | 0 => match x.val with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨3, by decide⟩
+    | 1 => match x.val with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨3, by decide⟩ | _ => ⟨2, by decide⟩
+    | 2 => match x.val with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨3, by decide⟩
+    | 3 => match x.val with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨3, by decide⟩ | _ => ⟨1, by decide⟩
+    | 4 => match x.val with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨2, by decide⟩
+    | _ => match x.val with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨1, by decide⟩
+  | 1 => match k.val % 6 with
+    | 0 => match x.val with
+      | 0 => ⟨1, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨3, by decide⟩
+    | 1 => match x.val with
+      | 0 => ⟨1, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨3, by decide⟩ | _ => ⟨2, by decide⟩
+    | 2 => match x.val with
+      | 0 => ⟨1, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨0, by decide⟩ | _ => ⟨3, by decide⟩
+    | 3 => match x.val with
+      | 0 => ⟨1, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨3, by decide⟩ | _ => ⟨0, by decide⟩
+    | 4 => match x.val with
+      | 0 => ⟨1, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨0, by decide⟩ | _ => ⟨2, by decide⟩
+    | _ => match x.val with
+      | 0 => ⟨1, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨0, by decide⟩
+  | 2 => match k.val % 6 with
+    | 0 => match x.val with
+      | 0 => ⟨2, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨3, by decide⟩
+    | 1 => match x.val with
+      | 0 => ⟨2, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨3, by decide⟩ | _ => ⟨1, by decide⟩
+    | 2 => match x.val with
+      | 0 => ⟨2, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨0, by decide⟩ | _ => ⟨3, by decide⟩
+    | 3 => match x.val with
+      | 0 => ⟨2, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨3, by decide⟩ | _ => ⟨0, by decide⟩
+    | 4 => match x.val with
+      | 0 => ⟨2, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨0, by decide⟩ | _ => ⟨1, by decide⟩
+    | _ => match x.val with
+      | 0 => ⟨2, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨0, by decide⟩
+  | 3 => match k.val % 6 with
+    | 0 => match x.val with
+      | 0 => ⟨3, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨2, by decide⟩
+    | 1 => match x.val with
+      | 0 => ⟨3, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨1, by decide⟩
+    | 2 => match x.val with
+      | 0 => ⟨3, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨0, by decide⟩ | _ => ⟨2, by decide⟩
+    | 3 => match x.val with
+      | 0 => ⟨3, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨0, by decide⟩
+    | 4 => match x.val with
+      | 0 => ⟨3, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨0, by decide⟩ | _ => ⟨1, by decide⟩
+    | _ => match x.val with
+      | 0 => ⟨3, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨0, by decide⟩
+  | _ => ⟨0, by decide⟩
+
+def invPerm24 (k : Fin 24) : Fin 24 :=
+  match k.val with
+  | 0 => ⟨0, by decide⟩
+  | 1 => ⟨1, by decide⟩
+  | 2 => ⟨2, by decide⟩
+  | 3 => ⟨4, by decide⟩
+  | 4 => ⟨3, by decide⟩
+  | 5 => ⟨5, by decide⟩
+  | 6 => ⟨6, by decide⟩
+  | 7 => ⟨7, by decide⟩
+  | 8 => ⟨12, by decide⟩
+  | 9 => ⟨18, by decide⟩
+  | 10 => ⟨13, by decide⟩
+  | 11 => ⟨19, by decide⟩
+  | 12 => ⟨8, by decide⟩
+  | 13 => ⟨10, by decide⟩
+  | 14 => ⟨14, by decide⟩
+  | 15 => ⟨20, by decide⟩
+  | 16 => ⟨16, by decide⟩
+  | 17 => ⟨22, by decide⟩
+  | 18 => ⟨9, by decide⟩
+  | 19 => ⟨11, by decide⟩
+  | 20 => ⟨15, by decide⟩
+  | 21 => ⟨21, by decide⟩
+  | 22 => ⟨17, by decide⟩
+  | 23 => ⟨23, by decide⟩
+  | _ => ⟨0, by decide⟩
+
+theorem perm24_inv_left : ∀ k : Fin 24, ∀ x : Fin 4, perm24 (invPerm24 k) (perm24 k x) = x := by decide
+theorem perm24_inv_right : ∀ k : Fin 24, ∀ x : Fin 4, perm24 k (perm24 (invPerm24 k) x) = x := by decide
+
+theorem perm24_inj (k : Fin 24) {x y : Fin 4} (h : perm24 k x = perm24 k y) : x = y := by
+  have := congrArg (perm24 (invPerm24 k)) h
+  rwa [perm24_inv_left, perm24_inv_left] at this
+
+def permState43 (k : Fin 24) (u : State 4 3) : State 4 3 := fun i => perm24 k (u i)
+def permCode43 (k : Fin 24) (c : Fin 64) : Fin 64 := code43 (permState43 k (decode43 c))
+
+theorem permCode43_inv_left (k : Fin 24) (c : Fin 64) : permCode43 (invPerm24 k) (permCode43 k c) = c := by
+  dsimp only [permCode43, permState43]
+  rw [decode43_code43]
+  have hst : (fun i => perm24 (invPerm24 k) (perm24 k (decode43 c i))) = decode43 c := by
+    funext i; exact perm24_inv_left k (decode43 c i)
+  change code43 (fun i => perm24 (invPerm24 k) (perm24 k (decode43 c i))) = c
+  rw [hst, code43_decode43]
+
+theorem permCode43_inv_right (k : Fin 24) (c : Fin 64) : permCode43 k (permCode43 (invPerm24 k) c) = c := by
+  dsimp only [permCode43, permState43]
+  rw [decode43_code43]
+  have hst : (fun i => perm24 k (perm24 (invPerm24 k) (decode43 c i))) = decode43 c := by
+    funext i; exact perm24_inv_right k (decode43 c i)
+  change code43 (fun i => perm24 k (perm24 (invPerm24 k) (decode43 c i))) = c
+  rw [hst, code43_decode43]
+
+theorem hanoiAdj_perm43 (k : Fin 24) {u v : State 4 3} (h : HanoiAdj u v) :
+    HanoiAdj (permState43 k u) (permState43 k v) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨d, fun e => hne (perm24_inj k e), fun i hi => congrArg (perm24 k) (hsame i hi), fun j hj => ?_⟩
+  exact ⟨fun e => (htop j hj).1 (perm24_inj k e), fun e => (htop j hj).2 (perm24_inj k e)⟩
+
+theorem walk_perm43 (k : Fin 24) : ∀ {u v : State 4 3} {m : Nat},
+    Walk (HanoiAdj (p := 4) (n := 3)) u v m →
+    Walk (HanoiAdj (p := 4) (n := 3)) (permState43 k u) (permState43 k v) m
+  | _, _, 0, Walk.nil u => Walk.nil _
+  | _, _, _ + 1, Walk.cons hadj hrest => Walk.cons (hanoiAdj_perm43 k hadj) (walk_perm43 k hrest)
+
+theorem hasDist_perm43 (k : Fin 24) {u v : State 4 3} {d : Nat}
+    (hd : HasDist (HanoiAdj (p := 4) (n := 3)) u v d) :
+    HasDist (HanoiAdj (p := 4) (n := 3)) (permState43 k u) (permState43 k v) d := by
+  refine ⟨walk_perm43 k hd.1, fun m hm => ?_⟩
+  have hm' := walk_perm43 (invPerm24 k) hm
+  have hu : permState43 (invPerm24 k) (permState43 k u) = u := by funext i; exact perm24_inv_left k (u i)
+  have hv : permState43 (invPerm24 k) (permState43 k v) = v := by funext i; exact perm24_inv_left k (v i)
+  rw [hu, hv] at hm'
+  exact hd.2 m hm'
+
+def hanoiAdj43B (u v : Fin 64) : Bool :=
+  let su := decode43 u
+  let sv := decode43 v
+  (List.finRange 3).any (fun d =>
+    !(su d == sv d) &&
+    (List.finRange 3).all (fun i => (i == d) || (su i == sv i)) &&
+    (List.finRange 3).all (fun j => !(j.val < d.val) || (!(su j == su d) && !(su j == sv d))))
+
+theorem hanoiAdj43B_iff (u v : Fin 64) :
+    hanoiAdj43B u v = true ↔ HanoiAdj (decode43 u) (decode43 v) := by
+  simp only [hanoiAdj43B, List.any_eq_true, List.mem_finRange, true_and, Bool.and_eq_true,
+    Bool.or_eq_true, List.all_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq]
+  constructor
+  · rintro ⟨d, ⟨⟨hne, hsame⟩, htop⟩⟩
+    refine ⟨d, hne, fun i hi => ?_, fun j hj => ?_⟩
+    · rcases hsame i True.intro with heq | heqv
+      · exact absurd heq hi
+      · exact heqv
+    · rcases htop j True.intro with hlt | ⟨h1, h2⟩
+      · simp only [decide_eq_false_iff_not] at hlt; exact absurd hj hlt
+      · exact ⟨h1, h2⟩
+  · rintro ⟨d, hne, hsame, htop⟩
+    refine ⟨d, ⟨⟨hne, fun i _ => ?_⟩, fun j _ => ?_⟩⟩
+    · by_cases hi : i = d; exact Or.inl hi; exact Or.inr (hsame i hi)
+    · by_cases hj : j.val < d.val
+      · exact Or.inr (htop j hj)
+      · exact Or.inl (decide_eq_false hj)
+
+def rep43 (o : Fin 5) : Fin 64 :=
+  match o.val with
+  | 0 => ⟨0, by decide⟩
+  | 1 => ⟨1, by decide⟩
+  | 2 => ⟨4, by decide⟩
+  | 3 => ⟨16, by decide⟩
+  | 4 => ⟨6, by decide⟩
+  | _ => ⟨0, by decide⟩
+
+def norm43 (u : Fin 64) : Fin 5 × Fin 24 :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => (⟨0, by decide⟩, ⟨0, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨0, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨2, by decide⟩) | _ => (⟨1, by decide⟩, ⟨3, by decide⟩)
+    | 1 => match u.val % 4 with
+      | 0 => (⟨2, by decide⟩, ⟨0, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨6, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨0, by decide⟩) | _ => (⟨4, by decide⟩, ⟨1, by decide⟩)
+    | 2 => match u.val % 4 with
+      | 0 => (⟨2, by decide⟩, ⟨2, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨2, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨8, by decide⟩) | _ => (⟨4, by decide⟩, ⟨4, by decide⟩)
+    | _ => match u.val % 4 with
+      | 0 => (⟨2, by decide⟩, ⟨3, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨3, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨5, by decide⟩) | _ => (⟨3, by decide⟩, ⟨9, by decide⟩)
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => (⟨3, by decide⟩, ⟨0, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨6, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨6, by decide⟩) | _ => (⟨4, by decide⟩, ⟨7, by decide⟩)
+    | 1 => match u.val % 4 with
+      | 0 => (⟨1, by decide⟩, ⟨6, by decide⟩) | 1 => (⟨0, by decide⟩, ⟨6, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨12, by decide⟩) | _ => (⟨1, by decide⟩, ⟨13, by decide⟩)
+    | 2 => match u.val % 4 with
+      | 0 => (⟨4, by decide⟩, ⟨12, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨12, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨14, by decide⟩) | _ => (⟨4, by decide⟩, ⟨18, by decide⟩)
+    | _ => match u.val % 4 with
+      | 0 => (⟨4, by decide⟩, ⟨13, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨13, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨19, by decide⟩) | _ => (⟨3, by decide⟩, ⟨15, by decide⟩)
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => (⟨3, by decide⟩, ⟨2, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨8, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨8, by decide⟩) | _ => (⟨4, by decide⟩, ⟨10, by decide⟩)
+    | 1 => match u.val % 4 with
+      | 0 => (⟨4, by decide⟩, ⟨14, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨12, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨14, by decide⟩) | _ => (⟨4, by decide⟩, ⟨20, by decide⟩)
+    | 2 => match u.val % 4 with
+      | 0 => (⟨1, by decide⟩, ⟨8, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨14, by decide⟩) | 2 => (⟨0, by decide⟩, ⟨8, by decide⟩) | _ => (⟨1, by decide⟩, ⟨16, by decide⟩)
+    | _ => match u.val % 4 with
+      | 0 => (⟨4, by decide⟩, ⟨16, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨22, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨16, by decide⟩) | _ => (⟨3, by decide⟩, ⟨17, by decide⟩)
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => (⟨3, by decide⟩, ⟨3, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨9, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨11, by decide⟩) | _ => (⟨2, by decide⟩, ⟨9, by decide⟩)
+    | 1 => match u.val % 4 with
+      | 0 => (⟨4, by decide⟩, ⟨15, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨13, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨21, by decide⟩) | _ => (⟨2, by decide⟩, ⟨15, by decide⟩)
+    | 2 => match u.val % 4 with
+      | 0 => (⟨4, by decide⟩, ⟨17, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨23, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨16, by decide⟩) | _ => (⟨2, by decide⟩, ⟨17, by decide⟩)
+    | _ => match u.val % 4 with
+      | 0 => (⟨1, by decide⟩, ⟨9, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨15, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨17, by decide⟩) | _ => (⟨0, by decide⟩, ⟨9, by decide⟩)
+
+theorem norm43_spec : ∀ u : Fin 64, permCode43 (norm43 u).2 u = rep43 (norm43 u).1 := by decide
+
+def dist5_0 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 0 | 1 => 5 | 2 => 5 | _ => 5
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 5 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 5 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 4 | _ => 5
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 1 | 1 => 5 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 5 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 3 | _ => 4
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 5 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 4 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 5 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 4 | _ => 4
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 4 | _ => 5
+    | 1 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 3 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 4 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 4 | _ => 5
+
+def dist5_1 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 5 | 1 => 0 | 2 => 1 | _ => 1
+    | 1 => match u.val % 4 with
+      | 0 => 5 | 1 => 3 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 4 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 4 | _ => 4
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 5 | 1 => 1 | 2 => 2 | _ => 2
+    | 1 => match u.val % 4 with
+      | 0 => 5 | 1 => 3 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 3 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 3 | _ => 3
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 1 | 2 => 2 | _ => 2
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 3 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 4 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 3 | _ => 3
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 1 | 2 => 2 | _ => 2
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 3 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 3 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 4 | _ => 4
+
+def dist5_2 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 3 | 1 => 5 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 0 | 1 => 5 | 2 => 3 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 4 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 4 | _ => 4
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 3 | 1 => 5 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 1 | 1 => 5 | 2 => 2 | _ => 2
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 3 | _ => 4
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 4 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 3 | _ => 2
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 4 | _ => 3
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 3 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 2 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 3 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 3 | _ => 4
+
+def dist5_3 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 1 | 1 => 5 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 5 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 3 | _ => 4
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 0 | 1 => 5 | 2 => 3 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 5 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 3 | _ => 2
+    | _ => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 2 | _ => 3
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 4 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 3 | _ => 4
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 1 | 1 => 4 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 3 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 3 | _ => 4
+
+def dist5_4 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 3 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 3 | 2 => 0 | _ => 1
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 1 | _ => 2
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 1 | _ => 2
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 3 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 1 | _ => 2
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 2 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 3 | 2 => 2 | _ => 3
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 2 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 1 | _ => 2
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 2 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 2 | _ => 3
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 3 | 1 => 3 | 2 => 2 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 2 | 1 => 4 | 2 => 1 | _ => 2
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 2 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 3 | 2 => 2 | _ => 3
+
+def dist5 (o : Fin 5) (u : Fin 64) : Nat :=
+  match o.val with
+  | 0 => dist5_0 u | 1 => dist5_1 u | 2 => dist5_2 u | 3 => dist5_3 u | _ => dist5_4 u
+
+def prev5_0 (u : Fin 64) : Fin 64 :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨33, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨36, by decide⟩ | 1 => ⟨13, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨24, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨14, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨11, by decide⟩
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨29, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨27, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨36, by decide⟩ | 1 => ⟨37, by decide⟩ | 2 => ⟨20, by decide⟩ | _ => ⟨20, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨24, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨28, by decide⟩ | _ => ⟨27, by decide⟩
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨32, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨36, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨24, by decide⟩ | 1 => ⟨40, by decide⟩ | 2 => ⟨26, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨32, by decide⟩ | 1 => ⟨44, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨39, by decide⟩
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨0, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨19, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨48, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨52, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨48, by decide⟩ | 1 => ⟨56, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨60, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨31, by decide⟩
+
+def prev5_1 (u : Fin 64) : Fin 64 :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨32, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨1, by decide⟩ | _ => ⟨1, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨52, by decide⟩ | 1 => ⟨37, by decide⟩ | 2 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨56, by decide⟩ | 1 => ⟨25, by decide⟩ | 2 => ⟨26, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨44, by decide⟩ | 1 => ⟨29, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨31, by decide⟩
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨3, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨22, by decide⟩ | 1 => ⟨37, by decide⟩ | 2 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨27, by decide⟩ | 1 => ⟨17, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨30, by decide⟩ | 1 => ⟨17, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨44, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨3, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨39, by decide⟩ | 1 => ⟨33, by decide⟩ | 2 => ⟨34, by decide⟩ | _ => ⟨35, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨41, by decide⟩ | 1 => ⟨25, by decide⟩ | 2 => ⟨26, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨45, by decide⟩ | 1 => ⟨33, by decide⟩ | 2 => ⟨34, by decide⟩ | _ => ⟨35, by decide⟩
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨56, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | _ => ⟨3, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨54, by decide⟩ | 1 => ⟨49, by decide⟩ | 2 => ⟨50, by decide⟩ | _ => ⟨51, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨57, by decide⟩ | 1 => ⟨49, by decide⟩ | 2 => ⟨50, by decide⟩ | _ => ⟨51, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨61, by decide⟩ | 1 => ⟨29, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨31, by decide⟩
+
+def prev5_2 (u : Fin 64) : Fin 64 :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨32, by decide⟩ | 1 => ⟨49, by decide⟩ | 2 => ⟨50, by decide⟩ | _ => ⟨35, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨9, by decide⟩ | 2 => ⟨22, by decide⟩ | _ => ⟨23, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨7, by decide⟩
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨24, by decide⟩ | 1 => ⟨25, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨27, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨53, by decide⟩ | 2 => ⟨20, by decide⟩ | _ => ⟨20, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨8, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨24, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨12, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨28, by decide⟩ | _ => ⟨27, by decide⟩
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨36, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨22, by decide⟩ | _ => ⟨36, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨8, by decide⟩ | 1 => ⟨40, by decide⟩ | 2 => ⟨58, by decide⟩ | _ => ⟨40, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨12, by decide⟩ | 1 => ⟨44, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨39, by decide⟩
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨52, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨55, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨52, by decide⟩ | _ => ⟨23, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨8, by decide⟩ | 1 => ⟨56, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨12, by decide⟩ | 1 => ⟨60, by decide⟩ | 2 => ⟨60, by decide⟩ | _ => ⟨47, by decide⟩
+
+def prev5_3 (u : Fin 64) : Fin 64 :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨3, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨8, by decide⟩ | 1 => ⟨9, by decide⟩ | 2 => ⟨14, by decide⟩ | _ => ⟨11, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨24, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨14, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨14, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨11, by decide⟩
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨25, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨27, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨36, by decide⟩ | 1 => ⟨53, by decide⟩ | 2 => ⟨20, by decide⟩ | _ => ⟨20, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨24, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨28, by decide⟩ | _ => ⟨27, by decide⟩
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨32, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨46, by decide⟩ | _ => ⟨36, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨24, by decide⟩ | 1 => ⟨40, by decide⟩ | 2 => ⟨26, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨44, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨31, by decide⟩
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨16, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨48, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨52, by decide⟩ | _ => ⟨59, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨24, by decide⟩ | 1 => ⟨56, by decide⟩ | 2 => ⟨26, by decide⟩ | _ => ⟨27, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨60, by decide⟩ | 2 => ⟨30, by decide⟩ | _ => ⟨31, by decide⟩
+
+def prev5_4 (u : Fin 64) : Fin 64 :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨48, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨34, by decide⟩ | _ => ⟨35, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨20, by decide⟩ | 1 => ⟨13, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨6, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨4, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨7, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨14, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨7, by decide⟩
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨28, by decide⟩ | 1 => ⟨29, by decide⟩ | 2 => ⟨26, by decide⟩ | _ => ⟨27, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨22, by decide⟩ | 1 => ⟨5, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨7, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨27, by decide⟩ | 1 => ⟨9, by decide⟩ | 2 => ⟨10, by decide⟩ | _ => ⟨11, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨30, by decide⟩ | 1 => ⟨13, by decide⟩ | 2 => ⟨14, by decide⟩ | _ => ⟨15, by decide⟩
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨36, by decide⟩ | 1 => ⟨35, by decide⟩ | 2 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨39, by decide⟩ | 1 => ⟨5, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨7, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨43, by decide⟩ | 1 => ⟨9, by decide⟩ | 2 => ⟨10, by decide⟩ | _ => ⟨11, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨36, by decide⟩ | 1 => ⟨13, by decide⟩ | 2 => ⟨14, by decide⟩ | _ => ⟨15, by decide⟩
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => ⟨52, by decide⟩ | 1 => ⟨50, by decide⟩ | 2 => ⟨54, by decide⟩ | _ => ⟨55, by decide⟩
+    | 1 => match u.val % 4 with
+      | 0 => ⟨54, by decide⟩ | 1 => ⟨5, by decide⟩ | 2 => ⟨6, by decide⟩ | _ => ⟨7, by decide⟩
+    | 2 => match u.val % 4 with
+      | 0 => ⟨52, by decide⟩ | 1 => ⟨9, by decide⟩ | 2 => ⟨10, by decide⟩ | _ => ⟨11, by decide⟩
+    | _ => match u.val % 4 with
+      | 0 => ⟨62, by decide⟩ | 1 => ⟨13, by decide⟩ | 2 => ⟨14, by decide⟩ | _ => ⟨15, by decide⟩
+
+def prev5 (o : Fin 5) (u : Fin 64) : Fin 64 :=
+  match o.val with
+  | 0 => prev5_0 u | 1 => prev5_1 u | 2 => prev5_2 u | 3 => prev5_3 u | _ => prev5_4 u
+
+theorem dist5_zero : ∀ o : Fin 5, dist5 o (rep43 o) = 0 := by decide
+theorem dist5_le5 : ∀ o : Fin 5, ∀ u : Fin 64, dist5 o u ≤ 5 := by decide
+theorem dist5_prev : ∀ o : Fin 5, ∀ u : Fin 64,
+    0 < dist5 o u → hanoiAdj43B (prev5 o u) u = true ∧ dist5 o (prev5 o u) + 1 = dist5 o u := by decide
+theorem dist5_lip : ∀ o : Fin 5, ∀ u v : Fin 64,
+    hanoiAdj43B u v = true → dist5 o v ≤ dist5 o u + 1 := by decide
+
+def dist43 (u v : Fin 64) : Nat :=
+  dist5 (norm43 u).1 (permCode43 (norm43 u).2 v)
+
+theorem hasDist_orbit5 (o : Fin 5) : ∀ (d : Nat) (v : Fin 64), dist5 o v = d →
+    Walk (HanoiAdj (p := 4) (n := 3)) (decode43 (rep43 o)) (decode43 v) d
+  | 0, v, hv => by
+      by_cases hvr : v = rep43 o
+      · subst hvr; exact Walk.nil _
+      · exfalso
+        have hpos : ∀ o : Fin 5, ∀ v : Fin 64, v ≠ rep43 o → 0 < dist5 o v := by decide
+        have := hpos o v hvr; omega
+  | d + 1, v, hv => by
+      have hspec := dist5_prev o v (by omega)
+      have ih := hasDist_orbit5 o d (prev5 o v) (by omega)
+      exact Walk.trans ih (Walk.single ((hanoiAdj43B_iff _ _).mp hspec.1))
+
+theorem dist5_walk_lower (o : Fin 5) : ∀ {u v : State 4 3} {k : Nat},
+    Walk (HanoiAdj (p := 4) (n := 3)) u v k → dist5 o (code43 v) ≤ dist5 o (code43 u) + k
+  | _, _, 0, Walk.nil _ => by omega
+  | u, v, k + 1, Walk.cons (w := w) hadj hrest => by
+      have hu : HanoiAdj (decode43 (code43 u)) (decode43 (code43 w)) := by
+        rwa [decode43_code43, decode43_code43]
+      have hlip := dist5_lip o (code43 u) (code43 w) ((hanoiAdj43B_iff _ _).mpr hu)
+      have ih := dist5_walk_lower o hrest
+      omega
+
+/-- Exact shortest-path distance between EVERY pair of vertices in `H_4^3`. -/
+theorem hanoi_4_3_dist_exact (u v : State 4 3) :
+    HasDist (HanoiAdj (p := 4) (n := 3)) u v (dist43 (code43 u) (code43 v)) := by
+  let cu := code43 u
+  let cv := code43 v
+  let o := (norm43 cu).1
+  let pi := (norm43 cu).2
+  have hwalk0 := hasDist_orbit5 o (dist5 o (permCode43 pi cv)) (permCode43 pi cv) rfl
+  have hrep : decode43 (rep43 o) = permState43 pi u := by
+    rw [← norm43_spec cu]
+    dsimp only [permCode43, cu]; rw [decode43_code43, decode43_code43]
+  have hv0 : decode43 (permCode43 pi cv) = permState43 pi v := by
+    dsimp only [permCode43, cv]; rw [decode43_code43, decode43_code43]
+  rw [hrep, hv0] at hwalk0
+  have hwalk := walk_perm43 (invPerm24 pi) hwalk0
+  have hu_inv : permState43 (invPerm24 pi) (permState43 pi u) = u := by funext i; exact perm24_inv_left pi (u i)
+  have hv_inv : permState43 (invPerm24 pi) (permState43 pi v) = v := by funext i; exact perm24_inv_left pi (v i)
+  rw [hu_inv, hv_inv] at hwalk
+  refine ⟨hwalk, fun k hk => ?_⟩
+  have hk_p := walk_perm43 pi hk
+  have hlow := dist5_walk_lower o hk_p
+  have hcu_code : code43 (permState43 pi u) = rep43 o := by
+    have : code43 (permState43 pi u) = permCode43 pi cu := by
+      dsimp only [permCode43, cu]; rw [decode43_code43]
+    rw [this]; exact norm43_spec cu
+  have hcv_code : code43 (permState43 pi v) = permCode43 pi cv := by
+    dsimp only [permCode43, cv]; rw [decode43_code43]
+  rw [hcu_code, dist5_zero o, Nat.zero_add, hcv_code] at hlow
+  exact hlow
+
+/-- Exact diameter of `H_4^3` is `5`. -/
+theorem hanoi_4_3_diameter_exact :
+    (∀ u v : State 4 3, ∃ d, HasDist (HanoiAdj (p := 4) (n := 3)) u v d ∧ d ≤ 5) ∧
+    (∃ u v : State 4 3, HasDist (HanoiAdj (p := 4) (n := 3)) u v 5) := by
+  constructor
+  · intro u v
+    exact ⟨dist43 (code43 u) (code43 v), hanoi_4_3_dist_exact u v, dist5_le5 _ _⟩
+  · refine ⟨decode43 ⟨0, by decide⟩, decode43 ⟨1, by decide⟩, ?_⟩
+    have h := hanoi_4_3_dist_exact (decode43 ⟨0, by decide⟩) (decode43 ⟨1, by decide⟩)
+    have hd5 : dist43 ⟨0, by decide⟩ ⟨1, by decide⟩ = 5 := by decide
+    rwa [code43_decode43, code43_decode43, hd5] at h
+
+def R43_list : List (State 4 3) :=
+  [decode43 ⟨1, by decide⟩, decode43 ⟨4, by decide⟩, decode43 ⟨25, by decide⟩, decode43 ⟨46, by decide⟩]
+
+def distR25 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 3 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 4 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 1 | 2 => 4 | _ => 2
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 3 | _ => 3
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 1 | 2 => 4 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 5 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 0 | 2 => 5 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 4 | 1 => 1 | 2 => 4 | _ => 4
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 2 | 2 => 4 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 5 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 1 | 2 => 5 | _ => 2
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 4 | _ => 4
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 3 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 4 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 2 | 1 => 1 | 2 => 4 | _ => 3
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 3 | _ => 4
+
+def distR46 (u : Fin 64) : Nat :=
+  match u.val / 16 with
+  | 0 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 2 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 2 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 2 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 2 | 2 => 1 | _ => 4
+  | 1 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 2 | _ => 3
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 2 | _ => 3
+    | 2 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 2 | _ => 4
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 3 | 2 => 1 | _ => 4
+  | 2 => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 1 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 1 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 3 | _ => 5
+    | _ => match u.val % 4 with
+      | 0 => 3 | 1 => 3 | 2 => 0 | _ => 5
+  | _ => match (u.val / 4) % 4 with
+    | 0 => match u.val % 4 with
+      | 0 => 4 | 1 => 3 | 2 => 2 | _ => 4
+    | 1 => match u.val % 4 with
+      | 0 => 3 | 1 => 4 | 2 => 2 | _ => 4
+    | 2 => match u.val % 4 with
+      | 0 => 4 | 1 => 4 | 2 => 3 | _ => 5
+    | _ => match u.val % 4 with
+      | 0 => 2 | 1 => 2 | 2 => 1 | _ => 5
+
+theorem distR1_eq : ∀ u : Fin 64, dist43 ⟨1, by decide⟩ u = dist5_1 u := by decide
+theorem distR4_eq : ∀ u : Fin 64, dist43 ⟨4, by decide⟩ u = dist5_2 u := by decide
+theorem distR25_eq : ∀ u : Fin 64, dist43 ⟨25, by decide⟩ u = distR25 u := by decide
+theorem distR46_eq : ∀ u : Fin 64, dist43 ⟨46, by decide⟩ u = distR46 u := by decide
+
+theorem R43_resolves_tbl : ∀ u v : Fin 64, u ≠ v →
+    dist5_1 u ≠ dist5_1 v ∨ dist5_2 u ≠ dist5_2 v ∨ distR25 u ≠ distR25 v ∨ distR46 u ≠ distR46 v := by decide
+
+theorem R43_resolves_check : ∀ u v : Fin 64, u ≠ v →
+    ∃ r ∈ [⟨1, by decide⟩, ⟨4, by decide⟩, ⟨25, by decide⟩, ⟨46, by decide⟩],
+      dist43 r u ≠ dist43 r v := by
+  intro u v huv
+  rcases R43_resolves_tbl u v huv with h | h | h | h
+  · exact ⟨⟨1, by decide⟩, List.mem_cons_self .., by rw [distR1_eq, distR1_eq]; exact h⟩
+  · exact ⟨⟨4, by decide⟩, List.mem_cons_of_mem _ (List.mem_cons_self ..), by rw [distR4_eq, distR4_eq]; exact h⟩
+  · exact ⟨⟨25, by decide⟩, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), by rw [distR25_eq, distR25_eq]; exact h⟩
+  · exact ⟨⟨46, by decide⟩, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))), by rw [distR46_eq, distR46_eq]; exact h⟩
+
+def hitPairs43 (o : Fin 5) : List (Fin 64 × Fin 64 × Nat) :=
+  match o.val with
+  | 0 => [(⟨1, by decide⟩, ⟨17, by decide⟩, 9761469432901768689), (⟨43, by decide⟩, ⟨59, by decide⟩, 17601461962010390241), (⟨26, by decide⟩, ⟨38, by decide⟩, 18025282725981872943), (⟨29, by decide⟩, ⟨53, by decide⟩, 9838271486100081311), (⟨10, by decide⟩, ⟨42, by decide⟩, 540169308858159391), (⟨33, by decide⟩, ⟨37, by decide⟩, 8291543703807423825), (⟨3, by decide⟩, ⟨15, by decide⟩, 8921935225133535505), (⟨25, by decide⟩, ⟨37, by decide⟩, 17637860052793910367), (⟨23, by decide⟩, ⟨55, by decide⟩, 17447706625768156897), (⟨13, by decide⟩, ⟨61, by decide⟩, 8990703998599183), (⟨46, by decide⟩, ⟨62, by decide⟩, 10351963036476894945), (⟨22, by decide⟩, ⟨38, by decide⟩, 9761322543362600673), (⟨53, by decide⟩, ⟨61, by decide⟩, 9838259133757688705), (⟨7, by decide⟩, ⟨59, by decide⟩, 3648795490581101089), (⟨4, by decide⟩, ⟨39, by decide⟩, 9143904544825345), (⟨41, by decide⟩, ⟨49, by decide⟩, 17517032299195531297), (⟨12, by decide⟩, ⟨45, by decide⟩, 5656898081929560193)]
+  | 1 => [(⟨4, by decide⟩, ⟨20, by decide⟩, 9761469435388830255), (⟨8, by decide⟩, ⟨32, by decide⟩, 17608023703385719918), (⟨29, by decide⟩, ⟨53, by decide⟩, 9838271486100081311), (⟨25, by decide⟩, ⟨53, by decide⟩, 223474206402770271), (⟨48, by decide⟩, ⟨52, by decide⟩, 8872719235959892770), (⟨24, by decide⟩, ⟨40, by decide⟩, 1152641069027989970), (⟨10, by decide⟩, ⟨42, by decide⟩, 540169308858159391), (⟨8, by decide⟩, ⟨48, by decide⟩, 262036411991351970), (⟨25, by decide⟩, ⟨57, by decide⟩, 9838337182921191150), (⟨12, by decide⟩, ⟨28, by decide⟩, 8332428672994779810), (⟨35, by decide⟩, ⟨53, by decide⟩, 8075090764197207043), (⟨37, by decide⟩, ⟨45, by decide⟩, 10146200454804966030), (⟨4, by decide⟩, ⟨16, by decide⟩, 17521886733252339246), (⟨18, by decide⟩, ⟨34, by decide⟩, 8608386811458380350), (⟨17, by decide⟩, ⟨49, by decide⟩, 9838319800383216270), (⟨48, by decide⟩, ⟨60, by decide⟩, 9838259451573341150), (⟨0, by decide⟩, ⟨16, by decide⟩, 574122070182601458), (⟨31, by decide⟩, ⟨55, by decide⟩, 8512769947412347439), (⟨12, by decide⟩, ⟨32, by decide⟩, 1114131158171003490)]
+  | 2 => [(⟨1, by decide⟩, ⟨17, by decide⟩, 9761469432901768689), (⟨26, by decide⟩, ⟨34, by decide⟩, 18003606358998182640), (⟨10, by decide⟩, ⟨42, by decide⟩, 540169308858159391), (⟨31, by decide⟩, ⟨51, by decide⟩, 5067780850306543344), (⟨25, by decide⟩, ⟨37, by decide⟩, 17637860052793910367), (⟨19, by decide⟩, ⟨51, by decide⟩, 2464238358531025470), (⟨19, by decide⟩, ⟨31, by decide⟩, 1950370423679040305), (⟨20, by decide⟩, ⟨52, by decide⟩, 17294087551137117528), (⟨29, by decide⟩, ⟨53, by decide⟩, 9838271486100081311), (⟨26, by decide⟩, ⟨42, by decide⟩, 573965900876803824), (⟨3, by decide⟩, ⟨51, by decide⟩, 17370863956707374385), (⟨10, by decide⟩, ⟨26, by decide⟩, 18408406379581800464), (⟨2, by decide⟩, ⟨10, by decide⟩, 9354394040501604625), (⟨3, by decide⟩, ⟨19, by decide⟩, 3232723610568237296), (⟨1, by decide⟩, ⟨5, by decide⟩, 10020918264316629265), (⟨3, by decide⟩, ⟨59, by decide⟩, 11680103850724836368), (⟨2, by decide⟩, ⟨46, by decide⟩, 94898935098804240), (⟨9, by decide⟩, ⟨19, by decide⟩, 5188225939876648209)]
+  | 3 => [(⟨1, by decide⟩, ⟨17, by decide⟩, 9761469432901768689), (⟨42, by decide⟩, ⟨58, by decide⟩, 17908837185483570912), (⟨0, by decide⟩, ⟨32, by decide⟩, 1114446590016048964), (⟨4, by decide⟩, ⟨20, by decide⟩, 9761469435388830255), (⟨29, by decide⟩, ⟨53, by decide⟩, 9838271486100081311), (⟨25, by decide⟩, ⟨37, by decide⟩, 17637860052793910367), (⟨10, by decide⟩, ⟨34, by decide⟩, 17965311024721629457), (⟨15, by decide⟩, ⟨63, by decide⟩, 1233899161016799519), (⟨47, by decide⟩, ⟨51, by decide⟩, 2549635979689553888), (⟨2, by decide⟩, ⟨10, by decide⟩, 9354394040501604625), (⟨3, by decide⟩, ⟨35, by decide⟩, 5452186795839016704), (⟨23, by decide⟩, ⟨55, by decide⟩, 17447706625768156897), (⟨47, by decide⟩, ⟨63, by decide⟩, 5711777384631234528), (⟨7, by decide⟩, ⟨23, by decide⟩, 2075861456541122575), (⟨3, by decide⟩, ⟨6, by decide⟩, 9260592245455782144), (⟨2, by decide⟩, ⟨7, by decide⟩, 8311679294608838656)]
+  | 4 => [(⟨1, by decide⟩, ⟨17, by decide⟩, 9761469432901768689), (⟨42, by decide⟩, ⟨58, by decide⟩, 17908837185483570912), (⟨0, by decide⟩, ⟨32, by decide⟩, 1114446590016048964), (⟨46, by decide⟩, ⟨58, by decide⟩, 9838266946288388559), (⟨8, by decide⟩, ⟨24, by decide⟩, 8608414505407488610), (⟨25, by decide⟩, ⟨37, by decide⟩, 17637860052793910367), (⟨58, by decide⟩, ⟨62, by decide⟩, 9838267173874600145), (⟨20, by decide⟩, ⟨52, by decide⟩, 17294087551137117528), (⟨26, by decide⟩, ⟨46, by decide⟩, 285716425778371039), (⟨8, by decide⟩, ⟨32, by decide⟩, 17608023703385719918), (⟨0, by decide⟩, ⟨16, by decide⟩, 574122070182601458), (⟨4, by decide⟩, ⟨28, by decide⟩, 9741016892860043848), (⟨23, by decide⟩, ⟨55, by decide⟩, 17447706625768156897), (⟨0, by decide⟩, ⟨8, by decide⟩, 348172444919686340)]
+  | _ => []
+
+theorem hitPairs43_valid_0 :
+    (hitPairs43 ⟨0, by decide⟩).all (fun e =>
+      !(e.1 == e.2.1) && (dist5 ⟨0, by decide⟩ e.1 == dist5 ⟨0, by decide⟩ e.2.1) &&
+      (List.finRange 64).all (fun b => !(e.2.2.testBit b.val) || (dist43 b e.1 == dist43 b e.2.1))) = true := by decide
+theorem hitPairs43_valid_1 :
+    (hitPairs43 ⟨1, by decide⟩).all (fun e =>
+      !(e.1 == e.2.1) && (dist5 ⟨1, by decide⟩ e.1 == dist5 ⟨1, by decide⟩ e.2.1) &&
+      (List.finRange 64).all (fun b => !(e.2.2.testBit b.val) || (dist43 b e.1 == dist43 b e.2.1))) = true := by decide
+theorem hitPairs43_valid_2 :
+    (hitPairs43 ⟨2, by decide⟩).all (fun e =>
+      !(e.1 == e.2.1) && (dist5 ⟨2, by decide⟩ e.1 == dist5 ⟨2, by decide⟩ e.2.1) &&
+      (List.finRange 64).all (fun b => !(e.2.2.testBit b.val) || (dist43 b e.1 == dist43 b e.2.1))) = true := by decide
+theorem hitPairs43_valid_3 :
+    (hitPairs43 ⟨3, by decide⟩).all (fun e =>
+      !(e.1 == e.2.1) && (dist5 ⟨3, by decide⟩ e.1 == dist5 ⟨3, by decide⟩ e.2.1) &&
+      (List.finRange 64).all (fun b => !(e.2.2.testBit b.val) || (dist43 b e.1 == dist43 b e.2.1))) = true := by decide
+theorem hitPairs43_valid_4 :
+    (hitPairs43 ⟨4, by decide⟩).all (fun e =>
+      !(e.1 == e.2.1) && (dist5 ⟨4, by decide⟩ e.1 == dist5 ⟨4, by decide⟩ e.2.1) &&
+      (List.finRange 64).all (fun b => !(e.2.2.testBit b.val) || (dist43 b e.1 == dist43 b e.2.1))) = true := by decide
+
+theorem hitPairs43_valid : ∀ o : Fin 5,
+    (hitPairs43 o).all (fun e =>
+      !(e.1 == e.2.1) && (dist5 o e.1 == dist5 o e.2.1) &&
+      (List.finRange 64).all (fun b => !(e.2.2.testBit b.val) || (dist43 b e.1 == dist43 b e.2.1))) = true
+  | ⟨0, _⟩ => hitPairs43_valid_0 | ⟨1, _⟩ => hitPairs43_valid_1 | ⟨2, _⟩ => hitPairs43_valid_2
+  | ⟨3, _⟩ => hitPairs43_valid_3 | ⟨4, _⟩ => hitPairs43_valid_4
+
+theorem hitPairs43_covers_0 : ∀ b : Fin 64,
+    ((hitPairs43 ⟨0, by decide⟩).filter (fun e => e.2.2.testBit b.val)).foldl (fun acc e => acc ||| e.2.2) 0 = 18446744073709551615 := by decide
+theorem hitPairs43_covers_1 : ∀ b : Fin 64,
+    ((hitPairs43 ⟨1, by decide⟩).filter (fun e => e.2.2.testBit b.val)).foldl (fun acc e => acc ||| e.2.2) 0 = 18446744073709551615 := by decide
+theorem hitPairs43_covers_2 : ∀ b : Fin 64,
+    ((hitPairs43 ⟨2, by decide⟩).filter (fun e => e.2.2.testBit b.val)).foldl (fun acc e => acc ||| e.2.2) 0 = 18446744073709551615 := by decide
+theorem hitPairs43_covers_3 : ∀ b : Fin 64,
+    ((hitPairs43 ⟨3, by decide⟩).filter (fun e => e.2.2.testBit b.val)).foldl (fun acc e => acc ||| e.2.2) 0 = 18446744073709551615 := by decide
+theorem hitPairs43_covers_4 : ∀ b : Fin 64,
+    ((hitPairs43 ⟨4, by decide⟩).filter (fun e => e.2.2.testBit b.val)).foldl (fun acc e => acc ||| e.2.2) 0 = 18446744073709551615 := by decide
+
+theorem hitPairs43_covers : ∀ o : Fin 5, ∀ b : Fin 64,
+    ((hitPairs43 o).filter (fun e => e.2.2.testBit b.val)).foldl (fun acc e => acc ||| e.2.2) 0 = 18446744073709551615
+  | ⟨0, _⟩ => hitPairs43_covers_0 | ⟨1, _⟩ => hitPairs43_covers_1 | ⟨2, _⟩ => hitPairs43_covers_2
+  | ⟨3, _⟩ => hitPairs43_covers_3 | ⟨4, _⟩ => hitPairs43_covers_4
+
+theorem foldl_or_testBit {α : Type} (f : α → Nat) (k : Nat) :
+    ∀ (l : List α) (acc : Nat),
+      (l.foldl (fun a x => a ||| f x) acc).testBit k = true →
+      acc.testBit k = true ∨ ∃ x ∈ l, (f x).testBit k = true
+  | [], acc, h => Or.inl h
+  | x :: xs, acc, h => by
+      simp only [List.foldl_cons] at h
+      rcases foldl_or_testBit f k xs (acc ||| f x) h with ha | ⟨y, hy, hfy⟩
+      · rw [Nat.testBit_or, Bool.or_eq_true] at ha
+        rcases ha with ha0 | hx0
+        · exact Or.inl ha0
+        · exact Or.inr ⟨x, List.mem_cons_self .., hx0⟩
+      · exact Or.inr ⟨y, List.mem_cons_of_mem _ hy, hfy⟩
+
+/-- Exact metric dimension of `H_4^3`: `dim(H_4^3) = 4`. -/
+theorem hanoi_4_3_metric_dim_exact :
+    (∃ R : List (State 4 3), R.length = 4 ∧ IsResolvingList (HanoiAdj (p := 4) (n := 3)) R) ∧
+    (∀ R : List (State 4 3), IsResolvingList (HanoiAdj (p := 4) (n := 3)) R → 4 ≤ R.length) := by
+  constructor
+  · refine ⟨R43_list, rfl, fun u v huv => ?_⟩
+    have hne : code43 u ≠ code43 v := fun e => huv (by
+      have := congrArg decode43 e; rwa [decode43_code43, decode43_code43] at this)
+    obtain ⟨r, hr, hdiff⟩ := R43_resolves_check (code43 u) (code43 v) hne
+    have hr_R : decode43 r ∈ R43_list := by
+      rcases List.mem_cons.mp hr with rfl | hr; · exact List.mem_cons_self ..
+      rcases List.mem_cons.mp hr with rfl | hr; · exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      rcases List.mem_cons.mp hr with rfl | hr; · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      rcases List.mem_cons.mp hr with rfl | hr; · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+      cases hr
+    refine ⟨decode43 r, hr_R, dist43 r (code43 u), dist43 r (code43 v), ?_, ?_, hdiff⟩
+    · have := HasDist.symm hanoiAdj_symm (hanoi_4_3_dist_exact (decode43 r) u); rwa [code43_decode43] at this
+    · have := HasDist.symm hanoiAdj_symm (hanoi_4_3_dist_exact (decode43 r) v); rwa [code43_decode43] at this
+  · intro R hR
+    apply Classical.byContradiction
+    intro hlt
+    have hR_le : R.length ≤ 3 := by omega
+    let defV : State 4 3 := decode43 ⟨0, by decide⟩
+    let pad : Fin 3 → State 4 3 := fun i => R.getD i.val defV
+    have hR_sub : ∀ w ∈ R, w = pad ⟨0, by decide⟩ ∨ w = pad ⟨1, by decide⟩ ∨ w = pad ⟨2, by decide⟩ := by
+      intro w hw
+      obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hw
+      have hi3 : i < 3 := by omega
+      rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2) with h | h | h
+      · left; subst h; simp [pad, List.getD_eq_getElem?_getD, hi]
+      · right; left; subst h; simp [pad, List.getD_eq_getElem?_getD, hi]
+      · right; right; subst h; simp [pad, List.getD_eq_getElem?_getD, hi]
+    let r0 := code43 (pad ⟨0, by decide⟩)
+    let r1 := code43 (pad ⟨1, by decide⟩)
+    let r2 := code43 (pad ⟨2, by decide⟩)
+    let o := (norm43 r0).1
+    let pi := (norm43 r0).2
+    let b := permCode43 pi r1
+    let c := permCode43 pi r2
+    have hcov := hitPairs43_covers o b
+    have hc_bit : (18446744073709551615 : Nat).testBit c.val = true := by
+      have hlt64 := c.isLt
+      have hpow : ∀ k : Nat, k < 64 → (18446744073709551615 : Nat).testBit k = true := by decide
+      exact hpow c.val hlt64
+    rw [← hcov] at hc_bit
+    rcases foldl_or_testBit (fun e : Fin 64 × Fin 64 × Nat => e.2.2) c.val _ 0 hc_bit with h0 | ⟨e, he_flt, he_c⟩
+    · simp at h0
+    · have he_in : e ∈ hitPairs43 o := (List.mem_filter.mp he_flt).1
+      have he_b : e.2.2.testBit b.val = true := (List.mem_filter.mp he_flt).2
+      have hval := List.all_eq_true.mp (hitPairs43_valid o) e he_in
+      simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq, List.all_eq_true,
+        List.mem_finRange, Bool.or_eq_true] at hval
+      have huv_ne : e.1 ≠ e.2.1 := hval.1.1
+      have hd_o : dist5 o e.1 = dist5 o e.2.1 := hval.1.2
+      have hd_b : dist43 b e.1 = dist43 b e.2.1 := by
+        rcases hval.2 b True.intro with hnb | hdb
+        · rw [hnb] at he_b; cases he_b
+        · exact hdb
+      have hd_c : dist43 c e.1 = dist43 c e.2.1 := by
+        rcases hval.2 c True.intro with hnc | hdc
+        · rw [hnc] at he_c; cases he_c
+        · exact hdc
+      let u := permState43 (invPerm24 pi) (decode43 e.1)
+      let v := permState43 (invPerm24 pi) (decode43 e.2.1)
+      have huv_st : u ≠ v := fun h => huv_ne (by
+        have h1 := congrArg (fun z => code43 (permState43 pi z)) h
+        have hu' : permState43 pi u = decode43 e.1 := by
+          dsimp only [u, permState43]; funext i; exact perm24_inv_right pi (decode43 e.1 i)
+        have hv' : permState43 pi v = decode43 e.2.1 := by
+          dsimp only [v, permState43]; funext i; exact perm24_inv_right pi (decode43 e.2.1 i)
+        rw [hu', hv', code43_decode43, code43_decode43] at h1
+        exact h1)
+      obtain ⟨w, hw, d₁, d₂, hd1, hd2, hne_d⟩ := hR u v huv_st
+      have hs1 := HasDist.unique (HasDist.symm hanoiAdj_symm hd1) (hanoi_4_3_dist_exact w u)
+      have hs2 := HasDist.unique (HasDist.symm hanoiAdj_symm hd2) (hanoi_4_3_dist_exact w v)
+      have hs_diff : dist43 (code43 w) (code43 u) ≠ dist43 (code43 w) (code43 v) := fun h =>
+        hne_d (hs1.trans (h.trans hs2.symm))
+      have hpull : ∀ x : State 4 3, dist43 (code43 x) (code43 u) = dist43 (code43 x) (code43 v) ↔
+          dist43 (permCode43 pi (code43 x)) e.1 = dist43 (permCode43 pi (code43 x)) e.2.1 := fun x => by
+        have hdu1 := hanoi_4_3_dist_exact x u
+        have hdv1 := hanoi_4_3_dist_exact x v
+        have hdu2 := hasDist_perm43 pi hdu1
+        have hdv2 := hasDist_perm43 pi hdv1
+        have hpx : permState43 pi x = decode43 (permCode43 pi (code43 x)) := by
+          dsimp only [permCode43]; rw [decode43_code43, decode43_code43]
+        have hpu : permState43 pi u = decode43 e.1 := by
+          dsimp only [u, permState43]; funext i; exact perm24_inv_right pi (decode43 e.1 i)
+        have hpv : permState43 pi v = decode43 e.2.1 := by
+          dsimp only [v, permState43]; funext i; exact perm24_inv_right pi (decode43 e.2.1 i)
+        rw [hpx, hpu] at hdu2; rw [hpx, hpv] at hdv2
+        have eu := HasDist.unique hdu2 (hanoi_4_3_dist_exact (decode43 (permCode43 pi (code43 x))) (decode43 e.1))
+        have ev := HasDist.unique hdv2 (hanoi_4_3_dist_exact (decode43 (permCode43 pi (code43 x))) (decode43 e.2.1))
+        rw [code43_decode43, code43_decode43] at eu ev
+        rw [eu, ev]
+      apply hs_diff
+      rw [hpull w]
+      rcases hR_sub w hw with rfl | rfl | rfl
+      · change dist43 (permCode43 pi r0) e.1 = dist43 (permCode43 pi r0) e.2.1
+        rw [norm43_spec r0]
+        have hd_rep : ∀ y : Fin 64, dist43 (rep43 o) y = dist5 o y := fun y => by
+          have ho_eq : (norm43 (rep43 o)).1 = o := (by decide : ∀ x : Fin 5, (norm43 (rep43 x)).1 = x) o
+          have hk_eq : permCode43 (norm43 (rep43 o)).2 y = y := by
+            have hk0 : ∀ o : Fin 5, (norm43 (rep43 o)).2 = ⟨0, by decide⟩ := by decide
+            have hk0_id : ∀ y : Fin 64, permCode43 ⟨0, by decide⟩ y = y := by decide
+            rw [hk0 o]; exact hk0_id y
+          dsimp only [dist43]; rw [ho_eq, hk_eq]
+        rw [hd_rep e.1, hd_rep e.2.1]; exact hd_o
+      · exact hd_b
+      · exact hd_c
+
+/-! ## Section 1.20: Arbitrary-Depth Super-Linear Frame–Stewart Lower-Bound Hierarchy (`p ≥ 3, m ≥ 0`) -/
+
+/-- Recursive peg-stack overhead constant for depth `m` on `p` pegs:
+    `stackConst p 0 = 0`, `stackConst p (m + 1) = (p - 2) * (2 * stackConst p m + 2 ^ (m + 1) - 1)`. -/
+def stackConst (p : Nat) : Nat → Nat
+  | 0 => 0
+  | m + 1 => (p - 2) * (2 * stackConst p m + 2 ^ (m + 1) - 1)
+
+theorem stackConst_zero (p : Nat) : stackConst p 0 = 0 := rfl
+
+theorem stackConst_one (p : Nat) : stackConst p 1 = p - 2 := by
+  simp [stackConst]
+
+theorem sum_map_filter_pegs_const {p n : Nat} (A C : Nat) (f : Fin n → Nat)
+    (pegs : List (Fin p)) (ds : List (Fin n)) (u : Fin n → Fin p)
+    (hnd : pegs.Nodup) (hcov : ∀ d ∈ ds, u d ∈ pegs)
+    (hstack : ∀ x ∈ pegs, A * (ds.filter (fun d => decide (u d = x))).length ≤
+      ((ds.filter (fun d => decide (u d = x))).map f).sum + C) :
+    A * ds.length ≤ (ds.map f).sum + pegs.length * C := by
+  have filter_cons_true : ∀ (l : List (Fin n)) (a : Fin n) (y : Fin p), u a = y →
+      (a :: l).filter (fun d => decide (u d = y)) = a :: l.filter (fun d => decide (u d = y)) := by
+    intro l a y h
+    rw [List.filter_cons]; simp [h]
+  have filter_cons_false : ∀ (l : List (Fin n)) (a : Fin n) (y : Fin p), u a ≠ y →
+      (a :: l).filter (fun d => decide (u d = y)) = l.filter (fun d => decide (u d = y)) := by
+    intro l a y h
+    rw [List.filter_cons]; simp [h]
+  have hsum_all : (ds.map f).sum = (pegs.map (fun x => ((ds.filter (fun d => decide (u d = x))).map f).sum)).sum := by
+    clear hstack
+    induction ds with
+    | nil =>
+        simp only [List.map_nil, List.sum_nil, List.filter_nil]
+        clear hnd hcov
+        induction pegs with
+        | nil => rfl
+        | cons _ ys ih =>
+            simp only [List.map_cons, List.sum_cons]
+            exact (Nat.zero_add _).symm.trans (congrArg (0 + ·) ih)
+    | cons a as ih =>
+        have hcov_as : ∀ d ∈ as, u d ∈ pegs := fun d hd => hcov d (List.mem_cons_of_mem _ hd)
+        have iha := ih hcov_as
+        have ha_in : u a ∈ pegs := hcov a (List.mem_cons_self ..)
+        have hstep_sum : ∀ ps : List (Fin p), ps.Nodup → u a ∈ ps →
+            (ps.map (fun x => (((a :: as).filter (fun d => decide (u d = x))).map f).sum)).sum =
+            f a + (ps.map (fun x => ((as.filter (fun d => decide (u d = x))).map f).sum)).sum := by
+          intro ps hps hu_ps
+          induction ps with
+          | nil => cases hu_ps
+          | cons y ys ihy =>
+              have hps' := List.nodup_cons.mp hps
+              by_cases hya : u a = y
+              · have hnot : u a ∉ ys := hya ▸ hps'.1
+                have hsame_ys : ys.map (fun x => (((a :: as).filter (fun d => decide (u d = x))).map f).sum) =
+                    ys.map (fun x => ((as.filter (fun d => decide (u d = x))).map f).sum) := by
+                  apply List.map_congr_left
+                  intro x hx
+                  have hne : u a ≠ x := fun e => hnot (e ▸ hx)
+                  rw [filter_cons_false as a x hne]
+                simp only [List.map_cons, List.sum_cons]
+                rw [filter_cons_true as a y hya, List.map_cons, List.sum_cons, hsame_ys]
+                omega
+              · have hu_ys : u a ∈ ys := by
+                  cases List.mem_cons.mp hu_ps with | inl h => exact absurd h hya | inr h => exact h
+                have ihy' := ihy hps'.2 hu_ys
+                simp only [List.map_cons, List.sum_cons]
+                rw [filter_cons_false as a y hya, ihy']
+                omega
+        rw [List.map_cons, List.sum_cons, hstep_sum pegs hnd ha_in, iha]
+  have hsum_len : ds.length = (pegs.map (fun x => (ds.filter (fun d => decide (u d = x))).length)).sum := by
+    clear hstack hsum_all
+    induction ds with
+    | nil =>
+        simp only [List.length_nil, List.filter_nil]
+        clear hnd hcov
+        induction pegs with
+        | nil => rfl
+        | cons _ ys ih =>
+            simp only [List.map_cons, List.sum_cons]
+            exact (Nat.zero_add _).symm.trans (congrArg (0 + ·) ih)
+    | cons a as ih =>
+        have ha_in := hcov a (List.mem_cons_self ..)
+        have hcov_as : ∀ d ∈ as, u d ∈ pegs := fun d hd => hcov d (List.mem_cons_of_mem _ hd)
+        have iha := ih hcov_as
+        have hstep_len : ∀ ps : List (Fin p), ps.Nodup → u a ∈ ps →
+            (ps.map (fun x => ((a :: as).filter (fun d => decide (u d = x))).length)).sum =
+            1 + (ps.map (fun x => (as.filter (fun d => decide (u d = x))).length)).sum := by
+          intro ps hps hu_ps
+          induction ps with
+          | nil => cases hu_ps
+          | cons y ys ihy =>
+              have hps' := List.nodup_cons.mp hps
+              by_cases hya : u a = y
+              · have hnot : u a ∉ ys := hya ▸ hps'.1
+                have hsame_ys : ys.map (fun x => ((a :: as).filter (fun d => decide (u d = x))).length) =
+                    ys.map (fun x => (as.filter (fun d => decide (u d = x))).length) := by
+                  apply List.map_congr_left
+                  intro x hx
+                  have hne : u a ≠ x := fun e => hnot (e ▸ hx)
+                  rw [filter_cons_false as a x hne]
+                simp only [List.map_cons, List.sum_cons]
+                rw [filter_cons_true as a y hya, List.length_cons, hsame_ys]
+                omega
+              · have hu_ys : u a ∈ ys := by
+                  cases List.mem_cons.mp hu_ps with | inl h => exact absurd h hya | inr h => exact h
+                have ihy' := ihy hps'.2 hu_ys
+                simp only [List.map_cons, List.sum_cons]
+                rw [filter_cons_false as a y hya, ihy']
+                omega
+        rw [List.length_cons, hstep_len pegs hnd ha_in, iha]; omega
+  have hpegs_bound : (pegs.map (fun x => A * (ds.filter (fun d => decide (u d = x))).length)).sum ≤
+      (pegs.map (fun x => ((ds.filter (fun d => decide (u d = x))).map f).sum + C)).sum :=
+    sum_map_le_of_le pegs _ _ hstack
+  have hA_mul : (pegs.map (fun x => A * (ds.filter (fun d => decide (u d = x))).length)).sum =
+      A * (pegs.map (fun x => (ds.filter (fun d => decide (u d = x))).length)).sum := by
+    clear hstack hsum_all hsum_len hpegs_bound hnd hcov
+    induction pegs with
+    | nil => simp
+    | cons x xs ih =>
+        simp only [List.map_cons, List.sum_cons] at *
+        rw [ih, Nat.mul_add]
+  have hplusC : (pegs.map (fun x => ((ds.filter (fun d => decide (u d = x))).map f).sum + C)).sum =
+      (pegs.map (fun x => ((ds.filter (fun d => decide (u d = x))).map f).sum)).sum + pegs.length * C := by
+    clear hstack hsum_all hsum_len hpegs_bound hA_mul hnd hcov
+    induction pegs with
+    | nil => simp
+    | cons x xs ih =>
+        simp only [List.map_cons, List.sum_cons, List.length_cons] at *
+        rw [ih, Nat.succ_mul]
+        omega
+  rw [hA_mul, ← hsum_len] at hpegs_bound
+  rw [hplusC, ← hsum_all] at hpegs_bound
+  exact hpegs_bound
+
+/-- Arbitrary-depth recursive subset move lower bound in `H_p^n`:
+    if every disc in `ds` starts on peg `a` and ends on a peg in `pegs` (with `a ∉ pegs`
+    and `pegs.length ≤ p - 2`), then the total moves made by `ds` satisfy
+    `2^m * ds.length ≤ (ds.map (countDiscMoves W)).sum + stackConst p m`. -/
+theorem hanoi_subset_moves_lower_iter : ∀ (m : Nat) {p n : Nat} (_hp : 3 ≤ p)
+    (a : Fin p) (pegs : List (Fin p)) (_hpegs_nd : pegs.Nodup)
+    (_hpegs_a : a ∉ pegs) (_hpegs_len : pegs.length ≤ p - 2)
+    (ds : List (Fin n)) (_hds_nd : ds.Nodup)
+    {u0 u : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u0 u k)
+    (_hu0 : ∀ d ∈ ds, u0 d = a) (_hu : ∀ d ∈ ds, u d ∈ pegs),
+    2 ^ m * ds.length ≤ (ds.map (countDiscMoves W)).sum + stackConst p m
+  | 0, _, _, _, a, pegs, _, hpegs_a, _, ds, _, _, _, _, W, hu0, hu => by
+      have hge1 : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+        by_cases hz : countDiscMoves W d = 0
+        · have heq := countDiscMoves_zero_eq W d hz
+          have hu_in := hu d hd
+          rw [← heq, hu0 d hd] at hu_in
+          exact absurd hu_in hpegs_a
+        · omega
+      have hsum := sum_map_le_of_le ds (fun _ => 1) (countDiscMoves W) hge1
+      rw [sum_map_const_eq_mul] at hsum
+      simp only [Nat.pow_zero, Nat.one_mul, stackConst]
+      omega
+  | m + 1, p, n, hp, a, pegs, hpegs_nd, hpegs_a, hpegs_len, ds, hds_nd, u0, u, k, W, hu0, hu => by
+      have hstack : ∀ x ∈ pegs,
+          2 ^ (m + 1) * (ds.filter (fun d => decide (u d = x))).length ≤
+          ((ds.filter (fun d => decide (u d = x))).map (countDiscMoves W)).sum +
+            (2 * stackConst p m + 2 ^ (m + 1) - 1) := by
+        intro x hx
+        let S := ds.filter (fun d => decide (u d = x))
+        have hS_nd : S.Nodup := nodup_filter_fin (fun d => decide (u d = x)) ds hds_nd
+        by_cases hS_nil : S = []
+        · change 2 ^ (m + 1) * S.length ≤ (S.map (countDiscMoves W)).sum + _
+          rw [hS_nil]; simp
+        · obtain ⟨dmax, hdm_in, hdm_max⟩ := exists_list_max_fin S hS_nil
+          have hdm_ds : dmax ∈ ds := (List.mem_filter.mp hdm_in).1
+          have hdm_u : u dmax = x := of_decide_eq_true (List.mem_filter.mp hdm_in).2
+          have hxa : x ≠ a := fun e => hpegs_a (e ▸ hx)
+          have hdm_moves : 1 ≤ countDiscMoves W dmax := by
+            by_cases hz : countDiscMoves W dmax = 0
+            · have heq := countDiscMoves_zero_eq W dmax hz
+              exact absurd ((hu0 dmax hdm_ds).symm.trans (heq.trans hdm_u)) hxa.symm
+            · omega
+          obtain ⟨k₁, k₂, s₁, s₂, W₁, W₂, _, _, hne, hsame, htop, hs2_eq, _, hcnt⟩ :=
+            walkData_split_last_move W dmax hdm_moves
+          have hs2_x : s₂ dmax = x := hs2_eq.trans hdm_u
+          let S' := S.erase dmax
+          have hS'_nd : S'.Nodup := nodup_erase_of_nodup hS_nd
+          have hS'_sub : ∀ d ∈ S', d ∈ ds := fun d hd =>
+            (List.mem_filter.mp (List.mem_of_mem_erase hd)).1
+          have hS'_u : ∀ d ∈ S', u d = x := fun d hd =>
+            of_decide_eq_true (List.mem_filter.mp (List.mem_of_mem_erase hd)).2
+          have hS'_lt : ∀ d ∈ S', d.val < dmax.val := fun d hd => by
+            have hd_in : d ∈ S := List.mem_of_mem_erase hd
+            have hd_ne : d ≠ dmax := fun e => not_mem_erase_self_of_nodup hS_nd (e ▸ hd)
+            have hle := hdm_max d hd_in
+            have hval_ne : d.val ≠ dmax.val := fun e => hd_ne (Fin.ext e)
+            omega
+          have hpre_bound : 2 ^ m * S'.length ≤
+              (S'.map (countDiscMoves W₁)).sum + stackConst p m := by
+            by_cases hs1a : s₁ dmax = a
+            · let c₁ := s₂ dmax
+              have hc1a : c₁ ≠ a := by rw [← hs1a]; exact hne.symm
+              let pegs1 := ((List.finRange p).erase a).erase c₁
+              have hpegs1_nd : pegs1.Nodup :=
+                nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+              have hpegs1_a : a ∉ pegs1 := fun hmem =>
+                not_mem_erase_self_of_nodup (List.nodup_finRange p) (List.mem_of_mem_erase hmem)
+              have hc1_er : c₁ ∈ (List.finRange p).erase a :=
+                mem_erase_of_ne (List.mem_finRange c₁) hc1a
+              have hpegs1_len : pegs1.length ≤ p - 2 := by
+                have h1 := erase_length_of_mem (List.mem_finRange a)
+                have h2 := erase_length_of_mem hc1_er
+                simp only [List.length_finRange] at h1
+                dsimp [pegs1]; omega
+              have hcov1 : ∀ d ∈ S', s₁ d ∈ pegs1 := fun d hd => by
+                have htp := htop d (hS'_lt d hd)
+                have hnea : s₁ d ≠ a := by rw [← hs1a]; exact htp.1
+                have hnec1 : s₁ d ≠ c₁ := htp.2
+                exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hnea) hnec1
+              exact hanoi_subset_moves_lower_iter m hp a pegs1 hpegs1_nd hpegs1_a hpegs1_len
+                S' hS'_nd W₁ (fun d hd => hu0 d (hS'_sub d hd)) hcov1
+            · obtain ⟨_, _, p₁, p₂, P₁, _, _, _, hne_p, _, htop_p, hp1_eq, hcnt_p⟩ :=
+                walkData_split_first_move W₁ dmax (fun e => hs1a ((hu0 dmax hdm_ds).symm.trans e).symm)
+              have hp1a : p₁ dmax = a := hp1_eq.trans (hu0 dmax hdm_ds)
+              let c₁ := p₂ dmax
+              have hc1a : c₁ ≠ a := by rw [← hp1a]; exact hne_p.symm
+              let pegs1 := ((List.finRange p).erase a).erase c₁
+              have hpegs1_nd : pegs1.Nodup :=
+                nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+              have hpegs1_a : a ∉ pegs1 := fun hmem =>
+                not_mem_erase_self_of_nodup (List.nodup_finRange p) (List.mem_of_mem_erase hmem)
+              have hc1_er : c₁ ∈ (List.finRange p).erase a :=
+                mem_erase_of_ne (List.mem_finRange c₁) hc1a
+              have hpegs1_len : pegs1.length ≤ p - 2 := by
+                have h1 := erase_length_of_mem (List.mem_finRange a)
+                have h2 := erase_length_of_mem hc1_er
+                simp only [List.length_finRange] at h1
+                dsimp [pegs1]; omega
+              have hcov1 : ∀ d ∈ S', p₁ d ∈ pegs1 := fun d hd => by
+                have htp := htop_p d (hS'_lt d hd)
+                have hnea : p₁ d ≠ a := by rw [← hp1a]; exact htp.1
+                have hnec1 : p₁ d ≠ c₁ := htp.2
+                exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hnea) hnec1
+              have ih1 := hanoi_subset_moves_lower_iter m hp a pegs1 hpegs1_nd hpegs1_a hpegs1_len
+                S' hS'_nd P₁ (fun d hd => hu0 d (hS'_sub d hd)) hcov1
+              have hle_p : (S'.map (countDiscMoves P₁)).sum ≤ (S'.map (countDiscMoves W₁)).sum :=
+                sum_map_le_of_le S' _ _ (fun d _ => by rw [hcnt_p d]; omega)
+              omega
+          have hpost_bound : 2 ^ m * S'.length ≤
+              (S'.map (countDiscMoves W₂)).sum + stackConst p m := by
+            let c₂ := s₁ dmax
+            have hc2x : c₂ ≠ x := by rw [← hs2_x]; exact hne
+            let pegs2 := ((List.finRange p).erase x).erase c₂
+            have hpegs2_nd : pegs2.Nodup :=
+              nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+            have hpegs2_x : x ∉ pegs2 := fun hmem =>
+              not_mem_erase_self_of_nodup (List.nodup_finRange p) (List.mem_of_mem_erase hmem)
+            have hc2_er : c₂ ∈ (List.finRange p).erase x :=
+              mem_erase_of_ne (List.mem_finRange c₂) hc2x
+            have hpegs2_len : pegs2.length ≤ p - 2 := by
+              have h1 := erase_length_of_mem (List.mem_finRange x)
+              have h2 := erase_length_of_mem hc2_er
+              simp only [List.length_finRange] at h1
+              dsimp [pegs2]; omega
+            have hcov2 : ∀ d ∈ S', s₂ d ∈ pegs2 := fun d hd => by
+              have hne_dm : d ≠ dmax := fun e => not_mem_erase_self_of_nodup hS_nd (e ▸ hd)
+              have hsame_d : s₁ d = s₂ d := hsame d hne_dm
+              have htp := htop d (hS'_lt d hd)
+              have hnec2 : s₂ d ≠ c₂ := by rw [← hsame_d]; exact htp.1
+              have hnex : s₂ d ≠ x := by rw [← hsame_d, ← hs2_x]; exact htp.2
+              exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hnex) hnec2
+            let W₂s := WalkData.symm hanoiAdj_symm W₂
+            have ih2 := hanoi_subset_moves_lower_iter m hp x pegs2 hpegs2_nd hpegs2_x hpegs2_len
+              S' hS'_nd W₂s hS'_u hcov2
+            have hmap_symm : S'.map (countDiscMoves W₂s) = S'.map (countDiscMoves W₂) :=
+              List.map_congr_left (fun d _ => countDiscMoves_symm W₂ d)
+            rw [hmap_symm] at ih2
+            exact ih2
+          have hsum_split : (S'.map (countDiscMoves W)).sum =
+              (S'.map (countDiscMoves W₁)).sum + (S'.map (countDiscMoves W₂)).sum := by
+            have hleft : S'.map (countDiscMoves W) =
+                S'.map (fun d => countDiscMoves W₁ d + stepMoves s₁ s₂ d + countDiscMoves W₂ d) :=
+              List.map_congr_left (fun d _ => hcnt d)
+            have hstep0 : ∀ d ∈ S', stepMoves s₁ s₂ d = 0 := fun d hd => by
+              have hne_dm : d ≠ dmax := fun e => not_mem_erase_self_of_nodup hS_nd (e ▸ hd)
+              simp [stepMoves, hsame d hne_dm]
+            rw [hleft]
+            have hdrop0 : S'.map (fun d => countDiscMoves W₁ d + stepMoves s₁ s₂ d + countDiscMoves W₂ d) =
+                S'.map (fun d => countDiscMoves W₁ d + countDiscMoves W₂ d) :=
+              List.map_congr_left (fun d hd => by rw [hstep0 d hd]; omega)
+            rw [hdrop0, sum_map_add]
+          have hsum_er := sum_map_erase_add (countDiscMoves W) S dmax hdm_in
+          have hlen_er := erase_length_of_mem hdm_in
+          change S'.length + 1 = S.length at hlen_er
+          have hpow_ge1 : 1 ≤ 2 ^ (m + 1) := Nat.pow_pos (by omega)
+          have hpow_twice : 2 ^ (m + 1) * S'.length = 2 ^ m * S'.length + 2 ^ m * S'.length := by
+            rw [Nat.pow_succ, Nat.mul_comm (2 ^ m) 2, Nat.mul_assoc, Nat.two_mul]
+          have hlen_S : S.length = S'.length + 1 := hlen_er.symm
+          have hpow_S : 2 ^ (m + 1) * S.length = 2 ^ (m + 1) * S'.length + 2 ^ (m + 1) := by
+            rw [hlen_S, Nat.mul_add, Nat.mul_one]
+          change 2 ^ (m + 1) * S.length ≤
+            (S.map (countDiscMoves W)).sum + (2 * stackConst p m + 2 ^ (m + 1) - 1)
+          change (S.map (countDiscMoves W)).sum = countDiscMoves W dmax + (S'.map (countDiscMoves W)).sum at hsum_er
+          rw [hpow_S, hpow_twice, hsum_er, hsum_split]
+          omega
+      have htotal := sum_map_filter_pegs_const (2 ^ (m + 1)) (2 * stackConst p m + 2 ^ (m + 1) - 1)
+        (countDiscMoves W) pegs ds u hpegs_nd hu hstack
+      have hmul_const : pegs.length * (2 * stackConst p m + 2 ^ (m + 1) - 1) ≤
+          (p - 2) * (2 * stackConst p m + 2 ^ (m + 1) - 1) :=
+        Nat.mul_le_mul_right _ hpegs_len
+      change 2 ^ (m + 1) * ds.length ≤
+        (ds.map (countDiscMoves W)).sum + pegs.length * (2 * stackConst p m + 2 ^ (m + 1) - 1) at htotal
+      change 2 ^ (m + 1) * ds.length ≤
+        (ds.map (countDiscMoves W)).sum + (p - 2) * (2 * stackConst p m + 2 ^ (m + 1) - 1)
+      omega
+
+/-- Arbitrary-depth super-linear lower-bound hierarchy for extreme-state distances in `H_p^n`:
+    for ALL `p ≥ 3`, `n ≥ 1`, and ANY recursion depth `m ≥ 0`, every legal `extState a → extState b`
+    walk of length `k` satisfies `2 ^ (m + 1) * n + 1 ≤ k + 2 * stackConst p m + 2 ^ (m + 1)`.
+    In particular `m = 0` recovers `2 * n - 1 ≤ k` and `m = 1` recovers `4 * n - 2 * p + 1 ≤ k`,
+    while larger `m` yield arbitrarily steep exponential slopes `2 ^ (m + 1)` beating any fixed linear bound. -/
+theorem hanoi_ext_dist_lower_iterated {p n k : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) (m : Nat)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 ^ (m + 1) * n + 1 ≤ k + 2 * stackConst p m + 2 ^ (m + 1) := by
+  obtain ⟨W⟩ := hw.toNonempty
+  let dtop : Fin n := ⟨n - 1, by omega⟩
+  have htop_diff : extState (n := n) a dtop ≠ extState (n := n) b dtop := hab
+  have htop_cnt : 1 ≤ countDiscMoves W dtop := by
+    by_cases hz : countDiscMoves W dtop = 0
+    · exact absurd (countDiscMoves_zero_eq W dtop hz) htop_diff
+    · omega
+  obtain ⟨kpre, k2, u_last, v_last, Wpre, W2, _, _, hne_last, hsame_last, htop_last, hvlast_eq, _, hcnt_all⟩ :=
+    walkData_split_last_move W dtop htop_cnt
+  let ds : List (Fin n) := (List.finRange n).erase dtop
+  have hds_nd : ds.Nodup := nodup_erase_of_nodup (List.nodup_finRange n)
+  have hds_len : ds.length = n - 1 := by
+    have := erase_length_of_mem (List.mem_finRange dtop)
+    simp only [List.length_finRange] at this
+    dsimp [ds]; omega
+  have hds_lt : ∀ d ∈ ds, d.val < dtop.val := fun d hd => by
+    have hne : d ≠ dtop := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange n) (e ▸ hd)
+    have hlt := d.isLt
+    have hvn : d.val ≠ dtop.val := fun e => hne (Fin.ext e)
+    dsimp [dtop] at *; omega
+  have hpre_bound : 2 ^ m * (n - 1) ≤ (ds.map (countDiscMoves Wpre)).sum + stackConst p m := by
+    by_cases hula : u_last dtop = a
+    · let c1 := v_last dtop
+      have hc1a : c1 ≠ a := by rw [← hula]; exact hne_last.symm
+      let pegs1 := ((List.finRange p).erase a).erase c1
+      have hpegs1_nd : pegs1.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+      have hpegs1_a : a ∉ pegs1 := fun hmem =>
+        not_mem_erase_self_of_nodup (List.nodup_finRange p) (List.mem_of_mem_erase hmem)
+      have ha_er : c1 ∈ (List.finRange p).erase a := mem_erase_of_ne (List.mem_finRange c1) hc1a
+      have hpegs1_len : pegs1.length ≤ p - 2 := by
+        have h1 := erase_length_of_mem (List.mem_finRange a)
+        have h2 := erase_length_of_mem ha_er
+        simp only [List.length_finRange] at h1
+        dsimp [pegs1]; omega
+      have hcov1 : ∀ d ∈ ds, u_last d ∈ pegs1 := fun d hd => by
+        have htp := htop_last d (hds_lt d hd)
+        have hnea : u_last d ≠ a := by rw [← hula]; exact htp.1
+        have hnec1 : u_last d ≠ c1 := htp.2
+        exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hnea) hnec1
+      have hsum1 := hanoi_subset_moves_lower_iter m hp a pegs1 hpegs1_nd hpegs1_a hpegs1_len
+        ds hds_nd Wpre (fun _ _ => rfl) hcov1
+      rwa [hds_len] at hsum1
+    · obtain ⟨_, _, s1, s2, W1, _, _, _, hne1, _, htop1, hs1_eq, hcnt1⟩ :=
+        walkData_split_first_move Wpre dtop (fun e => hula e.symm)
+      let c1 := s2 dtop
+      have hs1a : s1 dtop = a := hs1_eq
+      have hc1a : c1 ≠ a := by rw [← hs1a]; exact hne1.symm
+      let pegs1 := ((List.finRange p).erase a).erase c1
+      have hpegs1_nd : pegs1.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+      have hpegs1_a : a ∉ pegs1 := fun hmem =>
+        not_mem_erase_self_of_nodup (List.nodup_finRange p) (List.mem_of_mem_erase hmem)
+      have ha_er : c1 ∈ (List.finRange p).erase a := mem_erase_of_ne (List.mem_finRange c1) hc1a
+      have hpegs1_len : pegs1.length ≤ p - 2 := by
+        have h1 := erase_length_of_mem (List.mem_finRange a)
+        have h2 := erase_length_of_mem ha_er
+        simp only [List.length_finRange] at h1
+        dsimp [pegs1]; omega
+      have hcov1 : ∀ d ∈ ds, s1 d ∈ pegs1 := fun d hd => by
+        have htp := htop1 d (hds_lt d hd)
+        have hnea : s1 d ≠ a := by rw [← hs1a]; exact htp.1
+        have hnec1 : s1 d ≠ c1 := htp.2
+        exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hnea) hnec1
+      have hsum1 := hanoi_subset_moves_lower_iter m hp a pegs1 hpegs1_nd hpegs1_a hpegs1_len
+        ds hds_nd W1 (fun _ _ => rfl) hcov1
+      have hle_pre : (ds.map (countDiscMoves W1)).sum ≤ (ds.map (countDiscMoves Wpre)).sum :=
+        sum_map_le_of_le ds _ _ (fun x _ => by rw [hcnt1 x]; omega)
+      rw [hds_len] at hsum1
+      omega
+  have hpost_bound : 2 ^ m * (n - 1) ≤ (ds.map (countDiscMoves W2)).sum + stackConst p m := by
+    let c2 := u_last dtop
+    have hvlb : v_last dtop = b := hvlast_eq
+    have hc2b : c2 ≠ b := by rw [← hvlb]; exact hne_last
+    let pegs2 := ((List.finRange p).erase b).erase c2
+    have hpegs2_nd : pegs2.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+    have hpegs2_b : b ∉ pegs2 := fun hmem =>
+      not_mem_erase_self_of_nodup (List.nodup_finRange p) (List.mem_of_mem_erase hmem)
+    have hb_er : c2 ∈ (List.finRange p).erase b := mem_erase_of_ne (List.mem_finRange c2) hc2b
+    have hpegs2_len : pegs2.length ≤ p - 2 := by
+      have h1 := erase_length_of_mem (List.mem_finRange b)
+      have h2 := erase_length_of_mem hb_er
+      simp only [List.length_finRange] at h1
+      dsimp [pegs2]; omega
+    have hsame_v : ∀ d ∈ ds, u_last d = v_last d := fun d hd => by
+      have hne : d ≠ dtop := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange n) (e ▸ hd)
+      exact hsame_last d hne
+    have hcov2 : ∀ d ∈ ds, v_last d ∈ pegs2 := fun d hd => by
+      have htp := htop_last d (hds_lt d hd)
+      have hnec2 : v_last d ≠ c2 := by rw [← hsame_v d hd]; exact htp.1
+      have hneb : v_last d ≠ b := by rw [← hsame_v d hd, ← hvlb]; exact htp.2
+      exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hneb) hnec2
+    let W2s := WalkData.symm hanoiAdj_symm W2
+    have hsum2 := hanoi_subset_moves_lower_iter m hp b pegs2 hpegs2_nd hpegs2_b hpegs2_len
+      ds hds_nd W2s (fun _ _ => rfl) hcov2
+    have hmap_symm : ds.map (countDiscMoves W2s) = ds.map (countDiscMoves W2) :=
+      List.map_congr_left (fun x _ => countDiscMoves_symm W2 x)
+    rw [hmap_symm, hds_len] at hsum2
+    exact hsum2
+  have hsum_split : (ds.map (countDiscMoves W)).sum =
+      (ds.map (countDiscMoves Wpre)).sum + (ds.map (countDiscMoves W2)).sum := by
+    have hleft : ds.map (countDiscMoves W) =
+        ds.map (fun x => countDiscMoves Wpre x + stepMoves u_last v_last x + countDiscMoves W2 x) :=
+      List.map_congr_left (fun x _ => hcnt_all x)
+    have hstep0 : ∀ x ∈ ds, stepMoves u_last v_last x = 0 := fun x hx => by
+      have hne : x ≠ dtop := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange n) (e ▸ hx)
+      simp [stepMoves, hsame_last x hne]
+    rw [hleft]
+    have hdrop0 : ds.map (fun x => countDiscMoves Wpre x + stepMoves u_last v_last x + countDiscMoves W2 x) =
+        ds.map (fun x => countDiscMoves Wpre x + countDiscMoves W2 x) :=
+      List.map_congr_left (fun x hx => by rw [hstep0 x hx]; omega)
+    rw [hdrop0, sum_map_add]
+  have hlen_er := sum_map_erase_add (countDiscMoves W) (List.finRange n) dtop (List.mem_finRange dtop)
+  change ((List.finRange n).map (countDiscMoves W)).sum = countDiscMoves W dtop + (ds.map (countDiscMoves W)).sum at hlen_er
+  rw [countDiscMoves_sum_eq_len W] at hlen_er
+  have hpow_twice : 2 ^ (m + 1) * (n - 1) = 2 ^ m * (n - 1) + 2 ^ m * (n - 1) := by
+    rw [Nat.pow_succ, Nat.mul_comm (2 ^ m) 2, Nat.mul_assoc, Nat.two_mul]
+  have hn_split : n = (n - 1) + 1 := by omega
+  have hpow_n : 2 ^ (m + 1) * n = 2 ^ (m + 1) * (n - 1) + 2 ^ (m + 1) := by
+    calc 2 ^ (m + 1) * n = 2 ^ (m + 1) * ((n - 1) + 1) := congrArg (2 ^ (m + 1) * ·) hn_split
+      _ = 2 ^ (m + 1) * (n - 1) + 2 ^ (m + 1) * 1 := Nat.mul_add ..
+      _ = 2 ^ (m + 1) * (n - 1) + 2 ^ (m + 1) := by rw [Nat.mul_one]
+  omega
 
 end HanoiSierpinski
