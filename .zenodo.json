@@ -1,12 +1,12 @@
 {
-  "title": "Formal Lean 4.36.0 Classification of 1-Perfect Codes, Complete Domination Trichotomy, Exact gamma(H_4^3) = 13, and Chromatic Numbers for Hanoi and Sierpinski Graphs (FORM-20490)",
+  "title": "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: 1-Perfect Codes, Domination Trichotomy, gamma(H_4^3) = 13, Metric Dimension, Frame-Stewart & Dominator Chromatic Bounds (FORM-20490)",
   "upload_type": "software",
   "creators": [
     {
       "name": "sntntHb"
     }
   ],
-  "description": "Self-contained pure Lean 4.36.0 core formalization (Proof.lean, zero external imports, 1478 declarations verified by leanchecker, zero sorry/admit/axiom/native_decide, standard axioms [propext, Classical.choice, Quot.sound] only) and deterministic adversarial trace verifier (verify_adversarial_traces.py) resolving core open problems on Hanoi graphs H_p^n and Sierpinski graphs S_p^n from Andreas M. Hinz (\"Open Problems for Hanoi and Sierpinski Graphs\", ENDM 63 (2017), 23-31, doi:10.1016/j.endm.2017.10.058, problem FORM-20490). Proves: (1) exact 1-perfect code classification exists_perfectCode_hanoi_iff (H_p^n admits a 1-perfect code iff p <= 3 or n <= 2) and universal 1-perfect codes exists_perfectCode_sierpinski for every S_p^n; (2) strict sphere-packing lower bound hanoi_strict_sphere_packing for all p >= 4, n >= 3; (3) exact domination numbers gamma(S_p^n) = (p^n + p)/(p + 1), gamma(H_p^1) = 1, gamma(H_1^n) = 1, gamma(H_p^2) = p, gamma(H_2^n) = 2^(n-1), gamma(H_3^n) = (3^n + 3)/4, and gamma(H_4^3) = 13 (domination_H43_exact, combining symmetry/layer-conservation lower bound H43_dom_lower_bound with kernel-checked WTree witness); (4) complete (p, n) domination trichotomy domination_hanoi_vs_sierpinski_complete across all p >= 1, n >= 1 (gamma(H_p^n) > gamma(S_p^n) iff p=2, n>=3; equality iff p in {1,3} or n in {1,2} or (p,n)=(4,3); gamma(H_p^n) < gamma(S_p^n) iff (p=4, n>=4) or (p>=5, n>=3) using kernel-checked WTree witnesses of sizes 49, 20, 28, 36, 62, 92 plus two-block constructions for p in {8, 10} and p >= 12); and (5) exact chromatic numbers chromatic_hanoi_exact and chromatic_sierpinski_exact (chi(H_p^n) = chi(S_p^n) = p for all p >= 1, n >= 1). Open frontier explicitly documented: closed-form gamma(H_p^n) for general p >= 4, n >= 3 beyond (4,3), Frame-Stewart distance/diameter conjectures, and metric dimension / dominator chromatic number remain open.",
+  "description": "Self-contained pure Lean 4.36.0 core formalization (Proof.lean, 9195 lines, zero external imports, 1908 declarations verified by leanchecker, zero sorry/admit/axiom/native_decide, standard axioms [propext, Classical.choice, Quot.sound] only) and deterministic 14-criterion adversarial trace verifier (verify_adversarial_traces.py) addressing open problems on Hanoi graphs H_p^n and Sierpinski graphs S_p^n from Andreas M. Hinz (\"Open Problems for Hanoi and Sierpinski Graphs\", ENDM 63 (2017), 23-31, doi:10.1016/j.endm.2017.10.058, problem FORM-20490). Proves: (1) exact 1-perfect code classification exists_perfectCode_hanoi_iff and exists_perfectCode_sierpinski; (2) strict sphere-packing lower bound hanoi_strict_sphere_packing; (3) exact domination numbers gamma(S_p^n) = (p^n + p)/(p + 1), small families, and gamma(H_4^3) = 13 (domination_H43_exact); (4) complete (p, n) domination trichotomy domination_hanoi_vs_sierpinski_complete across all p, n >= 1; (5) exact chromatic numbers chromatic_hanoi_exact and chromatic_sierpinski_exact (p); (6) exact Sierpinski extreme distances, diameter diam(S_p^n) = 2^n - 1, and metric dimension dim(S_p^n) = p - 1 for all p >= 2, n >= 1; (7) self-inverse isomorphism S_3^n ~= H_3^n giving diam(H_3^n) = 2^n - 1 and dim(H_3^n) = 2; (8) constructive Frame-Stewart upper bound hanoi_frame_stewart_upper for p >= 3 and exact extreme distance 2n - 1 for 1 <= n < p; and (9) dominator chromatic bounds max(p, gamma) <= chi_d <= p + gamma with exact n = 1 equality. Narrowed open frontier explicitly documented: closed-form gamma(H_p^n) beyond (4,3), Frame-Stewart optimality for n > p >= 4, dim(H_p^n) for p >= 4, n >= 3, and exact chi_d within [max(p, gamma), p + gamma] for n >= 2.",
   "license": "MIT",
   "access_right": "open",
   "keywords": [
@@ -16,6 +16,9 @@
     "domination number",
     "chromatic number",
     "graph theory",
+    "metric dimension",
+    "dominator chromatic number",
+    "Frame-Stewart",
     "Lean 4",
     "formal verification",
     "FORM-20490"

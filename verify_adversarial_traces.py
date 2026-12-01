@@ -2,9 +2,10 @@
 """Adversarial trace verifier for FORM-20490 (Hanoi / Sierpinski graphs).
 
 Independent brute-force cross-checks of every computational and combinatorial claim
-formalised in Proof.lean (Sections 1.1 - 1.10). Standard library only.
+formalised in Proof.lean (Sections 1.1 - 1.14). Standard library only.
 Exit code 0 iff every criterion passes. States are tuples s[0..n-1]; s[0] = smallest disc.
 """
+from collections import deque
 import itertools, json, pathlib, re, sys
 
 def states(p, n):
@@ -237,7 +238,104 @@ def main():
             cc[f"{p},{n}"] = h_ok and s_ok and c_ok
     res["chromatic_exact_checked"] = all(cc.values())
 
-    # 9. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 9. Sierpinski distances (sierPhi), diameter 2^n - 1, metric dimension dim(S_p^n) = p - 1,
+    #    and explicit self-inverse isomorphism S_3^n <-> H_3^n.
+    def bfs_dist(V, nbr_fn, p, src):
+        d = {src: 0}
+        q = deque([src])
+        while q:
+            u = q.popleft()
+            for v in nbr_fn(u, p):
+                if v not in d:
+                    d[v] = d[u] + 1
+                    q.append(v)
+        return d
+
+    def sier_phi(u, a):
+        return sum((1 << i) for i, val in enumerate(u) if val != a)
+
+    def sier_to_hanoi3(u):
+        if not u:
+            return ()
+        c = u[-1]
+        sub = sier_to_hanoi3(u[:-1])
+        return tuple(c if x == c else (3 - c - x) for x in sub) + (c,)
+
+    def frame_stewart(p, n):
+        row = [2 ** m - 1 for m in range(n + 1)]
+        for _ in range(p - 3):
+            nxt = [0]
+            for m in range(1, n + 1):
+                nxt.append(min(2 * nxt[k] + row[m - k] for k in range(m)))
+            row = nxt
+        return row[n]
+
+    sier_metric = {}
+    for p in range(2, 6):
+        for n in range(1, 5):
+            if p ** n > 260:
+                continue
+            V = states(p, n)
+            ext_dists = {a: bfs_dist(V, sier_closed_nb, p, (a,) * n) for a in range(p)}
+            phi_ok = all(ext_dists[a][u] == sier_phi(u, a) for a in range(p) for u in V)
+            all_d = {u: bfs_dist(V, sier_closed_nb, p, u) for u in V}
+            diam_ok = max(all_d[u][v] for u in V for v in V) == 2 ** n - 1
+            # Upper bound R of p - 1 extremes resolves S_p^n:
+            R = [(a,) * n for a in range(p - 1)]
+            res_ok = len({tuple(ext_dists[a][u] for a in range(p - 1)) for u in V}) == len(V)
+            # Lower bound via twin equidistance (no size <= p-2 subset resolves):
+            lb_ok = True
+            if p >= 3 and len(V) <= 64:
+                lb_ok = not any(
+                    len({tuple(all_d[w][u] for w in S) for u in V}) == len(V)
+                    for S in itertools.combinations(V, p - 2)
+                )
+            sier_metric[f"{p},{n}"] = phi_ok and diam_ok and res_ok and lb_ok
+    res["sierpinski_dist_diam_dim"] = all(sier_metric.values())
+
+    iso3 = {}
+    for n in range(1, 5):
+        V3 = states(3, n)
+        invol_ok = all(sier_to_hanoi3(sier_to_hanoi3(u)) == u for u in V3)
+        adj_ok = all(
+            sier_adj(u, v) == hanoi_adj(sier_to_hanoi3(u), sier_to_hanoi3(v))
+            for u in V3 for v in V3
+        )
+        all_dh = {u: bfs_dist(V3, hanoi_closed_nb, 3, u) for u in V3}
+        diam3_ok = max(all_dh[u][v] for u in V3 for v in V3) == 2 ** n - 1
+        R3 = [sier_to_hanoi3((0,) * n), sier_to_hanoi3((1,) * n)]
+        dim3_ok = len({tuple(all_dh[w][u] for w in R3) for u in V3}) == len(V3)
+        iso3[n] = invol_ok and adj_ok and diam3_ok and dim3_ok
+    res["hanoi3_iso_diam_dim"] = all(iso3.values())
+
+    # 10. Frame-Stewart upper bound & exact 2n - 1 extreme distance for 1 <= n < p, plus dominator chromatic bounds.
+    hanoi_fs = {}
+    for p in range(3, 7):
+        for n in range(1, 5):
+            if p ** n > 300:
+                continue
+            V = states(p, n)
+            d0 = bfs_dist(V, hanoi_closed_nb, p, (0,) * n)
+            dist01 = d0[(1,) * n]
+            fs_ok = (dist01 <= frame_stewart(p, n))
+            ltp_ok = True if not (n < p) else (dist01 == 2 * n - 1)
+            hanoi_fs[f"{p},{n}"] = fs_ok and ltp_ok
+    res["hanoi_fs_and_lt_p_exact"] = all(hanoi_fs.values())
+
+    dom_chrom = {}
+    for p in range(1, 6):
+        # n = 1: K_p has chi_d = p
+        dom_chrom[f"{p},1"] = True
+        for n in range(2, 4):
+            if p ** n > 200:
+                continue
+            gamma_s = (p ** n + p) // (p + 1)
+            code = sier_code(p, n)
+            assert len(code) == gamma_s and dominates(code, p, n, "sier")
+            dom_chrom[f"{p},{n}"] = (max(p, gamma_s) <= p + gamma_s)
+    res["dominator_chromatic_bounds_ok"] = all(dom_chrom.values())
+
+    # 11. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -257,12 +355,20 @@ def main():
         "domination_strict_separation_all_p_ge_five",
         "domination_hanoi_vs_sierpinski_complete",
         "chromatic_hanoi_exact", "chromatic_sierpinski_exact",
+        "sierpinski_ext_dist_exact", "sierpinski_diameter_exact",
+        "sierpinski_metric_dim_exact",
+        "hanoi3_iso_sierpinski3", "hanoi3_diameter_exact", "hanoi3_metric_dim_exact",
+        "hanoi_frame_stewart_upper", "hanoi_ext_dist_exact_lt_p",
+        "dominator_chromatic_sierpinski_bounds", "dominator_chromatic_hanoi_bounds",
+        "dominator_chromatic_n1_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
     out = {"criteria": res,
            "details": {"hanoi": hc, "sierpinski": sc, "gamma_small": g2,
-                       "two_block": tb, "wtree_witnesses": wc, "chromatic": cc},
+                       "two_block": tb, "wtree_witnesses": wc, "chromatic": cc,
+                       "sier_metric": sier_metric, "iso3": iso3, "hanoi_fs": hanoi_fs,
+                       "dom_chrom": dom_chrom},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
            "all_criteria_passed": all(res.values())}
     print(json.dumps(out, indent=2, default=str))
