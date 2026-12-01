@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
+title: "Formal Lean 4.36.0 Classification of 1-Perfect Codes, Complete Domination Trichotomy, Exact gamma(H_4^3) = 13, and Chromatic Numbers for Hanoi and Sierpinski Graphs (FORM-20490)"
+type: software
+authors:
+  - alias: "sntntHb"
+version: "1.0.0"
+date-released: "2026-12-01"
+repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
+license: "MIT"
+keywords:
+  - "Hanoi graphs"
+  - "Sierpinski graphs"
+  - "perfect codes"
+  - "domination number"
+  - "chromatic number"
+  - "graph theory"
+  - "Lean 4"
+  - "formal verification"
+  - "FORM-20490"
