@@ -3,7 +3,7 @@
 [![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24728596.svg)](https://doi.org/10.5281/zenodo.24728596)
 
-Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **16,998 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **3,374 environment declarations (`1,369` non-internal)** verified by `leanchecker` using only `[propext, Classical.choice, Quot.sound]`) together with a 19-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
+Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **21,730 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **3,988 environment declarations (`1,655` non-internal)** verified by `leanchecker` using only `[propext, Classical.choice, Quot.sound]`) together with a 20-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
 
 > Andreas M. Hinz, *"Open Problems for Hanoi and Sierpiński Graphs"*, *Electronic Notes in Discrete Mathematics* **63** (2017), 23–31. `doi:10.1016/j.endm.2017.10.058`
 
@@ -38,17 +38,18 @@ Submitted to Unsolved Science (`FORM-20490`) via [PR #3293](https://github.com/O
 9. **Exact Distances, Diameters, and Metric Dimensions of $H_p^2$ and $H_4^3$**:
    - `hanoi_n2_dist_exact`, `hanoi_n2_diameter_exact` ($\mathrm{diam}(H_p^2) = 3$), and `hanoi_n2_metric_dim_exact` ($\dim(H_p^2) = p - 1$ for ALL $p \ge 3$).
    - **`hanoi_4_3_dist_exact`, `hanoi_4_3_diameter_exact`, and `hanoi_4_3_metric_dim_exact` (`v4.0.0`)**: Resolves the 4-peg 3-disc Hanoi graph $H_4^3$ completely via $S_4$-orbit distance tables and an 84-pair greedy hitting-set certificate: exact all-pairs distance `dist43`, exact diameter $\mathrm{diam}(H_4^3) = 5$, and exact metric dimension **$\dim(H_4^3) = 4$** (resolved by `[(0,0,1), (0,1,0), (1,2,1), (2,3,2)]`, with no 3-vertex resolving set).
-10. **Complete Exact Dominator Chromatic Numbers $\chi_d(S_p^n)$ ($p, n \ge 1$) and $\chi_d(H_3^n)$ ($n \ge 1$) (`v4.0.0`)**:
+10. **Complete Exact Dominator Chromatic Numbers $\chi_d(S_p^n)$ ($p, n \ge 1$), $\chi_d(H_3^n)$ ($n \ge 1$), and $\chi_d(H_4^3) = 17$**:
     - Universal bounds `dominator_chromatic_sierpinski_bounds` and `dominator_chromatic_hanoi_bounds`, exact $n = 1$ equality `dominator_chromatic_n1_exact`, sharp general lower bounds `dominator_chromatic_sierpinski_sharp_lower` and `dominator_chromatic_hanoi_3_sharp_lower`, plus exact $n = 2$ values `dominator_chromatic_sierpinski_n2_exact` and `dominator_chromatic_hanoi_n2_exact` ($\chi_d(S_p^2) = \chi_d(H_p^2) = 2p - 1$ for all $p \ge 2$).
     - **`dominator_chromatic_sierpinski_complete` & `dominator_chromatic_hanoi_3_complete` (`v4.0.0`)**: Resolves the unit-gap $n \ge 3$ regime completely by ruling out 2-element dominated classes sharing two dominators (`sierpinski_dom_class_two_unique_dom` + triple-bound arithmetic `dominator_chromatic_sierpinski_ge_three_lower`), proving exact **$\chi_d(S_p^n) = \mathrm{sierDomChi}(p, n)$** (`1` if $p=1$; $p$ if $n=1$; $2p-1$ if $n=2$; $\lfloor (p^n+p)/(p+1) \rfloor + p$ for ALL $p \ge 2, n \ge 3$) across ALL $p, n \ge 1$, and exact **$\chi_d(H_3^n) = \mathrm{sierDomChi}(3, n)$** for ALL $n \ge 1$ via `sierToHanoi3`.
+    - **`dominator_chromatic_H43_exact` (`v6.0.0`, Section 1.22)**: Proves exact **$\chi_d(H_4^3) = 17$** (Hinz & Movarraei 2020) via `S_4`-layer symmetry breaking, Layer-0 singleton coverage capacity tables, and finite `Fin 64` mask elimination over the tight profiles `(2,2,2,4)`, `(2,2,3,3)`, `(2,2,3,4)`, `(2,3,3,3)`, completing the full exact $(\gamma, \dim, \chi_d) = (13, 4, 17)$ invariant triple on $H_4^3$.
 
 ## Open Frontier Beyond This Repository
 
-The following narrowed classic open questions from Hinz (2017) remain open beyond this `v5.0.0` formalization:
+The following narrowed classic open questions from Hinz (2017) remain open beyond this `v6.0.0` formalization:
 - Frame–Stewart distance optimality for $p \ge 5$ pegs beyond $n \le p(p - 1)/2$ (open since Frame & Stewart 1939/1941; $p = 3$ and $p = 4$ are completely solved for all $n \ge 1$, while `hanoi_ext_dist_lower_iterated` here establishes arbitrary super-linear exponential lower bounds for all $p \ge 3$);
 - Closed-form $\gamma(H_p^n)$ for general $(p, n)$ with $p \ge 4, n \ge 3$ beyond $(4, 3)$;
 - General exact metric dimension $\dim(H_p^n)$ for $p \ge 4, n \ge 3$ beyond $H_4^3$;
-- General exact dominator chromatic number $\chi_d(H_p^n)$ inside $[\gamma + p - 1, p + |D|]$ for $p \ge 4, n \ge 3$ (with $\chi_d(S_p^n)$ completely solved for all $p, n \ge 1$, $\chi_d(H_3^n)$ completely solved for all $n \ge 1$, and $\chi_d(H_p^n)$ solved for $n \le 2$).
+- General exact dominator chromatic number $\chi_d(H_p^n)$ inside $[\gamma + p - 1, p + |D|]$ for $p \ge 4, n \ge 3$ beyond $H_4^3$ (with $\chi_d(S_p^n)$ completely solved for all $p, n \ge 1$, $\chi_d(H_3^n)$ completely solved for all $n \ge 1$, $\chi_d(H_p^n)$ solved for $n \le 2$, and $\chi_d(H_4^3) = 17$ completely solved here).
 
 ## Local Verification
 

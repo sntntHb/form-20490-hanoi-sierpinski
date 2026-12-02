@@ -2,7 +2,7 @@
 """Adversarial trace verifier for FORM-20490 (Hanoi / Sierpinski graphs).
 
 Independent brute-force cross-checks of every computational and combinatorial claim
-formalised in Proof.lean (Sections 1.1 - 1.20). Standard library only.
+formalised in Proof.lean (Sections 1.1 - 1.22). Standard library only.
 Exit code 0 iff every criterion passes. States are tuples s[0..n-1]; s[0] = smallest disc.
 """
 from collections import deque
@@ -517,7 +517,119 @@ def main():
         bousch_checks.append(d04[(1,) * n] == phi4(n) == frame_stewart(4, n))
     res["hanoi_4_bousch_frame_stewart_all_n"] = all(bousch_checks)
 
-    # 15. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 15. Exact chi_d(H_4^3) = 17 (Section 1.22: upper witness & independent Layer-0 / 4-profile obstruction).
+    V43 = states(4, 3)
+    nb43 = {u: set(hanoi_closed_nb(u, 4)) for u in V43}
+    D43_wit = extract_wtree_tuples(src, "witD_4_3", 3)
+    d43_idx = {u: i for i, u in enumerate(D43_wit)}
+    col43 = {u: (4 + d43_idx[u] if u in d43_idx else sum(u) % 4) for u in V43}
+    upper_proper = all(col43[u] != col43[v] for u in V43 for v in nb43[u] if u != v)
+    by_c43 = {}
+    for u, c in col43.items():
+        by_c43.setdefault(c, []).append(u)
+    upper_dom = all(any(all(u in nb43[v] for u in cls) for cls in by_c43.values()) for v in V43)
+
+    # Layer-0 singleton-class obstruction: S subset Layer 0 with an interior neighbor at (p0, 0, 0)
+    idx43 = {u: (u[0] + 4 * u[1] + 16 * u[2]) for u in V43}
+    cn_mask43 = {}
+    for u in V43:
+        m = 0
+        for v in nb43[u]:
+            m |= 1 << idx43[v]
+        cn_mask43[idx43[u]] = m
+    int0_all = {idx43[u] for u in V43 if u[2] == 0 and u[1] != 0}
+    layer0 = [u for u in V43 if u[2] == 0]
+    layer0_int_sing = [u for u in layer0 if u[1] == 0]
+    def is_int43(u):
+        return u[1] != u[2]
+    # Maximum singleton coverage in Layer 0 by size k in {1..5}
+    max_pop_by_k = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    a2_12, a2_ui0, a3_17, a3_16_ui0, a3_15_ui1, a4_22, a4_20_ui1 = set(), set(), set(), set(), set(), set(), set()
+    for k in range(1, 6):
+        for S in itertools.combinations(layer0, k):
+            if not any(u in layer0_int_sing for u in S):
+                continue
+            cov = 0
+            for u in S:
+                cov |= cn_mask43[idx43[u]]
+            pop = cov.bit_count()
+            if pop > max_pop_by_k[k]:
+                max_pop_by_k[k] = pop
+            ui = sum(1 for i in int0_all if not ((cov >> i) & 1))
+            if k == 2:
+                if ui == 0:
+                    a2_ui0.add(cov)
+                if pop == 12:
+                    a2_12.add(cov)
+            elif k == 3:
+                if pop == 17:
+                    a3_17.add(cov)
+                if pop == 16 and ui == 0:
+                    a3_16_ui0.add(cov)
+                if pop >= 15 and ui <= 1:
+                    a3_15_ui1.add((cov, ui))
+            elif k == 4:
+                if pop == 22:
+                    a4_22.add(cov)
+                if pop >= 20 and ui <= 1:
+                    a4_20_ui1.add((cov, ui))
+
+    def rot_layer_mask(m, c):
+        # Swap peg 0 and peg c across all 64 vertices
+        res_m = 0
+        for i in range(64):
+            if (m >> i) & 1:
+                u = (i % 4, (i // 4) % 4, (i // 16) % 4)
+                ru = tuple(c if x == 0 else (0 if x == c else x) for x in u)
+                res_m |= 1 << (ru[0] + 4 * ru[1] + 16 * ru[2])
+        return res_m
+
+    def all_uncov_disj(m):
+        unc = [i for i in range(64) if not ((m >> i) & 1)]
+        return all((cn_mask43[unc[a]] & cn_mask43[unc[b]]) == 0
+                   for a in range(len(unc)) for b in range(a + 1, len(unc)))
+
+    a2_12_L = [{rot_layer_mask(m, c) for m in a2_12} for c in range(4)]
+    a2_ui0_L = [{rot_layer_mask(m, c) for m in a2_ui0} for c in range(4)]
+    a3_17_L = [{rot_layer_mask(m, c) for m in a3_17} for c in range(4)]
+    a3_16_ui0_L = [{rot_layer_mask(m, c) for m in a3_16_ui0} for c in range(4)]
+    a3_15_ui1_L2 = [(rot_layer_mask(m, 2), u) for (m, u) in a3_15_ui1]
+    a4_20_ui1_L3 = [(rot_layer_mask(m, 3), u) for (m, u) in a4_20_ui1]
+    a4_22_m3 = rot_layer_mask(next(iter(a4_22)), 3)
+
+    ok_2224 = len(a4_22) == 1 and all(
+        all_uncov_disj(m0 | m1 | m2 | a4_22_m3)
+        for m0 in a2_12_L[0] for m1 in a2_12_L[1] if (m0 & m1) == 0 and (m0 & a4_22_m3) == 0 and (m1 & a4_22_m3) == 0
+        for m2 in a2_12_L[2] if ((m0 | m1 | a4_22_m3) & m2) == 0
+    )
+    ok_2233 = all(
+        all_uncov_disj(m0 | m1 | m2 | m3)
+        for m0 in a2_12_L[0] for m1 in a2_12_L[1] if (m0 & m1) == 0
+        for m2 in a3_17_L[2] if ((m0 | m1) & m2) == 0
+        for m3 in a3_17_L[3] if ((m0 | m1 | m2) & m3) == 0
+    )
+    ok_2234 = all(
+        (m0 | m1 | m2 | m3).bit_count() <= 60
+        for m0 in a2_ui0_L[0] for m1 in a2_ui0_L[1]
+        for (m2, u2) in a3_15_ui1_L2 for (m3, u3) in a4_20_ui1_L3 if u2 + u3 <= 1
+    )
+    ok_2333 = not any(
+        ((m0 & m1) == 0 and ((m0 | m1) & m2) == 0 and ((m0 | m1 | m2) & m3) == 0)
+        for m0 in (a2_12 & a2_ui0) for m1 in a3_16_ui0_L[1] if (m0 & m1) == 0
+        for m2 in a3_16_ui0_L[2] if ((m0 | m1) & m2) == 0
+        for m3 in a3_17_L[3]
+    )
+    chi43_exact_checks = {
+        "upper_17_valid": len(D43_wit) == 13 and len(by_c43) <= 17 and upper_proper and upper_dom,
+        "layer0_max_pop": max_pop_by_k == {1: 6, 2: 12, 3: 17, 4: 22, 5: 23},
+        "case_2224_uncov_disj": ok_2224,
+        "case_2233_uncov_disj": ok_2233,
+        "case_2234_pop_le_60": ok_2234,
+        "case_2333_empty": ok_2333,
+    }
+    res["hanoi_4_3_dominator_chromatic_exact"] = all(chi43_exact_checks.values())
+
+    # 16. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -568,6 +680,8 @@ def main():
         "frameStewart_4_eq_phi4",
         "hanoi_4_ext_dist_exact",
         "hanoi_4_frame_stewart_optimal",
+        "dominator_chromatic_H43_lower",
+        "dominator_chromatic_H43_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -577,6 +691,7 @@ def main():
                        "sier_metric": sier_metric, "iso3": iso3, "hanoi_fs": hanoi_fs,
                        "hanoi_n2": hanoi_n2, "dom_chrom": dom_chrom,
                        "chi_complete": chi_complete, "hanoi43_exact": hanoi43_exact,
+                       "chi43_exact": chi43_exact_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

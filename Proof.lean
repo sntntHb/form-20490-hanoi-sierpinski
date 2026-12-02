@@ -66,17 +66,19 @@ resolving core open problems listed in Andreas M. Hinz,
     - `hanoi_4_3_dist_exact`, `hanoi_4_3_diameter_exact` (`diam(H_4^3) = 5`), and
       `hanoi_4_3_metric_dim_exact` (`dim(H_4^3) = 4`, `v4.0.0`, resolving the `H_4^3` 4-peg 3-disc barrier
       via exact `S_4`-orbit distances and 84-pair hitting-set certificate).
-12. **Complete Exact Dominator Chromatic Number `χ_d(S_p^n)` & `χ_d(H_3^n)` (`v4.0.0`):**
+12. **Complete Exact Dominator Chromatic Number `χ_d(S_p^n)`, `χ_d(H_3^n)`, and `χ_d(H_4^3) = 17`:**
     - `dominator_chromatic_sierpinski_complete`: exact `χ_d(S_p^n) = sierDomChi p n` for ALL `p ≥ 1, n ≥ 1`
       (`1` for `p = 1`; `p` for `n = 1`; `2 * p - 1` for `n = 2`; `(p^n + p)/(p + 1) + p` for ALL `p ≥ 2, n ≥ 3`).
     - `dominator_chromatic_hanoi_3_complete`: exact `χ_d(H_3^n) = sierDomChi 3 n` for ALL `n ≥ 1`.
     - `dominator_chromatic_hanoi_n2_exact` (`χ_d(H_p^2) = 2 * p - 1` for ALL `2 ≤ p`) and
       `dominator_chromatic_n1_exact` (`χ_d(H_p^1) = p`).
+    - `dominator_chromatic_H43_exact` (`v6.0.0`, Section 1.22): exact `χ_d(H_4^3) = 17` (Hinz & Movarraei 2020),
+      completing all three exact invariants `(γ, dim, χ_d) = (13, 4, 17)` on the 4-peg 3-disc Hanoi graph `H_4^3`.
 
-Open frontier in Hinz (2017) beyond this `v5.0.0` file: Frame–Stewart optimality for `p ≥ 5` beyond
+Open frontier in Hinz (2017) beyond this `v6.0.0` file: Frame–Stewart optimality for `p ≥ 5` beyond
 `n ≤ p*(p - 1)/2` (open since Frame & Stewart 1939/1941), closed-form `γ(H_p^n)` for general `p ≥ 4, n ≥ 3`
 beyond `(4, 3)`, general `dim(H_p^n)` for `p ≥ 4, n ≥ 3` beyond `(4, 3)`, and exact `χ_d(H_p^n)` inside
-`[γ + p - 1, p + |D|]` for `p ≥ 4, n ≥ 3`.
+`[γ + p - 1, p + |D|]` for `p ≥ 4, n ≥ 3` beyond `(4, 3)`.
 -/
 
 namespace HanoiSierpinski
@@ -9223,6 +9225,7 @@ theorem dominator_chromatic_n1_exact {p : Nat} (hp : 1 ≤ p) :
 
 
 
+
 /-! ## Section 1.15: Exact Frame–Stewart Optimality for All `1 ≤ n ≤ p*(p-1)/2` (`p ≥ 3`) -/
 
 theorem argminRange_snd_le (f : Nat → Nat) : ∀ m k : Nat, k ≤ m → (argminRange f m).2 ≤ f k
@@ -16994,5 +16997,4734 @@ theorem hanoi_4_frame_stewart_optimal {n : Nat} (a b : Fin 4) (hab : a ≠ b) :
     HasDist (HanoiAdj (p := 4) (n := n)) (extState a) (extState b) (frameStewart 4 n) := by
   rw [frameStewart_4_eq_phi4 n]
   exact hanoi_4_ext_dist_exact a b hab
+
+/-! ## Section 1.22: Exact Dominator Chromatic Number `χ_d(H_4^3) = 17` (`dominator_chromatic_H43_exact`) -/
+
+/-! ### Part 1: `Fin 64` encoding, `closedNbN`, and 8-byte `Mask64` bitset arithmetic -/
+
+def enc43 (v : State 4 3) : Fin 64 :=
+  ⟨(v ⟨0, by decide⟩).val + 4 * (v ⟨1, by decide⟩).val + 16 * (v ⟨2, by decide⟩).val, by
+    have h0 := (v ⟨0, by decide⟩).isLt
+    have h1 := (v ⟨1, by decide⟩).isLt
+    have h2 := (v ⟨2, by decide⟩).isLt
+    omega⟩
+
+def dec43Nat (i : Nat) : State 4 3 :=
+  fun k =>
+    if k.val = 0 then ⟨i % 4, Nat.mod_lt _ (by decide)⟩
+    else if k.val = 1 then ⟨(i / 4) % 4, Nat.mod_lt _ (by decide)⟩
+    else ⟨(i / 16) % 4, Nat.mod_lt _ (by decide)⟩
+
+def dec43 (i : Fin 64) : State 4 3 := dec43Nat i.val
+
+theorem dec43_0 (i : Fin 64) (pf : 0 < 3) :
+    dec43 i ⟨0, pf⟩ = ⟨i.val % 4, Nat.mod_lt _ (by decide)⟩ := rfl
+
+theorem dec43_1 (i : Fin 64) (pf : 1 < 3) :
+    dec43 i ⟨1, pf⟩ = ⟨(i.val / 4) % 4, Nat.mod_lt _ (by decide)⟩ := rfl
+
+theorem dec43_2 (i : Fin 64) (pf : 2 < 3) :
+    dec43 i ⟨2, pf⟩ = ⟨(i.val / 16) % 4, Nat.mod_lt _ (by decide)⟩ := rfl
+
+theorem enc43_val_eq (v : State 4 3) (pf0 : 0 < 3) (pf1 : 1 < 3) (pf2 : 2 < 3) :
+    (enc43 v).val = (v ⟨0, pf0⟩).val + 4 * (v ⟨1, pf1⟩).val + 16 * (v ⟨2, pf2⟩).val := rfl
+
+theorem dec43_enc43 (v : State 4 3) : dec43 (enc43 v) = v := by
+  funext k
+  have hk := k.isLt
+  have h0 := (v ⟨0, by decide⟩).isLt
+  have h1 := (v ⟨1, by decide⟩).isLt
+  have h2 := (v ⟨2, by decide⟩).isLt
+  apply Fin.ext
+  have hk012 : k.val = 0 ∨ k.val = 1 ∨ k.val = 2 := by omega
+  rcases hk012 with h | h | h
+  · have hkeq : k = ⟨0, by decide⟩ := Fin.ext h
+    rw [hkeq, dec43_0]; dsimp only [enc43]; omega
+  · have hkeq : k = ⟨1, by decide⟩ := Fin.ext h
+    rw [hkeq, dec43_1]; dsimp only [enc43]; omega
+  · have hkeq : k = ⟨2, by decide⟩ := Fin.ext h
+    rw [hkeq, dec43_2]; dsimp only [enc43]; omega
+
+theorem enc43_dec43 (i : Fin 64) : enc43 (dec43 i) = i := by
+  revert i; decide
+
+theorem enc43_inj {u v : State 4 3} (h : enc43 u = enc43 v) : u = v := by
+  have h1 := congrArg dec43 h
+  rwa [dec43_enc43, dec43_enc43] at h1
+
+def closedNbN (u v : Nat) : Bool :=
+  let u0 := u % 4; let u1 := (u / 4) % 4; let u2 := (u / 16) % 4
+  let v0 := v % 4; let v1 := (v / 4) % 4; let v2 := (v / 16) % 4
+  (u0 == v0 && u1 == v1 && u2 == v2) ||
+  (u0 != v0 && u1 == v1 && u2 == v2) ||
+  (u1 != v1 && u0 == v0 && u2 == v2 && u0 != u1 && u0 != v1) ||
+  (u2 != v2 && u0 == v0 && u1 == v1 && u0 != u2 && u1 != u2 && u0 != v2 && u1 != v2)
+
+theorem closedNbN_dec43 (i j : Fin 64) :
+    closedNbN i.val j.val = closedNb43b (dec43 i) (dec43 j) := by
+  rfl
+
+theorem closedNbN_iff (u v : State 4 3) :
+    closedNbN (enc43 u).val (enc43 v).val = true ↔ ClosedNb (HanoiAdj (p := 4) (n := 3)) u v := by
+  rw [closedNbN_dec43, dec43_enc43, dec43_enc43, closedNb43b_iff]
+
+/-- 8-byte representation of a 64-vertex subset (each byte `< 256`, two bytes per layer). -/
+structure Mask64 where
+  b0 : Nat
+  b1 : Nat
+  b2 : Nat
+  b3 : Nat
+  b4 : Nat
+  b5 : Nat
+  b6 : Nat
+  b7 : Nat
+  deriving DecidableEq
+
+def ValidMask64 (m : Mask64) : Prop :=
+  m.b0 < 256 ∧ m.b1 < 256 ∧ m.b2 < 256 ∧ m.b3 < 256 ∧
+  m.b4 < 256 ∧ m.b5 < 256 ∧ m.b6 < 256 ∧ m.b7 < 256
+
+def zeroMask64 : Mask64 := ⟨0, 0, 0, 0, 0, 0, 0, 0⟩
+
+theorem validMask64_zero : ValidMask64 zeroMask64 :=
+  ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+
+def maskByte (m : Mask64) (q : Nat) : Nat :=
+  if q = 0 then m.b0
+  else if q = 1 then m.b1
+  else if q = 2 then m.b2
+  else if q = 3 then m.b3
+  else if q = 4 then m.b4
+  else if q = 5 then m.b5
+  else if q = 6 then m.b6
+  else m.b7
+
+theorem maskByte_0 (m : Mask64) : maskByte m 0 = m.b0 := rfl
+theorem maskByte_1 (m : Mask64) : maskByte m 1 = m.b1 := rfl
+theorem maskByte_2 (m : Mask64) : maskByte m 2 = m.b2 := rfl
+theorem maskByte_3 (m : Mask64) : maskByte m 3 = m.b3 := rfl
+theorem maskByte_4 (m : Mask64) : maskByte m 4 = m.b4 := rfl
+theorem maskByte_5 (m : Mask64) : maskByte m 5 = m.b5 := rfl
+theorem maskByte_6 (m : Mask64) : maskByte m 6 = m.b6 := rfl
+theorem maskByte_7 (m : Mask64) : maskByte m 7 = m.b7 := rfl
+
+theorem validMask64_byte {m : Mask64} (hm : ValidMask64 m) (q : Nat) : maskByte m q < 256 := by
+  rcases hm with ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩
+  dsimp only [maskByte]
+  split; exact h0
+  split; exact h1
+  split; exact h2
+  split; exact h3
+  split; exact h4
+  split; exact h5
+  split; exact h6
+  exact h7
+
+def maskGet (m : Mask64) (i : Nat) : Bool :=
+  Nat.testBit (maskByte m (i / 8)) (i % 8)
+
+def pop8 (x : Nat) : Nat :=
+  (x % 2) + ((x / 2) % 2) + ((x / 4) % 2) + ((x / 8) % 2) +
+  ((x / 16) % 2) + ((x / 32) % 2) + ((x / 64) % 2) + ((x / 128) % 2)
+
+def popMask64 (m : Mask64) : Nat :=
+  pop8 m.b0 + pop8 m.b1 + pop8 m.b2 + pop8 m.b3 +
+  pop8 m.b4 + pop8 m.b5 + pop8 m.b6 + pop8 m.b7
+
+def orMask64 (a b : Mask64) : Mask64 :=
+  ⟨a.b0 ||| b.b0, a.b1 ||| b.b1, a.b2 ||| b.b2, a.b3 ||| b.b3,
+   a.b4 ||| b.b4, a.b5 ||| b.b5, a.b6 ||| b.b6, a.b7 ||| b.b7⟩
+
+def disjMask64 (a b : Mask64) : Bool :=
+  (a.b0 &&& b.b0 == 0) && (a.b1 &&& b.b1 == 0) &&
+  (a.b2 &&& b.b2 == 0) && (a.b3 &&& b.b3 == 0) &&
+  (a.b4 &&& b.b4 == 0) && (a.b5 &&& b.b5 == 0) &&
+  (a.b6 &&& b.b6 == 0) && (a.b7 &&& b.b7 == 0)
+
+def popLayer64 (c : Fin 4) (m : Mask64) : Nat :=
+  if c.val = 0 then pop8 m.b0 + pop8 m.b1
+  else if c.val = 1 then pop8 m.b2 + pop8 m.b3
+  else if c.val = 2 then pop8 m.b4 + pop8 m.b5
+  else pop8 m.b6 + pop8 m.b7
+
+theorem popLayer64_spec (c : Fin 4) (m : Mask64) :
+    popLayer64 c m = pop8 (maskByte m (2 * c.val)) + pop8 (maskByte m (2 * c.val + 1)) := by
+  have hc := c.isLt
+  have h0123 : c.val = 0 ∨ c.val = 1 ∨ c.val = 2 ∨ c.val = 3 := by omega
+  rcases h0123 with h | h | h | h
+  · have he : c = ⟨0, by decide⟩ := Fin.ext h; subst he; rfl
+  · have he : c = ⟨1, by decide⟩ := Fin.ext h; subst he; rfl
+  · have he : c = ⟨2, by decide⟩ := Fin.ext h; subst he; rfl
+  · have he : c = ⟨3, by decide⟩ := Fin.ext h; subst he; rfl
+
+theorem popMask64_eq_sum_layers (m : Mask64) :
+    popMask64 m = popLayer64 ⟨0, by decide⟩ m + popLayer64 ⟨1, by decide⟩ m +
+      popLayer64 ⟨2, by decide⟩ m + popLayer64 ⟨3, by decide⟩ m := by
+  have p0 : popLayer64 ⟨0, by decide⟩ m = pop8 m.b0 + pop8 m.b1 := rfl
+  have p1 : popLayer64 ⟨1, by decide⟩ m = pop8 m.b2 + pop8 m.b3 := rfl
+  have p2 : popLayer64 ⟨2, by decide⟩ m = pop8 m.b4 + pop8 m.b5 := rfl
+  have p3 : popLayer64 ⟨3, by decide⟩ m = pop8 m.b6 + pop8 m.b7 := rfl
+  rw [p0, p1, p2, p3]
+  dsimp only [popMask64]; omega
+
+theorem validMask64_or {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b) :
+    ValidMask64 (orMask64 a b) := by
+  rcases ha with ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩
+  rcases hb with ⟨b0, b1, b2, b3, b4, b5, b6, b7⟩
+  exact ⟨Nat.or_lt_two_pow (n := 8) a0 b0, Nat.or_lt_two_pow (n := 8) a1 b1,
+    Nat.or_lt_two_pow (n := 8) a2 b2, Nat.or_lt_two_pow (n := 8) a3 b3,
+    Nat.or_lt_two_pow (n := 8) a4 b4, Nat.or_lt_two_pow (n := 8) a5 b5,
+    Nat.or_lt_two_pow (n := 8) a6 b6, Nat.or_lt_two_pow (n := 8) a7 b7⟩
+
+theorem maskByte_or (a b : Mask64) (q : Nat) :
+    maskByte (orMask64 a b) q = maskByte a q ||| maskByte b q := by
+  dsimp only [maskByte, orMask64]
+  repeat' (split; rfl)
+  rfl
+
+theorem maskGet_orMask64 (a b : Mask64) (i : Nat) :
+    maskGet (orMask64 a b) i = (maskGet a i || maskGet b i) := by
+  dsimp only [maskGet]
+  rw [maskByte_or, Nat.testBit_or]
+
+theorem testBit_zero_lt256 {x : Nat} (hx : x < 256) (h : ∀ k : Fin 8, Nat.testBit x k.val = false) :
+    x = 0 := by
+  apply Nat.eq_of_testBit_eq
+  intro k
+  rw [Nat.zero_testBit]
+  by_cases hk : k < 8
+  · exact h ⟨k, hk⟩
+  · have h8k : 8 ≤ k := by omega
+    have h2 : (256 : Nat) ≤ 2 ^ k := Nat.pow_le_pow_right (by decide : 0 < 2) h8k
+    exact Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx h2)
+
+theorem eq_of_testBit_lt256 {x y : Nat} (hx : x < 256) (hy : y < 256)
+    (h : ∀ k : Fin 8, Nat.testBit x k.val = Nat.testBit y k.val) : x = y := by
+  apply Nat.eq_of_testBit_eq
+  intro k
+  by_cases hk : k < 8
+  · exact h ⟨k, hk⟩
+  · have h8k : 8 ≤ k := by omega
+    have h2 : (256 : Nat) ≤ 2 ^ k := Nat.pow_le_pow_right (by decide : 0 < 2) h8k
+    rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx h2),
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hy h2)]
+
+theorem mask64_ext {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b)
+    (h : ∀ i : Fin 64, maskGet a i.val = maskGet b i.val) : a = b := by
+  have hb_eq : ∀ q : Nat, q < 8 → maskByte a q = maskByte b q := fun q hq =>
+    eq_of_testBit_lt256 (validMask64_byte ha q) (validMask64_byte hb q) fun k => by
+      have hi : q * 8 + k.val < 64 := by have := k.isLt; omega
+      have h' := h ⟨q * 8 + k.val, hi⟩
+      dsimp only [maskGet] at h'
+      have hdiv : (q * 8 + k.val) / 8 = q := by have := k.isLt; omega
+      have hmod : (q * 8 + k.val) % 8 = k.val := by have := k.isLt; omega
+      rwa [hdiv, hmod] at h'
+  cases a; cases b
+  have e0 := hb_eq 0 (by decide)
+  have e1 := hb_eq 1 (by decide)
+  have e2 := hb_eq 2 (by decide)
+  have e3 := hb_eq 3 (by decide)
+  have e4 := hb_eq 4 (by decide)
+  have e5 := hb_eq 5 (by decide)
+  have e6 := hb_eq 6 (by decide)
+  have e7 := hb_eq 7 (by decide)
+  dsimp only [maskByte] at e0 e1 e2 e3 e4 e5 e6 e7
+  subst e0; subst e1; subst e2; subst e3; subst e4; subst e5; subst e6; subst e7
+  rfl
+
+theorem maskGet_byte_bit (m : Mask64) (q : Nat) (k : Fin 8) :
+    maskGet m (q * 8 + k.val) = Nat.testBit (maskByte m q) k.val := by
+  have hdiv : (q * 8 + k.val) / 8 = q := by have := k.isLt; omega
+  have hmod : (q * 8 + k.val) % 8 = k.val := by have := k.isLt; omega
+  dsimp only [maskGet]; rw [hdiv, hmod]
+
+theorem disjMask64_iff {a b : Mask64} (ha : ValidMask64 a) (_hb : ValidMask64 b) :
+    disjMask64 a b = true ↔ ∀ i : Fin 64, !(maskGet a i.val && maskGet b i.val) = true := by
+  have land_zero_iff : ∀ x y : Nat, x < 256 →
+      ((x &&& y == 0) = true ↔ ∀ k : Fin 8, !(Nat.testBit x k.val && Nat.testBit y k.val) = true) :=
+    fun x y hx => by
+      constructor
+      · intro h k
+        have heq : x &&& y = 0 := beq_iff_eq.mp h
+        have htb := congrArg (fun z => Nat.testBit z k.val) heq
+        rw [Nat.testBit_and, Nat.zero_testBit] at htb
+        simp [htb]
+      · intro h
+        apply beq_iff_eq.mpr
+        rw [Nat.and_comm]
+        apply testBit_zero_lt256 (Nat.and_lt_two_pow (n := 8) y hx)
+        intro k
+        rw [Nat.and_comm, Nat.testBit_and]
+        have hk := h k
+        cases htx : Nat.testBit x k.val <;> cases hty : Nat.testBit y k.val <;> simp [htx, hty] at hk ⊢
+  rcases ha with ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩
+  simp only [disjMask64, Bool.and_eq_true, land_zero_iff _ _ a0, land_zero_iff _ _ a1,
+    land_zero_iff _ _ a2, land_zero_iff _ _ a3, land_zero_iff _ _ a4, land_zero_iff _ _ a5,
+    land_zero_iff _ _ a6, land_zero_iff _ _ a7]
+  constructor
+  · rintro ⟨⟨⟨⟨⟨⟨⟨h0, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩ i
+    have hi := i.isLt
+    have hbyte : ∀ q, q < 8 → ∀ k : Fin 8,
+        (!(Nat.testBit (maskByte a q) k.val && Nat.testBit (maskByte b q) k.val)) = true := fun q hq k => by
+      have hq_cases : q = 0 ∨ q = 1 ∨ q = 2 ∨ q = 3 ∨ q = 4 ∨ q = 5 ∨ q = 6 ∨ q = 7 := by omega
+      rcases hq_cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+      · exact h0 k
+      · exact h1 k
+      · exact h2 k
+      · exact h3 k
+      · exact h4 k
+      · exact h5 k
+      · exact h6 k
+      · exact h7 k
+    exact hbyte (i.val / 8) (by omega) ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩
+  · intro h
+    have hq : ∀ q : Nat, q < 8 → ∀ k : Fin 8, !(Nat.testBit (maskByte a q) k.val && Nat.testBit (maskByte b q) k.val) = true :=
+      fun q hq_lt k => by
+        have hi : q * 8 + k.val < 64 := by have := k.isLt; omega
+        have h' := h ⟨q * 8 + k.val, hi⟩
+        have hka : maskGet a (q * 8 + k.val) = Nat.testBit (maskByte a q) k.val := maskGet_byte_bit a q k
+        have hkb : maskGet b (q * 8 + k.val) = Nat.testBit (maskByte b q) k.val := maskGet_byte_bit b q k
+        cases hta : Nat.testBit (maskByte a q) k.val <;> cases htb : Nat.testBit (maskByte b q) k.val <;>
+          simp_all [Bool.and_eq_true]
+    exact ⟨⟨⟨⟨⟨⟨⟨hq 0 (by decide), hq 1 (by decide)⟩, hq 2 (by decide)⟩, hq 3 (by decide)⟩,
+      hq 4 (by decide)⟩, hq 5 (by decide)⟩, hq 6 (by decide)⟩, hq 7 (by decide)⟩
+
+theorem div_mod2_eq_testBit (x k : Nat) :
+    (x / 2 ^ k) % 2 = if Nat.testBit x k then 1 else 0 := by
+  rw [Nat.testBit, Nat.shiftRight_eq_div_pow, Nat.and_comm, Nat.and_one_is_mod]
+  have h : (x / 2 ^ k) % 2 = 0 ∨ (x / 2 ^ k) % 2 = 1 := by omega
+  rcases h with h | h <;> simp [h]
+
+theorem pop8_eq_countP (x : Fin 256) :
+    pop8 x.val = (List.finRange 8).countP (fun k => Nat.testBit x.val k.val) := by
+  have hsum : (List.finRange 8).countP (fun k : Fin 8 => Nat.testBit x.val k.val) =
+      (if Nat.testBit x.val 0 then 1 else 0) + (if Nat.testBit x.val 1 then 1 else 0) +
+      (if Nat.testBit x.val 2 then 1 else 0) + (if Nat.testBit x.val 3 then 1 else 0) +
+      (if Nat.testBit x.val 4 then 1 else 0) + (if Nat.testBit x.val 5 then 1 else 0) +
+      (if Nat.testBit x.val 6 then 1 else 0) + (if Nat.testBit x.val 7 then 1 else 0) := by
+    have hr : List.finRange 8 =
+        [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨3, by decide⟩,
+         ⟨4, by decide⟩, ⟨5, by decide⟩, ⟨6, by decide⟩, ⟨7, by decide⟩] := rfl
+    rw [hr]
+    simp only [List.countP_cons, List.countP_nil]
+    have hm : ∀ (b : Bool) (n : Nat), (if b = true then n + 1 else n) = n + if b then 1 else 0 :=
+      fun b n => by cases b <;> rfl
+    rw [hm, hm, hm, hm, hm, hm, hm, hm]
+    omega
+  rw [hsum]
+  rw [← div_mod2_eq_testBit x.val 0, ← div_mod2_eq_testBit x.val 1,
+      ← div_mod2_eq_testBit x.val 2, ← div_mod2_eq_testBit x.val 3,
+      ← div_mod2_eq_testBit x.val 4, ← div_mod2_eq_testBit x.val 5,
+      ← div_mod2_eq_testBit x.val 6, ← div_mod2_eq_testBit x.val 7]
+  dsimp only [pop8]
+  have e0 : x.val / 2 ^ 0 = x.val := by simp
+  have e1 : x.val / 2 ^ 1 = x.val / 2 := rfl
+  have e2 : x.val / 2 ^ 2 = x.val / 4 := rfl
+  have e3 : x.val / 2 ^ 3 = x.val / 8 := rfl
+  have e4 : x.val / 2 ^ 4 = x.val / 16 := rfl
+  have e5 : x.val / 2 ^ 5 = x.val / 32 := rfl
+  have e6 : x.val / 2 ^ 6 = x.val / 64 := rfl
+  have e7 : x.val / 2 ^ 7 = x.val / 128 := rfl
+  rw [e0, e1, e2, e3, e4, e5, e6, e7]
+
+theorem countP_fin8_mono {f g : Fin 8 → Bool} (h : ∀ k, f k = true → g k = true) :
+    (List.finRange 8).countP f ≤ (List.finRange 8).countP g := by
+  have gen : ∀ l : List (Fin 8), l.countP f ≤ l.countP g := fun l => by
+    induction l with
+    | nil => simp
+    | cons a as ih =>
+        simp only [List.countP_cons]
+        cases hfa : f a
+        · simp only [Bool.false_eq_true, ite_false]; cases g a <;> omega
+        · simp only [ite_true, h a hfa]; omega
+  exact gen (List.finRange 8)
+
+theorem countP_fin8_or_le_add (f g : Fin 8 → Bool) :
+    (List.finRange 8).countP (fun k => f k || g k) ≤
+    (List.finRange 8).countP f + (List.finRange 8).countP g := by
+  have gen : ∀ l : List (Fin 8), l.countP (fun k => f k || g k) ≤ l.countP f + l.countP g := fun l => by
+    induction l with
+    | nil => simp
+    | cons a as ih =>
+        simp only [List.countP_cons]
+        cases f a <;> cases g a <;> simp at ih ⊢ <;> omega
+  exact gen (List.finRange 8)
+
+theorem pop8_mono {x y : Nat} (hx : x < 256) (hy : y < 256)
+    (h : ∀ k : Fin 8, Nat.testBit x k.val = true → Nat.testBit y k.val = true) :
+    pop8 x ≤ pop8 y := by
+  have hx' := pop8_eq_countP ⟨x, hx⟩
+  have hy' := pop8_eq_countP ⟨y, hy⟩
+  dsimp only at hx' hy'
+  rw [hx', hy']
+  exact countP_fin8_mono h
+
+theorem pop8_or_le_add {x y : Nat} (hx : x < 256) (hy : y < 256) :
+    pop8 (x ||| y) ≤ pop8 x + pop8 y := by
+  have hxy := Nat.or_lt_two_pow (n := 8) hx hy
+  have h1 := pop8_eq_countP ⟨x ||| y, hxy⟩
+  have h2 := pop8_eq_countP ⟨x, hx⟩
+  have h3 := pop8_eq_countP ⟨y, hy⟩
+  dsimp only at h1 h2 h3
+  rw [h1, h2, h3]
+  have heq : (fun k : Fin 8 => Nat.testBit (x ||| y) k.val) =
+      (fun k : Fin 8 => Nat.testBit x k.val || Nat.testBit y k.val) := by
+    funext k; exact Nat.testBit_or x y k.val
+  rw [heq]
+  exact countP_fin8_or_le_add _ _
+
+theorem popMask64_eq_countP {m : Mask64} (hm : ValidMask64 m) :
+    popMask64 m = (List.finRange 64).countP (fun i => maskGet m i.val) := by
+  have hb : ∀ q : Fin 8, pop8 (maskByte m q.val) =
+      (List.finRange 8).countP (fun k : Fin 8 => maskGet m (q.val * 8 + k.val)) := fun q => by
+    have h1 := pop8_eq_countP ⟨maskByte m q.val, validMask64_byte hm q.val⟩
+    dsimp only at h1
+    rw [h1]
+    congr 1
+    funext k
+    dsimp only [maskGet]
+    have hdiv : (q.val * 8 + k.val) / 8 = q.val := by have := k.isLt; omega
+    have hmod : (q.val * 8 + k.val) % 8 = k.val := by have := k.isLt; omega
+    rw [hdiv, hmod]
+  have hsplit : (List.finRange 64).countP (fun i => maskGet m i.val) =
+      ((List.finRange 8).map (fun q => (List.finRange 8).countP (fun k => maskGet m (q.val * 8 + k.val)))).sum := by
+    have idx_eq : (List.finRange 64).map Fin.val =
+        ((List.finRange 8).flatMap (fun q : Fin 8 => (List.finRange 8).map (fun k : Fin 8 => q.val * 8 + k.val))) := by
+      decide
+    have hcp : ∀ (l : List (Fin 64)) (f : Nat → Bool),
+        l.countP (fun i => f i.val) = (l.map Fin.val).countP f := fun l f => by
+      induction l with | nil => rfl | cons a as ih => simp [List.countP_cons, ih]
+    rw [hcp, idx_eq]
+    have hcf : ∀ (qs : List (Fin 8)) (f : Nat → Bool),
+        (qs.flatMap (fun q => (List.finRange 8).map (fun k => q.val * 8 + k.val))).countP f =
+        (qs.map (fun q => (List.finRange 8).countP (fun k => f (q.val * 8 + k.val)))).sum := fun qs f => by
+      induction qs with
+      | nil => simp
+      | cons q ts ih =>
+          rw [List.flatMap_cons, List.countP_append, List.map_cons, List.sum_cons, ih]
+          have hcm : ∀ (ks : List (Fin 8)), (ks.map (fun k => q.val * 8 + k.val)).countP f =
+              ks.countP (fun k => f (q.val * 8 + k.val)) := fun ks => by
+            induction ks with | nil => rfl | cons k ks ihk => simp [List.countP_cons, ihk]
+          rw [hcm]
+    exact hcf (List.finRange 8) (fun i => maskGet m i)
+  have hsum : ((List.finRange 8).map (fun q : Fin 8 => (List.finRange 8).countP (fun k => maskGet m (q.val * 8 + k.val)))).sum =
+      pop8 m.b0 + pop8 m.b1 + pop8 m.b2 + pop8 m.b3 + pop8 m.b4 + pop8 m.b5 + pop8 m.b6 + pop8 m.b7 := by
+    have hsum_gen : ∀ (g : Fin 8 → Nat), ((List.finRange 8).map g).sum =
+        g ⟨0, by decide⟩ + (g ⟨1, by decide⟩ + (g ⟨2, by decide⟩ + (g ⟨3, by decide⟩ +
+        (g ⟨4, by decide⟩ + (g ⟨5, by decide⟩ + (g ⟨6, by decide⟩ + (g ⟨7, by decide⟩ + 0))))))) := fun _ => rfl
+    rw [hsum_gen]
+    rw [← hb ⟨0, by decide⟩, ← hb ⟨1, by decide⟩, ← hb ⟨2, by decide⟩, ← hb ⟨3, by decide⟩,
+        ← hb ⟨4, by decide⟩, ← hb ⟨5, by decide⟩, ← hb ⟨6, by decide⟩, ← hb ⟨7, by decide⟩]
+    rw [maskByte_0, maskByte_1, maskByte_2, maskByte_3, maskByte_4, maskByte_5, maskByte_6, maskByte_7]
+    omega
+  rw [hsplit, hsum]; rfl
+
+theorem popMask64_mono {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b)
+    (h : ∀ i : Fin 64, maskGet a i.val = true → maskGet b i.val = true) :
+    popMask64 a ≤ popMask64 b := by
+  have hbyte : ∀ q : Nat, q < 8 → pop8 (maskByte a q) ≤ pop8 (maskByte b q) := fun q hq =>
+    pop8_mono (validMask64_byte ha q) (validMask64_byte hb q) fun k hk => by
+      have hi : q * 8 + k.val < 64 := by have := k.isLt; omega
+      have h1 : maskGet a (q * 8 + k.val) = true := by rw [maskGet_byte_bit]; exact hk
+      have h2 := h ⟨q * 8 + k.val, hi⟩ h1
+      rw [maskGet_byte_bit] at h2; exact h2
+  have p0 := hbyte 0 (by decide); have p1 := hbyte 1 (by decide)
+  have p2 := hbyte 2 (by decide); have p3 := hbyte 3 (by decide)
+  have p4 := hbyte 4 (by decide); have p5 := hbyte 5 (by decide)
+  have p6 := hbyte 6 (by decide); have p7 := hbyte 7 (by decide)
+  rw [maskByte_0, maskByte_0] at p0; rw [maskByte_1, maskByte_1] at p1
+  rw [maskByte_2, maskByte_2] at p2; rw [maskByte_3, maskByte_3] at p3
+  rw [maskByte_4, maskByte_4] at p4; rw [maskByte_5, maskByte_5] at p5
+  rw [maskByte_6, maskByte_6] at p6; rw [maskByte_7, maskByte_7] at p7
+  change pop8 a.b0 + pop8 a.b1 + pop8 a.b2 + pop8 a.b3 +
+      pop8 a.b4 + pop8 a.b5 + pop8 a.b6 + pop8 a.b7 ≤
+      pop8 b.b0 + pop8 b.b1 + pop8 b.b2 + pop8 b.b3 +
+      pop8 b.b4 + pop8 b.b5 + pop8 b.b6 + pop8 b.b7
+  omega
+
+theorem popMask64_or_le_add {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b) :
+    popMask64 (orMask64 a b) ≤ popMask64 a + popMask64 b := by
+  rcases ha with ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩
+  rcases hb with ⟨b0, b1, b2, b3, b4, b5, b6, b7⟩
+  have p0 := pop8_or_le_add a0 b0; have p1 := pop8_or_le_add a1 b1
+  have p2 := pop8_or_le_add a2 b2; have p3 := pop8_or_le_add a3 b3
+  have p4 := pop8_or_le_add a4 b4; have p5 := pop8_or_le_add a5 b5
+  have p6 := pop8_or_le_add a6 b6; have p7 := pop8_or_le_add a7 b7
+  dsimp only [popMask64, orMask64]
+  omega
+
+theorem countP_fin8_or_lt_add (f g : Fin 8 → Bool) (k0 : Fin 8) (hk1 : f k0 = true) (hk2 : g k0 = true) :
+    (List.finRange 8).countP (fun k => f k || g k) + 1 ≤
+    (List.finRange 8).countP f + (List.finRange 8).countP g := by
+  have hle : ∀ l : List (Fin 8), l.countP (fun k => f k || g k) ≤ l.countP f + l.countP g := fun l => by
+    induction l with
+    | nil => simp
+    | cons a as ih => simp only [List.countP_cons]; cases f a <;> cases g a <;> simp at ih ⊢ <;> omega
+  have gen : ∀ l : List (Fin 8), k0 ∈ l →
+      l.countP (fun k => f k || g k) + 1 ≤ l.countP f + l.countP g := fun l hl => by
+    induction l with
+    | nil => cases hl
+    | cons x xs ih =>
+        rcases List.mem_cons.mp hl with rfl | hmem
+        · have hx := hle xs
+          simp only [List.countP_cons, hk1, hk2, Bool.or_true, ↓reduceIte]
+          omega
+        · have ih' := ih hmem
+          simp only [List.countP_cons]
+          cases f x <;> cases g x <;> simp at ih' ⊢ <;> omega
+  exact gen (List.finRange 8) (List.mem_finRange k0)
+
+theorem pop8_or_lt_add {x y : Nat} (hx : x < 256) (hy : y < 256) (k0 : Fin 8)
+    (hkx : Nat.testBit x k0.val = true) (hky : Nat.testBit y k0.val = true) :
+    pop8 (x ||| y) + 1 ≤ pop8 x + pop8 y := by
+  have hxy := Nat.or_lt_two_pow (n := 8) hx hy
+  have h1 := pop8_eq_countP ⟨x ||| y, hxy⟩
+  have h2 := pop8_eq_countP ⟨x, hx⟩
+  have h3 := pop8_eq_countP ⟨y, hy⟩
+  dsimp only at h1 h2 h3
+  rw [h1, h2, h3]
+  have heq : (fun k : Fin 8 => Nat.testBit (x ||| y) k.val) =
+      (fun k : Fin 8 => Nat.testBit x k.val || Nat.testBit y k.val) := by
+    funext k; exact Nat.testBit_or x y k.val
+  rw [heq]
+  exact countP_fin8_or_lt_add _ _ k0 hkx hky
+
+theorem popMask64_or_eq_add_imp_disj {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b)
+    (heq : popMask64 (orMask64 a b) = popMask64 a + popMask64 b) : disjMask64 a b = true := by
+  by_cases hnd : disjMask64 a b = true
+  · exact hnd
+  · apply False.elim
+    have hex : ∃ i : Fin 64, maskGet a i.val = true ∧ maskGet b i.val = true :=
+      Classical.byContradiction fun hno => hnd <| (disjMask64_iff ha hb).mpr fun i => by
+        by_cases h1 : maskGet a i.val = true <;> by_cases h2 : maskGet b i.val = true
+        · exact absurd ⟨i, h1, h2⟩ hno
+        · simp [h1, h2]
+        · simp [h1, h2]
+        · simp [h1, h2]
+    obtain ⟨i, ha_i, hb_i⟩ := hex
+    have hil := i.isLt
+    let q := i.val / 8
+    let k : Fin 8 := ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩
+    have hka : Nat.testBit (maskByte a q) k.val = true := by
+      have hm := maskGet_byte_bit a q k
+      have hdm : q * 8 + k.val = i.val := by dsimp [q, k]; omega
+      rw [hdm, ha_i] at hm
+      exact hm.symm
+    have hkb : Nat.testBit (maskByte b q) k.val = true := by
+      have hm := maskGet_byte_bit b q k
+      have hdm : q * 8 + k.val = i.val := by dsimp [q, k]; omega
+      rw [hdm, hb_i] at hm
+      exact hm.symm
+    rcases ha with ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩
+    rcases hb with ⟨b0, b1, b2, b3, b4, b5, b6, b7⟩
+    have p0 := pop8_or_le_add a0 b0; have p1 := pop8_or_le_add a1 b1
+    have p2 := pop8_or_le_add a2 b2; have p3 := pop8_or_le_add a3 b3
+    have p4 := pop8_or_le_add a4 b4; have p5 := pop8_or_le_add a5 b5
+    have p6 := pop8_or_le_add a6 b6; have p7 := pop8_or_le_add a7 b7
+    have hq8 : q = 0 ∨ q = 1 ∨ q = 2 ∨ q = 3 ∨ q = 4 ∨ q = 5 ∨ q = 6 ∨ q = 7 := by dsimp [q]; omega
+    rcases hq8 with hq | hq | hq | hq | hq | hq | hq | hq <;> rw [hq] at hka hkb
+    · have plt := pop8_or_lt_add a0 b0 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a1 b1 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a2 b2 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a3 b3 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a4 b4 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a5 b5 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a6 b6 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+    · have plt := pop8_or_lt_add a7 b7 k hka hkb; dsimp only [popMask64, orMask64] at heq; omega
+
+def popExt64 (m : Mask64) : Nat :=
+  pop8 m.b2 + pop8 m.b3 + pop8 m.b4 + pop8 m.b5 + pop8 m.b6 + pop8 m.b7
+
+theorem popMask64_eq_l0_add_ext (m : Mask64) :
+    popMask64 m = popLayer64 ⟨0, by decide⟩ m + popExt64 m := by
+  have p0 : popLayer64 ⟨0, by decide⟩ m = pop8 m.b0 + pop8 m.b1 := rfl
+  rw [p0]; dsimp only [popMask64, popExt64]; omega
+
+theorem popLayer64_le_16 (c : Fin 4) (m : Mask64) :
+    popLayer64 c m ≤ 16 := by
+  have h8 : ∀ x : Nat, pop8 x ≤ 8 := fun x => by dsimp only [pop8]; omega
+  rw [popLayer64_spec c m]
+  exact Nat.add_le_add (h8 _) (h8 _)
+
+theorem popExt64_or_le_add {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b) :
+    popExt64 (orMask64 a b) ≤ popExt64 a + popExt64 b := by
+  rcases ha with ⟨_, _, a2, a3, a4, a5, a6, a7⟩
+  rcases hb with ⟨_, _, b2, b3, b4, b5, b6, b7⟩
+  have p2 := pop8_or_le_add a2 b2; have p3 := pop8_or_le_add a3 b3
+  have p4 := pop8_or_le_add a4 b4; have p5 := pop8_or_le_add a5 b5
+  have p6 := pop8_or_le_add a6 b6; have p7 := pop8_or_le_add a7 b7
+  dsimp only [popExt64, orMask64]; omega
+
+theorem popLayer64_mono {a b : Mask64} (c : Fin 4) (ha : ValidMask64 a) (hb : ValidMask64 b)
+    (h : ∀ i : Fin 64, (dec43 i ⟨2, by decide⟩ = c) → maskGet a i.val = true → maskGet b i.val = true) :
+    popLayer64 c a ≤ popLayer64 c b := by
+  have hbyte : ∀ q : Nat, q = 2 * c.val ∨ q = 2 * c.val + 1 → pop8 (maskByte a q) ≤ pop8 (maskByte b q) :=
+    fun q hq => pop8_mono (validMask64_byte ha q) (validMask64_byte hb q) fun k hk => by
+      have hc := c.isLt; have hklt := k.isLt
+      have hi : q * 8 + k.val < 64 := by rcases hq with rfl | rfl <;> omega
+      have hc2 : dec43 ⟨q * 8 + k.val, hi⟩ ⟨2, by decide⟩ = c := by
+        apply Fin.ext; rw [dec43_2]; dsimp only; rcases hq with rfl | rfl <;> omega
+      have h1 : maskGet a (q * 8 + k.val) = true := by rw [maskGet_byte_bit]; exact hk
+      have h2 := h ⟨q * 8 + k.val, hi⟩ hc2 h1
+      rw [maskGet_byte_bit] at h2; exact h2
+  rw [popLayer64_spec c a, popLayer64_spec c b]
+  exact Nat.add_le_add (hbyte (2 * c.val) (Or.inl rfl)) (hbyte (2 * c.val + 1) (Or.inr rfl))
+
+def cnTableList64 : List Mask64 := [
+  ⟨15, 0, 0, 0, 0, 0, 0, 0⟩,
+  ⟨15, 34, 0, 0, 0, 0, 0, 0⟩,
+  ⟨79, 64, 0, 0, 0, 0, 0, 0⟩,
+  ⟨143, 8, 0, 0, 0, 0, 0, 0⟩,
+  ⟨240, 17, 0, 0, 0, 0, 0, 0⟩,
+  ⟨240, 0, 0, 0, 32, 0, 32, 0⟩,
+  ⟨244, 64, 0, 0, 0, 0, 64, 0⟩,
+  ⟨248, 8, 0, 0, 128, 0, 0, 0⟩,
+  ⟨16, 31, 0, 0, 0, 0, 0, 0⟩,
+  ⟨2, 47, 0, 0, 0, 0, 0, 2⟩,
+  ⟨0, 15, 0, 4, 0, 0, 0, 4⟩,
+  ⟨136, 15, 0, 8, 0, 0, 0, 0⟩,
+  ⟨16, 241, 0, 0, 0, 0, 0, 0⟩,
+  ⟨2, 242, 0, 0, 0, 32, 0, 0⟩,
+  ⟨68, 240, 0, 64, 0, 0, 0, 0⟩,
+  ⟨0, 240, 0, 128, 0, 128, 0, 0⟩,
+  ⟨0, 0, 15, 0, 1, 0, 1, 0⟩,
+  ⟨0, 0, 15, 34, 0, 0, 0, 0⟩,
+  ⟨0, 0, 79, 64, 0, 0, 4, 0⟩,
+  ⟨0, 0, 143, 8, 8, 0, 0, 0⟩,
+  ⟨0, 0, 240, 17, 0, 0, 0, 0⟩,
+  ⟨0, 0, 240, 0, 0, 0, 0, 0⟩,
+  ⟨0, 0, 244, 64, 0, 0, 0, 0⟩,
+  ⟨0, 0, 248, 8, 0, 0, 0, 0⟩,
+  ⟨0, 0, 16, 31, 0, 0, 0, 1⟩,
+  ⟨0, 0, 2, 47, 0, 0, 0, 0⟩,
+  ⟨0, 4, 0, 15, 0, 0, 0, 4⟩,
+  ⟨0, 8, 136, 15, 0, 0, 0, 0⟩,
+  ⟨0, 0, 16, 241, 0, 16, 0, 0⟩,
+  ⟨0, 0, 2, 242, 0, 0, 0, 0⟩,
+  ⟨0, 64, 68, 240, 0, 0, 0, 0⟩,
+  ⟨0, 128, 0, 240, 0, 128, 0, 0⟩,
+  ⟨0, 0, 1, 0, 15, 0, 1, 0⟩,
+  ⟨0, 0, 0, 0, 15, 34, 2, 0⟩,
+  ⟨0, 0, 0, 0, 79, 64, 0, 0⟩,
+  ⟨0, 0, 8, 0, 143, 8, 0, 0⟩,
+  ⟨0, 0, 0, 0, 240, 17, 16, 0⟩,
+  ⟨32, 0, 0, 0, 240, 0, 32, 0⟩,
+  ⟨0, 0, 0, 0, 244, 64, 0, 0⟩,
+  ⟨128, 0, 0, 0, 248, 8, 0, 0⟩,
+  ⟨0, 0, 0, 0, 16, 31, 0, 0⟩,
+  ⟨0, 0, 0, 0, 2, 47, 0, 0⟩,
+  ⟨0, 0, 0, 0, 0, 15, 0, 0⟩,
+  ⟨0, 0, 0, 0, 136, 15, 0, 0⟩,
+  ⟨0, 0, 0, 16, 16, 241, 0, 0⟩,
+  ⟨0, 32, 0, 0, 2, 242, 0, 0⟩,
+  ⟨0, 0, 0, 0, 68, 240, 0, 0⟩,
+  ⟨0, 128, 0, 128, 0, 240, 0, 0⟩,
+  ⟨0, 0, 1, 0, 1, 0, 15, 0⟩,
+  ⟨0, 0, 0, 0, 2, 0, 15, 34⟩,
+  ⟨0, 0, 4, 0, 0, 0, 79, 64⟩,
+  ⟨0, 0, 0, 0, 0, 0, 143, 8⟩,
+  ⟨0, 0, 0, 0, 16, 0, 240, 17⟩,
+  ⟨32, 0, 0, 0, 32, 0, 240, 0⟩,
+  ⟨64, 0, 0, 0, 0, 0, 244, 64⟩,
+  ⟨0, 0, 0, 0, 0, 0, 248, 8⟩,
+  ⟨0, 0, 0, 1, 0, 0, 16, 31⟩,
+  ⟨0, 2, 0, 0, 0, 0, 2, 47⟩,
+  ⟨0, 4, 0, 4, 0, 0, 0, 15⟩,
+  ⟨0, 0, 0, 0, 0, 0, 136, 15⟩,
+  ⟨0, 0, 0, 0, 0, 0, 16, 241⟩,
+  ⟨0, 0, 0, 0, 0, 0, 2, 242⟩,
+  ⟨0, 0, 0, 0, 0, 0, 68, 240⟩,
+  ⟨0, 0, 0, 0, 0, 0, 0, 240⟩
+]
+
+def maskA4_22 : Mask64 := ⟨255, 255, 0, 132, 32, 128, 32, 4⟩
+
+def tableA2_ui0 : List Mask64 := [
+  ⟨255, 17, 0, 0, 0, 0, 0, 0⟩,
+  ⟨255, 25, 0, 0, 0, 0, 0, 0⟩,
+  ⟨31, 31, 0, 0, 0, 0, 0, 0⟩,
+  ⟨159, 31, 0, 0, 0, 0, 0, 0⟩,
+  ⟨255, 51, 0, 0, 0, 0, 0, 0⟩,
+  ⟨31, 63, 0, 0, 0, 0, 0, 0⟩,
+  ⟨255, 81, 0, 0, 0, 0, 0, 0⟩,
+  ⟨95, 95, 0, 0, 0, 0, 0, 0⟩,
+  ⟨31, 241, 0, 0, 0, 0, 0, 0⟩,
+  ⟨95, 241, 0, 0, 0, 0, 0, 0⟩,
+  ⟨31, 243, 0, 0, 0, 0, 0, 0⟩,
+  ⟨159, 249, 0, 0, 0, 0, 0, 0⟩
+]
+
+def tableA2_12 : List Mask64 := [
+  ⟨255, 51, 0, 0, 0, 0, 0, 0⟩,
+  ⟨95, 95, 0, 0, 0, 0, 0, 0⟩,
+  ⟨159, 249, 0, 0, 0, 0, 0, 0⟩,
+  ⟨207, 79, 0, 8, 0, 0, 0, 0⟩,
+  ⟨207, 248, 0, 64, 0, 0, 0, 0⟩,
+  ⟨255, 42, 0, 0, 128, 0, 0, 0⟩,
+  ⟨143, 250, 0, 0, 0, 32, 0, 0⟩,
+  ⟨143, 248, 0, 128, 0, 128, 0, 0⟩,
+  ⟨255, 34, 0, 0, 32, 0, 32, 0⟩,
+  ⟨255, 98, 0, 0, 0, 0, 64, 0⟩,
+  ⟨79, 111, 0, 0, 0, 0, 0, 2⟩,
+  ⟨79, 79, 0, 4, 0, 0, 0, 4⟩
+]
+
+def tableA2_12_ui0 : List Mask64 := [
+  ⟨255, 51, 0, 0, 0, 0, 0, 0⟩,
+  ⟨95, 95, 0, 0, 0, 0, 0, 0⟩,
+  ⟨159, 249, 0, 0, 0, 0, 0, 0⟩
+]
+
+def tableA3_17 : List Mask64 := [
+  ⟨207, 255, 0, 136, 0, 128, 0, 0⟩,
+  ⟨255, 250, 0, 128, 128, 128, 0, 0⟩,
+  ⟨255, 250, 0, 0, 32, 32, 32, 0⟩,
+  ⟨255, 242, 0, 128, 32, 128, 32, 0⟩,
+  ⟨255, 248, 0, 128, 32, 128, 32, 0⟩,
+  ⟨255, 111, 0, 0, 32, 0, 32, 2⟩,
+  ⟨207, 255, 0, 68, 0, 0, 0, 4⟩,
+  ⟨79, 255, 0, 132, 0, 128, 0, 4⟩,
+  ⟨143, 255, 0, 132, 0, 128, 0, 4⟩,
+  ⟨255, 47, 0, 4, 32, 0, 32, 4⟩,
+  ⟨255, 79, 0, 4, 32, 0, 32, 4⟩,
+  ⟨255, 111, 0, 4, 0, 0, 64, 4⟩
+]
+
+def tableA3_16_ui0 : List Mask64 := [
+  ⟨223, 255, 0, 8, 0, 0, 0, 0⟩,
+  ⟨223, 255, 0, 64, 0, 0, 0, 0⟩,
+  ⟨255, 251, 0, 0, 128, 0, 0, 0⟩,
+  ⟨255, 251, 0, 0, 0, 32, 0, 0⟩,
+  ⟨255, 243, 0, 128, 0, 128, 0, 0⟩,
+  ⟨255, 249, 0, 128, 0, 128, 0, 0⟩,
+  ⟨95, 255, 0, 128, 0, 128, 0, 0⟩,
+  ⟨159, 255, 0, 128, 0, 128, 0, 0⟩,
+  ⟨255, 63, 0, 0, 32, 0, 32, 0⟩,
+  ⟨255, 95, 0, 0, 32, 0, 32, 0⟩,
+  ⟨255, 243, 0, 0, 32, 0, 32, 0⟩,
+  ⟨255, 249, 0, 0, 32, 0, 32, 0⟩,
+  ⟨255, 127, 0, 0, 0, 0, 64, 0⟩,
+  ⟨255, 127, 0, 0, 0, 0, 0, 2⟩,
+  ⟨255, 63, 0, 4, 0, 0, 0, 4⟩,
+  ⟨255, 95, 0, 4, 0, 0, 0, 4⟩,
+  ⟨95, 255, 0, 4, 0, 0, 0, 4⟩,
+  ⟨159, 255, 0, 4, 0, 0, 0, 4⟩
+]
+
+def tableA3_15_ui1 : List (Mask64 × Nat) := [
+  (⟨255, 63, 0, 8, 0, 0, 0, 0⟩, 0),
+  (⟨255, 95, 0, 8, 0, 0, 0, 0⟩, 0),
+  (⟨159, 255, 0, 8, 0, 0, 0, 0⟩, 0),
+  (⟨223, 255, 0, 8, 0, 0, 0, 0⟩, 0),
+  (⟨255, 243, 0, 64, 0, 0, 0, 0⟩, 0),
+  (⟨255, 249, 0, 64, 0, 0, 0, 0⟩, 0),
+  (⟨95, 255, 0, 64, 0, 0, 0, 0⟩, 0),
+  (⟨223, 255, 0, 64, 0, 0, 0, 0⟩, 0),
+  (⟨207, 255, 0, 72, 0, 0, 0, 0⟩, 1),
+  (⟨255, 63, 0, 0, 128, 0, 0, 0⟩, 0),
+  (⟨255, 95, 0, 0, 128, 0, 0, 0⟩, 0),
+  (⟨255, 249, 0, 0, 128, 0, 0, 0⟩, 0),
+  (⟨255, 251, 0, 0, 128, 0, 0, 0⟩, 0),
+  (⟨255, 47, 0, 8, 128, 0, 0, 0⟩, 1),
+  (⟨255, 79, 0, 8, 128, 0, 0, 0⟩, 1),
+  (⟨255, 248, 0, 64, 128, 0, 0, 0⟩, 1),
+  (⟨255, 250, 0, 64, 128, 0, 0, 0⟩, 1),
+  (⟨255, 243, 0, 0, 0, 32, 0, 0⟩, 0),
+  (⟨255, 251, 0, 0, 0, 32, 0, 0⟩, 0),
+  (⟨95, 255, 0, 0, 0, 32, 0, 0⟩, 0),
+  (⟨159, 255, 0, 0, 0, 32, 0, 0⟩, 0),
+  (⟨143, 255, 0, 8, 0, 32, 0, 0⟩, 1),
+  (⟨207, 255, 0, 8, 0, 32, 0, 0⟩, 1),
+  (⟨255, 250, 0, 0, 128, 32, 0, 0⟩, 1),
+  (⟨255, 241, 0, 128, 0, 128, 0, 0⟩, 0),
+  (⟨255, 243, 0, 128, 0, 128, 0, 0⟩, 0),
+  (⟨255, 249, 0, 128, 0, 128, 0, 0⟩, 0),
+  (⟨31, 255, 0, 128, 0, 128, 0, 0⟩, 0),
+  (⟨95, 255, 0, 128, 0, 128, 0, 0⟩, 0),
+  (⟨159, 255, 0, 128, 0, 128, 0, 0⟩, 0),
+  (⟨143, 255, 0, 136, 0, 128, 0, 0⟩, 1),
+  (⟨207, 255, 0, 136, 0, 128, 0, 0⟩, 1),
+  (⟨255, 248, 0, 128, 128, 128, 0, 0⟩, 1),
+  (⟨255, 250, 0, 128, 128, 128, 0, 0⟩, 1),
+  (⟨255, 31, 0, 0, 32, 0, 32, 0⟩, 0),
+  (⟨255, 63, 0, 0, 32, 0, 32, 0⟩, 0),
+  (⟨255, 95, 0, 0, 32, 0, 32, 0⟩, 0),
+  (⟨255, 241, 0, 0, 32, 0, 32, 0⟩, 0),
+  (⟨255, 243, 0, 0, 32, 0, 32, 0⟩, 0),
+  (⟨255, 249, 0, 0, 32, 0, 32, 0⟩, 0),
+  (⟨255, 15, 0, 8, 32, 0, 32, 0⟩, 1),
+  (⟨255, 47, 0, 8, 32, 0, 32, 0⟩, 1),
+  (⟨255, 79, 0, 8, 32, 0, 32, 0⟩, 1),
+  (⟨255, 240, 0, 64, 32, 0, 32, 0⟩, 1),
+  (⟨255, 242, 0, 64, 32, 0, 32, 0⟩, 1),
+  (⟨255, 248, 0, 64, 32, 0, 32, 0⟩, 1),
+  (⟨255, 242, 0, 0, 32, 32, 32, 0⟩, 1),
+  (⟨255, 250, 0, 0, 32, 32, 32, 0⟩, 1),
+  (⟨255, 240, 0, 128, 32, 128, 32, 0⟩, 1),
+  (⟨255, 242, 0, 128, 32, 128, 32, 0⟩, 1),
+  (⟨255, 248, 0, 128, 32, 128, 32, 0⟩, 1),
+  (⟨255, 95, 0, 0, 0, 0, 64, 0⟩, 0),
+  (⟨255, 127, 0, 0, 0, 0, 64, 0⟩, 0),
+  (⟨255, 243, 0, 0, 0, 0, 64, 0⟩, 0),
+  (⟨255, 249, 0, 0, 0, 0, 64, 0⟩, 0),
+  (⟨255, 79, 0, 8, 0, 0, 64, 0⟩, 1),
+  (⟨255, 111, 0, 8, 0, 0, 64, 0⟩, 1),
+  (⟨255, 242, 0, 64, 0, 0, 64, 0⟩, 1),
+  (⟨255, 248, 0, 64, 0, 0, 64, 0⟩, 1),
+  (⟨255, 242, 0, 0, 0, 32, 64, 0⟩, 1),
+  (⟨255, 250, 0, 0, 0, 32, 64, 0⟩, 1),
+  (⟨255, 240, 0, 128, 0, 128, 64, 0⟩, 1),
+  (⟨255, 242, 0, 128, 0, 128, 64, 0⟩, 1),
+  (⟨255, 248, 0, 128, 0, 128, 64, 0⟩, 1),
+  (⟨255, 63, 0, 0, 0, 0, 0, 2⟩, 0),
+  (⟨255, 127, 0, 0, 0, 0, 0, 2⟩, 0),
+  (⟨95, 255, 0, 0, 0, 0, 0, 2⟩, 0),
+  (⟨159, 255, 0, 0, 0, 0, 0, 2⟩, 0),
+  (⟨79, 255, 0, 64, 0, 0, 0, 2⟩, 1),
+  (⟨207, 255, 0, 64, 0, 0, 0, 2⟩, 1),
+  (⟨255, 47, 0, 0, 128, 0, 0, 2⟩, 1),
+  (⟨255, 111, 0, 0, 128, 0, 0, 2⟩, 1),
+  (⟨79, 255, 0, 0, 0, 32, 0, 2⟩, 1),
+  (⟨143, 255, 0, 0, 0, 32, 0, 2⟩, 1),
+  (⟨15, 255, 0, 128, 0, 128, 0, 2⟩, 1),
+  (⟨79, 255, 0, 128, 0, 128, 0, 2⟩, 1),
+  (⟨143, 255, 0, 128, 0, 128, 0, 2⟩, 1),
+  (⟨255, 47, 0, 0, 32, 0, 32, 2⟩, 1),
+  (⟨255, 111, 0, 0, 32, 0, 32, 2⟩, 1),
+  (⟨255, 111, 0, 0, 0, 0, 64, 2⟩, 1),
+  (⟨255, 31, 0, 4, 0, 0, 0, 4⟩, 0),
+  (⟨255, 63, 0, 4, 0, 0, 0, 4⟩, 0),
+  (⟨255, 95, 0, 4, 0, 0, 0, 4⟩, 0),
+  (⟨31, 255, 0, 4, 0, 0, 0, 4⟩, 0),
+  (⟨95, 255, 0, 4, 0, 0, 0, 4⟩, 0),
+  (⟨159, 255, 0, 4, 0, 0, 0, 4⟩, 0),
+  (⟨79, 255, 0, 68, 0, 0, 0, 4⟩, 1),
+  (⟨207, 255, 0, 68, 0, 0, 0, 4⟩, 1),
+  (⟨255, 15, 0, 4, 128, 0, 0, 4⟩, 1),
+  (⟨255, 47, 0, 4, 128, 0, 0, 4⟩, 1),
+  (⟨255, 79, 0, 4, 128, 0, 0, 4⟩, 1),
+  (⟨15, 255, 0, 4, 0, 32, 0, 4⟩, 1),
+  (⟨79, 255, 0, 4, 0, 32, 0, 4⟩, 1),
+  (⟨143, 255, 0, 4, 0, 32, 0, 4⟩, 1),
+  (⟨15, 255, 0, 132, 0, 128, 0, 4⟩, 1),
+  (⟨79, 255, 0, 132, 0, 128, 0, 4⟩, 1),
+  (⟨143, 255, 0, 132, 0, 128, 0, 4⟩, 1),
+  (⟨255, 15, 0, 4, 32, 0, 32, 4⟩, 1),
+  (⟨255, 47, 0, 4, 32, 0, 32, 4⟩, 1),
+  (⟨255, 79, 0, 4, 32, 0, 32, 4⟩, 1),
+  (⟨255, 79, 0, 4, 0, 0, 64, 4⟩, 1),
+  (⟨255, 111, 0, 4, 0, 0, 64, 4⟩, 1)
+]
+
+def tableA4_20_ui1 : List (Mask64 × Nat) := [
+  (⟨255, 255, 0, 136, 128, 128, 0, 0⟩, 0),
+  (⟨255, 255, 0, 72, 32, 0, 32, 0⟩, 0),
+  (⟨255, 255, 0, 8, 32, 32, 32, 0⟩, 0),
+  (⟨255, 255, 0, 128, 32, 128, 32, 0⟩, 0),
+  (⟨255, 255, 0, 136, 32, 128, 32, 0⟩, 0),
+  (⟨255, 255, 0, 136, 0, 128, 64, 0⟩, 0),
+  (⟨255, 255, 0, 128, 128, 128, 0, 2⟩, 0),
+  (⟨255, 255, 0, 64, 32, 0, 32, 2⟩, 0),
+  (⟨255, 255, 0, 0, 32, 32, 32, 2⟩, 0),
+  (⟨255, 255, 0, 128, 32, 128, 32, 2⟩, 0),
+  (⟨255, 255, 0, 128, 0, 128, 64, 2⟩, 0),
+  (⟨255, 255, 0, 68, 128, 0, 0, 4⟩, 0),
+  (⟨255, 255, 0, 4, 128, 32, 0, 4⟩, 0),
+  (⟨255, 255, 0, 132, 0, 128, 0, 4⟩, 0),
+  (⟨255, 255, 0, 132, 128, 128, 0, 4⟩, 0),
+  (⟨255, 255, 0, 4, 32, 0, 32, 4⟩, 0),
+  (⟨255, 255, 0, 68, 32, 0, 32, 4⟩, 0),
+  (⟨255, 255, 0, 4, 32, 32, 32, 4⟩, 0),
+  (⟨255, 255, 0, 132, 32, 128, 32, 4⟩, 0),
+  (⟨255, 255, 0, 68, 0, 0, 64, 4⟩, 0),
+  (⟨255, 255, 0, 4, 0, 32, 64, 4⟩, 0),
+  (⟨255, 255, 0, 132, 0, 128, 64, 4⟩, 0)
+]
+
+
+def pack8 (f : Nat → Bool) (base : Nat) : Nat :=
+  (if f base then 1 else 0) +
+  (if f (base + 1) then 2 else 0) +
+  (if f (base + 2) then 4 else 0) +
+  (if f (base + 3) then 8 else 0) +
+  (if f (base + 4) then 16 else 0) +
+  (if f (base + 5) then 32 else 0) +
+  (if f (base + 6) then 64 else 0) +
+  (if f (base + 7) then 128 else 0)
+
+def pack8Bools (b0 b1 b2 b3 b4 b5 b6 b7 : Bool) : Nat :=
+  (if b0 then 1 else 0) + (if b1 then 2 else 0) + (if b2 then 4 else 0) + (if b3 then 8 else 0) +
+  (if b4 then 16 else 0) + (if b5 then 32 else 0) + (if b6 then 64 else 0) + (if b7 then 128 else 0)
+
+theorem pack8Bools_lt (b0 b1 b2 b3 b4 b5 b6 b7 : Bool) :
+    pack8Bools b0 b1 b2 b3 b4 b5 b6 b7 < 256 := by
+  cases b0 <;> cases b1 <;> cases b2 <;> cases b3 <;>
+  cases b4 <;> cases b5 <;> cases b6 <;> cases b7 <;> decide
+
+theorem pack8Bools_testBit (b0 b1 b2 b3 b4 b5 b6 b7 : Bool) (k : Fin 8) :
+    Nat.testBit (pack8Bools b0 b1 b2 b3 b4 b5 b6 b7) k.val =
+      match k.val with
+      | 0 => b0 | 1 => b1 | 2 => b2 | 3 => b3
+      | 4 => b4 | 5 => b5 | 6 => b6 | _ => b7 := by
+  revert k
+  cases b0 <;> cases b1 <;> cases b2 <;> cases b3 <;>
+  cases b4 <;> cases b5 <;> cases b6 <;> cases b7 <;> decide
+
+theorem pack8_lt (f : Nat → Bool) (base : Nat) : pack8 f base < 256 :=
+  pack8Bools_lt (f base) (f (base + 1)) (f (base + 2)) (f (base + 3))
+    (f (base + 4)) (f (base + 5)) (f (base + 6)) (f (base + 7))
+
+theorem pack8_testBit (f : Nat → Bool) (base : Nat) (k : Fin 8) :
+    Nat.testBit (pack8 f base) k.val = f (base + k.val) := by
+  have h := pack8Bools_testBit (f base) (f (base + 1)) (f (base + 2)) (f (base + 3))
+    (f (base + 4)) (f (base + 5)) (f (base + 6)) (f (base + 7)) k
+  change Nat.testBit (pack8 f base) k.val = _ at h
+  rw [h]
+  have hk := k.isLt
+  match hkval : k.val with
+  | 0 => rfl | 1 => rfl | 2 => rfl | 3 => rfl
+  | 4 => rfl | 5 => rfl | 6 => rfl | 7 => rfl
+  | _ + 8 => omega
+
+def maskOfFun (f : Nat → Bool) : Mask64 :=
+  ⟨pack8 f 0, pack8 f 8, pack8 f 16, pack8 f 24, pack8 f 32, pack8 f 40, pack8 f 48, pack8 f 56⟩
+
+theorem validMask64_maskOfFun (f : Nat → Bool) : ValidMask64 (maskOfFun f) :=
+  ⟨pack8_lt f 0, pack8_lt f 8, pack8_lt f 16, pack8_lt f 24,
+   pack8_lt f 32, pack8_lt f 40, pack8_lt f 48, pack8_lt f 56⟩
+
+theorem maskGet_maskOfFun (f : Nat → Bool) (i : Fin 64) :
+    maskGet (maskOfFun f) i.val = f i.val := by
+  have hi := i.isLt
+  have hdm := Nat.div_add_mod i.val 8
+  dsimp only [maskGet]
+  have hq_cases : i.val / 8 = 0 ∨ i.val / 8 = 1 ∨ i.val / 8 = 2 ∨ i.val / 8 = 3 ∨
+      i.val / 8 = 4 ∨ i.val / 8 = 5 ∨ i.val / 8 = 6 ∨ i.val / 8 = 7 := by omega
+  rcases hq_cases with hq | hq | hq | hq | hq | hq | hq | hq
+  · rw [hq, maskByte_0]; change Nat.testBit (pack8 f 0) (i.val % 8) = f i.val
+    rw [pack8_testBit f 0 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_1]; change Nat.testBit (pack8 f 8) (i.val % 8) = f i.val
+    rw [pack8_testBit f 8 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_2]; change Nat.testBit (pack8 f 16) (i.val % 8) = f i.val
+    rw [pack8_testBit f 16 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_3]; change Nat.testBit (pack8 f 24) (i.val % 8) = f i.val
+    rw [pack8_testBit f 24 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_4]; change Nat.testBit (pack8 f 32) (i.val % 8) = f i.val
+    rw [pack8_testBit f 32 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_5]; change Nat.testBit (pack8 f 40) (i.val % 8) = f i.val
+    rw [pack8_testBit f 40 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_6]; change Nat.testBit (pack8 f 48) (i.val % 8) = f i.val
+    rw [pack8_testBit f 48 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+  · rw [hq, maskByte_7]; change Nat.testBit (pack8 f 56) (i.val % 8) = f i.val
+    rw [pack8_testBit f 56 ⟨i.val % 8, Nat.mod_lt _ (by decide)⟩]; dsimp only; exact congrArg f (by omega)
+
+def cnTable64 (i : Fin 64) : Mask64 := cnTableList64.getD i.val zeroMask64
+
+theorem cnTable64_valid : ∀ i : Fin 64, ValidMask64 (cnTable64 i) := by
+  intro i
+  have hall : (List.finRange 64).all (fun k =>
+      let m := cnTable64 k
+      decide (m.b0 < 256 ∧ m.b1 < 256 ∧ m.b2 < 256 ∧ m.b3 < 256 ∧
+              m.b4 < 256 ∧ m.b5 < 256 ∧ m.b6 < 256 ∧ m.b7 < 256)) = true := by decide
+  dsimp only [ValidMask64]
+  exact of_decide_eq_true ((List.all_eq_true.mp hall) i (List.mem_finRange i))
+
+theorem cnTable64_spec_dec (i j : Fin 64) :
+    maskGet (cnTable64 i) j.val = closedNbN i.val j.val := by
+  have hall : (List.finRange 64).all (fun a =>
+      (List.finRange 64).all (fun b => maskGet (cnTable64 a) b.val == closedNbN a.val b.val)) = true := by
+    decide
+  have ha := (List.all_eq_true.mp hall) i (List.mem_finRange i)
+  exact beq_iff_eq.mp ((List.all_eq_true.mp ha) j (List.mem_finRange j))
+
+def covMask64 : List (State 4 3) → Mask64
+  | [] => zeroMask64
+  | w :: ws => orMask64 (cnTable64 (enc43 w)) (covMask64 ws)
+
+theorem covMask64_valid : ∀ L : List (State 4 3), ValidMask64 (covMask64 L)
+  | [] => validMask64_zero
+  | w :: ws => validMask64_or (cnTable64_valid (enc43 w)) (covMask64_valid ws)
+
+theorem maskByte_zero (q : Nat) : maskByte zeroMask64 q = 0 := by
+  dsimp only [maskByte, zeroMask64]
+  repeat' (split; rfl)
+  rfl
+
+theorem covMask64_get_iff (L : List (State 4 3)) (v : State 4 3) :
+    maskGet (covMask64 L) (enc43 v).val = true ↔
+    ∃ w ∈ L, ClosedNb (HanoiAdj (p := 4) (n := 3)) w v := by
+  induction L with
+  | nil =>
+      simp only [covMask64, List.not_mem_nil, false_and, exists_false, iff_false]
+      dsimp only [maskGet]
+      rw [maskByte_zero, Nat.zero_testBit]; decide
+  | cons a as ih =>
+      simp only [covMask64, maskGet_orMask64, Bool.or_eq_true, ih]
+      rw [cnTable64_spec_dec (enc43 a) (enc43 v), closedNbN_iff]
+      constructor
+      · rintro (ha | ⟨w, hw, hnb⟩)
+        · exact ⟨a, List.mem_cons_self .., ha⟩
+        · exact ⟨w, List.mem_cons_of_mem _ hw, hnb⟩
+      · rintro ⟨w, hw, hnb⟩
+        rcases List.mem_cons.mp hw with rfl | hw
+        · exact Or.inl hnb
+        · exact Or.inr ⟨w, hw, hnb⟩
+
+theorem covMask64_append (L₁ L₂ : List (State 4 3)) :
+    covMask64 (L₁ ++ L₂) = orMask64 (covMask64 L₁) (covMask64 L₂) := by
+  apply mask64_ext (covMask64_valid _) (validMask64_or (covMask64_valid _) (covMask64_valid _))
+  intro i
+  rw [← enc43_dec43 i]
+  rw [maskGet_orMask64]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.or_eq_true, covMask64_get_iff, List.mem_append]
+  constructor
+  · rintro ⟨w, hw | hw, hnb⟩
+    · exact Or.inl ⟨w, hw, hnb⟩
+    · exact Or.inr ⟨w, hw, hnb⟩
+  · rintro (⟨w, hw, hnb⟩ | ⟨w, hw, hnb⟩)
+    · exact ⟨w, Or.inl hw, hnb⟩
+    · exact ⟨w, Or.inr hw, hnb⟩
+
+theorem covMask64_perm {L₁ L₂ : List (State 4 3)} (h : ∀ x, x ∈ L₁ ↔ x ∈ L₂) :
+    covMask64 L₁ = covMask64 L₂ := by
+  apply mask64_ext (covMask64_valid L₁) (covMask64_valid L₂)
+  intro i
+  rw [← enc43_dec43 i]
+  apply Bool.eq_iff_iff.mpr
+  simp only [covMask64_get_iff]
+  constructor
+  · rintro ⟨w, hw, hnb⟩; exact ⟨w, (h w).mp hw, hnb⟩
+  · rintro ⟨w, hw, hnb⟩; exact ⟨w, (h w).mpr hw, hnb⟩
+
+def swapMask64 (a b : Fin 4) (m : Mask64) : Mask64 :=
+  maskOfFun fun j =>
+    let u := mapPeg (swapPeg a b) (dec43 ⟨j % 64, Nat.mod_lt _ (by decide)⟩)
+    maskGet m (enc43 u).val
+
+theorem validMask64_swap (a b : Fin 4) (m : Mask64) : ValidMask64 (swapMask64 a b m) :=
+  validMask64_maskOfFun _
+
+theorem maskGet_swapMask64 (a b : Fin 4) (m : Mask64) (u : State 4 3) :
+    maskGet (swapMask64 a b m) (enc43 u).val = maskGet m (enc43 (mapPeg (swapPeg a b) u)).val := by
+  dsimp only [swapMask64]
+  rw [maskGet_maskOfFun _ (enc43 u)]
+  have hmod : (enc43 u).val % 64 = (enc43 u).val := Nat.mod_eq_of_lt (enc43 u).isLt
+  have hdec : dec43 ⟨(enc43 u).val % 64, Nat.mod_lt _ (by decide)⟩ = u := by
+    have heq : (⟨(enc43 u).val % 64, Nat.mod_lt _ (by decide)⟩ : Fin 64) = enc43 u := Fin.ext hmod
+    rw [heq, dec43_enc43]
+  rw [hdec]
+
+theorem covMask64_mapPeg_swap (a b : Fin 4) (L : List (State 4 3)) :
+    covMask64 (L.map (mapPeg (swapPeg a b))) = swapMask64 a b (covMask64 L) := by
+  apply mask64_ext (covMask64_valid _) (validMask64_swap a b _)
+  intro i
+  rw [← enc43_dec43 i, maskGet_swapMask64]
+  apply Bool.eq_iff_iff.mpr
+  simp only [covMask64_get_iff, List.mem_map]
+  constructor
+  · rintro ⟨w, ⟨y, hy, rfl⟩, hnb⟩
+    rw [← mapPeg_swap_invol a b (dec43 i)] at hnb
+    exact ⟨y, hy, (mapPeg_closedNb_iff (swapPeg a b) (fun _ _ => swapPeg_inj a b) y _).mp hnb⟩
+  · rintro ⟨y, hy, hnb⟩
+    refine ⟨mapPeg (swapPeg a b) y, ⟨y, hy, rfl⟩, ?_⟩
+    have h1 := (mapPeg_closedNb_iff (swapPeg a b) (fun _ _ => swapPeg_inj a b) y (mapPeg (swapPeg a b) (dec43 i))).mpr hnb
+    rwa [mapPeg_swap_invol] at h1
+
+def int0Verts : List (Fin 16) :=
+  (List.finRange 16).filter fun j => (j.val % 4 == 0) || (j.val / 4 == 0)
+
+def uiLayer64 (c : Fin 4) (m : Mask64) : Nat :=
+  ((List.finRange 16).filter fun j =>
+    ((j.val % 4 == c.val) || (j.val / 4 == c.val)) && !(maskGet m (16 * c.val + j.val))).length
+
+def IsInt43 (v : State 4 3) : Prop :=
+  v ⟨0, by decide⟩ = v ⟨2, by decide⟩ ∨ v ⟨1, by decide⟩ = v ⟨2, by decide⟩
+
+theorem dec43_coords (c : Fin 4) (j : Fin 16) (h : 16 * c.val + j.val < 64)
+    (pf0 : 0 < 3) (pf1 : 1 < 3) (pf2 : 2 < 3) :
+    dec43 ⟨16 * c.val + j.val, h⟩ ⟨0, pf0⟩ = ⟨j.val % 4, Nat.mod_lt _ (by decide)⟩ ∧
+    dec43 ⟨16 * c.val + j.val, h⟩ ⟨1, pf1⟩ = ⟨j.val / 4, by have := j.isLt; omega⟩ ∧
+    dec43 ⟨16 * c.val + j.val, h⟩ ⟨2, pf2⟩ = c := by
+  have hc := c.isLt; have hj := j.isLt
+  refine ⟨Fin.ext ?_, Fin.ext ?_, Fin.ext ?_⟩
+  · rw [dec43_0]; dsimp only; omega
+  · rw [dec43_1]; dsimp only; omega
+  · rw [dec43_2]; dsimp only; omega
+
+theorem dec43_coords_of_layer (c : Fin 4) (j : Fin 16) :
+    let idx16 : Fin 64 := ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩
+    dec43 idx16 ⟨0, by decide⟩ = ⟨j.val % 4, Nat.mod_lt _ (by decide)⟩ ∧
+    dec43 idx16 ⟨1, by decide⟩ = ⟨j.val / 4, by have := j.isLt; omega⟩ ∧
+    dec43 idx16 ⟨2, by decide⟩ = c :=
+  dec43_coords c j _ _ _ _
+
+theorem countP_fin64_bijection {f g : Fin 64 → Bool} (π : Fin 64 → Fin 64)
+    (hbij : ∀ x y, π x = π y → x = y) (hsurj : ∀ y, ∃ x, π x = y)
+    (hfg : ∀ x, f x = g (π x)) :
+    (List.finRange 64).countP f = (List.finRange 64).countP g := by
+  have to_flt : ∀ (p : Fin 64 → Bool), (List.finRange 64).countP p = ((List.finRange 64).filter p).length := by
+    intro p; induction List.finRange 64 with | nil => rfl | cons a as ih =>
+      simp only [List.countP_cons, List.filter_cons]
+      cases p a <;> simp [ih, Nat.add_comm]
+  rw [to_flt f, to_flt g]
+  have h1 : (((List.finRange 64).filter f).map π).Nodup :=
+    nodup_map_inj π hbij (nodup_filter_fin _ _ (List.nodup_finRange 64))
+  have hsub1 : ∀ y ∈ ((List.finRange 64).filter f).map π, y ∈ (List.finRange 64).filter g := fun y hy => by
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, by rw [← hfg x]; exact (List.mem_filter.mp hx).2⟩
+  have hsub2 : ∀ y ∈ (List.finRange 64).filter g, y ∈ ((List.finRange 64).filter f).map π := fun y hy => by
+    obtain ⟨x, rfl⟩ := hsurj y
+    exact List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨List.mem_finRange _, by rw [hfg x]; exact (List.mem_filter.mp hy).2⟩, rfl⟩
+  have hl1 := nodup_length_le_of_subset _ _ h1 hsub1
+  have hl2 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange 64)) hsub2
+  rw [List.length_map] at hl1 hl2
+  omega
+
+theorem popMask64_swapMask64 (a b : Fin 4) {m : Mask64} (hm : ValidMask64 m) :
+    popMask64 (swapMask64 a b m) = popMask64 m := by
+  rw [popMask64_eq_countP (validMask64_swap a b m), popMask64_eq_countP hm]
+  let π : Fin 64 → Fin 64 := fun i => enc43 (mapPeg (swapPeg a b) (dec43 i))
+  apply countP_fin64_bijection π
+  · intro x y hxy
+    have h1 := enc43_inj hxy
+    have h2 := mapPeg_swap_inj a b h1
+    have h3 := congrArg enc43 h2
+    rwa [enc43_dec43, enc43_dec43] at h3
+  · intro y
+    refine ⟨enc43 (mapPeg (swapPeg a b) (dec43 y)), ?_⟩
+    dsimp only [π]
+    rw [dec43_enc43, mapPeg_swap_invol, enc43_dec43]
+  · intro x
+    dsimp only [π]
+    have h1 := maskGet_swapMask64 a b m (dec43 x)
+    rw [enc43_dec43] at h1
+    exact h1
+
+theorem disjMask64_swapMask64 (a b : Fin 4) {m₁ m₂ : Mask64}
+    (h1 : ValidMask64 m₁) (h2 : ValidMask64 m₂) :
+    disjMask64 (swapMask64 a b m₁) (swapMask64 a b m₂) = disjMask64 m₁ m₂ := by
+  apply Bool.eq_iff_iff.mpr
+  rw [disjMask64_iff (validMask64_swap a b m₁) (validMask64_swap a b m₂), disjMask64_iff h1 h2]
+  constructor
+  · intro h i
+    rw [← enc43_dec43 i]
+    have h' := h (enc43 (mapPeg (swapPeg a b) (dec43 i)))
+    rw [maskGet_swapMask64, maskGet_swapMask64, mapPeg_swap_invol] at h'
+    exact h'
+  · intro h i
+    rw [← enc43_dec43 i, maskGet_swapMask64, maskGet_swapMask64]
+    exact h (enc43 (mapPeg (swapPeg a b) (dec43 i)))
+
+theorem popLayer64_eq_countP (c : Fin 4) {m : Mask64} (hm : ValidMask64 m) :
+    popLayer64 c m = (List.finRange 16).countP (fun j : Fin 16 => maskGet m (16 * c.val + j.val)) := by
+  have hc := c.isLt
+  have hb_split : ∀ q : Fin 8, pop8 (maskByte m q.val) =
+      (List.finRange 8).countP (fun k : Fin 8 => maskGet m (8 * q.val + k.val)) := fun q => by
+    have h1 := pop8_eq_countP ⟨maskByte m q.val, validMask64_byte hm q.val⟩
+    dsimp only at h1; rw [h1]; congr 1; funext k
+    dsimp only [maskGet]
+    have hdiv : (8 * q.val + k.val) / 8 = q.val := by have := k.isLt; omega
+    have hmod : (8 * q.val + k.val) % 8 = k.val := by have := k.isLt; omega
+    rw [hdiv, hmod]
+  have hf16 : (List.finRange 16).countP (fun j : Fin 16 => maskGet m (16 * c.val + j.val)) =
+      (List.finRange 8).countP (fun k : Fin 8 => maskGet m (8 * (2 * c.val) + k.val)) +
+      (List.finRange 8).countP (fun k : Fin 8 => maskGet m (8 * (2 * c.val + 1) + k.val)) := by
+    have idx_eq : (List.finRange 16).map Fin.val =
+        ((List.finRange 8).map Fin.val ++ (List.finRange 8).map (fun k : Fin 8 => 8 + k.val)) := by decide
+    have hcp : ∀ (l : List (Fin 16)) (f : Nat → Bool),
+        l.countP (fun j => f j.val) = (l.map Fin.val).countP f := fun l f => by
+      induction l with | nil => rfl | cons a as ih => simp [List.countP_cons, ih]
+    rw [hcp _ (fun x => maskGet m (16 * c.val + x)), idx_eq, List.countP_append]
+    have hm1 : ∀ (ks : List (Fin 8)) (f : Nat → Bool),
+        (ks.map Fin.val).countP (fun x => f (16 * c.val + x)) =
+        ks.countP (fun k => f (8 * (2 * c.val) + k.val)) := fun ks f => by
+      induction ks with | nil => rfl | cons k ks ih =>
+        simp only [List.map_cons, List.countP_cons, ih]; rw [show 16 * c.val + k.val = 8 * (2 * c.val) + k.val by omega]
+    have hm2 : ∀ (ks : List (Fin 8)) (f : Nat → Bool),
+        (ks.map (fun k : Fin 8 => 8 + k.val)).countP (fun x => f (16 * c.val + x)) =
+        ks.countP (fun k => f (8 * (2 * c.val + 1) + k.val)) := fun ks f => by
+      induction ks with | nil => rfl | cons k ks ih =>
+        simp only [List.map_cons, List.countP_cons, ih]; rw [show 16 * c.val + (8 + k.val) = 8 * (2 * c.val + 1) + k.val by omega]
+    rw [hm1, hm2]
+  rw [hf16, ← hb_split ⟨2 * c.val, by omega⟩, ← hb_split ⟨2 * c.val + 1, by omega⟩]
+  exact popLayer64_spec c m
+
+theorem popLayer64_swapMask64 (a b c : Fin 4) {m : Mask64} (hm : ValidMask64 m) :
+    popLayer64 (swapPeg a b c) (swapMask64 a b m) = popLayer64 c m := by
+  rw [popLayer64_eq_countP _ (validMask64_swap a b m), popLayer64_eq_countP _ hm]
+  let c' := swapPeg a b c
+  let π16 : Fin 16 → Fin 16 := fun j =>
+    let u := mapPeg (swapPeg a b) (dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩)
+    ⟨(u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val, by
+      have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; omega⟩
+  have hπ_enc : ∀ j : Fin 16,
+      16 * c'.val + (π16 j).val =
+      (enc43 (mapPeg (swapPeg a b) (dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩))).val := by
+    intro j
+    let x := dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩
+    let u := mapPeg (swapPeg a b) x
+    have hu2 : ∀ pf, u ⟨2, pf⟩ = c' := fun pf => by
+      have hc := c.isLt; have hj := j.isLt
+      have hx2 : (x ⟨2, pf⟩).val = c.val := by dsimp only [x]; rw [dec43_2]; dsimp only; omega
+      dsimp only [u, mapPeg, c']; rw [Fin.ext hx2]
+    rw [enc43_val_eq u (by decide) (by decide) (by decide), hu2 (by decide)]
+    change 16 * c'.val + ((u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val) = _
+    omega
+  have hπ_inj : ∀ x y, π16 x = π16 y → x = y := fun x y hxy => by
+    have he := congrArg (fun k : Fin 16 => 16 * c'.val + k.val) hxy
+    rw [hπ_enc x, hπ_enc y] at he
+    have hinj := enc43_inj (Fin.ext he)
+    have hinj2 := mapPeg_swap_inj a b hinj
+    have hinj3 : (⟨16 * c.val + x.val, by have := c.isLt; have := x.isLt; omega⟩ : Fin 64) =
+        ⟨16 * c.val + y.val, by have := c.isLt; have := y.isLt; omega⟩ := by
+      have h3 := congrArg enc43 hinj2
+      rw [enc43_dec43, enc43_dec43] at h3
+      exact h3
+    have hval := congrArg Fin.val hinj3
+    dsimp only at hval
+    exact Fin.ext (by omega)
+  have hfg : ∀ j : Fin 16, maskGet (swapMask64 a b m) (16 * c'.val + (π16 j).val) = maskGet m (16 * c.val + j.val) :=
+    fun j => by
+      rw [hπ_enc j, maskGet_swapMask64, mapPeg_swap_invol, enc43_dec43]
+  have hto_flt : ∀ (p : Fin 16 → Bool), (List.finRange 16).countP p = ((List.finRange 16).filter p).length := fun p => by
+    induction List.finRange 16 with | nil => rfl | cons x xs ih =>
+      simp only [List.countP_cons, List.filter_cons]; cases p x <;> simp [ih, Nat.add_comm]
+  rw [hto_flt, hto_flt]
+  have hsub1 : ∀ y ∈ ((List.finRange 16).filter (fun j => maskGet m (16 * c.val + j.val))).map π16,
+      y ∈ (List.finRange 16).filter (fun j => maskGet (swapMask64 a b m) (16 * c'.val + j.val)) := by
+    intro y hy
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hy
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, by rw [hfg j]; exact (List.mem_filter.mp hj).2⟩
+  have hnd1 : (((List.finRange 16).filter (fun j => maskGet m (16 * c.val + j.val))).map π16).Nodup :=
+    nodup_map_inj π16 hπ_inj (nodup_filter_fin _ _ (List.nodup_finRange 16))
+  have hle1 := nodup_length_le_of_subset _ _ hnd1 hsub1
+  rw [List.length_map] at hle1
+  let π16' : Fin 16 → Fin 16 := fun j =>
+    let u := mapPeg (swapPeg a b) (dec43 ⟨16 * c'.val + j.val, by have := c'.isLt; have := j.isLt; omega⟩)
+    ⟨(u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val, by
+      have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; omega⟩
+  have hπ'_enc : ∀ j : Fin 16,
+      16 * c.val + (π16' j).val =
+      (enc43 (mapPeg (swapPeg a b) (dec43 ⟨16 * c'.val + j.val, by have := c'.isLt; have := j.isLt; omega⟩))).val := by
+    intro j
+    let x := dec43 ⟨16 * c'.val + j.val, by have := c'.isLt; have := j.isLt; omega⟩
+    let u := mapPeg (swapPeg a b) x
+    have hu2 : ∀ pf, u ⟨2, pf⟩ = c := fun pf => by
+      have hc := c'.isLt; have hj := j.isLt
+      have hx2 : (x ⟨2, pf⟩).val = c'.val := by dsimp only [x]; rw [dec43_2]; dsimp only; omega
+      dsimp only [u, mapPeg, c']; rw [Fin.ext hx2, swapPeg_invol]
+    rw [enc43_val_eq u (by decide) (by decide) (by decide), hu2 (by decide)]
+    change 16 * c.val + ((u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val) = _
+    omega
+  have hπ'_inj : ∀ x y, π16' x = π16' y → x = y := fun x y hxy => by
+    have he := congrArg (fun k : Fin 16 => 16 * c.val + k.val) hxy
+    rw [hπ'_enc x, hπ'_enc y] at he
+    have h3 : (⟨16 * c'.val + x.val, by have := c'.isLt; have := x.isLt; omega⟩ : Fin 64) =
+        ⟨16 * c'.val + y.val, by have := c'.isLt; have := y.isLt; omega⟩ := by
+      have htmp := congrArg enc43 (mapPeg_swap_inj a b (enc43_inj (Fin.ext he)))
+      rw [enc43_dec43, enc43_dec43] at htmp
+      exact htmp
+    have hval := congrArg Fin.val h3
+    dsimp only at hval
+    exact Fin.ext (by omega)
+  have hfg' : ∀ j : Fin 16, maskGet m (16 * c.val + (π16' j).val) = maskGet (swapMask64 a b m) (16 * c'.val + j.val) :=
+    fun j => by rw [hπ'_enc j, ← maskGet_swapMask64 a b m (dec43 _), enc43_dec43]
+  have hsub2 : ∀ y ∈ ((List.finRange 16).filter (fun j => maskGet (swapMask64 a b m) (16 * c'.val + j.val))).map π16',
+      y ∈ (List.finRange 16).filter (fun j => maskGet m (16 * c.val + j.val)) := fun y hy => by
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hy
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, by rw [hfg' j]; exact (List.mem_filter.mp hj).2⟩
+  have hnd2 := nodup_map_inj π16' hπ'_inj
+    (nodup_filter_fin (fun j => maskGet (swapMask64 a b m) (16 * c'.val + j.val)) _ (List.nodup_finRange 16))
+  have hle2 := nodup_length_le_of_subset _ _ hnd2 hsub2
+  rw [List.length_map] at hle2
+  change ((List.finRange 16).filter (fun j => maskGet (swapMask64 a b m) (16 * c'.val + j.val))).length =
+    ((List.finRange 16).filter (fun j => maskGet m (16 * c.val + j.val))).length
+  omega
+
+theorem uiLayer64_swapMask64 (a b c : Fin 4) (m : Mask64) :
+    uiLayer64 (swapPeg a b c) (swapMask64 a b m) = uiLayer64 c m := by
+  let c' := swapPeg a b c
+  let isIntJ : Fin 4 → Fin 16 → Bool := fun cc j => (j.val % 4 == cc.val) || (j.val / 4 == cc.val)
+  let f : Fin 16 → Bool := fun j => isIntJ c j && !(maskGet m (16 * c.val + j.val))
+  let g : Fin 16 → Bool := fun j => isIntJ c' j && !(maskGet (swapMask64 a b m) (16 * c'.val + j.val))
+  change ((List.finRange 16).filter g).length = ((List.finRange 16).filter f).length
+  let π16 : Fin 16 → Fin 16 := fun j =>
+    let u := mapPeg (swapPeg a b) (dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩)
+    ⟨(u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val, by
+      have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; omega⟩
+  have hπ_enc : ∀ j : Fin 16,
+      16 * c'.val + (π16 j).val =
+      (enc43 (mapPeg (swapPeg a b) (dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩))).val := by
+    intro j
+    let x := dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩
+    let u := mapPeg (swapPeg a b) x
+    have hu2 : ∀ pf, u ⟨2, pf⟩ = c' := fun pf => by
+      have hc := c.isLt; have hj := j.isLt
+      have hx2 : (x ⟨2, pf⟩).val = c.val := by dsimp only [x]; rw [dec43_2]; dsimp only; omega
+      dsimp only [u, mapPeg, c']; rw [Fin.ext hx2]
+    rw [enc43_val_eq u (by decide) (by decide) (by decide), hu2 (by decide)]
+    change 16 * c'.val + ((u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val) = _
+    omega
+  have hπ_int : ∀ j : Fin 16, isIntJ c' (π16 j) = isIntJ c j := fun j => by
+    let x := dec43 ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩
+    let u := mapPeg (swapPeg a b) x
+    have hj := j.isLt
+    have hx0v : (x ⟨0, by decide⟩).val = j.val % 4 := by dsimp only [x]; rw [dec43_0]; dsimp only; omega
+    have hx1v : (x ⟨1, by decide⟩).val = j.val / 4 := by dsimp only [x]; rw [dec43_1]; dsimp only; omega
+    have hu01 : (π16 j).val % 4 = (u ⟨0, by decide⟩).val ∧ (π16 j).val / 4 = (u ⟨1, by decide⟩).val := by
+      have h0 := (u ⟨0, by decide⟩).isLt; have h1 := (u ⟨1, by decide⟩).isLt
+      change ((u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val) % 4 = _ ∧
+             ((u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val) / 4 = _
+      exact ⟨by omega, by omega⟩
+    have h0eq : (u ⟨0, by decide⟩ = c') ↔ (x ⟨0, by decide⟩ = c) := by
+      dsimp only [u, mapPeg, c']
+      exact ⟨fun h => swapPeg_inj a b h, fun h => by rw [h]⟩
+    have h1eq : (u ⟨1, by decide⟩ = c') ↔ (x ⟨1, by decide⟩ = c) := by
+      dsimp only [u, mapPeg, c']
+      exact ⟨fun h => swapPeg_inj a b h, fun h => by rw [h]⟩
+    apply Bool.eq_iff_iff.mpr
+    simp only [isIntJ, Bool.or_eq_true, beq_iff_eq]
+    rw [hu01.1, hu01.2, ← hx0v, ← hx1v]
+    have hc'0 : ((u ⟨0, by decide⟩).val = c'.val) ↔ (u ⟨0, by decide⟩ = c') := ⟨Fin.ext, congrArg Fin.val⟩
+    have hc'1 : ((u ⟨1, by decide⟩).val = c'.val) ↔ (u ⟨1, by decide⟩ = c') := ⟨Fin.ext, congrArg Fin.val⟩
+    have hc0 : ((x ⟨0, by decide⟩).val = c.val) ↔ (x ⟨0, by decide⟩ = c) := ⟨Fin.ext, congrArg Fin.val⟩
+    have hc1 : ((x ⟨1, by decide⟩).val = c.val) ↔ (x ⟨1, by decide⟩ = c) := ⟨Fin.ext, congrArg Fin.val⟩
+    rw [hc'0, hc'1, hc0, hc1, h0eq, h1eq]
+  have hπ_fg : ∀ j : Fin 16, g (π16 j) = f j := fun j => by
+    dsimp only [f, g]
+    rw [hπ_int j, hπ_enc j, maskGet_swapMask64, mapPeg_swap_invol, enc43_dec43]
+  have hπ_inj : ∀ x y, π16 x = π16 y → x = y := fun x y hxy => by
+    have he := congrArg (fun k : Fin 16 => 16 * c'.val + k.val) hxy
+    rw [hπ_enc x, hπ_enc y] at he
+    have h3 : (⟨16 * c.val + x.val, by have := c.isLt; have := x.isLt; omega⟩ : Fin 64) =
+        ⟨16 * c.val + y.val, by have := c.isLt; have := y.isLt; omega⟩ := by
+      have htmp := congrArg enc43 (mapPeg_swap_inj a b (enc43_inj (Fin.ext he)))
+      rw [enc43_dec43, enc43_dec43] at htmp
+      exact htmp
+    have hval := congrArg Fin.val h3
+    dsimp only at hval
+    exact Fin.ext (by omega)
+  let π16' : Fin 16 → Fin 16 := fun j =>
+    let u := mapPeg (swapPeg a b) (dec43 ⟨16 * c'.val + j.val, by have := c'.isLt; have := j.isLt; omega⟩)
+    ⟨(u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val, by
+      have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; omega⟩
+  have hπ'_inv : ∀ j : Fin 16, π16 (π16' j) = j := fun j => by
+    let x := dec43 ⟨16 * c'.val + j.val, by have := c'.isLt; have := j.isLt; omega⟩
+    let u := mapPeg (swapPeg a b) x
+    have hu2 : ∀ pf, u ⟨2, pf⟩ = c := fun pf => by
+      have hc := c'.isLt; have hj := j.isLt
+      have hx2 : (x ⟨2, pf⟩).val = c'.val := by dsimp only [x]; rw [dec43_2]; dsimp only; omega
+      dsimp only [u, mapPeg, c']; rw [Fin.ext hx2, swapPeg_invol]
+    have he1 : 16 * c.val + (π16' j).val = (enc43 u).val := by
+      rw [enc43_val_eq u (by decide) (by decide) (by decide), hu2 (by decide)]
+      change 16 * c.val + ((u ⟨0, by decide⟩).val + 4 * (u ⟨1, by decide⟩).val) = _
+      omega
+    have hdec : dec43 ⟨16 * c.val + (π16' j).val, by have := c.isLt; have := (π16' j).isLt; omega⟩ = u :=
+      enc43_inj (by apply Fin.ext; rw [enc43_dec43]; exact he1)
+    have hx_eq : mapPeg (swapPeg a b) u = x := mapPeg_swap_invol a b x
+    apply Fin.ext
+    change ((mapPeg (swapPeg a b) (dec43 ⟨16 * c.val + (π16' j).val, _⟩)) ⟨0, by decide⟩).val +
+      4 * ((mapPeg (swapPeg a b) (dec43 ⟨16 * c.val + (π16' j).val, _⟩)) ⟨1, by decide⟩).val = j.val
+    rw [hdec, hx_eq]
+    have hx0 : (x ⟨0, by decide⟩).val = j.val % 4 := by dsimp only [x]; rw [dec43_0]; dsimp only; have := j.isLt; omega
+    have hx1 : (x ⟨1, by decide⟩).val = j.val / 4 := by dsimp only [x]; rw [dec43_1]; dsimp only; have := j.isLt; omega
+    rw [hx0, hx1]
+    have := j.isLt; omega
+  have hle1 : ((List.finRange 16).filter f).length ≤ ((List.finRange 16).filter g).length := by
+    have hnd := nodup_map_inj π16 hπ_inj (nodup_filter_fin f _ (List.nodup_finRange 16))
+    have hsub : ∀ y ∈ ((List.finRange 16).filter f).map π16, y ∈ (List.finRange 16).filter g := fun y hy => by
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hy
+      exact List.mem_filter.mpr ⟨List.mem_finRange _, by rw [hπ_fg j]; exact (List.mem_filter.mp hj).2⟩
+    have hl := nodup_length_le_of_subset _ _ hnd hsub
+    rwa [List.length_map] at hl
+  have hπ'_inj : ∀ x y, π16' x = π16' y → x = y := fun x y h => by
+    have h1 := congrArg π16 h; rwa [hπ'_inv, hπ'_inv] at h1
+  have hle2 : ((List.finRange 16).filter g).length ≤ ((List.finRange 16).filter f).length := by
+    have hnd := nodup_map_inj π16' hπ'_inj (nodup_filter_fin g _ (List.nodup_finRange 16))
+    have hsub : ∀ y ∈ ((List.finRange 16).filter g).map π16', y ∈ (List.finRange 16).filter f := fun y hy => by
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hy
+      exact List.mem_filter.mpr ⟨List.mem_finRange _, by rw [← hπ_fg (π16' j), hπ'_inv j]; exact (List.mem_filter.mp hj).2⟩
+    have hl := nodup_length_le_of_subset _ _ hnd hsub
+    rwa [List.length_map] at hl
+  omega
+
+/-! ### Part 2: Deductive `H_4^3` structural bounds & Layer-0 capacity bounds -/
+
+/-- Two vertices adjacent to `w` in `H_p^n` via the same disc are equal or adjacent. -/
+theorem hanoi_same_disc_closedNb {p n : Nat} {w u v : State p n} {d : Fin n}
+    (_hu_ne : w d ≠ u d) (hu_eq : ∀ i, i ≠ d → w i = u i) (hu_top : ∀ j : Fin n, j.val < d.val → w j ≠ w d ∧ w j ≠ u d)
+    (_hv_ne : w d ≠ v d) (hv_eq : ∀ i, i ≠ d → w i = v i) (hv_top : ∀ j : Fin n, j.val < d.val → w j ≠ w d ∧ w j ≠ v d) :
+    ClosedNb (HanoiAdj (p := p) (n := n)) u v := by
+  by_cases huv : u d = v d
+  · left
+    funext i
+    by_cases hid : i = d
+    · exact hid ▸ huv
+    · exact (hu_eq i hid).symm.trans (hv_eq i hid)
+  · right
+    refine ⟨d, huv, ?_, ?_⟩
+    · intro i hi; exact (hu_eq i hi).symm.trans (hv_eq i hi)
+    · intro j hj
+      have hjd : j ≠ d := fun e => by rw [e] at hj; exact Nat.lt_irrefl _ hj
+      rw [← hu_eq j hjd]
+      exact ⟨(hu_top j hj).2, (hv_top j hj).2⟩
+
+/-- In a proper coloring of `H_4^3`, any color class dominated by `w` has size `≤ 3`,
+    size `≤ 2` if `IsInt43 w`, and size `≤ 1` if `w` is an extreme corner `(p, p, p)`. -/
+theorem hanoi43_dom_class_bounds {k : Nat} (col : State 4 3 → Fin k)
+    (hprop : IsProperColoring (HanoiAdj (p := 4) (n := 3)) k col)
+    (w : State 4 3) (c : Fin k)
+    (hdom : ∀ v, col v = c → ClosedNb (HanoiAdj (p := 4) (n := 3)) v w) :
+    ((allStates 4 3).filter (fun v => col v == c)).length ≤ 3 ∧
+    (IsInt43 w → ((allStates 4 3).filter (fun v => col v == c)).length ≤ 2) ∧
+    (∀ p : Fin 4, (∀ i, w i = p) →
+      ((allStates 4 3).filter (fun v => col v == c)).length ≤ 1 ∧
+      ∀ v, col v = c → v ⟨1, by decide⟩ = p ∧ v ⟨2, by decide⟩ = p) := by
+  let L := (allStates 4 3).filter (fun v => col v == c)
+  have hL_nd : L.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  have hL_mem : ∀ v ∈ L, col v = c := fun v hv => beq_iff_eq.mp (List.mem_filter.mp hv).2
+  have hL_same_disc_eq : ∀ u ∈ L, ∀ v ∈ L, u ≠ w → v ≠ w →
+      ∀ du dv : Fin 3,
+      (w du ≠ u du ∧ (∀ i, i ≠ du → w i = u i) ∧ (∀ j : Fin 3, j.val < du.val → w j ≠ w du ∧ w j ≠ u du)) →
+      (w dv ≠ v dv ∧ (∀ i, i ≠ dv → w i = v i) ∧ (∀ j : Fin 3, j.val < dv.val → w j ≠ w dv ∧ w j ≠ v dv)) →
+      du = dv → u = v := by
+    intro u hu v hv _ _ du dv hdu hdv hdeq
+    subst hdeq
+    rcases hanoi_same_disc_closedNb hdu.1 hdu.2.1 hdu.2.2 hdv.1 hdv.2.1 hdv.2.2 with heq | hadj
+    · exact heq
+    · exact absurd ((hL_mem u hu).trans (hL_mem v hv).symm) (hprop u v hadj)
+  have hL_w_mem : w ∈ L → ∀ u ∈ L, u = w := fun hw u hu => by
+    by_cases huw : u = w
+    · exact huw
+    · rcases hdom u (hL_mem u hu) with rfl | hadj
+      · rfl
+      · exact absurd ((hL_mem u hu).trans (hL_mem w hw).symm) (hprop u w hadj)
+  -- Assign a disc to each element of `L` via `w`: if `w ∈ L`, `L.length ≤ 1`!
+  have hle1_of_w : w ∈ L → L.length ≤ 1 := fun hw => by
+    cases hLs : L with
+    | nil => simp
+    | cons a as =>
+        cases as with
+        | nil => simp
+        | cons b bs =>
+            have hnd := hL_nd; rw [hLs] at hnd
+            have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_self ..)
+            have ha := hL_w_mem hw a (by rw [hLs]; exact List.mem_cons_self ..)
+            have hb := hL_w_mem hw b (by rw [hLs]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..))
+            exact absurd (ha.trans hb.symm) hab
+  have hno_w_inj : w ∉ L → ∀ u ∈ L, ∃ d : Fin 3,
+      w d ≠ u d ∧ (∀ i, i ≠ d → w i = u i) ∧ (∀ j : Fin 3, j.val < d.val → w j ≠ w d ∧ w j ≠ u d) := by
+    intro hnw u hu
+    rcases hdom u (hL_mem u hu) with rfl | hadj
+    · exact absurd hu hnw
+    · exact hanoiAdj_symm hadj
+  have hle3 : L.length ≤ 3 := by
+    by_cases hw : w ∈ L
+    · have := hle1_of_w hw; omega
+    · let discOf : State 4 3 → Fin 3 := fun u =>
+        if h : u ∈ L then Classical.choose (hno_w_inj hw u h) else ⟨0, by decide⟩
+      have hsub : ∀ d ∈ L.map discOf, d ∈ List.finRange 3 := fun d _ => List.mem_finRange d
+      have hnd_map : (L.map discOf).Nodup := by
+        -- Prove nodup directly from `L.Nodup` and injectivity on `L`:
+        have gen : ∀ xs : List (State 4 3), xs.Nodup → (∀ x ∈ xs, x ∈ L) → (xs.map discOf).Nodup := fun xs hxnd hxs => by
+          induction xs with
+          | nil => exact List.nodup_nil
+          | cons a as ih =>
+              have hcons := List.nodup_cons.mp hxnd
+              refine List.nodup_cons.mpr ⟨?_, ih hcons.2 (fun x hx => hxs x (List.mem_cons_of_mem _ hx))⟩
+              intro hm
+              obtain ⟨b, hbs, hba⟩ := List.mem_map.mp hm
+              have haL := hxs a (List.mem_cons_self ..)
+              have hbL := hxs b (List.mem_cons_of_mem _ hbs)
+              have hwa : a ≠ w := fun e => hw (e ▸ haL)
+              have hwb : b ≠ w := fun e => hw (e ▸ hbL)
+              have hda : discOf a = Classical.choose (hno_w_inj hw a haL) := by simp [discOf, haL]
+              have hdb : discOf b = Classical.choose (hno_w_inj hw b hbL) := by simp [discOf, hbL]
+              have heq := hL_same_disc_eq b hbL a haL hwb hwa _ _
+                (Classical.choose_spec (hno_w_inj hw b hbL))
+                (Classical.choose_spec (hno_w_inj hw a haL))
+                (hdb.symm.trans (hba.trans hda))
+              exact hcons.1 (heq ▸ hbs)
+        exact gen L hL_nd (fun _ hx => hx)
+      have hle := nodup_length_le_of_subset _ _ hnd_map hsub
+      rw [List.length_map, List.length_finRange] at hle
+      exact hle
+  have hint_le2 : IsInt43 w → L.length ≤ 2 := fun hint => by
+    by_cases hw : w ∈ L
+    · have := hle1_of_w hw; omega
+    · let discOf : State 4 3 → Fin 3 := fun u =>
+        if h : u ∈ L then Classical.choose (hno_w_inj hw u h) else ⟨0, by decide⟩
+      have hne2 : ∀ u ∈ L, discOf u ≠ ⟨2, by decide⟩ := fun u hu h2 => by
+        have hda : discOf u = Classical.choose (hno_w_inj hw u hu) := by simp [discOf, hu]
+        have hspec := Classical.choose_spec (hno_w_inj hw u hu)
+        rw [← hda, h2] at hspec
+        have ht0 := (hspec.2.2 ⟨0, by decide⟩ (by decide)).1
+        have ht1 := (hspec.2.2 ⟨1, by decide⟩ (by decide)).1
+        rcases hint with h0 | h1
+        · exact ht0 h0
+        · exact ht1 h1
+      have hsub : ∀ d ∈ L.map discOf, d ∈ [⟨0, by decide⟩, ⟨1, by decide⟩] := fun d hd => by
+        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hd
+        have hdlt := (discOf u).isLt
+        have h2 := hne2 u hu
+        have h01 : (discOf u).val = 0 ∨ (discOf u).val = 1 := by
+          have : (discOf u).val ≠ 2 := fun e => h2 (Fin.ext e)
+          omega
+        rcases h01 with h0 | h1
+        · rw [show discOf u = ⟨0, by decide⟩ from Fin.ext h0]; simp
+        · rw [show discOf u = ⟨1, by decide⟩ from Fin.ext h1]; simp
+      have hnd_map : (L.map discOf).Nodup := by
+        have gen : ∀ xs : List (State 4 3), xs.Nodup → (∀ x ∈ xs, x ∈ L) → (xs.map discOf).Nodup := fun xs hxnd hxs => by
+          induction xs with
+          | nil => exact List.nodup_nil
+          | cons a as ih =>
+              have hcons := List.nodup_cons.mp hxnd
+              refine List.nodup_cons.mpr ⟨?_, ih hcons.2 (fun x hx => hxs x (List.mem_cons_of_mem _ hx))⟩
+              intro hm
+              obtain ⟨b, hbs, hba⟩ := List.mem_map.mp hm
+              have haL := hxs a (List.mem_cons_self ..)
+              have hbL := hxs b (List.mem_cons_of_mem _ hbs)
+              have hda : discOf a = Classical.choose (hno_w_inj hw a haL) := by simp [discOf, haL]
+              have hdb : discOf b = Classical.choose (hno_w_inj hw b hbL) := by simp [discOf, hbL]
+              have heq := hL_same_disc_eq b hbL a haL (fun e => hw (e ▸ hbL)) (fun e => hw (e ▸ haL)) _ _
+                (Classical.choose_spec (hno_w_inj hw b hbL))
+                (Classical.choose_spec (hno_w_inj hw a haL))
+                (hdb.symm.trans (hba.trans hda))
+              exact hcons.1 (heq ▸ hbs)
+        exact gen L hL_nd (fun _ hx => hx)
+      have hle := nodup_length_le_of_subset _ _ hnd_map hsub
+      rw [List.length_map] at hle
+      exact hle
+  refine ⟨hle3, hint_le2, fun p hwp => ⟨?_, ?_⟩⟩
+  · by_cases hw : w ∈ L
+    · exact hle1_of_w hw
+    · let discOf : State 4 3 → Fin 3 := fun u =>
+        if h : u ∈ L then Classical.choose (hno_w_inj hw u h) else ⟨0, by decide⟩
+      have hzero : ∀ u ∈ L, discOf u = ⟨0, by decide⟩ := fun u hu => by
+        have hda : discOf u = Classical.choose (hno_w_inj hw u hu) := by simp [discOf, hu]
+        have hspec := Classical.choose_spec (hno_w_inj hw u hu)
+        rw [← hda] at hspec
+        apply Classical.byContradiction
+        intro hnz
+        have h0lt : 0 < (discOf u).val := by
+          have : (discOf u).val ≠ 0 := fun e => hnz (Fin.ext e)
+          omega
+        exact (hspec.2.2 ⟨0, by decide⟩ h0lt).1 ((hwp _).trans (hwp _).symm)
+      change L.length ≤ 1
+      cases hLs : L with
+      | nil => simp
+      | cons a as =>
+          cases as with
+          | nil => simp
+          | cons b bs =>
+              have haL : a ∈ L := by rw [hLs]; exact List.mem_cons_self ..
+              have hbL : b ∈ L := by rw [hLs]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+              have hnd := hL_nd; rw [hLs] at hnd
+              have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_self ..)
+              have hda : discOf a = Classical.choose (hno_w_inj hw a haL) := by simp [discOf, haL]
+              have hdb : discOf b = Classical.choose (hno_w_inj hw b hbL) := by simp [discOf, hbL]
+              have heq := hL_same_disc_eq a haL b hbL (fun e => hw (e ▸ haL)) (fun e => hw (e ▸ hbL)) _ _
+                (Classical.choose_spec (hno_w_inj hw a haL))
+                (Classical.choose_spec (hno_w_inj hw b hbL))
+                (((hda.symm.trans (hzero a haL)).trans (hzero b hbL).symm).trans hdb)
+              exact absurd heq hab
+  · intro v hv
+    rcases hdom v hv with rfl | hadj
+    · exact ⟨hwp _, hwp _⟩
+    · obtain ⟨d, _, heq, htop⟩ := hanoiAdj_symm hadj
+      by_cases hd0 : d.val = 0
+      · have h1d : ⟨1, by decide⟩ ≠ d := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+        have h2d : ⟨2, by decide⟩ ≠ d := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+        exact ⟨(heq ⟨1, by decide⟩ h1d).symm.trans (hwp _), (heq ⟨2, by decide⟩ h2d).symm.trans (hwp _)⟩
+      · have hdpos : (⟨0, by decide⟩ : Fin 3).val < d.val := by dsimp only; omega
+        exact False.elim ((htop ⟨0, by decide⟩ hdpos).1 ((hwp _).trans (hwp _).symm))
+
+theorem hanoi43_closedNb_le_seven (w : State 4 3) :
+    ((allStates 4 3).filter (fun v => closedNb43b w v)).length ≤ 7 := by
+  have hall : (List.finRange 64).all (fun i => decide (popMask64 (cnTable64 i) ≤ 7)) = true := by decide
+  have hpop : popMask64 (cnTable64 (enc43 w)) ≤ 7 :=
+    of_decide_eq_true ((List.all_eq_true.mp hall) (enc43 w) (List.mem_finRange _))
+  rw [popMask64_eq_countP (cnTable64_valid (enc43 w))] at hpop
+  have hto : (List.finRange 64).countP (fun i => maskGet (cnTable64 (enc43 w)) i.val) =
+      ((List.finRange 64).filter (fun i => maskGet (cnTable64 (enc43 w)) i.val)).length := by
+    induction List.finRange 64 with | nil => rfl | cons x xs ih =>
+      simp only [List.countP_cons, List.filter_cons]; cases maskGet (cnTable64 (enc43 w)) x.val <;> simp [ih, Nat.add_comm]
+  rw [hto] at hpop
+  have hsub : ∀ v ∈ (allStates 4 3).filter (fun v => closedNb43b w v),
+      enc43 v ∈ (List.finRange 64).filter (fun i => maskGet (cnTable64 (enc43 w)) i.val) := fun v hv => by
+    have hnb := (closedNb43b_iff w v).mp (List.mem_filter.mp hv).2
+    have hget := (cnTable64_spec_dec (enc43 w) (enc43 v)).trans (closedNbN_dec43 _ _)
+    rw [dec43_enc43, dec43_enc43] at hget
+    have hb : closedNb43b w v = true := (List.mem_filter.mp hv).2
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, hget.trans hb⟩
+  have hnd : (((allStates 4 3).filter (fun v => closedNb43b w v)).map enc43).Nodup :=
+    nodup_map_inj enc43 (fun _ _ h => enc43_inj h) (nodup_filter_fin _ _ (allStates_nodup 3))
+  have hle := nodup_length_le_of_subset _ _ hnd fun y hy => by
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hy
+    exact hsub v hv
+  rw [List.length_map] at hle
+  exact Nat.le_trans hle hpop
+
+theorem fin3_ne2_cases (x y : Fin 3) (hne : x ≠ y)
+    (hx : x ≠ ⟨2, by decide⟩) (hy : y ≠ ⟨2, by decide⟩) :
+    (x = ⟨0, by decide⟩ ∧ y = ⟨1, by decide⟩) ∨
+    (x = ⟨1, by decide⟩ ∧ y = ⟨0, by decide⟩) := by
+  revert x y; decide
+
+theorem fin3_three_distinct_has_2 (x y z : Fin 3) (h1 : x ≠ y) (h2 : x ≠ z) (h3 : y ≠ z) :
+    x = ⟨2, by decide⟩ ∨ y = ⟨2, by decide⟩ ∨ z = ⟨2, by decide⟩ := by
+  revert x y z; decide
+
+theorem hanoi43_pair_int_contra (u v x y : State 4 3)
+    (hx0 : x ⟨0, by decide⟩ = v ⟨0, by decide⟩) (hx1 : x ⟨1, by decide⟩ = u ⟨1, by decide⟩)
+    (hx2u : x ⟨2, by decide⟩ = u ⟨2, by decide⟩) (hx2v : x ⟨2, by decide⟩ = v ⟨2, by decide⟩)
+    (hy0 : y ⟨0, by decide⟩ = u ⟨0, by decide⟩) (hy1 : y ⟨1, by decide⟩ = v ⟨1, by decide⟩)
+    (hy2u : y ⟨2, by decide⟩ = u ⟨2, by decide⟩) (hy2v : y ⟨2, by decide⟩ = v ⟨2, by decide⟩)
+    (hne0 : u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩) (hne1 : u ⟨1, by decide⟩ ≠ v ⟨1, by decide⟩)
+    (hu01 : u ⟨0, by decide⟩ ≠ u ⟨1, by decide⟩) (hv01 : v ⟨0, by decide⟩ ≠ v ⟨1, by decide⟩)
+    (hxint : IsInt43 x) (hyint : IsInt43 y) : False := by
+  rcases hxint with hx_0 | hx_1 <;> rcases hyint with hy_0 | hy_1
+  · exact hne0 (hy0.symm.trans (hy_0.trans (hy2u.trans (hx2u.symm.trans (hx_0.symm.trans hx0)))))
+  · exact hv01 (hx0.symm.trans (hx_0.trans (hx2v.trans (hy2v.symm.trans (hy_1.symm.trans hy1)))))
+  · exact hu01 (hy0.symm.trans (hy_0.trans (hy2u.trans (hx2u.symm.trans (hx_1.symm.trans hx1)))))
+  · exact hne1 (hx1.symm.trans (hx_1.trans (hx2u.trans (hy2u.symm.trans (hy_1.symm.trans hy1)))))
+
+/-- Any pair of distinct non-adjacent vertices `u, v` in `H_4^3` has `|N[u] ∩ N[v]| ≤ 2`,
+    and at most `1` interior vertex lies in `N[u] ∩ N[v]`. -/
+theorem hanoi43_common_nb_pair_bounds {u v : State 4 3} (hne : u ≠ v)
+    (hnadj : ¬ HanoiAdj (p := 4) (n := 3) u v) :
+    ((allStates 4 3).filter (fun w => closedNb43b u w && closedNb43b v w)).length ≤ 2 ∧
+    ((allStates 4 3).filter (fun w =>
+      closedNb43b u w && closedNb43b v w &&
+      ((w ⟨0, by decide⟩ == w ⟨2, by decide⟩) || (w ⟨1, by decide⟩ == w ⟨2, by decide⟩)))).length ≤ 1 := by
+  let L := (allStates 4 3).filter (fun w => closedNb43b u w && closedNb43b v w)
+  let Li := (allStates 4 3).filter (fun w =>
+    closedNb43b u w && closedNb43b v w &&
+    ((w ⟨0, by decide⟩ == w ⟨2, by decide⟩) || (w ⟨1, by decide⟩ == w ⟨2, by decide⟩)))
+  have hL_nd : L.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  have hLi_nd : Li.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  -- Helper: any w ∈ L has u ≠ w, v ≠ w, and distinct discs du ≠ dv moved from u and v to w
+  have hw_adj : ∀ w ∈ L, ∃ du dv : Fin 3, du ≠ dv ∧
+      (u du ≠ w du ∧ (∀ i, i ≠ du → u i = w i) ∧ (∀ j : Fin 3, j.val < du.val → u j ≠ u du ∧ u j ≠ w du)) ∧
+      (v dv ≠ w dv ∧ (∀ i, i ≠ dv → v i = w i) ∧ (∀ j : Fin 3, j.val < dv.val → v j ≠ v dv ∧ v j ≠ w dv)) ∧
+      u du ≠ v du ∧ u dv ≠ v dv ∧ (∀ k : Fin 3, k ≠ du → k ≠ dv → u k = v k) := by
+    intro w hw
+    have hb := Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp hw).2
+    have hcu := (closedNb43b_iff u w).mp hb.1
+    have hcv := (closedNb43b_iff v w).mp hb.2
+    have huw : u ≠ w := by rintro rfl; rcases hcv with rfl | hvu; exact hne rfl; exact hnadj (hanoiAdj_symm hvu)
+    have hvw : v ≠ w := by rintro rfl; rcases hcu with rfl | huv; exact hne rfl; exact hnadj huv
+    obtain ⟨du, hdu⟩ : HanoiAdj (p := 4) (n := 3) u w := by rcases hcu with h | h; exact absurd h huw; exact h
+    obtain ⟨dv, hdv⟩ : HanoiAdj (p := 4) (n := 3) v w := by rcases hcv with h | h; exact absurd h hvw; exact h
+    have hne_d : du ≠ dv := fun e => by
+      subst e
+      have hwu : HanoiAdj (p := 4) (n := 3) w u := hanoiAdj_symm ⟨du, hdu⟩
+      have hwv : HanoiAdj (p := 4) (n := 3) w v := hanoiAdj_symm ⟨du, hdv⟩
+      obtain ⟨du', hdu'⟩ := hwu; obtain ⟨dv', hdv'⟩ := hwv
+      -- wait: same disc `du` directly since u du ≠ w du ∧ ∀ i ≠ du, u i = w i:
+      have hdu_rev := (hanoiAdj_symm ⟨du, hdu⟩)
+      have hne_u : w du ≠ u du := hdu.1.symm
+      have heq_u : ∀ i, i ≠ du → w i = u i := fun i hi => (hdu.2.1 i hi).symm
+      have htop_u : ∀ j : Fin 3, j.val < du.val → w j ≠ w du ∧ w j ≠ u du := fun j hj => by
+        have hjd : j ≠ du := fun e2 => by rw [e2] at hj; exact Nat.lt_irrefl _ hj
+        rw [← hdu.2.1 j hjd]; exact ⟨(hdu.2.2 j hj).2, (hdu.2.2 j hj).1⟩
+      have hne_v : w du ≠ v du := hdv.1.symm
+      have heq_v : ∀ i, i ≠ du → w i = v i := fun i hi => (hdv.2.1 i hi).symm
+      have htop_v : ∀ j : Fin 3, j.val < du.val → w j ≠ w du ∧ w j ≠ v du := fun j hj => by
+        have hjd : j ≠ du := fun e2 => by rw [e2] at hj; exact Nat.lt_irrefl _ hj
+        rw [← hdv.2.1 j hjd]; exact ⟨(hdv.2.2 j hj).2, (hdv.2.2 j hj).1⟩
+      rcases hanoi_same_disc_closedNb hne_u heq_u htop_u hne_v heq_v htop_v with he | ha
+      · exact hne he
+      · exact hnadj ha
+    refine ⟨du, dv, hne_d, hdu, hdv, ?_, ?_, ?_⟩
+    · rw [hdv.2.1 du hne_d]; exact hdu.1
+    · rw [hdu.2.1 dv hne_d.symm]; exact hdv.1.symm
+    · intro k hk1 hk2; exact (hdu.2.1 k hk1).trans (hdv.2.1 k hk2).symm
+  -- Wait: if there are two distinct vertices w1, w2 in L, then they have swapped du!
+  -- Actually let's map w ∈ L ↦ (if du = da then true else false) by proving:
+  -- For ANY w1 w2 ∈ L with u ≠ v, if (du1, dv1) for w1 and (du2, dv2) for w2 satisfy du1 = du2, then w1 = w2!
+  have hsame_du : ∀ w₁ ∈ L, ∀ w₂ ∈ L,
+      ∀ du₁ dv₁ du₂ dv₂ : Fin 3,
+      du₁ ≠ dv₁ → du₂ ≠ dv₂ →
+      u du₁ ≠ w₁ du₁ → (∀ i, i ≠ du₁ → u i = w₁ i) →
+      v dv₁ ≠ w₁ dv₁ → (∀ i, i ≠ dv₁ → v i = w₁ i) →
+      u du₂ ≠ w₂ du₂ → (∀ i, i ≠ du₂ → u i = w₂ i) →
+      v dv₂ ≠ w₂ dv₂ → (∀ i, i ≠ dv₂ → v i = w₂ i) →
+      du₁ = du₂ → w₁ = w₂ := by
+    intro w₁ _ w₂ _ du₁ dv₁ du₂ dv₂ hd1 hd2 h1u h1ueq h1v h1veq h2u h2ueq h2v h2veq hdu
+    subst hdu
+    -- Notice: u differs from v on BOTH du1, dv1, AND agrees off {du1, dv1}. Similarly for {du1, dv2}.
+    -- Thus dv1 = dv2 (since u dv1 ≠ v dv1 and dv1 ≠ du1)!
+    have hdv1_eq : dv₁ = dv₂ := by
+      apply Classical.byContradiction
+      intro hne_v
+      have hv_ne : u dv₁ ≠ v dv₁ := by rw [h1ueq dv₁ hd1.symm]; exact h1v.symm
+      have heq_k : u dv₁ = v dv₁ := (h2ueq dv₁ hd1.symm).trans (h2veq dv₁ hne_v).symm
+      exact hv_ne heq_k
+    subst hdv1_eq
+    funext k
+    by_cases hkd : k = du₁
+    · rw [hkd, ← h1veq du₁ hd1, ← h2veq du₁ hd1]
+    · exact (h1ueq k hkd).symm.trans (h2ueq k hkd)
+  have hsame_set : ∀ w₁ ∈ L, ∀ w₂ ∈ L,
+      ∀ du₁ dv₁ du₂ dv₂ : Fin 3,
+      du₁ ≠ dv₁ → du₂ ≠ dv₂ →
+      u du₁ ≠ w₁ du₁ → (∀ i, i ≠ du₁ → u i = w₁ i) → v dv₁ ≠ w₁ dv₁ → (∀ i, i ≠ dv₁ → v i = w₁ i) →
+      u du₂ ≠ w₂ du₂ → (∀ i, i ≠ du₂ → u i = w₂ i) → v dv₂ ≠ w₂ dv₂ → (∀ i, i ≠ dv₂ → v i = w₂ i) →
+      du₂ = du₁ ∨ du₂ = dv₁ := by
+    intro w₁ _ w₂ _ du₁ dv₁ du₂ dv₂ hd1 hd2 h1u h1ueq h1v h1veq h2u h2ueq h2v h2veq
+    apply Classical.byContradiction
+    intro hneither
+    have hne1 : du₂ ≠ du₁ := fun h => hneither (Or.inl h)
+    have hne2 : du₂ ≠ dv₁ := fun h => hneither (Or.inr h)
+    have hu_eq : u du₂ = v du₂ := (h1ueq du₂ hne1).trans (h1veq du₂ hne2).symm
+    have hu_ne : u du₂ ≠ v du₂ := by rw [h2veq du₂ hd2]; exact h2u
+    exact hu_ne hu_eq
+  -- Now prove L.length ≤ 2 directly by destructing L:
+  have hL_le2 : L.length ≤ 2 := by
+    cases hLs : L with
+    | nil => simp
+    | cons a as =>
+        cases as with
+        | nil => simp
+        | cons b bs =>
+            cases bs with
+            | nil => simp
+            | cons c cs =>
+                have haL : a ∈ L := by rw [hLs]; exact List.mem_cons_self ..
+                have hbL : b ∈ L := by rw [hLs]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+                have hcL : c ∈ L := by rw [hLs]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+                have hnd := hL_nd; rw [hLs] at hnd
+                have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_self ..)
+                have hac : a ≠ c := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..))
+                have hbc : b ≠ c := fun e => (List.nodup_cons.mp (List.nodup_cons.mp hnd).2).1 (e ▸ List.mem_cons_self ..)
+                obtain ⟨dua, dva, hda, hadu, hadv, _⟩ := hw_adj a haL
+                obtain ⟨dub, dvb, hdb, hbdu, hbdv, _⟩ := hw_adj b hbL
+                obtain ⟨duc, dvc, hdc, hcdu, hcdv, _⟩ := hw_adj c hcL
+                rcases hsame_set a haL b hbL dua dva dub dvb hda hdb hadu.1 hadu.2.1 hadv.1 hadv.2.1 hbdu.1 hbdu.2.1 hbdv.1 hbdv.2.1 with hba | hba
+                · exact absurd (hsame_du a haL b hbL dua dva dub dvb hda hdb hadu.1 hadu.2.1 hadv.1 hadv.2.1 hbdu.1 hbdu.2.1 hbdv.1 hbdv.2.1 hba.symm) hab
+                · rcases hsame_set a haL c hcL dua dva duc dvc hda hdc hadu.1 hadu.2.1 hadv.1 hadv.2.1 hcdu.1 hcdu.2.1 hcdv.1 hcdv.2.1 with hca | hca
+                  · exact absurd (hsame_du a haL c hcL dua dva duc dvc hda hdc hadu.1 hadu.2.1 hadv.1 hadv.2.1 hcdu.1 hcdu.2.1 hcdv.1 hcdv.2.1 hca.symm) hac
+                  · exact absurd (hsame_du b hbL c hcL dub dvb duc dvc hdb hdc hbdu.1 hbdu.2.1 hbdv.1 hbdv.2.1 hcdu.1 hcdu.2.1 hcdv.1 hcdv.2.1 (hba.trans hca.symm)) hbc
+  refine ⟨hL_le2, ?_⟩
+  -- For Li.length ≤ 1: suppose a, b ∈ Li with a ≠ b!
+  change Li.length ≤ 1
+  cases hLis : Li with
+  | nil => simp
+  | cons a as =>
+      cases as with
+      | nil => simp
+      | cons b bs =>
+          have haLi : a ∈ Li := by rw [hLis]; exact List.mem_cons_self ..
+          have hbLi : b ∈ Li := by rw [hLis]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+          have hLi_sub_L : ∀ w ∈ Li, w ∈ L := fun w hw => by
+            have hf := List.mem_filter.mp hw
+            have hbb := Bool.and_eq_true _ _ |>.mp hf.2
+            exact List.mem_filter.mpr ⟨hf.1, hbb.1⟩
+          have hLi_int : ∀ w ∈ Li, IsInt43 w := fun w hw => by
+            have hf := List.mem_filter.mp hw
+            have hbb := Bool.and_eq_true _ _ |>.mp hf.2
+            simp only [Bool.or_eq_true, beq_iff_eq] at hbb
+            exact hbb.2
+          have haL := hLi_sub_L a haLi
+          have hbL := hLi_sub_L b hbLi
+          have ha_int := hLi_int a haLi
+          have hb_int := hLi_int b hbLi
+          have hnd := hLi_nd; rw [hLis] at hnd
+          have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_self ..)
+          obtain ⟨dua, dva, hda, hadu, hadv, hu_ne_a, hv_ne_a, hk_a⟩ := hw_adj a haL
+          obtain ⟨dub, dvb, hdb, hbdu, hbdv, _, _, _⟩ := hw_adj b hbL
+          have hba : dub = dva := by
+            rcases hsame_set a haL b hbL dua dva dub dvb hda hdb hadu.1 hadu.2.1 hadv.1 hadv.2.1 hbdu.1 hbdu.2.1 hbdv.1 hbdv.2.1 with h | h
+            · exact absurd (hsame_du a haL b hbL dua dva dub dvb hda hdb hadu.1 hadu.2.1 hadv.1 hadv.2.1 hbdu.1 hbdu.2.1 hbdv.1 hbdv.2.1 h.symm) hab
+            · exact h
+          have hvb_eq : dvb = dua := by
+            apply Classical.byContradiction
+            intro hne_dvb
+            have hne_dub : dua ≠ dub := fun e => hda (e.trans hba)
+            have heq2 : u dua = v dua := (hbdu.2.1 dua hne_dub).trans (hbdv.2.1 dua (Ne.symm hne_dvb)).symm
+            exact hu_ne_a heq2
+          rw [hba] at hdb hbdu
+          rw [hvb_eq] at hdb hbdv
+          -- Notice: neither dua nor dva can be 2! Because:
+          -- If dua = 2: since u moved disc 2 to a, u 0 ≠ u 2 ∧ u 1 ≠ u 2 (Wait: that's b or a!):
+          --   At b: v moved disc 2 to b, so b 0 = v 0, b 1 = v 1, b 2 ≠ ... wait: v.top 0,1 says v 0 ≠ b 2 ∧ v 1 ≠ b 2, so b 0 ≠ b 2 ∧ b 1 ≠ b 2 -> ¬ IsInt43 b!
+          -- If dva = 2: v moved disc 2 to a, so a 0 ≠ a 2 ∧ a 1 ≠ a 2 -> ¬ IsInt43 a!
+          have hdua_ne2 : dua ≠ ⟨2, by decide⟩ := fun h2 => by
+            rw [h2] at hbdv
+            have h0lt : (⟨0, by decide⟩ : Fin 3).val < (⟨2, by decide⟩ : Fin 3).val := by decide
+            have h1lt : (⟨1, by decide⟩ : Fin 3).val < (⟨2, by decide⟩ : Fin 3).val := by decide
+            have hb0 : v ⟨0, by decide⟩ = b ⟨0, by decide⟩ := hbdv.2.1 ⟨0, by decide⟩ (by decide)
+            have hb1 : v ⟨1, by decide⟩ = b ⟨1, by decide⟩ := hbdv.2.1 ⟨1, by decide⟩ (by decide)
+            rcases hb_int with h | h
+            · exact (hbdv.2.2 ⟨0, by decide⟩ h0lt).2 (hb0.trans h)
+            · exact (hbdv.2.2 ⟨1, by decide⟩ h1lt).2 (hb1.trans h)
+          have hdva_ne2 : dva ≠ ⟨2, by decide⟩ := fun h2 => by
+            rw [h2] at hadv
+            have h0lt : (⟨0, by decide⟩ : Fin 3).val < (⟨2, by decide⟩ : Fin 3).val := by decide
+            have h1lt : (⟨1, by decide⟩ : Fin 3).val < (⟨2, by decide⟩ : Fin 3).val := by decide
+            have ha0 : v ⟨0, by decide⟩ = a ⟨0, by decide⟩ := hadv.2.1 ⟨0, by decide⟩ (by decide)
+            have ha1 : v ⟨1, by decide⟩ = a ⟨1, by decide⟩ := hadv.2.1 ⟨1, by decide⟩ (by decide)
+            rcases ha_int with h | h
+            · exact (hadv.2.2 ⟨0, by decide⟩ h0lt).2 (ha0.trans h)
+            · exact (hadv.2.2 ⟨1, by decide⟩ h1lt).2 (ha1.trans h)
+          -- Hence {dua, dva} = {0, 1}! Either (dua=0, dva=1) or (dua=1, dva=0).
+          have hua2 : a ⟨2, by decide⟩ = u ⟨2, by decide⟩ := (hadu.2.1 ⟨2, by decide⟩ (Ne.symm hdua_ne2)).symm
+          have hub2 : b ⟨2, by decide⟩ = u ⟨2, by decide⟩ := (hbdu.2.1 ⟨2, by decide⟩ (Ne.symm hdva_ne2)).symm
+          have hva2 : a ⟨2, by decide⟩ = v ⟨2, by decide⟩ := (hadv.2.1 ⟨2, by decide⟩ (Ne.symm hdva_ne2)).symm
+          have hvb2 : b ⟨2, by decide⟩ = v ⟨2, by decide⟩ := (hbdv.2.1 ⟨2, by decide⟩ (Ne.symm hdua_ne2)).symm
+          have hcases := fin3_ne2_cases dua dva hda hdua_ne2 hdva_ne2
+          rcases hcases with ⟨h0, h1⟩ | ⟨h0, h1⟩
+          · rw [h0] at hadu hbdv
+            rw [h1] at hadv hbdu
+            exact False.elim (hanoi43_pair_int_contra u v a b
+              (hadv.2.1 ⟨0, by decide⟩ (by decide)).symm
+              (hadu.2.1 ⟨1, by decide⟩ (by decide)).symm
+              hua2 hva2
+              (hbdu.2.1 ⟨0, by decide⟩ (by decide)).symm
+              (hbdv.2.1 ⟨1, by decide⟩ (by decide)).symm
+              hub2 hvb2
+              (by rw [← h0]; exact hu_ne_a)
+              (by rw [← h1]; exact hv_ne_a)
+              (hbdu.2.2 ⟨0, by decide⟩ (by decide)).1
+              (hadv.2.2 ⟨0, by decide⟩ (by decide)).1
+              ha_int hb_int)
+          · rw [h0] at hadu hbdv
+            rw [h1] at hadv hbdu
+            exact False.elim (hanoi43_pair_int_contra u v b a
+              (hbdv.2.1 ⟨0, by decide⟩ (by decide)).symm
+              (hbdu.2.1 ⟨1, by decide⟩ (by decide)).symm
+              hub2 hvb2
+              (hadu.2.1 ⟨0, by decide⟩ (by decide)).symm
+              (hadv.2.1 ⟨1, by decide⟩ (by decide)).symm
+              hua2 hva2
+              (by rw [← h1]; exact hv_ne_a)
+              (by rw [← h0]; exact hu_ne_a)
+              (hadu.2.2 ⟨0, by decide⟩ (by decide)).1
+              (hbdv.2.2 ⟨0, by decide⟩ (by decide)).1
+              hb_int ha_int)
+
+/-- Any triple of pairwise distinct non-adjacent vertices `u, v, x` in `H_4^3` has `|N[u] ∩ N[v] ∩ N[x]| ≤ 1`,
+    and NO interior vertex lies in `N[u] ∩ N[v] ∩ N[x]`. -/
+theorem hanoi43_common_nb_triple_bounds {u v x : State 4 3}
+    (huv : u ≠ v) (hux : u ≠ x) (hvx : v ≠ x)
+    (nauv : ¬ HanoiAdj (p := 4) (n := 3) u v)
+    (naux : ¬ HanoiAdj (p := 4) (n := 3) u x)
+    (navx : ¬ HanoiAdj (p := 4) (n := 3) v x) :
+    ((allStates 4 3).filter (fun w => closedNb43b u w && closedNb43b v w && closedNb43b x w)).length ≤ 1 ∧
+    ∀ w, ClosedNb (HanoiAdj (p := 4) (n := 3)) u w →
+         ClosedNb (HanoiAdj (p := 4) (n := 3)) v w →
+         ClosedNb (HanoiAdj (p := 4) (n := 3)) x w →
+         ¬ IsInt43 w := by
+  have hdiscs : ∀ w, ClosedNb (HanoiAdj (p := 4) (n := 3)) u w →
+      ClosedNb (HanoiAdj (p := 4) (n := 3)) v w →
+      ClosedNb (HanoiAdj (p := 4) (n := 3)) x w →
+      ∃ du dv dx : Fin 3, du ≠ dv ∧ du ≠ dx ∧ dv ≠ dx ∧
+        (u du ≠ w du ∧ (∀ i, i ≠ du → u i = w i) ∧ (∀ j : Fin 3, j.val < du.val → u j ≠ u du ∧ u j ≠ w du)) ∧
+        (v dv ≠ w dv ∧ (∀ i, i ≠ dv → v i = w i) ∧ (∀ j : Fin 3, j.val < dv.val → v j ≠ v dv ∧ v j ≠ w dv)) ∧
+        (x dx ≠ w dx ∧ (∀ i, i ≠ dx → x i = w i) ∧ (∀ j : Fin 3, j.val < dx.val → x j ≠ x dx ∧ x j ≠ w dx)) := by
+    intro w hu hv hx
+    have huw : u ≠ w := by rintro rfl; rcases hv with rfl | h; exact huv rfl; exact nauv (hanoiAdj_symm h)
+    have hvw : v ≠ w := by rintro rfl; rcases hu with rfl | h; exact huv rfl; exact nauv h
+    have hxw : x ≠ w := by rintro rfl; rcases hu with rfl | h; exact hux rfl; exact naux h
+    obtain ⟨du, hdu⟩ : HanoiAdj (p := 4) (n := 3) u w := by rcases hu with h | h; exact absurd h huw; exact h
+    obtain ⟨dv, hdv⟩ : HanoiAdj (p := 4) (n := 3) v w := by rcases hv with h | h; exact absurd h hvw; exact h
+    obtain ⟨dx, hdx⟩ : HanoiAdj (p := 4) (n := 3) x w := by rcases hx with h | h; exact absurd h hxw; exact h
+    have hsame_to : ∀ (a b w : State 4 3) (d : Fin 3),
+        (a d ≠ w d ∧ (∀ i, i ≠ d → a i = w i) ∧ (∀ j : Fin 3, j.val < d.val → a j ≠ a d ∧ a j ≠ w d)) →
+        (b d ≠ w d ∧ (∀ i, i ≠ d → b i = w i) ∧ (∀ j : Fin 3, j.val < d.val → b j ≠ b d ∧ b j ≠ w d)) →
+        a ≠ b → ¬ HanoiAdj (p := 4) (n := 3) a b → False := fun a b w d ha hb hab hnab => by
+      have hne_a : w d ≠ a d := ha.1.symm
+      have heq_a : ∀ i, i ≠ d → w i = a i := fun i hi => (ha.2.1 i hi).symm
+      have htop_a : ∀ j : Fin 3, j.val < d.val → w j ≠ w d ∧ w j ≠ a d := fun j hj => by
+        have hjd : j ≠ d := fun e2 => by rw [e2] at hj; exact Nat.lt_irrefl _ hj
+        rw [← ha.2.1 j hjd]; exact ⟨(ha.2.2 j hj).2, (ha.2.2 j hj).1⟩
+      have hne_b : w d ≠ b d := hb.1.symm
+      have heq_b : ∀ i, i ≠ d → w i = b i := fun i hi => (hb.2.1 i hi).symm
+      have htop_b : ∀ j : Fin 3, j.val < d.val → w j ≠ w d ∧ w j ≠ b d := fun j hj => by
+        have hjd : j ≠ d := fun e2 => by rw [e2] at hj; exact Nat.lt_irrefl _ hj
+        rw [← hb.2.1 j hjd]; exact ⟨(hb.2.2 j hj).2, (hb.2.2 j hj).1⟩
+      rcases hanoi_same_disc_closedNb hne_a heq_a htop_a hne_b heq_b htop_b with h | h
+      · exact hab h
+      · exact hnab h
+    have huv_d : du ≠ dv := fun e => by subst e; exact hsame_to u v w du hdu hdv huv nauv
+    have hux_d : du ≠ dx := fun e => by subst e; exact hsame_to u x w du hdu hdx hux naux
+    have hvx_d : dv ≠ dx := fun e => by subst e; exact hsame_to v x w dv hdv hdx hvx navx
+    exact ⟨du, dv, dx, huv_d, hux_d, hvx_d, hdu, hdv, hdx⟩
+  let L := (allStates 4 3).filter (fun w => closedNb43b u w && closedNb43b v w && closedNb43b x w)
+  have hL_nd : L.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  have huniq : ∀ w₁ w₂ : State 4 3,
+      ClosedNb (HanoiAdj (p := 4) (n := 3)) u w₁ → ClosedNb (HanoiAdj (p := 4) (n := 3)) v w₁ → ClosedNb (HanoiAdj (p := 4) (n := 3)) x w₁ →
+      ClosedNb (HanoiAdj (p := 4) (n := 3)) u w₂ → ClosedNb (HanoiAdj (p := 4) (n := 3)) v w₂ → ClosedNb (HanoiAdj (p := 4) (n := 3)) x w₂ →
+      w₁ = w₂ := by
+    intro w₁ w₂ h1u h1v h1x h2u h2v h2x
+    obtain ⟨du1, dv1, dx1, h1uv, h1ux, h1vx, hd1u, hd1v, hd1x⟩ := hdiscs w₁ h1u h1v h1x
+    obtain ⟨du2, dv2, dx2, h2uv, h2ux, h2vx, hd2u, hd2v, hd2x⟩ := hdiscs w₂ h2u h2v h2x
+    have hdu1_uv : du1 = du2 ∨ du1 = dv2 := by
+      apply Classical.byContradiction
+      intro h
+      have h1 : du1 ≠ du2 := fun e => h (Or.inl e)
+      have h2 : du1 ≠ dv2 := fun e => h (Or.inr e)
+      have heq : u du1 = v du1 := (hd2u.2.1 du1 h1).trans (hd2v.2.1 du1 h2).symm
+      have hne : u du1 ≠ v du1 := by rw [hd1v.2.1 du1 h1uv]; exact hd1u.1
+      exact hne heq
+    have hdu1_ux : du1 = du2 ∨ du1 = dx2 := by
+      apply Classical.byContradiction
+      intro h
+      have h1 : du1 ≠ du2 := fun e => h (Or.inl e)
+      have h2 : du1 ≠ dx2 := fun e => h (Or.inr e)
+      have heq : u du1 = x du1 := (hd2u.2.1 du1 h1).trans (hd2x.2.1 du1 h2).symm
+      have hne : u du1 ≠ x du1 := by rw [hd1x.2.1 du1 h1ux]; exact hd1u.1
+      exact hne heq
+    have hdu : du1 = du2 := by
+      rcases hdu1_uv with h | h
+      · exact h
+      · rcases hdu1_ux with h' | h'
+        · exact h'
+        · exact absurd (h.symm.trans h') h2vx
+    subst hdu
+    -- Since du1 = du2, we get dv1 = dv2 (since u dv1 ≠ v dv1 and w2 agrees with u, v off {du1, dv2})
+    have hdv : dv1 = dv2 := by
+      apply Classical.byContradiction
+      intro h
+      have heq : u dv1 = v dv1 := (hd2u.2.1 dv1 h1uv.symm).trans (hd2v.2.1 dv1 h).symm
+      have hne : u dv1 ≠ v dv1 := by rw [hd1u.2.1 dv1 h1uv.symm]; exact hd1v.1.symm
+      exact hne heq
+    subst hdv
+    funext k
+    by_cases hkd : k = du1
+    · rw [hkd, ← hd1v.2.1 du1 h1uv, ← hd2v.2.1 du1 h1uv]
+    · exact (hd1u.2.1 k hkd).symm.trans (hd2u.2.1 k hkd)
+  constructor
+  · change L.length ≤ 1
+    cases hLs : L with
+    | nil => simp
+    | cons a as =>
+        cases as with
+        | nil => simp
+        | cons b bs =>
+            have haL : a ∈ L := by rw [hLs]; exact List.mem_cons_self ..
+            have hbL : b ∈ L := by rw [hLs]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+            have hnd := hL_nd; rw [hLs] at hnd
+            have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_self ..)
+            have getNb : ∀ w ∈ L, ClosedNb (HanoiAdj (p := 4) (n := 3)) u w ∧
+                ClosedNb (HanoiAdj (p := 4) (n := 3)) v w ∧ ClosedNb (HanoiAdj (p := 4) (n := 3)) x w := fun w hw => by
+              have hbb := (List.mem_filter.mp hw).2
+              simp only [Bool.and_eq_true] at hbb
+              exact ⟨(closedNb43b_iff u w).mp hbb.1.1, (closedNb43b_iff v w).mp hbb.1.2, (closedNb43b_iff x w).mp hbb.2⟩
+            obtain ⟨ha1, ha2, ha3⟩ := getNb a haL
+            obtain ⟨hb1, hb2, hb3⟩ := getNb b hbL
+            exact absurd (huniq a b ha1 ha2 ha3 hb1 hb2 hb3) hab
+  · intro w hu hv hx hint
+    obtain ⟨du, dv, dx, huv_d, hux_d, hvx_d, hdu, hdv, hdx⟩ := hdiscs w hu hv hx
+    have hf2 := fin3_three_distinct_has_2 du dv dx huv_d hux_d hvx_d
+    have hno2 : ∀ {s : State 4 3} {ds : Fin 3}, ds = ⟨2, by decide⟩ →
+        (∀ i, i ≠ ds → s i = w i) → (∀ j : Fin 3, j.val < ds.val → s j ≠ s ds ∧ s j ≠ w ds) → False := by
+      intro s ds hds heq htop
+      subst hds
+      have hs0 : s ⟨0, by decide⟩ = w ⟨0, by decide⟩ := heq ⟨0, by decide⟩ (by decide)
+      have hs1 : s ⟨1, by decide⟩ = w ⟨1, by decide⟩ := heq ⟨1, by decide⟩ (by decide)
+      rcases hint with h0 | h1
+      · exact (htop ⟨0, by decide⟩ (by decide)).2 (hs0.trans h0)
+      · exact (htop ⟨1, by decide⟩ (by decide)).2 (hs1.trans h1)
+    rcases hf2 with h | h | h
+    · exact hno2 h hdu.2.1 hdu.2.2
+    · exact hno2 h hdv.2.1 hdv.2.2
+    · exact hno2 h hdx.2.1 hdx.2.2
+
+theorem mapPeg_swap_isDominatorColoring (a b : Fin 4) {k : Nat} (col : State 4 3 → Fin k)
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col) :
+    IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k (fun v => col (mapPeg (swapPeg a b) v)) := by
+  let col' := fun v => col (mapPeg (swapPeg a b) v)
+  refine ⟨?_, ?_⟩
+  · intro u v hadj heq
+    have hadj' : HanoiAdj (p := 4) (n := 3) (mapPeg (swapPeg a b) u) (mapPeg (swapPeg a b) v) := by
+      rcases (mapPeg_closedNb_iff (swapPeg a b) (fun _ _ => swapPeg_inj a b) u v).mpr (Or.inr hadj) with he | ha
+      · exact absurd (mapPeg_swap_inj a b he) (fun e => hanoiAdj_irrefl u (e ▸ hadj))
+      · exact ha
+    exact hc.1 _ _ hadj' heq
+  · intro v
+    obtain ⟨j, ⟨u₀, hu₀⟩, hj⟩ := hc.2 (mapPeg (swapPeg a b) v)
+    refine ⟨j, ⟨mapPeg (swapPeg a b) u₀, by dsimp [col']; rw [mapPeg_swap_invol, hu₀]⟩, fun u hu => ?_⟩
+    have hnb := hj (mapPeg (swapPeg a b) u) hu
+    exact (mapPeg_closedNb_iff (swapPeg a b) (fun _ _ => swapPeg_inj a b) v u).mp hnb
+
+/-! ### Part 2b: Layer-0 coverage bounds and lift to any layer `c : Fin 4` -/
+
+def l0Idx (j : Fin 16) : Fin 64 := ⟨j.val, by have := j.isLt; omega⟩
+def c0Idx (j : Fin 4) : Fin 64 := ⟨j.val, by have := j.isLt; omega⟩
+
+theorem enc43_lt_16_of_layer0 {w : State 4 3} (hw2 : w ⟨2, by decide⟩ = ⟨0, by decide⟩) :
+    (enc43 w).val < 16 := by
+  have h0 := (w ⟨0, by decide⟩).isLt
+  have h1 := (w ⟨1, by decide⟩).isLt
+  rw [enc43_val_eq w (by decide) (by decide) (by decide), hw2]
+  dsimp only; omega
+
+theorem enc43_lt_4_of_corner0 {w : State 4 3}
+    (hw1 : w ⟨1, by decide⟩ = ⟨0, by decide⟩) (hw2 : w ⟨2, by decide⟩ = ⟨0, by decide⟩) :
+    (enc43 w).val < 4 := by
+  have h0 := (w ⟨0, by decide⟩).isLt
+  rw [enc43_val_eq w (by decide) (by decide) (by decide), hw1, hw2]
+  dsimp only; omega
+
+def l0ScopeMask : Mask64 := ⟨255, 255, 0, 204, 160, 160, 96, 6⟩
+
+theorem hanoi43_layer0_all_le_28 (S : List (State 4 3))
+    (hS_l0 : ∀ w ∈ S, w ⟨2, by decide⟩ = ⟨0, by decide⟩) :
+    popMask64 (covMask64 S) ≤ 28 := by
+  have hpop : popMask64 l0ScopeMask = 28 := by decide
+  have hval : ValidMask64 l0ScopeMask := ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+  have hsub1 : (List.finRange 16).all (fun j =>
+      (List.finRange 64).all (fun k =>
+        !(maskGet (cnTable64 (l0Idx j)) k.val) || maskGet l0ScopeMask k.val)) = true := by decide
+  have hcov_sub : ∀ k : Fin 64, maskGet (covMask64 S) k.val = true → maskGet l0ScopeMask k.val = true := by
+    induction S with
+    | nil =>
+        intro k hk
+        dsimp only [covMask64, maskGet] at hk
+        rw [maskByte_zero, Nat.zero_testBit] at hk
+        cases hk
+    | cons a as ih =>
+        intro k hk
+        rw [covMask64, maskGet_orMask64, Bool.or_eq_true] at hk
+        rcases hk with ha | has
+        · have hal := enc43_lt_16_of_layer0 (hS_l0 a (List.mem_cons_self ..))
+          let j : Fin 16 := ⟨(enc43 a).val, hal⟩
+          have hj_eq : l0Idx j = enc43 a := Fin.ext rfl
+          have hk' := (List.all_eq_true.mp ((List.all_eq_true.mp hsub1) j (List.mem_finRange j))) k (List.mem_finRange k)
+          rw [hj_eq] at hk'
+          simp only [Bool.or_eq_true, Bool.not_eq_true'] at hk'
+          rcases hk' with hf | ht
+          · rw [ha] at hf; cases hf
+          · exact ht
+        · exact ih (fun w hw => hS_l0 w (List.mem_cons_of_mem _ hw)) k has
+  have hle := popMask64_mono (covMask64_valid S) hval hcov_sub
+  omega
+
+theorem hanoi43_layer0_a1_le_6 (S : List (State 4 3))
+    (hS_len : S.length = 1) (hS_e0 : ∃ w ∈ S, w ⟨1, by decide⟩ = ⟨0, by decide⟩ ∧ w ⟨2, by decide⟩ = ⟨0, by decide⟩) :
+    popMask64 (covMask64 S) ≤ 6 ∧ 3 ≤ uiLayer64 ⟨0, by decide⟩ (covMask64 S) := by
+  obtain ⟨w0, hw0_mem, hw0_1, hw0_2⟩ := hS_e0
+  cases hS : S with
+  | nil => rw [hS] at hS_len; simp at hS_len
+  | cons a as =>
+      cases as with
+      | cons _ _ => rw [hS] at hS_len; simp at hS_len
+      | nil =>
+          have ha : a = w0 := by rw [hS] at hw0_mem; rcases List.mem_cons.mp hw0_mem with rfl | hm; rfl; cases hm
+          subst ha
+          have hlt4 := enc43_lt_4_of_corner0 hw0_1 hw0_2
+          let j0 : Fin 4 := ⟨(enc43 a).val, hlt4⟩
+          have hj0 : c0Idx j0 = enc43 a := Fin.ext rfl
+          have hall : (List.finRange 4).all (fun j =>
+              decide (popMask64 (cnTable64 (c0Idx j)) ≤ 6 ∧ 3 ≤ uiLayer64 ⟨0, by decide⟩ (cnTable64 (c0Idx j)))) = true := by decide
+          have hp := of_decide_eq_true ((List.all_eq_true.mp hall) j0 (List.mem_finRange j0))
+          rw [hj0] at hp
+          simpa [covMask64] using show popMask64 (orMask64 (cnTable64 (enc43 a)) zeroMask64) ≤ 6 ∧
+              3 ≤ uiLayer64 ⟨0, by decide⟩ (orMask64 (cnTable64 (enc43 a)) zeroMask64) from by
+            have heq : orMask64 (cnTable64 (enc43 a)) zeroMask64 = cnTable64 (enc43 a) :=
+              mask64_ext (validMask64_or (cnTable64_valid _) validMask64_zero) (cnTable64_valid _) fun i => by
+                rw [maskGet_orMask64]; dsimp only [maskGet]; rw [maskByte_zero, Nat.zero_testBit, Bool.or_false]
+            rw [heq]; exact hp
+
+theorem hanoi43_layer0_a2_bounds (S : List (State 4 3))
+    (_hS_nd : S.Nodup) (hS_len : S.length = 2)
+    (hS_l0 : ∀ w ∈ S, w ⟨2, by decide⟩ = ⟨0, by decide⟩)
+    (hS_e0 : ∃ w ∈ S, w ⟨1, by decide⟩ = ⟨0, by decide⟩) :
+    popMask64 (covMask64 S) ≤ 12 ∧
+    (uiLayer64 ⟨0, by decide⟩ (covMask64 S) ≤ 1 → uiLayer64 ⟨0, by decide⟩ (covMask64 S) = 0) ∧
+    (uiLayer64 ⟨0, by decide⟩ (covMask64 S) = 0 → covMask64 S ∈ tableA2_ui0) ∧
+    (popMask64 (covMask64 S) = 12 → covMask64 S ∈ tableA2_12) ∧
+    (popMask64 (covMask64 S) = 12 → uiLayer64 ⟨0, by decide⟩ (covMask64 S) = 0 → covMask64 S ∈ tableA2_12_ui0) := by
+  obtain ⟨w0, hw0_mem, hw0_1⟩ := hS_e0
+  have hw0_2 := hS_l0 w0 hw0_mem
+  have hlt4 := enc43_lt_4_of_corner0 hw0_1 hw0_2
+  let rest := S.erase w0
+  have hrest_len : rest.length = 1 := by
+    have h := erase_length_of_mem hw0_mem
+    change rest.length + 1 = S.length at h
+    omega
+  obtain ⟨w1, hrest_eq⟩ : ∃ w1, rest = [w1] := by
+    cases h : rest with
+    | nil => rw [h] at hrest_len; simp at hrest_len
+    | cons a as => cases as with | nil => exact ⟨a, rfl⟩ | cons _ _ => rw [h] at hrest_len; simp at hrest_len
+  have hw1_mem : w1 ∈ S := List.mem_of_mem_erase (by change w1 ∈ rest; rw [hrest_eq]; exact List.mem_cons_self ..)
+  have hw1_2 := hS_l0 w1 hw1_mem
+  have hlt16 := enc43_lt_16_of_layer0 hw1_2
+  let j0 : Fin 4 := ⟨(enc43 w0).val, hlt4⟩
+  let j1 : Fin 16 := ⟨(enc43 w1).val, hlt16⟩
+  have hcov_eq : covMask64 S = orMask64 (cnTable64 (c0Idx j0)) (cnTable64 (l0Idx j1)) := by
+    have hperm : ∀ x, x ∈ S ↔ x ∈ [w0, w1] := fun x => by
+      constructor
+      · intro hx
+        by_cases hxw : x = w0
+        · exact hxw ▸ List.mem_cons_self ..
+        · have hx' : x ∈ rest := mem_erase_of_ne hx hxw
+          rw [hrest_eq] at hx'; exact List.mem_cons_of_mem _ hx'
+      · intro hx
+        rcases List.mem_cons.mp hx with rfl | hx1
+        · exact hw0_mem
+        · rcases List.mem_cons.mp hx1 with rfl | hx2
+          · exact hw1_mem
+          · cases hx2
+    rw [covMask64_perm hperm]
+    dsimp only [covMask64]
+    have hj0 : c0Idx j0 = enc43 w0 := Fin.ext rfl
+    have hj1 : l0Idx j1 = enc43 w1 := Fin.ext rfl
+    rw [hj0, hj1]
+    exact mask64_ext (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) validMask64_zero))
+      (validMask64_or (cnTable64_valid _) (cnTable64_valid _)) fun i => by
+        rw [maskGet_orMask64, maskGet_orMask64, maskGet_orMask64]
+        dsimp only [maskGet]; rw [maskByte_zero, Nat.zero_testBit, Bool.or_false]
+  rw [hcov_eq]
+  have hall : (List.finRange 4).all (fun a0 => (List.finRange 16).all (fun a1 =>
+      let m := orMask64 (cnTable64 (c0Idx a0)) (cnTable64 (l0Idx a1))
+      let ui := uiLayer64 ⟨0, by decide⟩ m
+      decide (popMask64 m ≤ 12 ∧ (ui ≤ 1 → ui = 0) ∧ (ui = 0 → m ∈ tableA2_ui0) ∧
+        (popMask64 m = 12 → m ∈ tableA2_12) ∧ (popMask64 m = 12 → ui = 0 → m ∈ tableA2_12_ui0)))) = true := by decide
+  have h1 := (List.all_eq_true.mp hall) j0 (List.mem_finRange j0)
+  exact of_decide_eq_true ((List.all_eq_true.mp h1) j1 (List.mem_finRange j1))
+
+-- Helper to check `a = 3` cleanly per `j0 ∈ Fin 4` (120 pairs each, zero heartbeat stress):
+def checkA3For (j0 : Fin 4) : Bool :=
+  (List.finRange 16).all fun a1 =>
+    (List.finRange 16).all fun a2 =>
+      if a1.val < a2.val then
+        let m := orMask64 (cnTable64 (c0Idx j0)) (orMask64 (cnTable64 (l0Idx a1)) (cnTable64 (l0Idx a2)))
+        let ui := uiLayer64 ⟨0, by decide⟩ m
+        decide (popMask64 m ≤ 17 ∧ (ui = 0 → popMask64 m ≤ 16) ∧
+          (popMask64 m = 17 → m ∈ tableA3_17) ∧
+          (popMask64 m = 16 → ui = 0 → m ∈ tableA3_16_ui0) ∧
+          (15 ≤ popMask64 m → ui ≤ 1 → (m, ui) ∈ tableA3_15_ui1))
+      else true
+
+theorem checkA3_0 : checkA3For ⟨0, by decide⟩ = true := by decide
+theorem checkA3_1 : checkA3For ⟨1, by decide⟩ = true := by decide
+theorem checkA3_2 : checkA3For ⟨2, by decide⟩ = true := by decide
+theorem checkA3_3 : checkA3For ⟨3, by decide⟩ = true := by decide
+
+theorem hanoi43_layer0_a3_bounds (S : List (State 4 3))
+    (hS_nd : S.Nodup) (hS_len : S.length = 3)
+    (hS_l0 : ∀ w ∈ S, w ⟨2, by decide⟩ = ⟨0, by decide⟩)
+    (hS_e0 : ∃ w ∈ S, w ⟨1, by decide⟩ = ⟨0, by decide⟩) :
+    popMask64 (covMask64 S) ≤ 17 ∧
+    (uiLayer64 ⟨0, by decide⟩ (covMask64 S) = 0 → popMask64 (covMask64 S) ≤ 16) ∧
+    (popMask64 (covMask64 S) = 17 → covMask64 S ∈ tableA3_17) ∧
+    (popMask64 (covMask64 S) = 16 → uiLayer64 ⟨0, by decide⟩ (covMask64 S) = 0 → covMask64 S ∈ tableA3_16_ui0) ∧
+    (15 ≤ popMask64 (covMask64 S) → uiLayer64 ⟨0, by decide⟩ (covMask64 S) ≤ 1 →
+      (covMask64 S, uiLayer64 ⟨0, by decide⟩ (covMask64 S)) ∈ tableA3_15_ui1) := by
+  obtain ⟨w0, hw0_mem, hw0_1⟩ := hS_e0
+  have hw0_2 := hS_l0 w0 hw0_mem
+  let rest := S.erase w0
+  have hrest_nd : rest.Nodup := nodup_erase_of_nodup hS_nd
+  have hrest_len : rest.length = 2 := by
+    have h := erase_length_of_mem hw0_mem
+    change rest.length + 1 = S.length at h
+    omega
+  obtain ⟨wa, wb, hrest_eq⟩ : ∃ wa wb, rest = [wa, wb] := by
+    cases h : rest with
+    | nil => rw [h] at hrest_len; simp at hrest_len
+    | cons a as => cases as with
+      | nil => rw [h] at hrest_len; simp at hrest_len
+      | cons b bs => cases bs with | nil => exact ⟨a, b, rfl⟩ | cons _ _ => rw [h] at hrest_len; simp at hrest_len
+  rw [hrest_eq] at hrest_nd
+  have hwab : wa ≠ wb := fun e => (List.nodup_cons.mp hrest_nd).1 (e ▸ List.mem_cons_self ..)
+  have hwa_mem : wa ∈ S := List.mem_of_mem_erase (by change wa ∈ rest; rw [hrest_eq]; exact List.mem_cons_self ..)
+  have hwb_mem : wb ∈ S := List.mem_of_mem_erase (by change wb ∈ rest; rw [hrest_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  have henc_ne : (enc43 wa).val ≠ (enc43 wb).val := fun h => hwab (enc43_inj (Fin.ext h))
+  have hw12 : ∃ w1 w2, (w1 = wa ∧ w2 = wb ∨ w1 = wb ∧ w2 = wa) ∧ (enc43 w1).val < (enc43 w2).val := by
+    by_cases hlt : (enc43 wa).val < (enc43 wb).val
+    · exact ⟨wa, wb, Or.inl ⟨rfl, rfl⟩, hlt⟩
+    · exact ⟨wb, wa, Or.inr ⟨rfl, rfl⟩, by omega⟩
+  obtain ⟨w1, w2, h12_eq, h12_lt⟩ := hw12
+  have hw1_mem : w1 ∈ S := by rcases h12_eq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+  have hw2_mem : w2 ∈ S := by rcases h12_eq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+  let j0 : Fin 4 := ⟨(enc43 w0).val, enc43_lt_4_of_corner0 hw0_1 hw0_2⟩
+  let j1 : Fin 16 := ⟨(enc43 w1).val, enc43_lt_16_of_layer0 (hS_l0 w1 hw1_mem)⟩
+  let j2 : Fin 16 := ⟨(enc43 w2).val, enc43_lt_16_of_layer0 (hS_l0 w2 hw2_mem)⟩
+  have hcov_eq : covMask64 S = orMask64 (cnTable64 (c0Idx j0)) (orMask64 (cnTable64 (l0Idx j1)) (cnTable64 (l0Idx j2))) := by
+    have hperm : ∀ x, x ∈ S ↔ x ∈ [w0, w1, w2] := fun x => by
+      constructor
+      · intro hx
+        by_cases hxw : x = w0
+        · exact hxw ▸ List.mem_cons_self ..
+        · have hx' := mem_erase_of_ne hx hxw
+          change x ∈ rest at hx'
+          rw [hrest_eq] at hx'
+          rcases h12_eq with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · exact List.mem_cons_of_mem _ hx'
+          · rcases List.mem_cons.mp hx' with rfl | h2
+            · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+            · rcases List.mem_cons.mp h2 with rfl | h3
+              · exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+              · cases h3
+      · intro hx
+        rcases List.mem_cons.mp hx with rfl | hx1
+        · exact hw0_mem
+        · rcases List.mem_cons.mp hx1 with rfl | hx2
+          · exact hw1_mem
+          · rcases List.mem_cons.mp hx2 with rfl | hx3
+            · exact hw2_mem
+            · cases hx3
+    rw [covMask64_perm hperm]
+    dsimp only [covMask64]
+    have hj0 : c0Idx j0 = enc43 w0 := Fin.ext rfl
+    have hj1 : l0Idx j1 = enc43 w1 := Fin.ext rfl
+    have hj2 : l0Idx j2 = enc43 w2 := Fin.ext rfl
+    rw [hj0, hj1, hj2]
+    exact mask64_ext
+      (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) validMask64_zero)))
+      (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) (cnTable64_valid _))) fun i => by
+        simp only [maskGet_orMask64]
+        dsimp only [maskGet]; rw [maskByte_zero, Nat.zero_testBit, Bool.or_false]
+  rw [hcov_eq]
+  have hchk : checkA3For j0 = true := by
+    have hj0lt := j0.isLt
+    have h0123 : j0.val = 0 ∨ j0.val = 1 ∨ j0.val = 2 ∨ j0.val = 3 := by omega
+    rcases h0123 with h | h | h | h
+    · rw [(Fin.ext h : j0 = ⟨0, by decide⟩)]; exact checkA3_0
+    · rw [(Fin.ext h : j0 = ⟨1, by decide⟩)]; exact checkA3_1
+    · rw [(Fin.ext h : j0 = ⟨2, by decide⟩)]; exact checkA3_2
+    · rw [(Fin.ext h : j0 = ⟨3, by decide⟩)]; exact checkA3_3
+  have h1 := (List.all_eq_true.mp hchk) j1 (List.mem_finRange j1)
+  have h2 := (List.all_eq_true.mp h1) j2 (List.mem_finRange j2)
+  have hlt : j1.val < j2.val := h12_lt
+  simp only [hlt, ↓reduceIte] at h2
+  exact of_decide_eq_true h2
+
+theorem popExt64_covMask64_le_sum (S : List (State 4 3)) :
+    popExt64 (covMask64 S) ≤ (S.map (fun w => popExt64 (cnTable64 (enc43 w)))).sum := by
+  induction S with
+  | nil => simp [covMask64, zeroMask64, popExt64, pop8]
+  | cons a as ih =>
+      simp only [covMask64, List.map_cons, List.sum_cons]
+      have hle := popExt64_or_le_add (cnTable64_valid (enc43 a)) (covMask64_valid as)
+      omega
+
+theorem popExt64_l0_le_2 : ∀ j : Fin 16, popExt64 (cnTable64 (l0Idx j)) ≤ 2 := by decide
+theorem popExt64_c0_zero : ∀ j : Fin 4, popExt64 (cnTable64 (c0Idx j)) = 0 := by decide
+
+theorem popExt64_l0_eq2_mem : ∀ j : Fin 16,
+    popExt64 (cnTable64 (l0Idx j)) = 2 → j.val ∈ [5, 10, 15] := by
+  have hall : (List.finRange 16).all (fun j =>
+      if popExt64 (cnTable64 (l0Idx j)) == 2 then decide (j.val ∈ [5, 10, 15]) else true) = true := by decide
+  intro j hj
+  have h := (List.all_eq_true.mp hall) j (List.mem_finRange j)
+  simp only [beq_iff_eq, hj, ↓reduceIte] at h
+  exact of_decide_eq_true h
+
+theorem popExt64_l0_eq1_mem : ∀ j : Fin 16,
+    popExt64 (cnTable64 (l0Idx j)) = 1 → j.val ∈ [6, 7, 9, 11, 13, 14] := by
+  have hall : (List.finRange 16).all (fun j =>
+      if popExt64 (cnTable64 (l0Idx j)) == 1 then decide (j.val ∈ [6, 7, 9, 11, 13, 14]) else true) = true := by decide
+  intro j hj
+  have h := (List.all_eq_true.mp hall) j (List.mem_finRange j)
+  simp only [beq_iff_eq, hj, ↓reduceIte] at h
+  exact of_decide_eq_true h
+
+def ext2List : List Nat := [5, 10, 15]
+def ext1List : List Nat := [6, 7, 9, 11, 13, 14]
+
+theorem hanoi43_layer0_a5_le_23 (S : List (State 4 3))
+    (hS_nd : S.Nodup) (hS_len : S.length = 5)
+    (hS_l0 : ∀ w ∈ S, w ⟨2, by decide⟩ = ⟨0, by decide⟩)
+    (hS_e0 : ∃ w ∈ S, w ⟨1, by decide⟩ = ⟨0, by decide⟩) :
+    popMask64 (covMask64 S) ≤ 23 := by
+  obtain ⟨w0, hw0_mem, hw0_1⟩ := hS_e0
+  have hw0_2 := hS_l0 w0 hw0_mem
+  let j0 : Fin 4 := ⟨(enc43 w0).val, enc43_lt_4_of_corner0 hw0_1 hw0_2⟩
+  let rest := S.erase w0
+  have hrest_nd : rest.Nodup := nodup_erase_of_nodup hS_nd
+  have hrest_len : rest.length = 4 := by
+    have h := erase_length_of_mem hw0_mem
+    change rest.length + 1 = S.length at h
+    omega
+  have hperm : ∀ x, x ∈ S ↔ x ∈ (w0 :: rest) := fun x => by
+    constructor
+    · intro hx; by_cases e : x = w0; exact e ▸ List.mem_cons_self ..; exact List.mem_cons_of_mem _ (mem_erase_of_ne hx e)
+    · intro hx; rcases List.mem_cons.mp hx with rfl | hr; exact hw0_mem; exact List.mem_of_mem_erase hr
+  have hcov := covMask64_perm hperm
+  rw [hcov]
+  let f : State 4 3 → Nat := fun w => popExt64 (cnTable64 (enc43 w))
+  let r2 := rest.filter (fun w => f w == 2)
+  let r1 := rest.filter (fun w => !(f w == 2))
+  have hr21 : r2.length + r1.length = 4 := by
+    have h := filter_add_not_len rest (fun w => f w == 2)
+    change r2.length + r1.length = rest.length at h
+    omega
+  have hr2_sub : ∀ x ∈ r2.map (fun w => (enc43 w).val), x ∈ [5, 10, 15] := fun x hx => by
+    obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hx
+    have hf2 : f w = 2 := beq_iff_eq.mp (List.mem_filter.mp hw).2
+    have hw_S : w ∈ S := List.mem_of_mem_erase (List.mem_filter.mp hw).1
+    let j : Fin 16 := ⟨(enc43 w).val, enc43_lt_16_of_layer0 (hS_l0 w hw_S)⟩
+    exact popExt64_l0_eq2_mem j hf2
+  have hr2_nd : (r2.map (fun w => (enc43 w).val)).Nodup :=
+    nodup_map_inj (fun w => (enc43 w).val) (fun _ _ h => enc43_inj (Fin.ext h)) (nodup_filter_fin _ _ hrest_nd)
+  have hr2_le3 : r2.length ≤ 3 := by
+    have := nodup_length_le_of_subset _ _ hr2_nd hr2_sub
+    simpa [List.length_map] using this
+  have hr_sum_split : (rest.map f).sum = (r2.map f).sum + (r1.map f).sum := by
+    have gen : ∀ l : List (State 4 3),
+        (l.map f).sum = ((l.filter (fun w => f w == 2)).map f).sum + ((l.filter (fun w => !(f w == 2))).map f).sum := fun l => by
+      induction l with | nil => simp | cons a as ih =>
+        by_cases ha : (f a == 2) = true
+        · have hf1 : (a :: as).filter (fun w => f w == 2) = a :: as.filter (fun w => f w == 2) := by rw [List.filter_cons]; simp [ha]
+          have hf2 : (a :: as).filter (fun w => !(f w == 2)) = as.filter (fun w => !(f w == 2)) := by rw [List.filter_cons]; simp [ha]
+          simp only [List.map_cons, List.sum_cons] at ih ⊢; rw [hf1, hf2, List.map_cons, List.sum_cons]; omega
+        · have hfa : (f a == 2) = false := Bool.eq_false_iff.mpr ha
+          have hf1 : (a :: as).filter (fun w => f w == 2) = as.filter (fun w => f w == 2) := by rw [List.filter_cons]; simp [hfa]
+          have hf2 : (a :: as).filter (fun w => !(f w == 2)) = a :: as.filter (fun w => !(f w == 2)) := by rw [List.filter_cons]; simp [hfa]
+          simp only [List.map_cons, List.sum_cons] at ih ⊢; rw [hf1, hf2, List.map_cons, List.sum_cons]; omega
+    exact gen rest
+  have hr2_le : (r2.map f).sum ≤ 2 * r2.length := sum_map_le_const_mul r2 f 2 fun w hw => by
+    have hw_S : w ∈ S := List.mem_of_mem_erase (List.mem_filter.mp hw).1
+    let j : Fin 16 := ⟨(enc43 w).val, enc43_lt_16_of_layer0 (hS_l0 w hw_S)⟩
+    have hj : l0Idx j = enc43 w := Fin.ext rfl
+    have h2 := popExt64_l0_le_2 j
+    rw [hj] at h2; exact h2
+  have hr1_le : (r1.map f).sum ≤ 1 * r1.length := sum_map_le_const_mul r1 f 1 fun w hw => by
+    have hw_S : w ∈ S := List.mem_of_mem_erase (List.mem_filter.mp hw).1
+    let j : Fin 16 := ⟨(enc43 w).val, enc43_lt_16_of_layer0 (hS_l0 w hw_S)⟩
+    have hj : l0Idx j = enc43 w := Fin.ext rfl
+    have hle2 := popExt64_l0_le_2 j
+    rw [hj] at hle2
+    have hne2 : f w ≠ 2 := by
+      have hf := (List.mem_filter.mp hw).2
+      simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at hf; exact hf
+    change f w ≤ 1; change f w ≤ 2 at hle2; omega
+  have hw0_ext : f w0 = 0 := by
+    have hj0 : c0Idx j0 = enc43 w0 := Fin.ext rfl
+    have h0 := popExt64_c0_zero j0
+    rw [hj0] at h0; exact h0
+  have hext_le : popExt64 (covMask64 (w0 :: rest)) ≤ 7 := by
+    have h1 := popExt64_covMask64_le_sum (w0 :: rest)
+    simp only [List.map_cons, List.sum_cons] at h1
+    change popExt64 (covMask64 (w0 :: rest)) ≤ f w0 + (rest.map f).sum at h1
+    omega
+  rw [popMask64_eq_l0_add_ext]
+  have hl0 := popLayer64_le_16 ⟨0, by decide⟩ (covMask64 (w0 :: rest))
+  omega
+
+-- `a = 4` bounds:
+def ext2Fin : List (Fin 16) := [⟨5, by decide⟩, ⟨10, by decide⟩, ⟨15, by decide⟩]
+def ext1Fin : List (Fin 16) := [⟨6, by decide⟩, ⟨7, by decide⟩, ⟨9, by decide⟩, ⟨11, by decide⟩, ⟨13, by decide⟩, ⟨14, by decide⟩]
+
+theorem popExt64_l0_eq2_memFin (j : Fin 16) (hj : popExt64 (cnTable64 (l0Idx j)) = 2) :
+    j ∈ ext2Fin := by
+  have hall : (List.finRange 16).all (fun k =>
+      if popExt64 (cnTable64 (l0Idx k)) == 2 then decide (k ∈ ext2Fin) else true) = true := by decide
+  have h := (List.all_eq_true.mp hall) j (List.mem_finRange j)
+  simp only [beq_iff_eq, hj, ↓reduceIte] at h
+  exact of_decide_eq_true h
+
+theorem popExt64_l0_eq1_memFin (j : Fin 16) (hj : popExt64 (cnTable64 (l0Idx j)) = 1) :
+    j ∈ ext1Fin := by
+  have hall : (List.finRange 16).all (fun k =>
+      if popExt64 (cnTable64 (l0Idx k)) == 1 then decide (k ∈ ext1Fin) else true) = true := by decide
+  have h := (List.all_eq_true.mp hall) j (List.mem_finRange j)
+  simp only [beq_iff_eq, hj, ↓reduceIte] at h
+  exact of_decide_eq_true h
+
+def checkA4SubA (j0 : Fin 4) : Bool :=
+  ext2Fin.all fun a1 =>
+    ext2Fin.all fun a2 =>
+      (List.finRange 16).all fun a3 =>
+        if a1.val < a2.val then
+          let m := orMask64 (cnTable64 (c0Idx j0))
+            (orMask64 (cnTable64 (l0Idx a1)) (orMask64 (cnTable64 (l0Idx a2)) (cnTable64 (l0Idx a3))))
+          let ui := uiLayer64 ⟨0, by decide⟩ m
+          if (20 ≤ popMask64 m) && (ui ≤ 1) then decide ((m, ui) ∈ tableA4_20_ui1) else true
+        else true
+
+def checkA4SubB (j0 : Fin 4) : Bool :=
+  ext2Fin.all fun a1 =>
+    ext1Fin.all fun a2 =>
+      ext1Fin.all fun a3 =>
+        if a2.val < a3.val then
+          let m := orMask64 (cnTable64 (c0Idx j0))
+            (orMask64 (cnTable64 (l0Idx a1)) (orMask64 (cnTable64 (l0Idx a2)) (cnTable64 (l0Idx a3))))
+          let ui := uiLayer64 ⟨0, by decide⟩ m
+          if (20 ≤ popMask64 m) && (ui ≤ 1) then decide ((m, ui) ∈ tableA4_20_ui1) else true
+        else true
+
+theorem checkA4SubA_0 : checkA4SubA ⟨0, by decide⟩ = true := by decide
+theorem checkA4SubA_1 : checkA4SubA ⟨1, by decide⟩ = true := by decide
+theorem checkA4SubA_2 : checkA4SubA ⟨2, by decide⟩ = true := by decide
+theorem checkA4SubA_3 : checkA4SubA ⟨3, by decide⟩ = true := by decide
+
+theorem checkA4SubB_0 : checkA4SubB ⟨0, by decide⟩ = true := by decide
+theorem checkA4SubB_1 : checkA4SubB ⟨1, by decide⟩ = true := by decide
+theorem checkA4SubB_2 : checkA4SubB ⟨2, by decide⟩ = true := by decide
+theorem checkA4SubB_3 : checkA4SubB ⟨3, by decide⟩ = true := by decide
+
+theorem hanoi43_layer0_a4_bounds (S : List (State 4 3))
+    (hS_nd : S.Nodup) (hS_len : S.length = 4)
+    (hS_l0 : ∀ w ∈ S, w ⟨2, by decide⟩ = ⟨0, by decide⟩)
+    (hS_e0 : ∃ w ∈ S, w ⟨1, by decide⟩ = ⟨0, by decide⟩) :
+    popMask64 (covMask64 S) ≤ 22 ∧
+    (popMask64 (covMask64 S) = 22 → covMask64 S = maskA4_22) ∧
+    (20 ≤ popMask64 (covMask64 S) → uiLayer64 ⟨0, by decide⟩ (covMask64 S) ≤ 1 →
+      (covMask64 S, uiLayer64 ⟨0, by decide⟩ (covMask64 S)) ∈ tableA4_20_ui1) := by
+  obtain ⟨w0, hw0_mem, hw0_1⟩ := hS_e0
+  have hw0_2 := hS_l0 w0 hw0_mem
+  let j0 : Fin 4 := ⟨(enc43 w0).val, enc43_lt_4_of_corner0 hw0_1 hw0_2⟩
+  let rest := S.erase w0
+  have hrest_nd : rest.Nodup := nodup_erase_of_nodup hS_nd
+  have hrest_len : rest.length = 3 := by
+    have h := erase_length_of_mem hw0_mem
+    change rest.length + 1 = S.length at h
+    omega
+  have hrest_S : ∀ w ∈ rest, w ∈ S := fun w hw => List.mem_of_mem_erase hw
+  let f : State 4 3 → Nat := fun w => popExt64 (cnTable64 (enc43 w))
+  have hf0 : f w0 = 0 := by
+    have hj0 : c0Idx j0 = enc43 w0 := Fin.ext rfl
+    have h0 := popExt64_c0_zero j0
+    rw [hj0] at h0; exact h0
+  have hf_le2 : ∀ w ∈ rest, f w ≤ 2 := fun w hw => by
+    let j : Fin 16 := ⟨(enc43 w).val, enc43_lt_16_of_layer0 (hS_l0 w (hrest_S w hw))⟩
+    have hj : l0Idx j = enc43 w := Fin.ext rfl
+    have h2 := popExt64_l0_le_2 j
+    rw [hj] at h2; exact h2
+  have hperm0 : ∀ x, x ∈ S ↔ x ∈ (w0 :: rest) := fun x => by
+    constructor
+    · intro hx; by_cases e : x = w0; exact e ▸ List.mem_cons_self ..; exact List.mem_cons_of_mem _ (mem_erase_of_ne hx e)
+    · intro hx; rcases List.mem_cons.mp hx with rfl | hr; exact hw0_mem; exact hrest_S x hr
+  have hcov0 := covMask64_perm hperm0
+  have hext_le : popExt64 (covMask64 S) ≤ (rest.map f).sum := by
+    rw [hcov0]
+    have h1 := popExt64_covMask64_le_sum (w0 :: rest)
+    simp only [List.map_cons, List.sum_cons] at h1
+    change popExt64 (covMask64 (w0 :: rest)) ≤ f w0 + (rest.map f).sum at h1
+    omega
+  have hsum_le6 : (rest.map f).sum ≤ 6 := by
+    have h := sum_map_le_const_mul rest f 2 hf_le2
+    omega
+  have hpop_le22 : popMask64 (covMask64 S) ≤ 22 := by
+    rw [popMask64_eq_l0_add_ext]
+    have := popLayer64_le_16 ⟨0, by decide⟩ (covMask64 S)
+    omega
+  have hl0_ge : 20 ≤ popMask64 (covMask64 S) → 4 ≤ popExt64 (covMask64 S) := fun h20 => by
+    rw [popMask64_eq_l0_add_ext] at h20
+    have := popLayer64_le_16 ⟨0, by decide⟩ (covMask64 S)
+    omega
+  have hcov_four : ∀ a b c : State 4 3,
+      (∀ x, x ∈ S ↔ x ∈ [w0, a, b, c]) →
+      ∀ (ja : Fin 16) (jb : Fin 16) (jc : Fin 16),
+      l0Idx ja = enc43 a → l0Idx jb = enc43 b → l0Idx jc = enc43 c →
+      covMask64 S = orMask64 (cnTable64 (c0Idx j0))
+        (orMask64 (cnTable64 (l0Idx ja)) (orMask64 (cnTable64 (l0Idx jb)) (cnTable64 (l0Idx jc)))) := by
+    intro a b c hp ja jb jc ha hb hc
+    rw [covMask64_perm hp]
+    dsimp only [covMask64]
+    have hj0 : c0Idx j0 = enc43 w0 := Fin.ext rfl
+    rw [hj0, ha, hb, hc]
+    exact mask64_ext
+      (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) validMask64_zero))))
+      (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) (validMask64_or (cnTable64_valid _) (cnTable64_valid _))))
+      fun i => by
+        simp only [maskGet_orMask64]
+        dsimp only [maskGet]; rw [maskByte_zero, Nat.zero_testBit, Bool.or_false]
+  refine ⟨hpop_le22, ?_, ?_⟩
+  · intro h22
+    have hext6 : popExt64 (covMask64 S) = 6 := by
+      rw [popMask64_eq_l0_add_ext] at h22
+      have := popLayer64_le_16 ⟨0, by decide⟩ (covMask64 S)
+      omega
+    have hsum6 : (rest.map f).sum = 6 := by omega
+    -- Every element of `rest` must have `f w = 2`!
+    obtain ⟨wa, wb, wc, hrest_eq⟩ : ∃ wa wb wc, rest = [wa, wb, wc] := by
+      cases h1 : rest with
+      | nil => rw [h1] at hrest_len; simp at hrest_len
+      | cons a l1 => cases h2 : l1 with
+        | nil => rw [h1, h2] at hrest_len; simp at hrest_len
+        | cons b l2 => cases h3 : l2 with
+          | nil => rw [h1, h2, h3] at hrest_len; simp at hrest_len
+          | cons c l3 => cases l3 with | nil => exact ⟨a, b, c, rfl⟩ | cons _ _ => rw [h1, h2, h3] at hrest_len; simp at hrest_len
+    rw [hrest_eq] at hrest_nd hsum6 hf_le2
+    have hfa := hf_le2 wa (List.mem_cons_self ..)
+    have hfb := hf_le2 wb (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    have hfc := hf_le2 wc (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+    simp only [List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, Nat.add_zero] at hsum6
+    have hf2a : f wa = 2 := by omega
+    have hf2b : f wb = 2 := by omega
+    have hf2c : f wc = 2 := by omega
+    have hj_mem : ∀ w ∈ [wa, wb, wc], f w = 2 := fun w hw => by
+      rcases List.mem_cons.mp hw with rfl | h1
+      · exact hf2a
+      · rcases List.mem_cons.mp h1 with rfl | h2
+        · exact hf2b
+        · rcases List.mem_cons.mp h2 with rfl | h3
+          · exact hf2c
+          · cases h3
+    have ha_in := popExt64_l0_eq2_memFin ⟨(enc43 wa).val, enc43_lt_16_of_layer0 (hS_l0 wa (hrest_S wa (by change wa ∈ rest; rw [hrest_eq]; exact List.mem_cons_self ..)))⟩ hf2a
+    have hb_in := popExt64_l0_eq2_memFin ⟨(enc43 wb).val, enc43_lt_16_of_layer0 (hS_l0 wb (hrest_S wb (by change wb ∈ rest; rw [hrest_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..))))⟩ hf2b
+    have hc_in := popExt64_l0_eq2_memFin ⟨(enc43 wc).val, enc43_lt_16_of_layer0 (hS_l0 wc (hrest_S wc (by change wc ∈ rest; rw [hrest_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))))⟩ hf2c
+    let s5 := dec43 (l0Idx ⟨5, by decide⟩)
+    let s10 := dec43 (l0Idx ⟨10, by decide⟩)
+    let s15 := dec43 (l0Idx ⟨15, by decide⟩)
+    have hwa_bc : wa ≠ wb ∧ wa ≠ wc ∧ wb ≠ wc := by
+      have c1 := List.nodup_cons.mp hrest_nd
+      have c2 := List.nodup_cons.mp c1.2
+      exact ⟨fun e => c1.1 (e ▸ List.mem_cons_self ..),
+             fun e => c1.1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..)),
+             fun e => c2.1 (e ▸ List.mem_cons_self ..)⟩
+    have ha_5_10_15 : wa = s5 ∨ wa = s10 ∨ wa = s15 := by
+      have h1 : wa = dec43 (enc43 wa) := (dec43_enc43 wa).symm
+      dsimp only [ext2Fin] at ha_in
+      rcases List.mem_cons.mp ha_in with h | h
+      · left; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+      · rcases List.mem_cons.mp h with h | h
+        · right; left; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+        · rcases List.mem_cons.mp h with h | h
+          · right; right; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+          · cases h
+    have hb_5_10_15 : wb = s5 ∨ wb = s10 ∨ wb = s15 := by
+      have h1 : wb = dec43 (enc43 wb) := (dec43_enc43 wb).symm
+      dsimp only [ext2Fin] at hb_in
+      rcases List.mem_cons.mp hb_in with h | h
+      · left; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+      · rcases List.mem_cons.mp h with h | h
+        · right; left; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+        · rcases List.mem_cons.mp h with h | h
+          · right; right; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+          · cases h
+    have hc_5_10_15 : wc = s5 ∨ wc = s10 ∨ wc = s15 := by
+      have h1 : wc = dec43 (enc43 wc) := (dec43_enc43 wc).symm
+      dsimp only [ext2Fin] at hc_in
+      rcases List.mem_cons.mp hc_in with h | h
+      · left; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+      · rcases List.mem_cons.mp h with h | h
+        · right; left; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+        · rcases List.mem_cons.mp h with h | h
+          · right; right; rw [h1]; exact congrArg dec43 (congrArg l0Idx h)
+          · cases h
+    have hmem_three : ∀ {α : Type} {x y z a b c : α},
+        x ≠ y → x ≠ z → y ≠ z →
+        (x = a ∨ x = b ∨ x = c) → (y = a ∨ y = b ∨ y = c) → (z = a ∨ z = b ∨ z = c) →
+        ∀ u, (u = x ∨ u = y ∨ u = z) ↔ (u = a ∨ u = b ∨ u = c) := by
+      intro α x y z a b c hxy hxz hyz hx hy hz
+      rcases hx with rfl | rfl | rfl <;>
+      rcases hy with rfl | rfl | rfl <;>
+      rcases hz with rfl | rfl | rfl
+      all_goals first
+        | exact absurd rfl hxy
+        | exact absurd rfl hxz
+        | exact absurd rfl hyz
+        | (intro u; exact ⟨
+            by rintro (rfl | rfl | rfl) <;> first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl),
+            by rintro (rfl | rfl | rfl) <;> first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)⟩)
+    have hrest_51015 : ∀ x, x ∈ rest ↔ x ∈ [s5, s10, s15] := fun x => by
+      have hm1 : x ∈ rest ↔ (x = wa ∨ x = wb ∨ x = wc) := by
+        rw [hrest_eq]; simp only [List.mem_cons, List.not_mem_nil, or_false]
+      have hm2 : x ∈ [s5, s10, s15] ↔ (x = s5 ∨ x = s10 ∨ x = s15) := by
+        simp only [List.mem_cons, List.not_mem_nil, or_false]
+      rw [hm1, hm2]
+      exact hmem_three hwa_bc.1 hwa_bc.2.1 hwa_bc.2.2 ha_5_10_15 hb_5_10_15 hc_5_10_15 x
+    have hperm5 : ∀ x, x ∈ S ↔ x ∈ [w0, s5, s10, s15] := fun x => by
+      rw [hperm0 x, List.mem_cons]
+      exact ⟨by rintro (rfl | hx); exact List.mem_cons_self ..; exact List.mem_cons_of_mem _ ((hrest_51015 x).mp hx),
+             by intro hx; rcases List.mem_cons.mp hx with rfl | h1; exact Or.inl rfl; exact Or.inr ((hrest_51015 x).mpr h1)⟩
+    rw [hcov_four s5 s10 s15 hperm5 ⟨5, by decide⟩ ⟨10, by decide⟩ ⟨15, by decide⟩
+      (enc43_dec43 _).symm (enc43_dec43 _).symm (enc43_dec43 _).symm]
+    have hall : (List.finRange 4).all (fun a0 =>
+        decide (orMask64 (cnTable64 (c0Idx a0))
+          (orMask64 (cnTable64 (l0Idx ⟨5, by decide⟩))
+            (orMask64 (cnTable64 (l0Idx ⟨10, by decide⟩)) (cnTable64 (l0Idx ⟨15, by decide⟩)))) = maskA4_22)) = true := by decide
+    exact of_decide_eq_true ((List.all_eq_true.mp hall) j0 (List.mem_finRange j0))
+  · intro h20 hui1
+    have hext4 : 4 ≤ popExt64 (covMask64 S) := hl0_ge h20
+    let r2 := rest.filter (fun w => f w == 2)
+    have hr2_nd : r2.Nodup := nodup_filter_fin _ _ hrest_nd
+    by_cases hrl : 2 ≤ r2.length
+    · -- Subcase A: r2 has >= 2 vertices in ext2Fin
+      obtain ⟨wa, wb, r2rest, hr2_eq⟩ : ∃ wa wb r2rest, r2 = wa :: wb :: r2rest := by
+        cases h1 : r2 with
+        | nil => rw [h1] at hrl; simp at hrl
+        | cons a l1 => cases h2 : l1 with
+          | nil => rw [h1, h2] at hrl; simp at hrl
+          | cons b l2 => exact ⟨a, b, l2, rfl⟩
+      have hwa_r2 : wa ∈ r2 := by change wa ∈ r2; rw [hr2_eq]; exact List.mem_cons_self ..
+      have hwb_r2 : wb ∈ r2 := by change wb ∈ r2; rw [hr2_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      have hwa_mem : wa ∈ rest := (List.mem_filter.mp hwa_r2).1
+      have hwb_mem : wb ∈ rest := (List.mem_filter.mp hwb_r2).1
+      have hwa_f2 : f wa = 2 := beq_iff_eq.mp (List.mem_filter.mp hwa_r2).2
+      have hwb_f2 : f wb = 2 := beq_iff_eq.mp (List.mem_filter.mp hwb_r2).2
+      rw [hr2_eq] at hr2_nd
+      have hwab : wa ≠ wb := fun e => (List.nodup_cons.mp hr2_nd).1 (e ▸ List.mem_cons_self ..)
+      have hw12 : ∃ w1 w2, (w1 = wa ∧ w2 = wb ∨ w1 = wb ∧ w2 = wa) ∧ (enc43 w1).val < (enc43 w2).val := by
+        by_cases hlt : (enc43 wa).val < (enc43 wb).val
+        · exact ⟨wa, wb, Or.inl ⟨rfl, rfl⟩, hlt⟩
+        · have hne : (enc43 wa).val ≠ (enc43 wb).val := fun h => hwab (enc43_inj (Fin.ext h))
+          exact ⟨wb, wa, Or.inr ⟨rfl, rfl⟩, by omega⟩
+      obtain ⟨w1, w2, h12, h12lt⟩ := hw12
+      have hw1_mem : w1 ∈ rest := by rcases h12 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw2_mem : w2 ∈ rest := by rcases h12 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw1_f2 : f w1 = 2 := by rcases h12 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw2_f2 : f w2 = 2 := by rcases h12 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw12_ne : w1 ≠ w2 := fun h => by rw [h] at h12lt; exact Nat.lt_irrefl _ h12lt
+      let rest' := (rest.erase w1).erase w2
+      have hrest'_len : rest'.length = 1 := by
+        have e1 := erase_length_of_mem hw1_mem
+        have hw2_e1 : w2 ∈ rest.erase w1 := mem_erase_of_ne hw2_mem hw12_ne.symm
+        have e2 := erase_length_of_mem hw2_e1
+        change rest'.length + 1 = (rest.erase w1).length at e2
+        omega
+      obtain ⟨w3, hw3_eq⟩ : ∃ w3, rest' = [w3] := by
+        cases h : rest' with
+        | nil => rw [h] at hrest'_len; simp at hrest'_len
+        | cons a as => cases as with | nil => exact ⟨a, rfl⟩ | cons _ _ => rw [h] at hrest'_len; simp at hrest'_len
+      have hw3_mem : w3 ∈ rest :=
+        List.mem_of_mem_erase (List.mem_of_mem_erase (by change w3 ∈ rest'; rw [hw3_eq]; exact List.mem_cons_self ..))
+      let j1 : Fin 16 := ⟨(enc43 w1).val, enc43_lt_16_of_layer0 (hS_l0 w1 (hrest_S w1 hw1_mem))⟩
+      let j2 : Fin 16 := ⟨(enc43 w2).val, enc43_lt_16_of_layer0 (hS_l0 w2 (hrest_S w2 hw2_mem))⟩
+      let j3 : Fin 16 := ⟨(enc43 w3).val, enc43_lt_16_of_layer0 (hS_l0 w3 (hrest_S w3 hw3_mem))⟩
+      have hpermA : ∀ x, x ∈ S ↔ x ∈ [w0, w1, w2, w3] := fun x => by
+        rw [hperm0 x]; simp only [List.mem_cons]
+        constructor
+        · rintro (rfl | hx); exact Or.inl rfl; right
+          by_cases hx1 : x = w1; exact Or.inl hx1
+          by_cases hx2 : x = w2; exact Or.inr (Or.inl hx2)
+          have hx' : x ∈ rest' := mem_erase_of_ne (mem_erase_of_ne hx hx1) hx2
+          change x ∈ rest' at hx'; rw [hw3_eq] at hx'
+          rcases List.mem_cons.mp hx' with rfl | hm; exact Or.inr (Or.inr (Or.inl rfl)); cases hm
+        · rintro (rfl | rfl | rfl | hm)
+          · exact Or.inl rfl
+          · exact Or.inr hw1_mem
+          · exact Or.inr hw2_mem
+          · rcases hm with rfl | hfalse
+            · exact Or.inr hw3_mem
+            · cases hfalse
+      have heqM := hcov_four w1 w2 w3 hpermA j1 j2 j3 (Fin.ext rfl) (Fin.ext rfl) (Fin.ext rfl)
+      rw [heqM] at h20 hui1 ⊢
+      have hj1_in := popExt64_l0_eq2_memFin j1 hw1_f2
+      have hj2_in := popExt64_l0_eq2_memFin j2 hw2_f2
+      have hchk : checkA4SubA j0 = true := by
+        have hj0lt := j0.isLt
+        have h0123 : j0.val = 0 ∨ j0.val = 1 ∨ j0.val = 2 ∨ j0.val = 3 := by omega
+        rcases h0123 with h | h | h | h
+        · rw [(Fin.ext h : j0 = ⟨0, by decide⟩)]; exact checkA4SubA_0
+        · rw [(Fin.ext h : j0 = ⟨1, by decide⟩)]; exact checkA4SubA_1
+        · rw [(Fin.ext h : j0 = ⟨2, by decide⟩)]; exact checkA4SubA_2
+        · rw [(Fin.ext h : j0 = ⟨3, by decide⟩)]; exact checkA4SubA_3
+      have h1 := (List.all_eq_true.mp hchk) j1 hj1_in
+      have h2 := (List.all_eq_true.mp h1) j2 hj2_in
+      have h3 := (List.all_eq_true.mp h2) j3 (List.mem_finRange j3)
+      have hlt12 : j1.val < j2.val := h12lt
+      simp only [hlt12, ↓reduceIte] at h3
+      have hbcond : ((20 ≤ popMask64 (orMask64 (cnTable64 (c0Idx j0))
+          (orMask64 (cnTable64 (l0Idx j1)) (orMask64 (cnTable64 (l0Idx j2)) (cnTable64 (l0Idx j3)))))) &&
+          (uiLayer64 ⟨0, by decide⟩ (orMask64 (cnTable64 (c0Idx j0))
+          (orMask64 (cnTable64 (l0Idx j1)) (orMask64 (cnTable64 (l0Idx j2)) (cnTable64 (l0Idx j3))))) ≤ 1)) = true :=
+        Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true h20, decide_eq_true hui1⟩
+      simp only [hbcond, ↓reduceIte] at h3
+      exact of_decide_eq_true h3
+    · -- Subcase B: r2.length <= 1
+      have hrl1 : r2.length ≤ 1 := by omega
+      have hne0 : r2.length ≠ 0 := fun hz => by
+        have hle1 : ∀ w ∈ rest, f w ≤ 1 := fun w hw => by
+          have h2 := hf_le2 w hw
+          have hnm : w ∉ r2 := by rw [List.length_eq_zero_iff.mp hz]; exact List.not_mem_nil
+          have hf2 : f w ≠ 2 := fun hf => hnm (List.mem_filter.mpr ⟨hw, beq_iff_eq.mpr hf⟩)
+          omega
+        have hsum3 := sum_map_le_const_mul rest f 1 hle1
+        omega
+      have hrl_eq1 : r2.length = 1 := by omega
+      obtain ⟨w1, hr2_eq⟩ : ∃ w1, r2 = [w1] := by
+        cases h : r2 with
+        | nil => rw [h] at hrl_eq1; simp at hrl_eq1
+        | cons a as => cases as with | nil => exact ⟨a, rfl⟩ | cons _ _ => rw [h] at hrl_eq1; simp at hrl_eq1
+      have hw1_r2 : w1 ∈ r2 := by change w1 ∈ r2; rw [hr2_eq]; exact List.mem_cons_self ..
+      have hw1_mem : w1 ∈ rest := (List.mem_filter.mp hw1_r2).1
+      have hw1_f2 : f w1 = 2 := beq_iff_eq.mp (List.mem_filter.mp hw1_r2).2
+      let rest' := rest.erase w1
+      have hrest'_nd : rest'.Nodup := nodup_erase_of_nodup hrest_nd
+      have hrest'_len : rest'.length = 2 := by
+        have e1 := erase_length_of_mem hw1_mem
+        change rest'.length + 1 = rest.length at e1
+        omega
+      obtain ⟨wa, wb, hrest'_eq⟩ : ∃ wa wb, rest' = [wa, wb] := by
+        cases h1 : rest' with
+        | nil => rw [h1] at hrest'_len; simp at hrest'_len
+        | cons a l1 => cases h2 : l1 with
+          | nil => rw [h1, h2] at hrest'_len; simp at hrest'_len
+          | cons b l2 => cases l2 with | nil => exact ⟨a, b, rfl⟩ | cons _ _ => rw [h1, h2] at hrest'_len; simp at hrest'_len
+      have hwa_mem : wa ∈ rest := List.mem_of_mem_erase (by change wa ∈ rest'; rw [hrest'_eq]; exact List.mem_cons_self ..)
+      have hwb_mem : wb ∈ rest := List.mem_of_mem_erase (by change wb ∈ rest'; rw [hrest'_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      rw [hrest'_eq] at hrest'_nd
+      have hwab : wa ≠ wb := fun e => (List.nodup_cons.mp hrest'_nd).1 (e ▸ List.mem_cons_self ..)
+      have hf_not_w1 : ∀ w ∈ rest', f w ≤ 1 := fun w hw => by
+        have hw_rest : w ∈ rest := List.mem_of_mem_erase hw
+        have hle2 := hf_le2 w hw_rest
+        have hne2 : f w ≠ 2 := fun hf2 => by
+          have hwm : w ∈ r2 := List.mem_filter.mpr ⟨hw_rest, beq_iff_eq.mpr hf2⟩
+          change w ∈ r2 at hwm
+          rw [hr2_eq, List.mem_singleton] at hwm
+          have hmem_e : ∀ (l : List (State 4 3)) (z : State 4 3), l.Nodup → z ∉ l.erase z := fun l z hl => by
+            induction l with
+            | nil => simp
+            | cons x xs ih =>
+                have hcons := List.nodup_cons.mp hl
+                simp only [List.erase_cons]
+                by_cases hxz : (x == z)
+                · simp only [hxz, ↓reduceIte]; have heq : x = z := beq_iff_eq.mp hxz; exact heq ▸ hcons.1
+                · simp only [hxz, Bool.false_eq_true, ↓reduceIte, List.mem_cons]
+                  rintro (rfl | hm)
+                  · exact hxz (beq_iff_eq.mpr rfl)
+                  · exact ih hcons.2 hm
+          have hw1_in : w1 ∈ rest.erase w1 := by
+            change w ∈ rest.erase w1 at hw
+            rwa [hwm] at hw
+          exact hmem_e rest w1 hrest_nd hw1_in
+        omega
+      have hfwa_le1 : f wa ≤ 1 := hf_not_w1 wa (by change wa ∈ rest'; rw [hrest'_eq]; exact List.mem_cons_self ..)
+      have hfwb_le1 : f wb ≤ 1 := hf_not_w1 wb (by change wb ∈ rest'; rw [hrest'_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      have hsum_ab : (rest.map f).sum = f w1 + f wa + f wb := by
+        have gen : ∀ (l : List (State 4 3)), w1 ∈ l → l.Nodup →
+            (l.map f).sum = f w1 + ((l.erase w1).map f).sum := fun l hl hnd => by
+          induction l with | nil => cases hl | cons x xs ih =>
+            have hcons := List.nodup_cons.mp hnd
+            simp only [List.map_cons, List.sum_cons, List.erase_cons]
+            by_cases hx : (x == w1)
+            · simp only [hx, ↓reduceIte]; have heq : x = w1 := beq_iff_eq.mp hx; rw [heq]
+            · simp only [hx, Bool.false_eq_true, ↓reduceIte, List.map_cons, List.sum_cons]
+              have hw1s : w1 ∈ xs := by rcases List.mem_cons.mp hl with rfl | hm; exact absurd (beq_iff_eq.mpr rfl) hx; exact hm
+              rw [ih hw1s hcons.2]; omega
+        rw [gen rest hw1_mem hrest_nd, show rest.erase w1 = rest' from rfl, hrest'_eq]
+        simp only [List.map_cons, List.sum_cons, List.map_nil, List.sum_nil, Nat.add_zero]; omega
+      have hfwa_1 : f wa = 1 := by omega
+      have hfwb_1 : f wb = 1 := by omega
+      have hw23 : ∃ w2 w3, (w2 = wa ∧ w3 = wb ∨ w2 = wb ∧ w3 = wa) ∧ (enc43 w2).val < (enc43 w3).val := by
+        by_cases hlt : (enc43 wa).val < (enc43 wb).val
+        · exact ⟨wa, wb, Or.inl ⟨rfl, rfl⟩, hlt⟩
+        · have hne : (enc43 wa).val ≠ (enc43 wb).val := fun h => hwab (enc43_inj (Fin.ext h))
+          exact ⟨wb, wa, Or.inr ⟨rfl, rfl⟩, by omega⟩
+      obtain ⟨w2, w3, h23, h23lt⟩ := hw23
+      have hw2_mem : w2 ∈ rest := by rcases h23 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw3_mem : w3 ∈ rest := by rcases h23 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw2_f1 : f w2 = 1 := by rcases h23 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      have hw3_f1 : f w3 = 1 := by rcases h23 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+      let j1 : Fin 16 := ⟨(enc43 w1).val, enc43_lt_16_of_layer0 (hS_l0 w1 (hrest_S w1 hw1_mem))⟩
+      let j2 : Fin 16 := ⟨(enc43 w2).val, enc43_lt_16_of_layer0 (hS_l0 w2 (hrest_S w2 hw2_mem))⟩
+      let j3 : Fin 16 := ⟨(enc43 w3).val, enc43_lt_16_of_layer0 (hS_l0 w3 (hrest_S w3 hw3_mem))⟩
+      have hpermB : ∀ x, x ∈ S ↔ x ∈ [w0, w1, w2, w3] := fun x => by
+        rw [hperm0 x]; simp only [List.mem_cons]
+        constructor
+        · rintro (rfl | hx); exact Or.inl rfl; right
+          by_cases hx1 : x = w1; exact Or.inl hx1
+          have hx' : x ∈ rest' := mem_erase_of_ne hx hx1
+          rw [hrest'_eq] at hx'
+          rcases List.mem_cons.mp hx' with rfl | hx2
+          · rcases h23 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+            · exact Or.inr (Or.inl rfl)
+            · exact Or.inr (Or.inr (Or.inl rfl))
+          · rcases List.mem_cons.mp hx2 with rfl | hx3
+            · rcases h23 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+              · exact Or.inr (Or.inr (Or.inl rfl))
+              · exact Or.inr (Or.inl rfl)
+            · cases hx3
+        · rintro (rfl | rfl | rfl | hm)
+          · exact Or.inl rfl
+          · exact Or.inr hw1_mem
+          · exact Or.inr hw2_mem
+          · rcases hm with rfl | hfalse
+            · exact Or.inr hw3_mem
+            · cases hfalse
+      have heqM := hcov_four w1 w2 w3 hpermB j1 j2 j3 (Fin.ext rfl) (Fin.ext rfl) (Fin.ext rfl)
+      rw [heqM] at h20 hui1 ⊢
+      have hj1_in := popExt64_l0_eq2_memFin j1 hw1_f2
+      have hj2_in := popExt64_l0_eq1_memFin j2 hw2_f1
+      have hj3_in := popExt64_l0_eq1_memFin j3 hw3_f1
+      have hchk : checkA4SubB j0 = true := by
+        have hj0lt := j0.isLt
+        have h0123 : j0.val = 0 ∨ j0.val = 1 ∨ j0.val = 2 ∨ j0.val = 3 := by omega
+        rcases h0123 with h | h | h | h
+        · rw [(Fin.ext h : j0 = ⟨0, by decide⟩)]; exact checkA4SubB_0
+        · rw [(Fin.ext h : j0 = ⟨1, by decide⟩)]; exact checkA4SubB_1
+        · rw [(Fin.ext h : j0 = ⟨2, by decide⟩)]; exact checkA4SubB_2
+        · rw [(Fin.ext h : j0 = ⟨3, by decide⟩)]; exact checkA4SubB_3
+      have h1 := (List.all_eq_true.mp hchk) j1 hj1_in
+      have h2 := (List.all_eq_true.mp h1) j2 hj2_in
+      have h3 := (List.all_eq_true.mp h2) j3 hj3_in
+      have hlt23 : j2.val < j3.val := h23lt
+      simp only [hlt23, ↓reduceIte] at h3
+      have hbcond : ((20 ≤ popMask64 (orMask64 (cnTable64 (c0Idx j0))
+          (orMask64 (cnTable64 (l0Idx j1)) (orMask64 (cnTable64 (l0Idx j2)) (cnTable64 (l0Idx j3)))))) &&
+          (uiLayer64 ⟨0, by decide⟩ (orMask64 (cnTable64 (c0Idx j0))
+          (orMask64 (cnTable64 (l0Idx j1)) (orMask64 (cnTable64 (l0Idx j2)) (cnTable64 (l0Idx j3))))) ≤ 1)) = true :=
+        Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true h20, decide_eq_true hui1⟩
+      simp only [hbcond, ↓reduceIte] at h3
+      exact of_decide_eq_true h3
+
+/-- Lift all Layer-0 coverage bounds to any layer `c : Fin 4` via `swapMask64 ⟨0, by decide⟩ c`. -/
+theorem hanoi43_layer_lift (c : Fin 4) (S : List (State 4 3))
+    (hS_nd : S.Nodup) (hS_lc : ∀ w ∈ S, w ⟨2, by decide⟩ = c)
+    (hS_ec : ∃ w ∈ S, w ⟨1, by decide⟩ = c) :
+    let S0 := S.map (mapPeg (swapPeg ⟨0, by decide⟩ c))
+    S0.Nodup ∧ S0.length = S.length ∧
+    (∀ w ∈ S0, w ⟨2, by decide⟩ = ⟨0, by decide⟩) ∧
+    (∃ w ∈ S0, w ⟨1, by decide⟩ = ⟨0, by decide⟩ ∧ w ⟨2, by decide⟩ = ⟨0, by decide⟩) ∧
+    covMask64 S0 = swapMask64 ⟨0, by decide⟩ c (covMask64 S) ∧
+    popMask64 (covMask64 S0) = popMask64 (covMask64 S) ∧
+    uiLayer64 ⟨0, by decide⟩ (covMask64 S0) = uiLayer64 c (covMask64 S) := by
+  let S0 := S.map (mapPeg (swapPeg ⟨0, by decide⟩ c))
+  refine ⟨nodup_map_inj _ (fun _ _ h => mapPeg_swap_inj ⟨0, by decide⟩ c h) hS_nd, List.length_map .., ?_, ?_, ?_, ?_, ?_⟩
+  · intro w hw
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hw
+    dsimp only [mapPeg]; rw [hS_lc y hy, swapPeg_b]
+  · obtain ⟨w, hw, hw1⟩ := hS_ec
+    exact ⟨mapPeg (swapPeg ⟨0, by decide⟩ c) w, List.mem_map.mpr ⟨w, hw, rfl⟩,
+      by dsimp only [mapPeg]; rw [hw1, swapPeg_b], by dsimp only [mapPeg]; rw [hS_lc w hw, swapPeg_b]⟩
+  · exact covMask64_mapPeg_swap ⟨0, by decide⟩ c S
+  · rw [covMask64_mapPeg_swap ⟨0, by decide⟩ c S, popMask64_swapMask64 ⟨0, by decide⟩ c (covMask64_valid S)]
+  · rw [covMask64_mapPeg_swap ⟨0, by decide⟩ c S]
+    have hc : swapPeg ⟨0, by decide⟩ c c = ⟨0, by decide⟩ := swapPeg_b ⟨0, by decide⟩ c
+    have heq := uiLayer64_swapMask64 ⟨0, by decide⟩ c c (covMask64 S)
+    rwa [hc] at heq
+
+/-! ### Part 3: Pre-shifted Layer 1-3 literal tables and finite case eliminations -/
+
+def maskA4_22_L3 : Mask64 := ⟨32, 4, 1, 4, 33, 0, 255, 255⟩
+
+def tableA2_ui0_L1 : List Mask64 := [
+  ⟨0, 0, 255, 34, 0, 0, 0, 0⟩,
+  ⟨0, 0, 255, 42, 0, 0, 0, 0⟩,
+  ⟨0, 0, 242, 47, 0, 0, 0, 0⟩,
+  ⟨0, 0, 250, 47, 0, 0, 0, 0⟩,
+  ⟨0, 0, 255, 51, 0, 0, 0, 0⟩,
+  ⟨0, 0, 242, 63, 0, 0, 0, 0⟩,
+  ⟨0, 0, 255, 98, 0, 0, 0, 0⟩,
+  ⟨0, 0, 246, 111, 0, 0, 0, 0⟩,
+  ⟨0, 0, 242, 242, 0, 0, 0, 0⟩,
+  ⟨0, 0, 246, 242, 0, 0, 0, 0⟩,
+  ⟨0, 0, 242, 243, 0, 0, 0, 0⟩,
+  ⟨0, 0, 250, 250, 0, 0, 0, 0⟩
+]
+
+def tableA2_12_L1 : List Mask64 := [
+  ⟨0, 0, 255, 51, 0, 0, 0, 0⟩,
+  ⟨0, 0, 246, 111, 0, 0, 0, 0⟩,
+  ⟨0, 0, 250, 250, 0, 0, 0, 0⟩,
+  ⟨0, 8, 252, 79, 0, 0, 0, 0⟩,
+  ⟨0, 64, 252, 248, 0, 0, 0, 0⟩,
+  ⟨0, 0, 255, 25, 8, 0, 0, 0⟩,
+  ⟨0, 0, 248, 249, 0, 16, 0, 0⟩,
+  ⟨0, 128, 248, 248, 0, 128, 0, 0⟩,
+  ⟨0, 0, 255, 17, 1, 0, 1, 0⟩,
+  ⟨0, 0, 255, 81, 0, 0, 4, 0⟩,
+  ⟨0, 0, 244, 95, 0, 0, 0, 1⟩,
+  ⟨0, 4, 244, 79, 0, 0, 0, 4⟩
+]
+
+def tableA2_12_L2 : List Mask64 := [
+  ⟨0, 0, 0, 0, 246, 111, 0, 0⟩,
+  ⟨0, 0, 0, 0, 95, 95, 0, 0⟩,
+  ⟨0, 0, 0, 0, 204, 255, 0, 0⟩,
+  ⟨0, 0, 8, 0, 159, 31, 0, 0⟩,
+  ⟨0, 0, 0, 16, 152, 255, 0, 0⟩,
+  ⟨128, 0, 0, 0, 250, 47, 0, 0⟩,
+  ⟨0, 32, 0, 0, 138, 255, 0, 0⟩,
+  ⟨0, 128, 0, 128, 136, 255, 0, 0⟩,
+  ⟨32, 0, 0, 0, 242, 47, 32, 0⟩,
+  ⟨0, 0, 0, 0, 242, 63, 16, 0⟩,
+  ⟨0, 0, 0, 0, 31, 63, 2, 0⟩,
+  ⟨0, 0, 1, 0, 31, 31, 1, 0⟩
+]
+
+def tableA3_16_ui0_L1 : List Mask64 := [
+  ⟨0, 8, 254, 255, 0, 0, 0, 0⟩,
+  ⟨0, 64, 254, 255, 0, 0, 0, 0⟩,
+  ⟨0, 0, 255, 251, 8, 0, 0, 0⟩,
+  ⟨0, 0, 255, 251, 0, 16, 0, 0⟩,
+  ⟨0, 128, 255, 243, 0, 128, 0, 0⟩,
+  ⟨0, 128, 255, 250, 0, 128, 0, 0⟩,
+  ⟨0, 128, 246, 255, 0, 128, 0, 0⟩,
+  ⟨0, 128, 250, 255, 0, 128, 0, 0⟩,
+  ⟨0, 0, 255, 63, 1, 0, 1, 0⟩,
+  ⟨0, 0, 255, 111, 1, 0, 1, 0⟩,
+  ⟨0, 0, 255, 243, 1, 0, 1, 0⟩,
+  ⟨0, 0, 255, 250, 1, 0, 1, 0⟩,
+  ⟨0, 0, 255, 127, 0, 0, 4, 0⟩,
+  ⟨0, 0, 255, 127, 0, 0, 0, 1⟩,
+  ⟨0, 4, 255, 63, 0, 0, 0, 4⟩,
+  ⟨0, 4, 255, 111, 0, 0, 0, 4⟩,
+  ⟨0, 4, 246, 255, 0, 0, 0, 4⟩,
+  ⟨0, 4, 250, 255, 0, 0, 0, 4⟩
+]
+
+def tableA3_16_ui0_L2 : List Mask64 := [
+  ⟨0, 0, 8, 0, 223, 255, 0, 0⟩,
+  ⟨0, 0, 0, 16, 223, 255, 0, 0⟩,
+  ⟨128, 0, 0, 0, 254, 255, 0, 0⟩,
+  ⟨0, 32, 0, 0, 254, 255, 0, 0⟩,
+  ⟨0, 128, 0, 128, 246, 255, 0, 0⟩,
+  ⟨0, 128, 0, 128, 252, 255, 0, 0⟩,
+  ⟨0, 128, 0, 128, 95, 255, 0, 0⟩,
+  ⟨0, 128, 0, 128, 207, 255, 0, 0⟩,
+  ⟨32, 0, 0, 0, 255, 111, 32, 0⟩,
+  ⟨32, 0, 0, 0, 255, 95, 32, 0⟩,
+  ⟨32, 0, 0, 0, 246, 255, 32, 0⟩,
+  ⟨32, 0, 0, 0, 252, 255, 32, 0⟩,
+  ⟨0, 0, 0, 0, 255, 127, 16, 0⟩,
+  ⟨0, 0, 0, 0, 255, 127, 2, 0⟩,
+  ⟨0, 0, 1, 0, 255, 111, 1, 0⟩,
+  ⟨0, 0, 1, 0, 255, 95, 1, 0⟩,
+  ⟨0, 0, 1, 0, 95, 255, 1, 0⟩,
+  ⟨0, 0, 1, 0, 207, 255, 1, 0⟩
+]
+
+def tableA3_17_L2 : List Mask64 := [
+  ⟨0, 128, 8, 128, 159, 255, 0, 0⟩,
+  ⟨128, 128, 0, 128, 250, 255, 0, 0⟩,
+  ⟨32, 32, 0, 0, 250, 255, 32, 0⟩,
+  ⟨32, 128, 0, 128, 242, 255, 32, 0⟩,
+  ⟨32, 128, 0, 128, 248, 255, 32, 0⟩,
+  ⟨32, 0, 0, 0, 255, 63, 34, 0⟩,
+  ⟨0, 0, 1, 16, 159, 255, 1, 0⟩,
+  ⟨0, 128, 1, 128, 31, 255, 1, 0⟩,
+  ⟨0, 128, 1, 128, 143, 255, 1, 0⟩,
+  ⟨32, 0, 1, 0, 255, 47, 33, 0⟩,
+  ⟨32, 0, 1, 0, 255, 31, 33, 0⟩,
+  ⟨0, 0, 1, 0, 255, 63, 17, 0⟩
+]
+
+def tableA3_17_L3 : List Mask64 := [
+  ⟨0, 0, 1, 1, 1, 0, 95, 255⟩,
+  ⟨0, 0, 1, 0, 17, 0, 255, 243⟩,
+  ⟨32, 0, 0, 0, 34, 0, 255, 243⟩,
+  ⟨32, 0, 1, 0, 33, 0, 255, 242⟩,
+  ⟨32, 0, 1, 0, 33, 0, 255, 241⟩,
+  ⟨32, 2, 0, 0, 32, 0, 246, 255⟩,
+  ⟨0, 4, 4, 4, 0, 0, 95, 255⟩,
+  ⟨0, 4, 1, 4, 1, 0, 79, 255⟩,
+  ⟨0, 4, 1, 4, 1, 0, 31, 255⟩,
+  ⟨32, 4, 0, 4, 32, 0, 242, 255⟩,
+  ⟨32, 4, 0, 4, 32, 0, 244, 255⟩,
+  ⟨64, 4, 0, 4, 0, 0, 246, 255⟩
+]
+
+def tableA3_15_ui1_L2 : List (Mask64 × Nat) := [
+  (⟨0, 0, 8, 0, 255, 111, 0, 0⟩, 0),
+  (⟨0, 0, 8, 0, 255, 95, 0, 0⟩, 0),
+  (⟨0, 0, 8, 0, 207, 255, 0, 0⟩, 0),
+  (⟨0, 0, 8, 0, 223, 255, 0, 0⟩, 0),
+  (⟨0, 0, 0, 16, 246, 255, 0, 0⟩, 0),
+  (⟨0, 0, 0, 16, 252, 255, 0, 0⟩, 0),
+  (⟨0, 0, 0, 16, 95, 255, 0, 0⟩, 0),
+  (⟨0, 0, 0, 16, 223, 255, 0, 0⟩, 0),
+  (⟨0, 0, 8, 16, 159, 255, 0, 0⟩, 1),
+  (⟨128, 0, 0, 0, 255, 111, 0, 0⟩, 0),
+  (⟨128, 0, 0, 0, 255, 95, 0, 0⟩, 0),
+  (⟨128, 0, 0, 0, 252, 255, 0, 0⟩, 0),
+  (⟨128, 0, 0, 0, 254, 255, 0, 0⟩, 0),
+  (⟨128, 0, 8, 0, 255, 47, 0, 0⟩, 1),
+  (⟨128, 0, 8, 0, 255, 31, 0, 0⟩, 1),
+  (⟨128, 0, 0, 16, 248, 255, 0, 0⟩, 1),
+  (⟨128, 0, 0, 16, 250, 255, 0, 0⟩, 1),
+  (⟨0, 32, 0, 0, 246, 255, 0, 0⟩, 0),
+  (⟨0, 32, 0, 0, 254, 255, 0, 0⟩, 0),
+  (⟨0, 32, 0, 0, 95, 255, 0, 0⟩, 0),
+  (⟨0, 32, 0, 0, 207, 255, 0, 0⟩, 0),
+  (⟨0, 32, 8, 0, 143, 255, 0, 0⟩, 1),
+  (⟨0, 32, 8, 0, 159, 255, 0, 0⟩, 1),
+  (⟨128, 32, 0, 0, 250, 255, 0, 0⟩, 1),
+  (⟨0, 128, 0, 128, 244, 255, 0, 0⟩, 0),
+  (⟨0, 128, 0, 128, 246, 255, 0, 0⟩, 0),
+  (⟨0, 128, 0, 128, 252, 255, 0, 0⟩, 0),
+  (⟨0, 128, 0, 128, 79, 255, 0, 0⟩, 0),
+  (⟨0, 128, 0, 128, 95, 255, 0, 0⟩, 0),
+  (⟨0, 128, 0, 128, 207, 255, 0, 0⟩, 0),
+  (⟨0, 128, 8, 128, 143, 255, 0, 0⟩, 1),
+  (⟨0, 128, 8, 128, 159, 255, 0, 0⟩, 1),
+  (⟨128, 128, 0, 128, 248, 255, 0, 0⟩, 1),
+  (⟨128, 128, 0, 128, 250, 255, 0, 0⟩, 1),
+  (⟨32, 0, 0, 0, 255, 79, 32, 0⟩, 0),
+  (⟨32, 0, 0, 0, 255, 111, 32, 0⟩, 0),
+  (⟨32, 0, 0, 0, 255, 95, 32, 0⟩, 0),
+  (⟨32, 0, 0, 0, 244, 255, 32, 0⟩, 0),
+  (⟨32, 0, 0, 0, 246, 255, 32, 0⟩, 0),
+  (⟨32, 0, 0, 0, 252, 255, 32, 0⟩, 0),
+  (⟨32, 0, 8, 0, 255, 15, 32, 0⟩, 1),
+  (⟨32, 0, 8, 0, 255, 47, 32, 0⟩, 1),
+  (⟨32, 0, 8, 0, 255, 31, 32, 0⟩, 1),
+  (⟨32, 0, 0, 16, 240, 255, 32, 0⟩, 1),
+  (⟨32, 0, 0, 16, 242, 255, 32, 0⟩, 1),
+  (⟨32, 0, 0, 16, 248, 255, 32, 0⟩, 1),
+  (⟨32, 32, 0, 0, 242, 255, 32, 0⟩, 1),
+  (⟨32, 32, 0, 0, 250, 255, 32, 0⟩, 1),
+  (⟨32, 128, 0, 128, 240, 255, 32, 0⟩, 1),
+  (⟨32, 128, 0, 128, 242, 255, 32, 0⟩, 1),
+  (⟨32, 128, 0, 128, 248, 255, 32, 0⟩, 1),
+  (⟨0, 0, 0, 0, 255, 95, 16, 0⟩, 0),
+  (⟨0, 0, 0, 0, 255, 127, 16, 0⟩, 0),
+  (⟨0, 0, 0, 0, 246, 255, 16, 0⟩, 0),
+  (⟨0, 0, 0, 0, 252, 255, 16, 0⟩, 0),
+  (⟨0, 0, 8, 0, 255, 31, 16, 0⟩, 1),
+  (⟨0, 0, 8, 0, 255, 63, 16, 0⟩, 1),
+  (⟨0, 0, 0, 16, 242, 255, 16, 0⟩, 1),
+  (⟨0, 0, 0, 16, 248, 255, 16, 0⟩, 1),
+  (⟨0, 32, 0, 0, 242, 255, 16, 0⟩, 1),
+  (⟨0, 32, 0, 0, 250, 255, 16, 0⟩, 1),
+  (⟨0, 128, 0, 128, 240, 255, 16, 0⟩, 1),
+  (⟨0, 128, 0, 128, 242, 255, 16, 0⟩, 1),
+  (⟨0, 128, 0, 128, 248, 255, 16, 0⟩, 1),
+  (⟨0, 0, 0, 0, 255, 111, 2, 0⟩, 0),
+  (⟨0, 0, 0, 0, 255, 127, 2, 0⟩, 0),
+  (⟨0, 0, 0, 0, 95, 255, 2, 0⟩, 0),
+  (⟨0, 0, 0, 0, 207, 255, 2, 0⟩, 0),
+  (⟨0, 0, 0, 16, 31, 255, 2, 0⟩, 1),
+  (⟨0, 0, 0, 16, 159, 255, 2, 0⟩, 1),
+  (⟨128, 0, 0, 0, 255, 47, 2, 0⟩, 1),
+  (⟨128, 0, 0, 0, 255, 63, 2, 0⟩, 1),
+  (⟨0, 32, 0, 0, 31, 255, 2, 0⟩, 1),
+  (⟨0, 32, 0, 0, 143, 255, 2, 0⟩, 1),
+  (⟨0, 128, 0, 128, 15, 255, 2, 0⟩, 1),
+  (⟨0, 128, 0, 128, 31, 255, 2, 0⟩, 1),
+  (⟨0, 128, 0, 128, 143, 255, 2, 0⟩, 1),
+  (⟨32, 0, 0, 0, 255, 47, 34, 0⟩, 1),
+  (⟨32, 0, 0, 0, 255, 63, 34, 0⟩, 1),
+  (⟨0, 0, 0, 0, 255, 63, 18, 0⟩, 1),
+  (⟨0, 0, 1, 0, 255, 79, 1, 0⟩, 0),
+  (⟨0, 0, 1, 0, 255, 111, 1, 0⟩, 0),
+  (⟨0, 0, 1, 0, 255, 95, 1, 0⟩, 0),
+  (⟨0, 0, 1, 0, 79, 255, 1, 0⟩, 0),
+  (⟨0, 0, 1, 0, 95, 255, 1, 0⟩, 0),
+  (⟨0, 0, 1, 0, 207, 255, 1, 0⟩, 0),
+  (⟨0, 0, 1, 16, 31, 255, 1, 0⟩, 1),
+  (⟨0, 0, 1, 16, 159, 255, 1, 0⟩, 1),
+  (⟨128, 0, 1, 0, 255, 15, 1, 0⟩, 1),
+  (⟨128, 0, 1, 0, 255, 47, 1, 0⟩, 1),
+  (⟨128, 0, 1, 0, 255, 31, 1, 0⟩, 1),
+  (⟨0, 32, 1, 0, 15, 255, 1, 0⟩, 1),
+  (⟨0, 32, 1, 0, 31, 255, 1, 0⟩, 1),
+  (⟨0, 32, 1, 0, 143, 255, 1, 0⟩, 1),
+  (⟨0, 128, 1, 128, 15, 255, 1, 0⟩, 1),
+  (⟨0, 128, 1, 128, 31, 255, 1, 0⟩, 1),
+  (⟨0, 128, 1, 128, 143, 255, 1, 0⟩, 1),
+  (⟨32, 0, 1, 0, 255, 15, 33, 0⟩, 1),
+  (⟨32, 0, 1, 0, 255, 47, 33, 0⟩, 1),
+  (⟨32, 0, 1, 0, 255, 31, 33, 0⟩, 1),
+  (⟨0, 0, 1, 0, 255, 31, 17, 0⟩, 1),
+  (⟨0, 0, 1, 0, 255, 63, 17, 0⟩, 1)
+]
+
+def tableA4_20_ui1_L3 : List (Mask64 × Nat) := [
+  (⟨0, 0, 1, 1, 17, 0, 255, 255⟩, 0),
+  (⟨32, 0, 4, 1, 32, 0, 255, 255⟩, 0),
+  (⟨32, 0, 0, 1, 34, 0, 255, 255⟩, 0),
+  (⟨32, 0, 1, 0, 33, 0, 255, 255⟩, 0),
+  (⟨32, 0, 1, 1, 33, 0, 255, 255⟩, 0),
+  (⟨64, 0, 1, 1, 1, 0, 255, 255⟩, 0),
+  (⟨0, 2, 1, 0, 17, 0, 255, 255⟩, 0),
+  (⟨32, 2, 4, 0, 32, 0, 255, 255⟩, 0),
+  (⟨32, 2, 0, 0, 34, 0, 255, 255⟩, 0),
+  (⟨32, 2, 1, 0, 33, 0, 255, 255⟩, 0),
+  (⟨64, 2, 1, 0, 1, 0, 255, 255⟩, 0),
+  (⟨0, 4, 4, 4, 16, 0, 255, 255⟩, 0),
+  (⟨0, 4, 0, 4, 18, 0, 255, 255⟩, 0),
+  (⟨0, 4, 1, 4, 1, 0, 255, 255⟩, 0),
+  (⟨0, 4, 1, 4, 17, 0, 255, 255⟩, 0),
+  (⟨32, 4, 0, 4, 32, 0, 255, 255⟩, 0),
+  (⟨32, 4, 4, 4, 32, 0, 255, 255⟩, 0),
+  (⟨32, 4, 0, 4, 34, 0, 255, 255⟩, 0),
+  (⟨32, 4, 1, 4, 33, 0, 255, 255⟩, 0),
+  (⟨64, 4, 4, 4, 0, 0, 255, 255⟩, 0),
+  (⟨64, 4, 0, 4, 2, 0, 255, 255⟩, 0),
+  (⟨64, 4, 1, 4, 1, 0, 255, 255⟩, 0)
+]
+
+theorem list_eq_of_split34 {α : Type} (a b : List α)
+    (h1 : a.take 34 = b.take 34)
+    (h2 : (a.drop 34).take 34 = (b.drop 34).take 34)
+    (h3 : (a.drop 34).drop 34 = (b.drop 34).drop 34) : a = b := by
+  have ha : a = a.take 34 ++ ((a.drop 34).take 34 ++ (a.drop 34).drop 34) := by
+    rw [List.take_append_drop, List.take_append_drop]
+  have hb : b = b.take 34 ++ ((b.drop 34).take 34 ++ (b.drop 34).drop 34) := by
+    rw [List.take_append_drop, List.take_append_drop]
+  rw [ha, hb, h1, h2, h3]
+
+theorem maskA4_22_L3_eq : swapMask64 ⟨0, by decide⟩ ⟨3, by decide⟩ maskA4_22 = maskA4_22_L3 := by decide
+theorem tableA2_ui0_L1_eq : tableA2_ui0.map (swapMask64 ⟨0, by decide⟩ ⟨1, by decide⟩) = tableA2_ui0_L1 := by decide
+theorem tableA2_12_L1_eq : tableA2_12.map (swapMask64 ⟨0, by decide⟩ ⟨1, by decide⟩) = tableA2_12_L1 := by decide
+theorem tableA2_12_L2_eq : tableA2_12.map (swapMask64 ⟨0, by decide⟩ ⟨2, by decide⟩) = tableA2_12_L2 := by decide
+theorem tableA3_16_ui0_L1_eq : tableA3_16_ui0.map (swapMask64 ⟨0, by decide⟩ ⟨1, by decide⟩) = tableA3_16_ui0_L1 := by decide
+theorem tableA3_16_ui0_L2_eq : tableA3_16_ui0.map (swapMask64 ⟨0, by decide⟩ ⟨2, by decide⟩) = tableA3_16_ui0_L2 := by decide
+theorem tableA3_17_L2_eq : tableA3_17.map (swapMask64 ⟨0, by decide⟩ ⟨2, by decide⟩) = tableA3_17_L2 := by decide
+theorem tableA3_17_L3_eq : tableA3_17.map (swapMask64 ⟨0, by decide⟩ ⟨3, by decide⟩) = tableA3_17_L3 := by decide
+
+theorem tableA3_15_ui1_L2_eq :
+    tableA3_15_ui1.map (fun p => (swapMask64 ⟨0, by decide⟩ ⟨2, by decide⟩ p.1, p.2)) = tableA3_15_ui1_L2 := by
+  let lhs := tableA3_15_ui1.map (fun p => (swapMask64 ⟨0, by decide⟩ ⟨2, by decide⟩ p.1, p.2))
+  exact list_eq_of_split34 lhs tableA3_15_ui1_L2 (by decide) (by decide) (by decide)
+
+theorem tableA4_20_ui1_L3_eq :
+    tableA4_20_ui1.map (fun p => (swapMask64 ⟨0, by decide⟩ ⟨3, by decide⟩ p.1, p.2)) = tableA4_20_ui1_L3 := by
+  let lhs := tableA4_20_ui1.map (fun p => (swapMask64 ⟨0, by decide⟩ ⟨3, by decide⟩ p.1, p.2))
+  have h1 : lhs.take 11 = tableA4_20_ui1_L3.take 11 := by decide
+  have h2 : lhs.drop 11 = tableA4_20_ui1_L3.drop 11 := by decide
+  have ha : lhs = lhs.take 11 ++ lhs.drop 11 := (List.take_append_drop 11 lhs).symm
+  have hb : tableA4_20_ui1_L3 = tableA4_20_ui1_L3.take 11 ++ tableA4_20_ui1_L3.drop 11 :=
+    (List.take_append_drop 11 tableA4_20_ui1_L3).symm
+  change lhs = tableA4_20_ui1_L3
+  rw [ha, hb, h1, h2]
+
+theorem disjMask64_or_right {a b c : Mask64}
+    (ha : ValidMask64 a) (hb : ValidMask64 b) (hc : ValidMask64 c)
+    (hd : disjMask64 a (orMask64 b c) = true) :
+    disjMask64 a b = true ∧ disjMask64 a c = true := by
+  have hiff := (disjMask64_iff ha (validMask64_or hb hc)).mp hd
+  refine ⟨(disjMask64_iff ha hb).mpr fun i => ?_, (disjMask64_iff ha hc).mpr fun i => ?_⟩
+  · have hi := hiff i; rw [maskGet_orMask64] at hi
+    cases h1 : maskGet a i.val <;> cases h2 : maskGet b i.val <;> cases h3 : maskGet c i.val <;>
+      simp_all
+  · have hi := hiff i; rw [maskGet_orMask64] at hi
+    cases h1 : maskGet a i.val <;> cases h2 : maskGet b i.val <;> cases h3 : maskGet c i.val <;>
+      simp_all
+
+theorem popMask64_or_4_eq_imp_disj {m0 m1 m2 m3 : Mask64}
+    (h0 : ValidMask64 m0) (h1 : ValidMask64 m1) (h2 : ValidMask64 m2) (h3 : ValidMask64 m3)
+    (heq : popMask64 (orMask64 m0 (orMask64 m1 (orMask64 m2 m3))) =
+           popMask64 m0 + popMask64 m1 + popMask64 m2 + popMask64 m3) :
+    disjMask64 m0 m1 = true ∧ disjMask64 m0 m2 = true ∧ disjMask64 m0 m3 = true ∧
+    disjMask64 m1 m2 = true ∧ disjMask64 m1 m3 = true ∧ disjMask64 m2 m3 = true := by
+  have h23 := validMask64_or h2 h3
+  have h123 := validMask64_or h1 h23
+  have p23 : popMask64 (orMask64 m2 m3) ≤ popMask64 m2 + popMask64 m3 := popMask64_or_le_add h2 h3
+  have p123 : popMask64 (orMask64 m1 (orMask64 m2 m3)) ≤ popMask64 m1 + popMask64 (orMask64 m2 m3) :=
+    popMask64_or_le_add h1 h23
+  have p0123 : popMask64 (orMask64 m0 (orMask64 m1 (orMask64 m2 m3))) ≤
+      popMask64 m0 + popMask64 (orMask64 m1 (orMask64 m2 m3)) := popMask64_or_le_add h0 h123
+  have e23 : popMask64 (orMask64 m2 m3) = popMask64 m2 + popMask64 m3 := by omega
+  have e123 : popMask64 (orMask64 m1 (orMask64 m2 m3)) = popMask64 m1 + popMask64 (orMask64 m2 m3) := by omega
+  have e0123 : popMask64 (orMask64 m0 (orMask64 m1 (orMask64 m2 m3))) =
+      popMask64 m0 + popMask64 (orMask64 m1 (orMask64 m2 m3)) := by omega
+  have d23 := popMask64_or_eq_add_imp_disj h2 h3 e23
+  have d1_23 := disjMask64_or_right h1 h2 h3 (popMask64_or_eq_add_imp_disj h1 h23 e123)
+  have d0_123 := disjMask64_or_right h0 h1 h23 (popMask64_or_eq_add_imp_disj h0 h123 e0123)
+  have d0_23 := disjMask64_or_right h0 h2 h3 d0_123.2
+  exact ⟨d0_123.1, d0_23.1, d0_23.2, d1_23.1, d1_23.2, d23⟩
+
+theorem orMask64_comm_left {a b c : Mask64}
+    (ha : ValidMask64 a) (hb : ValidMask64 b) (hc : ValidMask64 c) :
+    orMask64 a (orMask64 b c) = orMask64 b (orMask64 a c) := by
+  apply mask64_ext (validMask64_or ha (validMask64_or hb hc)) (validMask64_or hb (validMask64_or ha hc))
+  intro i
+  simp only [maskGet_orMask64, Bool.or_left_comm]
+
+theorem tableA2_ui0_pop_le_12 : ∀ m ∈ tableA2_ui0, popMask64 m ≤ 12 := by decide
+theorem tableA2_ui0_L1_pop_le_12 : ∀ m ∈ tableA2_ui0_L1, popMask64 m ≤ 12 := by decide
+
+def check2234Row (m3 : Mask64) : Bool :=
+  tableA3_15_ui1_L2.all fun p2 =>
+    let m23 := orMask64 p2.1 m3
+    if popMask64 m23 < 37 then true
+    else tableA2_ui0.all fun m0 =>
+      let m023 := orMask64 m0 m23
+      if popMask64 m023 < 49 then true
+      else tableA2_ui0_L1.all fun m1 =>
+        decide (popMask64 (orMask64 m0 (orMask64 m1 m23)) ≤ 60)
+
+theorem check2234_slice1 : (tableA4_20_ui1_L3.take 11).all (fun p => check2234Row p.1) = true := by decide
+theorem check2234_slice2 : (tableA4_20_ui1_L3.drop 11).all (fun p => check2234Row p.1) = true := by decide
+
+theorem case_2234_elim
+    {m0 m1 m2 m3 : Mask64}
+    (hm0_val : ValidMask64 m0) (hm1_val : ValidMask64 m1)
+    (hm2_val : ValidMask64 m2) (hm3_val : ValidMask64 m3)
+    (hm0 : m0 ∈ tableA2_ui0)
+    (hm1 : m1 ∈ tableA2_ui0_L1)
+    (hm2 : ∃ ui2, (m2, ui2) ∈ tableA3_15_ui1_L2)
+    (hm3 : ∃ ui3, (m3, ui3) ∈ tableA4_20_ui1_L3) :
+    popMask64 (orMask64 m0 (orMask64 m1 (orMask64 m2 m3))) ≤ 60 := by
+  obtain ⟨ui2, hui2⟩ := hm2
+  obtain ⟨ui3, hui3⟩ := hm3
+  have hm0_p := tableA2_ui0_pop_le_12 m0 hm0
+  have hm1_p := tableA2_ui0_L1_pop_le_12 m1 hm1
+  have hall : tableA4_20_ui1_L3.all (fun p => check2234Row p.1) = true := by
+    rw [← List.take_append_drop 11 tableA4_20_ui1_L3, List.all_append, check2234_slice1, check2234_slice2]; rfl
+  have hrow := (List.all_eq_true.mp hall) (m3, ui3) hui3
+  have hp2 := (List.all_eq_true.mp hrow) (m2, ui2) hui2
+  dsimp only at hp2
+  by_cases h23 : popMask64 (orMask64 m2 m3) < 37
+  · have h1 := popMask64_or_le_add hm0_val (validMask64_or hm1_val (validMask64_or hm2_val hm3_val))
+    have h2 := popMask64_or_le_add hm1_val (validMask64_or hm2_val hm3_val)
+    omega
+  · simp only [h23, ↓reduceIte] at hp2
+    have hm0' := (List.all_eq_true.mp hp2) m0 hm0
+    by_cases h023 : popMask64 (orMask64 m0 (orMask64 m2 m3)) < 49
+    · rw [orMask64_comm_left hm0_val hm1_val (validMask64_or hm2_val hm3_val)]
+      have h1 := popMask64_or_le_add hm1_val (validMask64_or hm0_val (validMask64_or hm2_val hm3_val))
+      omega
+    · simp only [h023, ↓reduceIte] at hm0'
+      exact of_decide_eq_true ((List.all_eq_true.mp hm0') m1 hm1)
+
+def check2333 : Bool :=
+  tableA2_12_ui0.all fun m0 =>
+    tableA3_16_ui0_L1.all fun m1 =>
+      if !(disjMask64 m0 m1) then true
+      else tableA3_16_ui0_L2.all fun m2 =>
+        if !(disjMask64 m0 m2 && disjMask64 m1 m2) then true
+        else tableA3_17_L3.all fun m3 =>
+          !(disjMask64 m0 m3 && disjMask64 m1 m3 && disjMask64 m2 m3)
+
+theorem check2333_ok : check2333 = true := by decide
+
+theorem case_2333_elim
+    {m0 m1 m2 m3 : Mask64}
+    (hm0 : m0 ∈ tableA2_12_ui0)
+    (hm1 : m1 ∈ tableA3_16_ui0_L1)
+    (hm2 : m2 ∈ tableA3_16_ui0_L2)
+    (hm3 : m3 ∈ tableA3_17_L3)
+    (d01 : disjMask64 m0 m1 = true) (d02 : disjMask64 m0 m2 = true) (d03 : disjMask64 m0 m3 = true)
+    (d12 : disjMask64 m1 m2 = true) (d13 : disjMask64 m1 m3 = true) (d23 : disjMask64 m2 m3 = true) :
+    False := by
+  have h1 := (List.all_eq_true.mp check2333_ok) m0 hm0
+  have h2 := (List.all_eq_true.mp h1) m1 hm1
+  simp only [d01, Bool.not_true] at h2
+  have h3 := (List.all_eq_true.mp h2) m2 hm2
+  simp only [d02, d12, Bool.and_self, Bool.not_true] at h3
+  have h4 := (List.all_eq_true.mp h3) m3 hm3
+  simp only [d03, d13, d23, Bool.and_self, Bool.not_true] at h4
+  cases h4
+
+def allUncovPairwiseDisj (m : Mask64) : Bool :=
+  (List.finRange 64).all fun i =>
+    if maskGet m i.val then true
+    else (List.finRange 64).all fun j =>
+      if i.val < j.val && !(maskGet m j.val) then
+        disjMask64 (cnTable64 i) (cnTable64 j)
+      else true
+
+def check2224 : Bool :=
+  tableA2_12.all fun m0 =>
+    tableA2_12_L1.all fun m1 =>
+      if !(disjMask64 m0 m1 && disjMask64 m0 maskA4_22_L3 && disjMask64 m1 maskA4_22_L3) then true
+      else tableA2_12_L2.all fun m2 =>
+        if !(disjMask64 m0 m2 && disjMask64 m1 m2 && disjMask64 m2 maskA4_22_L3) then true
+        else allUncovPairwiseDisj (orMask64 m0 (orMask64 m1 (orMask64 m2 maskA4_22_L3)))
+
+theorem check2224_ok : check2224 = true := by decide
+
+theorem case_2224_uncov
+    {m0 m1 m2 : Mask64}
+    (hm0 : m0 ∈ tableA2_12)
+    (hm1 : m1 ∈ tableA2_12_L1)
+    (hm2 : m2 ∈ tableA2_12_L2)
+    (d01 : disjMask64 m0 m1 = true) (d02 : disjMask64 m0 m2 = true) (d03 : disjMask64 m0 maskA4_22_L3 = true)
+    (d12 : disjMask64 m1 m2 = true) (d13 : disjMask64 m1 maskA4_22_L3 = true) (d23 : disjMask64 m2 maskA4_22_L3 = true) :
+    allUncovPairwiseDisj (orMask64 m0 (orMask64 m1 (orMask64 m2 maskA4_22_L3))) = true := by
+  have h1 := (List.all_eq_true.mp check2224_ok) m0 hm0
+  have h2 := (List.all_eq_true.mp h1) m1 hm1
+  simp only [d01, d03, d13, Bool.and_self, Bool.not_true] at h2
+  have h3 := (List.all_eq_true.mp h2) m2 hm2
+  simp only [d02, d12, d23, Bool.and_self, Bool.not_true] at h3
+  exact h3
+
+def check2233 : Bool :=
+  tableA2_12.all fun m0 =>
+    tableA2_12_L1.all fun m1 =>
+      if !(disjMask64 m0 m1) then true
+      else tableA3_17_L2.all fun m2 =>
+        if !(disjMask64 m0 m2 && disjMask64 m1 m2) then true
+        else tableA3_17_L3.all fun m3 =>
+          if !(disjMask64 m0 m3 && disjMask64 m1 m3 && disjMask64 m2 m3) then true
+          else allUncovPairwiseDisj (orMask64 m0 (orMask64 m1 (orMask64 m2 m3)))
+
+theorem check2233_ok : check2233 = true := by decide
+
+theorem case_2233_uncov
+    {m0 m1 m2 m3 : Mask64}
+    (hm0 : m0 ∈ tableA2_12)
+    (hm1 : m1 ∈ tableA2_12_L1)
+    (hm2 : m2 ∈ tableA3_17_L2)
+    (hm3 : m3 ∈ tableA3_17_L3)
+    (d01 : disjMask64 m0 m1 = true) (d02 : disjMask64 m0 m2 = true) (d03 : disjMask64 m0 m3 = true)
+    (d12 : disjMask64 m1 m2 = true) (d13 : disjMask64 m1 m3 = true) (d23 : disjMask64 m2 m3 = true) :
+    allUncovPairwiseDisj (orMask64 m0 (orMask64 m1 (orMask64 m2 m3))) = true := by
+  have h1 := (List.all_eq_true.mp check2233_ok) m0 hm0
+  have h2 := (List.all_eq_true.mp h1) m1 hm1
+  simp only [d01, Bool.not_true] at h2
+  have h3 := (List.all_eq_true.mp h2) m2 hm2
+  simp only [d02, d12, Bool.and_self, Bool.not_true] at h3
+  have h4 := (List.all_eq_true.mp h3) m3 hm3
+  simp only [d03, d13, d23, Bool.and_self, Bool.not_true] at h4
+  exact h4
+
+/-! ### Part 4: Full deductive lower bound `χ_d(H_4^3) ≥ 17` and exact theorem `dominator_chromatic_H43_exact` -/
+
+def classSize43 {k : Nat} (col : State 4 3 → Fin k) (j : Fin k) : Nat :=
+  ((allStates 4 3).filter (fun v => col v == j)).length
+
+def IsDomCol43 {k : Nat} (col : State 4 3 → Fin k) (j : Fin k) : Prop :=
+  (∃ u : State 4 3, col u = j) ∧
+  ∃ v : State 4 3, ∀ u : State 4 3, col u = j → ClosedNb (HanoiAdj (p := 4) (n := 3)) u v
+
+theorem filter_ext_len {α : Type} (l : List α) (p q : α → Bool) (h : ∀ x ∈ l, p x = q x) :
+    (l.filter p).length = (l.filter q).length := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih =>
+      have hx := h x (List.mem_cons_self ..)
+      have hxs := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+      simp only [List.filter_cons]
+      by_cases hpx : p x = true <;> by_cases hqx : q x = true <;> simp_all
+
+theorem filter_mono_len {α : Type} (l : List α) (p q : α → Bool) (h : ∀ x ∈ l, p x = true → q x = true) :
+    (l.filter p).length ≤ (l.filter q).length := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      have hxs := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+      simp only [List.filter_cons]
+      by_cases hpx : p x = true
+      · have hqx := h x (List.mem_cons_self ..) hpx
+        simp [hpx, hqx, hxs]
+      · have hpf : p x = false := Bool.eq_false_iff.mpr hpx
+        simp only [hpf, Bool.false_eq_true, ↓reduceIte]
+        by_cases hqx : q x = true <;> simp [hqx] <;> omega
+
+theorem filter_or_disj_len {α : Type} (l : List α) (p q : α → Bool)
+    (hd : ∀ x ∈ l, !(p x && q x) = true) :
+    (l.filter (fun x => p x || q x)).length = (l.filter p).length + (l.filter q).length := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      have hx := hd x (List.mem_cons_self ..)
+      have hxs := ih (fun y hy => hd y (List.mem_cons_of_mem _ hy))
+      simp only [List.filter_cons]
+      by_cases hpx : p x = true <;> by_cases hqx : q x = true
+      · simp [hpx, hqx] at hx
+      · have hqf : q x = false := Bool.eq_false_iff.mpr hqx
+        simp [hpx, hqf]; omega
+      · have hpf : p x = false := Bool.eq_false_iff.mpr hpx
+        simp [hpf, hqx]; omega
+      · have hpf : p x = false := Bool.eq_false_iff.mpr hpx
+        have hqf : q x = false := Bool.eq_false_iff.mpr hqx
+        simp [hpf, hqf]; exact hxs
+
+theorem list_len_le_mul_of_fibers {α β : Type} [DecidableEq β]
+    (A : List α) (B : List β) (f : α → β) (c : Nat)
+    (hmap : ∀ a ∈ A, f a ∈ B)
+    (hfib : ∀ b ∈ B, (A.filter (fun a => decide (f a = b))).length ≤ c) :
+    A.length ≤ c * B.length := by
+  induction B generalizing A with
+  | nil =>
+      cases A with
+      | nil => simp
+      | cons a as => exact absurd (hmap a (List.mem_cons_self ..)) (List.not_mem_nil)
+  | cons b bs ih =>
+      let A1 := A.filter (fun a => decide (f a = b))
+      let A2 := A.filter (fun a => !(decide (f a = b)))
+      have hsplit : A1.length + A2.length = A.length := filter_add_not_len A (fun a => decide (f a = b))
+      have h1 : A1.length ≤ c := hfib b (List.mem_cons_self ..)
+      have h2 : A2.length ≤ c * bs.length := by
+        apply ih A2
+        · intro a ha
+          have ha' := List.mem_filter.mp ha
+          have hmem := hmap a ha'.1
+          rcases List.mem_cons.mp hmem with heq | hbs
+          · simp [heq] at ha'
+          · exact hbs
+        · intro x hx
+          have hle := filter_mono_len A (fun a => decide (f a = x) && !(decide (f a = b)))
+            (fun a => decide (f a = x)) (fun a _ h => (Bool.and_eq_true _ _ |>.mp h).1)
+          have hfl : A2.filter (fun a => decide (f a = x)) =
+              A.filter (fun a => decide (f a = x) && !(decide (f a = b))) := by
+            dsimp only [A2]; rw [List.filter_filter]
+          change (A2.filter (fun a => decide (f a = x))).length ≤ c
+          rw [hfl]
+          exact Nat.le_trans hle (hfib x (List.mem_cons_of_mem _ hx))
+      have hm : c * (b :: bs).length = c + c * bs.length := by
+        simp only [List.length_cons, Nat.mul_succ]; omega
+      omega
+
+theorem allStates43_sum_partition {k : Nat} (col : State 4 3 → Fin k)
+    (C : List (Fin k)) (hC : C.Nodup) :
+    ((allStates 4 3).filter (fun v => decide (col v ∈ C))).length = (C.map (classSize43 col)).sum := by
+  induction C with
+  | nil => simp
+  | cons j js ih =>
+      have hnd := List.nodup_cons.mp hC
+      rw [filter_ext_len (allStates 4 3) (fun v => decide (col v ∈ (j :: js)))
+        (fun v => (col v == j) || decide (col v ∈ js)) (fun v _ => by
+          apply Bool.eq_iff_iff.mpr; simp only [List.mem_cons, decide_eq_true_eq, Bool.or_eq_true, beq_iff_eq])]
+      rw [filter_or_disj_len (allStates 4 3) (fun v => col v == j) (fun v => decide (col v ∈ js))
+        (fun v _ => by
+          by_cases hj : col v = j
+          · simp [hj, hnd.1]
+          · simp [hj])]
+      rw [ih hnd.2]
+      rfl
+
+theorem sum_123_partition {α : Type} (D : List α) (f : α → Nat)
+    (h123 : ∀ x ∈ D, f x = 1 ∨ f x = 2 ∨ f x = 3) :
+    (D.map f).sum = (D.filter (fun x => f x == 1)).length +
+      2 * (D.filter (fun x => f x == 2)).length +
+      3 * (D.filter (fun x => f x == 3)).length ∧
+    D.length = (D.filter (fun x => f x == 1)).length +
+      (D.filter (fun x => f x == 2)).length +
+      (D.filter (fun x => f x == 3)).length := by
+  induction D with
+  | nil => simp
+  | cons a as ih =>
+      have ha := h123 a (List.mem_cons_self ..)
+      have ih' := ih (fun x hx => h123 x (List.mem_cons_of_mem _ hx))
+      simp only [List.map_cons, List.sum_cons, List.filter_cons, List.length_cons]
+      rcases ha with h1 | h2 | h3
+      · simp [h1]; omega
+      · simp [h2]; omega
+      · simp [h3]; omega
+
+theorem fin64_filter_split (f : Fin 64 → Bool) :
+    ((List.finRange 64).filter f).length =
+      ((List.finRange 16).filter (fun j => f ⟨0 + j.val, by have := j.isLt; omega⟩)).length +
+      ((List.finRange 16).filter (fun j => f ⟨16 + j.val, by have := j.isLt; omega⟩)).length +
+      ((List.finRange 16).filter (fun j => f ⟨32 + j.val, by have := j.isLt; omega⟩)).length +
+      ((List.finRange 16).filter (fun j => f ⟨48 + j.val, by have := j.isLt; omega⟩)).length := by
+  have idx_eq : (List.finRange 64).map Fin.val =
+      ((List.finRange 16).map (fun j : Fin 16 => 0 + j.val) ++
+       (List.finRange 16).map (fun j : Fin 16 => 16 + j.val) ++
+       (List.finRange 16).map (fun j : Fin 16 => 32 + j.val) ++
+       (List.finRange 16).map (fun j : Fin 16 => 48 + j.val)) := by decide
+  let fn : Nat → Bool := fun x => if h : x < 64 then f ⟨x, h⟩ else false
+  have hfn : ∀ i : Fin 64, fn i.val = f i := fun i => by simp [fn, i.isLt]
+  have hlen_map : ∀ {γ : Type} (l : List γ) (h : γ → Nat),
+      ((l.map h).filter fn).length = (l.filter (fun x => fn (h x))).length := fun l h => by
+    induction l with | nil => rfl | cons x xs ih =>
+      simp only [List.map_cons, List.filter_cons]
+      cases fn (h x) <;> simp [ih]
+  have hL : ((List.finRange 64).filter f).length = (((List.finRange 64).map Fin.val).filter fn).length := by
+    rw [hlen_map]
+    exact filter_ext_len _ _ _ (fun i _ => (hfn i).symm)
+  rw [hL, idx_eq, List.filter_append, List.filter_append, List.filter_append,
+      List.length_append, List.length_append, List.length_append,
+      hlen_map, hlen_map, hlen_map, hlen_map]
+  have h0 := filter_ext_len (List.finRange 16) (fun j => fn (0 + j.val)) (fun j => f ⟨0 + j.val, by have := j.isLt; omega⟩)
+    (fun j _ => by dsimp only [fn]; split; rfl; omega)
+  have h1 := filter_ext_len (List.finRange 16) (fun j => fn (16 + j.val)) (fun j => f ⟨16 + j.val, by have := j.isLt; omega⟩)
+    (fun j _ => by dsimp only [fn]; split; rfl; omega)
+  have h2 := filter_ext_len (List.finRange 16) (fun j => fn (32 + j.val)) (fun j => f ⟨32 + j.val, by have := j.isLt; omega⟩)
+    (fun j _ => by dsimp only [fn]; split; rfl; omega)
+  have h3 := filter_ext_len (List.finRange 16) (fun j => fn (48 + j.val)) (fun j => f ⟨48 + j.val, by have := j.isLt; omega⟩)
+    (fun j _ => by dsimp only [fn]; split; rfl; omega)
+  rw [h0, h1, h2, h3]
+
+def IsInt43b (v : State 4 3) : Bool :=
+  (v ⟨0, by decide⟩ == v ⟨2, by decide⟩) || (v ⟨1, by decide⟩ == v ⟨2, by decide⟩)
+
+theorem isInt43b_iff (v : State 4 3) : IsInt43b v = true ↔ IsInt43 v := by
+  simp [IsInt43b, IsInt43]
+
+theorem uncov_int_len_eq_sum_ui (m : Mask64) :
+    ((List.finRange 64).filter (fun i => IsInt43b (dec43 i) && !(maskGet m i.val))).length =
+    uiLayer64 ⟨0, by decide⟩ m + uiLayer64 ⟨1, by decide⟩ m +
+    uiLayer64 ⟨2, by decide⟩ m + uiLayer64 ⟨3, by decide⟩ m := by
+  rw [fin64_filter_split]
+  have hlayer : ∀ (c : Fin 4) (off : Nat) (hoff : off = 16 * c.val),
+      ((List.finRange 16).filter (fun j =>
+        IsInt43b (dec43 ⟨off + j.val, by have := c.isLt; have := j.isLt; omega⟩) &&
+        !(maskGet m (⟨off + j.val, by have := c.isLt; have := j.isLt; omega⟩ : Fin 64).val))).length = uiLayer64 c m := by
+    intro c off hoff
+    subst hoff
+    dsimp only [uiLayer64]
+    apply filter_ext_len
+    intro j _
+    congr 1
+    have hc := dec43_coords_of_layer c j
+    dsimp only at hc
+    dsimp only [IsInt43b]
+    rw [hc.1, hc.2.1, hc.2.2]
+    apply Bool.eq_iff_iff.mpr
+    simp only [Bool.or_eq_true, beq_iff_eq, Fin.ext_iff]
+  rw [hlayer ⟨0, by decide⟩ 0 rfl, hlayer ⟨1, by decide⟩ 16 rfl,
+      hlayer ⟨2, by decide⟩ 32 rfl, hlayer ⟨3, by decide⟩ 48 rfl]
+
+theorem no_cross_layer_int_nb (c : Fin 4) {u w : State 4 3}
+    (hu : u ⟨2, by decide⟩ ≠ c) (hw : w ⟨2, by decide⟩ = c) (hint : IsInt43 w) :
+    ¬ ClosedNb (HanoiAdj (p := 4) (n := 3)) u w := by
+  rintro (rfl | ⟨d, _, heq, htop⟩)
+  · exact hu hw
+  · by_cases hd2 : d = ⟨2, by decide⟩
+    · subst hd2
+      have hu0 : u ⟨0, by decide⟩ ≠ w ⟨2, by decide⟩ := (htop ⟨0, by decide⟩ (by decide)).2
+      have hu1 : u ⟨1, by decide⟩ ≠ w ⟨2, by decide⟩ := (htop ⟨1, by decide⟩ (by decide)).2
+      have he0 : u ⟨0, by decide⟩ = w ⟨0, by decide⟩ := heq ⟨0, by decide⟩ (by decide)
+      have he1 : u ⟨1, by decide⟩ = w ⟨1, by decide⟩ := heq ⟨1, by decide⟩ (by decide)
+      rw [he0] at hu0; rw [he1] at hu1
+      rcases hint with h0 | h1
+      · exact hu0 h0
+      · exact hu1 h1
+    · exact hu ((heq ⟨2, by decide⟩ (Ne.symm hd2)).trans hw)
+
+theorem uiLayer64_covMask64_eq_layer (c : Fin 4) (S : List (State 4 3)) :
+    uiLayer64 c (covMask64 S) = uiLayer64 c (covMask64 (S.filter (fun w => w ⟨2, by decide⟩ == c))) := by
+  dsimp only [uiLayer64]
+  apply filter_ext_len
+  intro j _
+  by_cases hjint : ((j.val % 4 == c.val) || (j.val / 4 == c.val)) = true
+  · simp only [hjint, Bool.true_and]
+    congr 1
+    let idx : Fin 64 := ⟨16 * c.val + j.val, by have := c.isLt; have := j.isLt; omega⟩
+    change maskGet (covMask64 S) idx.val = maskGet (covMask64 (S.filter (fun w => w ⟨2, by decide⟩ == c))) idx.val
+    rw [← enc43_dec43 idx]
+    apply Bool.eq_iff_iff.mpr
+    simp only [covMask64_get_iff, List.mem_filter, beq_iff_eq]
+    constructor
+    · rintro ⟨w, hw, hnb⟩
+      have hcoord := dec43_coords_of_layer c j
+      dsimp only at hcoord
+      have hint : IsInt43 (dec43 idx) := by
+        dsimp only [IsInt43, idx]
+        rw [hcoord.1, hcoord.2.1, hcoord.2.2]
+        simp only [Bool.or_eq_true, beq_iff_eq] at hjint
+        rcases hjint with h | h
+        · left; exact Fin.ext h
+        · right; exact Fin.ext h
+      have hwc : w ⟨2, by decide⟩ = c := by
+        apply Classical.byContradiction
+        intro hne
+        exact no_cross_layer_int_nb c hne hcoord.2.2 hint hnb
+      exact ⟨w, ⟨hw, hwc⟩, hnb⟩
+    · rintro ⟨w, ⟨hw, _⟩, hnb⟩
+      exact ⟨w, hw, hnb⟩
+  · have hf := Bool.eq_false_iff.mpr hjint
+    simp [hf]
+
+theorem swapMask64_invol (a b : Fin 4) {m : Mask64} (hm : ValidMask64 m) :
+    swapMask64 a b (swapMask64 a b m) = m := by
+  apply mask64_ext (validMask64_swap a b _) hm
+  intro i
+  rw [← enc43_dec43 i, maskGet_swapMask64, maskGet_swapMask64, mapPeg_swap_invol, enc43_dec43]
+
+theorem swapMask64_mem_imp {a b : Fin 4} {m : Mask64} {L : List Mask64}
+    (hm : ValidMask64 m) (hin : swapMask64 a b m ∈ L) :
+    m ∈ L.map (swapMask64 a b) :=
+  List.mem_map.mpr ⟨swapMask64 a b m, hin, swapMask64_invol a b hm⟩
+
+theorem swapMask64_pair_mem_imp {a b : Fin 4} {m : Mask64} {u : Nat} {L : List (Mask64 × Nat)}
+    (hm : ValidMask64 m) (hin : (swapMask64 a b m, u) ∈ L) :
+    (m, u) ∈ L.map (fun p => (swapMask64 a b p.1, p.2)) :=
+  List.mem_map.mpr ⟨(swapMask64 a b m, u), hin, Prod.ext (swapMask64_invol a b hm) rfl⟩
+
+theorem covMask64_split_layers (S : List (State 4 3)) :
+    let S0 := S.filter (fun w => w ⟨2, by decide⟩ == ⟨0, by decide⟩)
+    let S1 := S.filter (fun w => w ⟨2, by decide⟩ == ⟨1, by decide⟩)
+    let S2 := S.filter (fun w => w ⟨2, by decide⟩ == ⟨2, by decide⟩)
+    let S3 := S.filter (fun w => w ⟨2, by decide⟩ == ⟨3, by decide⟩)
+    covMask64 S = orMask64 (covMask64 S0) (orMask64 (covMask64 S1) (orMask64 (covMask64 S2) (covMask64 S3))) := by
+  intro S0 S1 S2 S3
+  have hperm : ∀ x, x ∈ S ↔ x ∈ (S0 ++ (S1 ++ (S2 ++ S3))) := fun x => by
+    simp only [List.mem_append, List.mem_filter, beq_iff_eq, S0, S1, S2, S3]
+    constructor
+    · intro hx
+      have h2 := (x ⟨2, by decide⟩).isLt
+      have h0123 : (x ⟨2, by decide⟩).val = 0 ∨ (x ⟨2, by decide⟩).val = 1 ∨
+          (x ⟨2, by decide⟩).val = 2 ∨ (x ⟨2, by decide⟩).val = 3 := by omega
+      rcases h0123 with h | h | h | h
+      · exact Or.inl ⟨hx, Fin.ext h⟩
+      · exact Or.inr (Or.inl ⟨hx, Fin.ext h⟩)
+      · exact Or.inr (Or.inr (Or.inl ⟨hx, Fin.ext h⟩))
+      · exact Or.inr (Or.inr (Or.inr ⟨hx, Fin.ext h⟩))
+    · rintro (⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩ | ⟨hx, _⟩) <;> exact hx
+  rw [covMask64_perm hperm, covMask64_append, covMask64_append, covMask64_append]
+
+theorem popMask64_le_sum_4 {m0 m1 m2 m3 : Mask64}
+    (h0 : ValidMask64 m0) (h1 : ValidMask64 m1) (h2 : ValidMask64 m2) (h3 : ValidMask64 m3) :
+    popMask64 (orMask64 m0 (orMask64 m1 (orMask64 m2 m3))) ≤
+      popMask64 m0 + popMask64 m1 + popMask64 m2 + popMask64 m3 := by
+  have h23 := validMask64_or h2 h3
+  have h123 := validMask64_or h1 h23
+  have p1 := popMask64_or_le_add h0 h123
+  have p2 := popMask64_or_le_add h1 h23
+  have p3 := popMask64_or_le_add h2 h3
+  omega
+
+theorem h43_dom_arith {k m u s1 s2 s3 p : Nat}
+    (hk : k ≤ 16) (hdu : m + u = k) (hm13 : 13 ≤ m) (hs : m = s1 + s2 + s3)
+    (hk4 : 64 ≤ s1 + 2 * s2 + 3 * s3 + 16 * u)
+    (hp6 : p ≤ 6 * s1) (hunc : 64 ≤ p + 2 * s2 + s3) :
+    m = 13 ∧ k = 16 ∧ (s1 = 10 ∨ s1 = 11) ∧ s2 + s3 = 13 - s1 ∧
+    3 ≤ s2 + 2 * s3 ∧ 64 ≤ p + 2 * s2 + s3 := by
+  omega
+
+theorem fin4_beq_add1 (x : Fin 4) (n0 n1 n2 n3 : Nat) :
+    (if (x == ⟨0, by decide⟩) = true then n0 + 1 else n0) +
+    (if (x == ⟨1, by decide⟩) = true then n1 + 1 else n1) +
+    (if (x == ⟨2, by decide⟩) = true then n2 + 1 else n2) +
+    (if (x == ⟨3, by decide⟩) = true then n3 + 1 else n3) =
+    n0 + n1 + n2 + n3 + 1 := by
+  rcases x with ⟨x, hx⟩
+  have hcases : x = 0 ∨ x = 1 ∨ x = 2 ∨ x = 3 := by omega
+  rcases hcases with rfl | rfl | rfl | rfl <;> simp <;> omega
+
+theorem layerFilter43_sum_len (L : List (State 4 3)) :
+    (L.filter (fun w => w ⟨2, by decide⟩ == ⟨0, by decide⟩)).length +
+    (L.filter (fun w => w ⟨2, by decide⟩ == ⟨1, by decide⟩)).length +
+    (L.filter (fun w => w ⟨2, by decide⟩ == ⟨2, by decide⟩)).length +
+    (L.filter (fun w => w ⟨2, by decide⟩ == ⟨3, by decide⟩)).length = L.length := by
+  have hlen_ite : ∀ {α : Type} (b : Bool) (w : α) (l : List α),
+      (if b = true then w :: l else l).length = if b = true then l.length + 1 else l.length :=
+    fun b _ l => by cases b <;> rfl
+  induction L with
+  | nil => simp
+  | cons w ws ih =>
+      simp only [List.filter_cons, List.length_cons]
+      rw [hlen_ite, hlen_ite, hlen_ite, hlen_ite, fin4_beq_add1, ih]
+
+theorem classSize43_eq_2_pair {k : Nat} {col : State 4 3 → Fin k} {j : Fin k}
+    (hprop : IsProperColoring (HanoiAdj (p := 4) (n := 3)) k col)
+    (hlen : classSize43 col j = 2) :
+    ∃ u₁ u₂ : State 4 3, u₁ ≠ u₂ ∧ col u₁ = j ∧ col u₂ = j ∧ ¬ HanoiAdj (p := 4) (n := 3) u₁ u₂ := by
+  let L := (allStates 4 3).filter (fun v => col v == j)
+  have hnd : L.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  obtain ⟨u₁, u₂, heq⟩ : ∃ u₁ u₂, L = [u₁, u₂] := by
+    cases h1 : L with
+    | nil => change L.length = 2 at hlen; rw [h1] at hlen; simp at hlen
+    | cons a l1 => cases l1 with
+      | nil => change L.length = 2 at hlen; rw [h1] at hlen; simp at hlen
+      | cons b l2 => cases l2 with
+        | nil => exact ⟨a, b, rfl⟩
+        | cons _ _ => change L.length = 2 at hlen; rw [h1] at hlen; simp at hlen
+  rw [heq] at hnd
+  have hne : u₁ ≠ u₂ := fun e => (List.nodup_cons.mp hnd).1 (e ▸ List.mem_cons_self ..)
+  have hu1 : u₁ ∈ L := by rw [heq]; exact List.mem_cons_self ..
+  have hu2 : u₂ ∈ L := by rw [heq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+  have hc1 : col u₁ = j := beq_iff_eq.mp (List.mem_filter.mp hu1).2
+  have hc2 : col u₂ = j := beq_iff_eq.mp (List.mem_filter.mp hu2).2
+  exact ⟨u₁, u₂, hne, hc1, hc2, fun hadj => hprop u₁ u₂ hadj (hc1.trans hc2.symm)⟩
+
+theorem classSize43_eq_3_triple {k : Nat} {col : State 4 3 → Fin k} {j : Fin k}
+    (hprop : IsProperColoring (HanoiAdj (p := 4) (n := 3)) k col)
+    (hlen : classSize43 col j = 3) :
+    ∃ u₁ u₂ u₃ : State 4 3, u₁ ≠ u₂ ∧ u₁ ≠ u₃ ∧ u₂ ≠ u₃ ∧
+      col u₁ = j ∧ col u₂ = j ∧ col u₃ = j ∧
+      ¬ HanoiAdj (p := 4) (n := 3) u₁ u₂ ∧
+      ¬ HanoiAdj (p := 4) (n := 3) u₁ u₃ ∧
+      ¬ HanoiAdj (p := 4) (n := 3) u₂ u₃ := by
+  let L := (allStates 4 3).filter (fun v => col v == j)
+  have hnd : L.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  obtain ⟨u₁, u₂, u₃, heq⟩ : ∃ u₁ u₂ u₃, L = [u₁, u₂, u₃] := by
+    cases h1 : L with
+    | nil => change L.length = 3 at hlen; rw [h1] at hlen; simp at hlen
+    | cons a l1 => cases l1 with
+      | nil => change L.length = 3 at hlen; rw [h1] at hlen; simp at hlen
+      | cons b l2 => cases l2 with
+        | nil => change L.length = 3 at hlen; rw [h1] at hlen; simp at hlen
+        | cons c l3 => cases l3 with
+          | nil => exact ⟨a, b, c, rfl⟩
+          | cons _ _ => change L.length = 3 at hlen; rw [h1] at hlen; simp at hlen
+  rw [heq] at hnd
+  have hc1 := List.nodup_cons.mp hnd; have hc2 := List.nodup_cons.mp hc1.2
+  have hu1 : u₁ ∈ L := by rw [heq]; exact List.mem_cons_self ..
+  have hu2 : u₂ ∈ L := by rw [heq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+  have hu3 : u₃ ∈ L := by rw [heq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  have hcol1 : col u₁ = j := beq_iff_eq.mp (List.mem_filter.mp hu1).2
+  have hcol2 : col u₂ = j := beq_iff_eq.mp (List.mem_filter.mp hu2).2
+  have hcol3 : col u₃ = j := beq_iff_eq.mp (List.mem_filter.mp hu3).2
+  exact ⟨u₁, u₂, u₃,
+    fun e => hc1.1 (e ▸ List.mem_cons_self ..),
+    fun e => hc1.1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..)),
+    fun e => hc2.1 (e ▸ List.mem_cons_self ..),
+    hcol1, hcol2, hcol3,
+    fun hadj => hprop u₁ u₂ hadj (hcol1.trans hcol2.symm),
+    fun hadj => hprop u₁ u₃ hadj (hcol1.trans hcol3.symm),
+    fun hadj => hprop u₂ u₃ hadj (hcol2.trans hcol3.symm)⟩
+
+theorem disjMask64_symm {a b : Mask64} (ha : ValidMask64 a) (hb : ValidMask64 b)
+    (h : disjMask64 a b = true) : disjMask64 b a = true := by
+  rw [disjMask64_iff ha hb] at h
+  rw [disjMask64_iff hb ha]
+  intro i
+  have hi := h i
+  rw [Bool.and_comm]
+  exact hi
+
+theorem hanoi43_layer_c_bounds (c : Fin 4) (S : List (State 4 3))
+    (hS_nd : S.Nodup) (hS_lc : ∀ w ∈ S, w ⟨2, by decide⟩ = c)
+    (hS_ec : ∃ w ∈ S, w ⟨1, by decide⟩ = c) :
+    popMask64 (covMask64 S) ≤ 28 ∧
+    (S.length = 1 → popMask64 (covMask64 S) ≤ 6 ∧ 3 ≤ uiLayer64 c (covMask64 S)) ∧
+    (S.length = 2 →
+      popMask64 (covMask64 S) ≤ 12 ∧
+      (uiLayer64 c (covMask64 S) ≤ 1 → uiLayer64 c (covMask64 S) = 0) ∧
+      (uiLayer64 c (covMask64 S) = 0 → swapMask64 ⟨0, by decide⟩ c (covMask64 S) ∈ tableA2_ui0) ∧
+      (popMask64 (covMask64 S) = 12 → swapMask64 ⟨0, by decide⟩ c (covMask64 S) ∈ tableA2_12) ∧
+      (popMask64 (covMask64 S) = 12 → uiLayer64 c (covMask64 S) = 0 →
+        swapMask64 ⟨0, by decide⟩ c (covMask64 S) ∈ tableA2_12_ui0)) ∧
+    (S.length = 3 →
+      popMask64 (covMask64 S) ≤ 17 ∧
+      (uiLayer64 c (covMask64 S) = 0 → popMask64 (covMask64 S) ≤ 16) ∧
+      (popMask64 (covMask64 S) = 17 → swapMask64 ⟨0, by decide⟩ c (covMask64 S) ∈ tableA3_17) ∧
+      (popMask64 (covMask64 S) = 16 → uiLayer64 c (covMask64 S) = 0 →
+        swapMask64 ⟨0, by decide⟩ c (covMask64 S) ∈ tableA3_16_ui0) ∧
+      (15 ≤ popMask64 (covMask64 S) → uiLayer64 c (covMask64 S) ≤ 1 →
+        (swapMask64 ⟨0, by decide⟩ c (covMask64 S), uiLayer64 c (covMask64 S)) ∈ tableA3_15_ui1)) ∧
+    (S.length = 4 →
+      popMask64 (covMask64 S) ≤ 22 ∧
+      (popMask64 (covMask64 S) = 22 → swapMask64 ⟨0, by decide⟩ c (covMask64 S) = maskA4_22) ∧
+      (20 ≤ popMask64 (covMask64 S) → uiLayer64 c (covMask64 S) ≤ 1 →
+        (swapMask64 ⟨0, by decide⟩ c (covMask64 S), uiLayer64 c (covMask64 S)) ∈ tableA4_20_ui1)) ∧
+    (S.length = 5 → popMask64 (covMask64 S) ≤ 23) := by
+  have hl := hanoi43_layer_lift c S hS_nd hS_lc hS_ec
+  dsimp only at hl
+  rcases hl with ⟨h0_nd, h0_len, h0_lc, h0_ec, h0_cov, h0_pop, h0_ui⟩
+  let S0 := S.map (mapPeg (swapPeg ⟨0, by decide⟩ c))
+  change S0.Nodup at h0_nd
+  change S0.length = S.length at h0_len
+  change ∀ w ∈ S0, w ⟨2, by decide⟩ = ⟨0, by decide⟩ at h0_lc
+  change ∃ w ∈ S0, w ⟨1, by decide⟩ = ⟨0, by decide⟩ ∧ w ⟨2, by decide⟩ = ⟨0, by decide⟩ at h0_ec
+  change covMask64 S0 = swapMask64 ⟨0, by decide⟩ c (covMask64 S) at h0_cov
+  change popMask64 (covMask64 S0) = popMask64 (covMask64 S) at h0_pop
+  change uiLayer64 ⟨0, by decide⟩ (covMask64 S0) = uiLayer64 c (covMask64 S) at h0_ui
+  have h0_ec1 : ∃ w ∈ S0, w ⟨1, by decide⟩ = ⟨0, by decide⟩ := by
+    obtain ⟨w, hw, hw1, _⟩ := h0_ec; exact ⟨w, hw, hw1⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [← h0_pop]; exact hanoi43_layer0_all_le_28 S0 h0_lc
+  · intro h1
+    have h := hanoi43_layer0_a1_le_6 S0 (h0_len.trans h1) h0_ec
+    rw [h0_pop, h0_ui] at h; exact h
+  · intro h2
+    have h := hanoi43_layer0_a2_bounds S0 h0_nd (h0_len.trans h2) h0_lc h0_ec1
+    rw [h0_pop, h0_ui, h0_cov] at h; exact h
+  · intro h3
+    have h := hanoi43_layer0_a3_bounds S0 h0_nd (h0_len.trans h3) h0_lc h0_ec1
+    rw [h0_pop, h0_ui, h0_cov] at h; exact h
+  · intro h4
+    have h := hanoi43_layer0_a4_bounds S0 h0_nd (h0_len.trans h4) h0_lc h0_ec1
+    rw [h0_pop, h0_ui, h0_cov] at h; exact h
+  · intro h5
+    have h := hanoi43_layer0_a5_le_23 S0 h0_nd (h0_len.trans h5) h0_lc h0_ec1
+    rw [h0_pop] at h; exact h
+
+noncomputable def isDomCol43b {k : Nat} (col : State 4 3 → Fin k) (j : Fin k) : Bool :=
+  @decide (IsDomCol43 col j) (Classical.propDecidable _)
+
+theorem isDomCol43b_iff {k : Nat} (col : State 4 3 → Fin k) (j : Fin k) :
+    isDomCol43b col j = true ↔ IsDomCol43 col j := by
+  dsimp only [isDomCol43b]; exact @decide_eq_true_iff (IsDomCol43 col j) (Classical.propDecidable _)
+
+noncomputable def domRep43 {k : Nat} (col : State 4 3 → Fin k) (j : Fin k) : State 4 3 :=
+  @dite _ (∃ u : State 4 3, col u = j) (Classical.propDecidable _)
+    (fun h => Classical.choose h) (fun _ => fun _ => ⟨0, by decide⟩)
+
+theorem domRep43_spec {k : Nat} {col : State 4 3 → Fin k} {j : Fin k} (h : ∃ u : State 4 3, col u = j) :
+    col (domRep43 col j) = j := by
+  dsimp only [domRep43]
+  split
+  · rename_i h'; exact Classical.choose_spec h'
+  · contradiction
+
+noncomputable def domCols43 {k : Nat} (col : State 4 3 → Fin k) : List (Fin k) :=
+  (List.finRange k).filter (fun j => isDomCol43b col j)
+
+noncomputable def domCols43_sz {k : Nat} (col : State 4 3 → Fin k) (sz : Nat) : List (Fin k) :=
+  (domCols43 col).filter (fun j => classSize43 col j == sz)
+
+noncomputable def singList43 {k : Nat} (col : State 4 3 → Fin k) : List (State 4 3) :=
+  (domCols43_sz col 1).map (domRep43 col)
+
+def layerFilter43 (c : Fin 4) (S : List (State 4 3)) : List (State 4 3) :=
+  S.filter (fun w => w ⟨2, by decide⟩ == c)
+
+theorem domCols43_nd {k : Nat} (col : State 4 3 → Fin k) : (domCols43 col).Nodup :=
+  nodup_filter_fin _ _ (List.nodup_finRange k)
+
+theorem domCols43_sz_nd {k : Nat} (col : State 4 3 → Fin k) (sz : Nat) : (domCols43_sz col sz).Nodup :=
+  nodup_filter_fin _ _ (domCols43_nd col)
+
+theorem singList43_nd {k : Nat} (col : State 4 3 → Fin k) : (singList43 col).Nodup := by
+  apply nodup_map_inj_mem (domCols43_sz_nd col 1) (domRep43 col)
+  intro x hx y hy hxy
+  have hx' := (isDomCol43b_iff col x).mp (List.mem_filter.mp (List.mem_filter.mp hx).1).2
+  have hy' := (isDomCol43b_iff col y).mp (List.mem_filter.mp (List.mem_filter.mp hy).1).2
+  have e1 := domRep43_spec hx'.1
+  have e2 := domRep43_spec hy'.1
+  rw [hxy] at e1
+  exact e1.symm.trans e2
+
+theorem pop_sum_6mul {p p0 p1 p2 p3 a0 a1 a2 a3 s1 : Nat}
+    (hle : p ≤ p0 + p1 + p2 + p3)
+    (h0 : p0 ≤ 6 * a0) (h1 : p1 ≤ 6 * a1) (h2 : p2 ≤ 6 * a2) (h3 : p3 ≤ 6 * a3)
+    (ha : a0 + a1 + a2 + a3 = s1) : p ≤ 6 * s1 := by
+  omega
+
+theorem H43_lower_k_ge_13_and_parts {k : Nat} {col : State 4 3 → Fin k}
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col) (hk : k ≤ 16) :
+    let D := domCols43 col
+    let D1 := domCols43_sz col 1
+    let D2 := domCols43_sz col 2
+    let D3 := domCols43_sz col 3
+    let S := singList43 col
+    let M0 := covMask64 (layerFilter43 ⟨0, by decide⟩ S)
+    let M1 := covMask64 (layerFilter43 ⟨1, by decide⟩ S)
+    let M2 := covMask64 (layerFilter43 ⟨2, by decide⟩ S)
+    let M3 := covMask64 (layerFilter43 ⟨3, by decide⟩ S)
+    D.length = 13 ∧ k = 16 ∧
+    (D1.length = 10 ∨ D1.length = 11) ∧
+    D2.length + D3.length = 13 - D1.length ∧
+    3 ≤ D2.length + 2 * D3.length ∧
+    covMask64 S = orMask64 M0 (orMask64 M1 (orMask64 M2 M3)) ∧
+    64 ≤ popMask64 (covMask64 S) + 2 * D2.length + D3.length ∧
+    uiLayer64 ⟨0, by decide⟩ M0 + uiLayer64 ⟨1, by decide⟩ M1 +
+      uiLayer64 ⟨2, by decide⟩ M2 + uiLayer64 ⟨3, by decide⟩ M3 ≤ D2.length ∧
+    (∀ c : Fin 4,
+      (layerFilter43 c S).Nodup ∧
+      (∀ w ∈ layerFilter43 c S, w ⟨2, by decide⟩ = c) ∧
+      (∃ w ∈ layerFilter43 c S, w ⟨1, by decide⟩ = c) ∧
+      1 ≤ (layerFilter43 c S).length) := by
+  intro D D1 D2 D3 S M0 M1 M2 M3
+  let U := (List.finRange k).filter (fun j => !(isDomCol43b col j))
+  have hDU : D.length + U.length = k := by
+    have h := filter_add_not_len (List.finRange k) (isDomCol43b col)
+    rw [List.length_finRange] at h
+    exact h
+  have hdom_D : IsDomList (HanoiAdj (p := 4) (n := 3)) (D.map (domRep43 col)) := by
+    intro v
+    obtain ⟨j, hex, hcov⟩ := hc.2 v
+    have hcov' : ∀ u, col u = j → ClosedNb (HanoiAdj (p := 4) (n := 3)) u v := fun u hu =>
+      closedNb_symm (fun h => hanoiAdj_symm h) (hcov u hu)
+    have hjD : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j, (isDomCol43b_iff col j).mpr ⟨hex, v, hcov'⟩⟩
+    refine ⟨domRep43 col j, List.mem_map.mpr ⟨j, hjD, rfl⟩, ?_⟩
+    exact closedNb_symm (fun h => hanoiAdj_symm h) (hcov (domRep43 col j) (domRep43_spec hex))
+  have hD_ge13 : 13 ≤ D.length := by
+    have h := domination_H43_exact.2 (D.map (domRep43 col)) hdom_D
+    rw [List.length_map] at h; exact h
+  have hD_123 : ∀ j ∈ D, classSize43 col j = 1 ∨ classSize43 col j = 2 ∨ classSize43 col j = 3 := fun j hj => by
+    have hj' := (isDomCol43b_iff col j).mp (List.mem_filter.mp hj).2
+    obtain ⟨u, hu⟩ := hj'.1
+    obtain ⟨w, hw⟩ := hj'.2
+    have hle3 : classSize43 col j ≤ 3 := (hanoi43_dom_class_bounds col hc.1 w j hw).1
+    have hne0 : 1 ≤ classSize43 col j := by
+      have hu_mem : u ∈ (allStates 4 3).filter (fun v => col v == j) :=
+        List.mem_filter.mpr ⟨allStates_complete 3 u, beq_iff_eq.mpr hu⟩
+      dsimp only [classSize43]
+      cases hfl : (allStates 4 3).filter (fun v => col v == j) with
+      | nil => rw [hfl] at hu_mem; cases hu_mem
+      | cons _ _ => simp
+    omega
+  have hsum_123 := sum_123_partition D (classSize43 col) hD_123
+  change (D.map (classSize43 col)).sum = D1.length + 2 * D2.length + 3 * D3.length ∧
+    D.length = D1.length + D2.length + D3.length at hsum_123
+  have hUD_total : ((allStates 4 3).filter (fun v => decide (col v ∈ D))).length +
+      ((allStates 4 3).filter (fun v => decide (col v ∈ U))).length = 64 := by
+    have hlen64 : (allStates 4 3).length = 64 := allStates_length 3
+    have hpart := filter_add_not_len (allStates 4 3) (fun v => decide (col v ∈ D))
+    have heq_not : ((allStates 4 3).filter (fun v => !(decide (col v ∈ D)))).length =
+        ((allStates 4 3).filter (fun v => decide (col v ∈ U))).length := by
+      apply filter_ext_len
+      intro v _
+      apply Bool.eq_iff_iff.mpr
+      simp only [Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq,
+        D, U, domCols43, List.mem_filter, List.mem_finRange, true_and]
+      cases isDomCol43b col (col v) <;> simp
+    rw [heq_not, hlen64] at hpart
+    exact hpart
+  have hU_bound : ((allStates 4 3).filter (fun v => decide (col v ∈ U))).length ≤ 16 * U.length := by
+    let VU := (allStates 4 3).filter (fun v => decide (col v ∈ U))
+    let baseIdx : State 4 3 → Fin 16 := fun v =>
+      ⟨(v ⟨1, by decide⟩).val + 4 * (v ⟨2, by decide⟩).val, by
+        have := (v ⟨1, by decide⟩).isLt; have := (v ⟨2, by decide⟩).isLt; omega⟩
+    let φ : State 4 3 → Fin 16 × Fin k := fun v => (baseIdx v, col v)
+    have hφ_inj : ∀ x y : State 4 3, φ x = φ y → x = y := fun x y hxy => by
+      have hb : baseIdx x = baseIdx y := congrArg Prod.fst hxy
+      have hcol : col x = col y := congrArg Prod.snd hxy
+      have hbv := congrArg Fin.val hb; dsimp only [baseIdx] at hbv
+      have h1x := (x ⟨1, by decide⟩).isLt; have h1y := (y ⟨1, by decide⟩).isLt
+      have hx1y1 : x ⟨1, by decide⟩ = y ⟨1, by decide⟩ := Fin.ext (by omega)
+      have hx2y2 : x ⟨2, by decide⟩ = y ⟨2, by decide⟩ := Fin.ext (by omega)
+      by_cases hx0 : x ⟨0, by decide⟩ = y ⟨0, by decide⟩
+      · funext idx; have hi := idx.isLt
+        have h012 : idx.val = 0 ∨ idx.val = 1 ∨ idx.val = 2 := by omega
+        rcases h012 with h | h | h
+        · rw [(Fin.ext h : idx = ⟨0, by decide⟩)]; exact hx0
+        · rw [(Fin.ext h : idx = ⟨1, by decide⟩)]; exact hx1y1
+        · rw [(Fin.ext h : idx = ⟨2, by decide⟩)]; exact hx2y2
+      · exfalso
+        have hadj : HanoiAdj (p := 4) (n := 3) x y := by
+          refine ⟨⟨0, by decide⟩, hx0, ?_, fun j hj => by dsimp only at hj; omega⟩
+          intro idx hi
+          have h12 : idx.val = 1 ∨ idx.val = 2 := by
+            have := idx.isLt; have hn0 : idx.val ≠ 0 := fun e => hi (Fin.ext e); omega
+          rcases h12 with h | h
+          · rw [(Fin.ext h : idx = ⟨1, by decide⟩)]; exact hx1y1
+          · rw [(Fin.ext h : idx = ⟨2, by decide⟩)]; exact hx2y2
+        exact hc.1 x y hadj hcol
+    let tgt := (List.finRange 16).flatMap (fun b => U.map (fun j => (b, j)))
+    have hnd : (VU.map φ).Nodup := nodup_map_inj φ hφ_inj (nodup_filter_fin _ _ (allStates_nodup 3))
+    have hsub : ∀ p ∈ VU.map φ, p ∈ tgt := fun p hp => by
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hp
+      have hvU : col v ∈ U := of_decide_eq_true (List.mem_filter.mp hv).2
+      exact List.mem_flatMap.mpr ⟨baseIdx v, List.mem_finRange _, List.mem_map.mpr ⟨col v, hvU, rfl⟩⟩
+    have hle := nodup_length_le_of_subset _ _ hnd hsub
+    have htgt : tgt.length = 16 * U.length := by
+      have hfm : ∀ (bs : List (Fin 16)),
+          (bs.flatMap (fun b => U.map (fun j => (b, j)))).length = bs.length * U.length := fun bs => by
+        induction bs with | nil => simp | cons b bs ih =>
+          rw [List.flatMap_cons, List.length_append, List.length_map, ih, List.length_cons, Nat.succ_mul]
+          omega
+      have := hfm (List.finRange 16)
+      rwa [List.length_finRange] at this
+    rw [List.length_map, htgt] at hle
+    exact hle
+  have hD_sum_eq := allStates43_sum_partition col D (domCols43_nd col)
+  have hK4_lb : 64 ≤ D1.length + 2 * D2.length + 3 * D3.length + 16 * U.length := by
+    change ((allStates 4 3).filter (fun v => decide (col v ∈ D))).length = (D.map (classSize43 col)).sum at hD_sum_eq
+    omega
+  have hS_nd : S.Nodup := singList43_nd col
+  have hlayer_props : ∀ c : Fin 4,
+      (layerFilter43 c S).Nodup ∧
+      (∀ w ∈ layerFilter43 c S, w ⟨2, by decide⟩ = c) ∧
+      (∃ w ∈ layerFilter43 c S, w ⟨1, by decide⟩ = c) ∧
+      1 ≤ (layerFilter43 c S).length := fun c => by
+    refine ⟨nodup_filter_fin _ _ hS_nd, fun w hw => beq_iff_eq.mp (List.mem_filter.mp hw).2, ?_⟩
+    obtain ⟨j, hj_ex, hj_dom⟩ := hc.2 (extState c)
+    have hj_dom' : ∀ u, col u = j → ClosedNb (HanoiAdj (p := 4) (n := 3)) u (extState c) := fun u hu =>
+      closedNb_symm (fun h => hanoiAdj_symm h) (hj_dom u hu)
+    have hjD : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j, (isDomCol43b_iff col j).mpr ⟨hj_ex, extState c, hj_dom'⟩⟩
+    have hcb := (hanoi43_dom_class_bounds col hc.1 (extState c) j hj_dom').2.2 c (fun _ => rfl)
+    have hne0 : 1 ≤ classSize43 col j := by
+      obtain ⟨u, hu⟩ := hj_ex
+      have hu_mem : u ∈ (allStates 4 3).filter (fun v => col v == j) :=
+        List.mem_filter.mpr ⟨allStates_complete 3 u, beq_iff_eq.mpr hu⟩
+      dsimp only [classSize43]
+      cases hfl : (allStates 4 3).filter (fun v => col v == j) with
+      | nil => rw [hfl] at hu_mem; cases hu_mem
+      | cons _ _ => simp
+    have hle1 : classSize43 col j ≤ 1 := hcb.1
+    have hcs1 : classSize43 col j = 1 := by omega
+    have hjD1 : j ∈ D1 := List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr hcs1⟩
+    let w := domRep43 col j
+    have hw_S : w ∈ S := List.mem_map.mpr ⟨j, hjD1, rfl⟩
+    have hw_col : col w = j := domRep43_spec hj_ex
+    have hw_12 := hcb.2 w hw_col
+    have hw_L : w ∈ layerFilter43 c S := List.mem_filter.mpr ⟨hw_S, beq_iff_eq.mpr hw_12.2⟩
+    have hlen1 : 1 ≤ (layerFilter43 c S).length := by
+      cases hfl : layerFilter43 c S with
+      | nil => rw [hfl] at hw_L; cases hw_L
+      | cons _ _ => simp
+    exact ⟨⟨w, hw_L, hw_12.1⟩, hlen1⟩
+  have hcov_split := covMask64_split_layers S
+  dsimp only at hcov_split
+  change covMask64 S = orMask64 M0 (orMask64 M1 (orMask64 M2 M3)) at hcov_split
+  have hp_le_6mul : ∀ c : Fin 4, popMask64 (covMask64 (layerFilter43 c S)) ≤ 6 * (layerFilter43 c S).length := fun c => by
+    obtain ⟨hnd, hlc, hec, hge1⟩ := hlayer_props c
+    have hcb := hanoi43_layer_c_bounds c (layerFilter43 c S) hnd hlc hec
+    let ac := (layerFilter43 c S).length
+    change popMask64 (covMask64 (layerFilter43 c S)) ≤ 6 * ac
+    have h28 : popMask64 (covMask64 (layerFilter43 c S)) ≤ 28 := hcb.1
+    by_cases h1 : ac = 1
+    · have := (hcb.2.1 h1).1; omega
+    · by_cases h2 : ac = 2
+      · have := (hcb.2.2.1 h2).1; omega
+      · by_cases h3 : ac = 3
+        · have := (hcb.2.2.2.1 h3).1; omega
+        · by_cases h4 : ac = 4
+          · have := (hcb.2.2.2.2.1 h4).1; omega
+          · omega
+  have ha_sum : (layerFilter43 ⟨0, by decide⟩ S).length + (layerFilter43 ⟨1, by decide⟩ S).length +
+      (layerFilter43 ⟨2, by decide⟩ S).length + (layerFilter43 ⟨3, by decide⟩ S).length = D1.length := by
+    have := layerFilter43_sum_len S
+    simpa [S, singList43, List.length_map, layerFilter43] using this
+  have hpop_S_le_6s1 : popMask64 (covMask64 S) ≤ 6 * D1.length := by
+    rw [hcov_split]
+    exact pop_sum_6mul
+      (popMask64_le_sum_4 (covMask64_valid _) (covMask64_valid _) (covMask64_valid _) (covMask64_valid _))
+      (hp_le_6mul ⟨0, by decide⟩) (hp_le_6mul ⟨1, by decide⟩)
+      (hp_le_6mul ⟨2, by decide⟩) (hp_le_6mul ⟨3, by decide⟩) ha_sum
+  let Uncov := (List.finRange 64).filter (fun i => !(maskGet (covMask64 S) i.val))
+  have hUncov_len : popMask64 (covMask64 S) + Uncov.length = 64 := by
+    rw [popMask64_eq_countP (covMask64_valid S)]
+    have hcp : (List.finRange 64).countP (fun i => maskGet (covMask64 S) i.val) =
+        ((List.finRange 64).filter (fun i => maskGet (covMask64 S) i.val)).length := by
+      induction List.finRange 64 with | nil => rfl | cons x xs ih =>
+        simp only [List.countP_cons, List.filter_cons]; cases maskGet (covMask64 S) x.val <;> simp [ih, Nat.add_comm]
+    rw [hcp]
+    have htot := filter_add_not_len (List.finRange 64) (fun i => maskGet (covMask64 S) i.val)
+    rwa [List.length_finRange] at htot
+  let domOfUncov : Fin 64 → Fin k := fun i => Classical.choose (hc.2 (dec43 i))
+  have hdomOf_D23 : ∀ i ∈ Uncov, domOfUncov i ∈ D2 ++ D3 := fun i hi => by
+    have hunc : maskGet (covMask64 S) i.val = false := by
+      simpa using (List.mem_filter.mp hi).2
+    have hspec := Classical.choose_spec (hc.2 (dec43 i))
+    let j := domOfUncov i
+    have hcov' : ∀ u, col u = j → ClosedNb (HanoiAdj (p := 4) (n := 3)) u (dec43 i) := fun u hu =>
+      closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u hu)
+    have hjD : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j, (isDomCol43b_iff col j).mpr ⟨hspec.1, dec43 i, hcov'⟩⟩
+    have hj_not_D1 : j ∉ D1 := fun hj1 => by
+      have hwS : domRep43 col j ∈ S := List.mem_map.mpr ⟨j, hj1, rfl⟩
+      have hnb : ClosedNb (HanoiAdj (p := 4) (n := 3)) (domRep43 col j) (dec43 i) :=
+        closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 (domRep43 col j) (domRep43_spec hspec.1))
+      have hmask : maskGet (covMask64 S) i.val = true := by
+        rw [← enc43_dec43 i]
+        exact (covMask64_get_iff S (dec43 i)).mpr ⟨domRep43 col j, hwS, hnb⟩
+      rw [hunc] at hmask; cases hmask
+    rcases hD_123 j hjD with h1 | h2 | h3
+    · have hj1 : j ∈ D1 := List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr h1⟩
+      exact absurd hj1 hj_not_D1
+    · exact List.mem_append.mpr (Or.inl (List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr h2⟩))
+    · exact List.mem_append.mpr (Or.inr (List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr h3⟩))
+  let Uncov2 := Uncov.filter (fun i => decide (domOfUncov i ∈ D2))
+  let Uncov3 := Uncov.filter (fun i => decide (domOfUncov i ∈ D3))
+  have hU_split : Uncov.length ≤ Uncov2.length + Uncov3.length := by
+    have h1 : ∀ i ∈ Uncov, decide (domOfUncov i ∈ D2) = true ∨ decide (domOfUncov i ∈ D3) = true := fun i hi => by
+      have hm := hdomOf_D23 i hi
+      rcases List.mem_append.mp hm with h2 | h3
+      · left; exact decide_eq_true h2
+      · right; exact decide_eq_true h3
+    have hmono := filter_mono_len Uncov (fun _ => true)
+      (fun i => decide (domOfUncov i ∈ D2) || decide (domOfUncov i ∈ D3))
+      (fun i hi _ => Bool.or_eq_true _ _ |>.mpr (h1 i hi))
+    have hfilt_self : Uncov.filter (fun _ => true) = Uncov := by
+      induction Uncov with | nil => rfl | cons x xs ih => simp [ih]
+    rw [hfilt_self] at hmono
+    have hor_le : ∀ (l : List (Fin 64)) (p q : Fin 64 → Bool),
+        (l.filter (fun x => p x || q x)).length ≤ (l.filter p).length + (l.filter q).length := fun l p q => by
+      induction l with | nil => simp | cons x xs ih =>
+        simp only [List.filter_cons]
+        by_cases hp : p x = true <;> by_cases hq : q x = true <;> simp [hp, hq] <;> omega
+    exact Nat.le_trans hmono (hor_le Uncov _ _)
+  have hUncov2_le : Uncov2.length ≤ 2 * D2.length := by
+    apply list_len_le_mul_of_fibers Uncov2 D2 domOfUncov 2
+    · intro i hi; exact of_decide_eq_true (List.mem_filter.mp hi).2
+    · intro j hj
+      have hlen2 : classSize43 col j = 2 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      obtain ⟨u₁, u₂, hu12_ne, hu1_col, hu2_col, hu12_na⟩ := classSize43_eq_2_pair hc.1 hlen2
+      have hnb_pair := (hanoi43_common_nb_pair_bounds hu12_ne hu12_na).1
+      let fib := Uncov2.filter (fun i => decide (domOfUncov i = j))
+      have hnd_fib : (fib.map dec43).Nodup :=
+        nodup_map_inj dec43 (fun x y h => by have := congrArg enc43 h; rwa [enc43_dec43, enc43_dec43] at this)
+          (nodup_filter_fin _ _ (nodup_filter_fin _ _ (nodup_filter_fin _ _ (List.nodup_finRange 64))))
+      have hsub_fib : ∀ w ∈ fib.map dec43, w ∈ (allStates 4 3).filter (fun w => closedNb43b u₁ w && closedNb43b u₂ w) :=
+        fun w hw => by
+          obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hw
+          have hdom_eq : domOfUncov i = j := of_decide_eq_true (List.mem_filter.mp hi).2
+          have hspec := Classical.choose_spec (hc.2 (dec43 i))
+          have hc1 : ClosedNb (HanoiAdj (p := 4) (n := 3)) u₁ (dec43 i) :=
+            closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₁ (hu1_col.trans hdom_eq.symm))
+          have hc2 : ClosedNb (HanoiAdj (p := 4) (n := 3)) u₂ (dec43 i) :=
+            closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₂ (hu2_col.trans hdom_eq.symm))
+          exact List.mem_filter.mpr ⟨allStates_complete 3 _,
+            Bool.and_eq_true _ _ |>.mpr ⟨(closedNb43b_iff u₁ _).mpr hc1, (closedNb43b_iff u₂ _).mpr hc2⟩⟩
+      have hle := nodup_length_le_of_subset _ _ hnd_fib hsub_fib
+      rw [List.length_map] at hle
+      exact Nat.le_trans hle hnb_pair
+  have hUncov3_le : Uncov3.length ≤ 1 * D3.length := by
+    apply list_len_le_mul_of_fibers Uncov3 D3 domOfUncov 1
+    · intro i hi; exact of_decide_eq_true (List.mem_filter.mp hi).2
+    · intro j hj
+      have hlen3 : classSize43 col j = 3 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      obtain ⟨u₁, u₂, u₃, hu12_ne, hu13_ne, hu23_ne, hu1_col, hu2_col, hu3_col, hna12, hna13, hna23⟩ :=
+        classSize43_eq_3_triple hc.1 hlen3
+      have hnb_tr := (hanoi43_common_nb_triple_bounds hu12_ne hu13_ne hu23_ne hna12 hna13 hna23).1
+      let fib := Uncov3.filter (fun i => decide (domOfUncov i = j))
+      have hnd_fib : (fib.map dec43).Nodup :=
+        nodup_map_inj dec43 (fun x y h => by have := congrArg enc43 h; rwa [enc43_dec43, enc43_dec43] at this)
+          (nodup_filter_fin _ _ (nodup_filter_fin _ _ (nodup_filter_fin _ _ (List.nodup_finRange 64))))
+      have hsub_fib : ∀ w ∈ fib.map dec43, w ∈ (allStates 4 3).filter (fun w => closedNb43b u₁ w && closedNb43b u₂ w && closedNb43b u₃ w) :=
+        fun w hw => by
+          obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hw
+          have hdom_eq : domOfUncov i = j := of_decide_eq_true (List.mem_filter.mp hi).2
+          have hspec := Classical.choose_spec (hc.2 (dec43 i))
+          have hc1' := closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₁ (hu1_col.trans hdom_eq.symm))
+          have hc2' := closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₂ (hu2_col.trans hdom_eq.symm))
+          have hc3' := closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₃ (hu3_col.trans hdom_eq.symm))
+          exact List.mem_filter.mpr ⟨allStates_complete 3 _,
+            Bool.and_eq_true _ _ |>.mpr ⟨Bool.and_eq_true _ _ |>.mpr ⟨(closedNb43b_iff u₁ _).mpr hc1', (closedNb43b_iff u₂ _).mpr hc2'⟩,
+              (closedNb43b_iff u₃ _).mpr hc3'⟩⟩
+      have hle := nodup_length_le_of_subset _ _ hnd_fib hsub_fib
+      rw [List.length_map] at hle
+      exact Nat.le_trans hle hnb_tr
+  let UncovInt := (List.finRange 64).filter (fun i => IsInt43b (dec43 i) && !(maskGet (covMask64 S) i.val))
+  have hUncovInt_le : UncovInt.length ≤ 1 * D2.length := by
+    apply list_len_le_mul_of_fibers UncovInt D2 domOfUncov 1
+    · intro i hi
+      have hmf := List.mem_filter.mp hi
+      have hbb := Bool.and_eq_true _ _ |>.mp hmf.2
+      have hiU : i ∈ Uncov := List.mem_filter.mpr ⟨hmf.1, hbb.2⟩
+      have hint : IsInt43 (dec43 i) := (isInt43b_iff _).mp hbb.1
+      have h23 := hdomOf_D23 i hiU
+      rcases List.mem_append.mp h23 with h2 | h3
+      · exact h2
+      · exfalso
+        have hlen3 : classSize43 col (domOfUncov i) = 3 := beq_iff_eq.mp (List.mem_filter.mp h3).2
+        obtain ⟨u₁, u₂, u₃, hu12_ne, hu13_ne, hu23_ne, hu1_col, hu2_col, hu3_col, hna12, hna13, hna23⟩ :=
+          classSize43_eq_3_triple hc.1 hlen3
+        have htr_no := (hanoi43_common_nb_triple_bounds hu12_ne hu13_ne hu23_ne hna12 hna13 hna23).2
+        have hspec := Classical.choose_spec (hc.2 (dec43 i))
+        exact htr_no (dec43 i) (closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₁ hu1_col))
+          (closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₂ hu2_col))
+          (closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₃ hu3_col)) hint
+    · intro j hj
+      have hlen2 : classSize43 col j = 2 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      obtain ⟨u₁, u₂, hu12_ne, hu1_col, hu2_col, hu12_na⟩ := classSize43_eq_2_pair hc.1 hlen2
+      have hnb_pair_int := (hanoi43_common_nb_pair_bounds hu12_ne hu12_na).2
+      let fib := UncovInt.filter (fun i => decide (domOfUncov i = j))
+      have hnd_fib : (fib.map dec43).Nodup :=
+        nodup_map_inj dec43 (fun x y h => by have := congrArg enc43 h; rwa [enc43_dec43, enc43_dec43] at this)
+          (nodup_filter_fin _ _ (nodup_filter_fin _ _ (List.nodup_finRange 64)))
+      have hsub_fib : ∀ w ∈ fib.map dec43, w ∈ (allStates 4 3).filter (fun w =>
+          closedNb43b u₁ w && closedNb43b u₂ w &&
+          ((w ⟨0, by decide⟩ == w ⟨2, by decide⟩) || (w ⟨1, by decide⟩ == w ⟨2, by decide⟩))) :=
+        fun w hw => by
+          obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hw
+          have hm1 := List.mem_filter.mp hi
+          have hdom_eq : domOfUncov i = j := of_decide_eq_true hm1.2
+          have hint_b : IsInt43b (dec43 i) = true := (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp hm1.1).2).1
+          have hspec := Classical.choose_spec (hc.2 (dec43 i))
+          have hc1' := closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₁ (hu1_col.trans hdom_eq.symm))
+          have hc2' := closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u₂ (hu2_col.trans hdom_eq.symm))
+          exact List.mem_filter.mpr ⟨allStates_complete 3 _,
+            Bool.and_eq_true _ _ |>.mpr ⟨Bool.and_eq_true _ _ |>.mpr ⟨(closedNb43b_iff u₁ _).mpr hc1', (closedNb43b_iff u₂ _).mpr hc2'⟩, hint_b⟩⟩
+      have hle := nodup_length_le_of_subset _ _ hnd_fib hsub_fib
+      rw [List.length_map] at hle
+      exact Nat.le_trans hle hnb_pair_int
+  have hui_sum : uiLayer64 ⟨0, by decide⟩ M0 + uiLayer64 ⟨1, by decide⟩ M1 +
+      uiLayer64 ⟨2, by decide⟩ M2 + uiLayer64 ⟨3, by decide⟩ M3 ≤ D2.length := by
+    have h1 := uncov_int_len_eq_sum_ui (covMask64 S)
+    rw [uiLayer64_covMask64_eq_layer ⟨0, by decide⟩ S, uiLayer64_covMask64_eq_layer ⟨1, by decide⟩ S,
+        uiLayer64_covMask64_eq_layer ⟨2, by decide⟩ S, uiLayer64_covMask64_eq_layer ⟨3, by decide⟩ S] at h1
+    change UncovInt.length = uiLayer64 ⟨0, by decide⟩ M0 + uiLayer64 ⟨1, by decide⟩ M1 +
+      uiLayer64 ⟨2, by decide⟩ M2 + uiLayer64 ⟨3, by decide⟩ M3 at h1
+    omega
+  have h64_unc : 64 ≤ popMask64 (covMask64 S) + 2 * D2.length + D3.length := by omega
+  have harith := h43_dom_arith hk hDU hD_ge13 hsum_123.2 hK4_lb hpop_S_le_6s1 h64_unc
+  exact ⟨harith.1, harith.2.1, harith.2.2.1, harith.2.2.2.1, harith.2.2.2.2.1,
+    hcov_split, harith.2.2.2.2.2, hui_sum, hlayer_props⟩
+
+theorem uncov_pairwise_disj_contra {k : Nat} {col : State 4 3 → Fin k}
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col)
+    (hpop : popMask64 (covMask64 (singList43 col)) = 58)
+    (hd2 : (domCols43_sz col 2).length = 3)
+    (hd3 : (domCols43_sz col 3).length = 0)
+    (hdisj : allUncovPairwiseDisj (covMask64 (singList43 col)) = true) :
+    False := by
+  let S := singList43 col
+  let D := domCols43 col
+  let D1 := domCols43_sz col 1
+  let D2 := domCols43_sz col 2
+  let D3 := domCols43_sz col 3
+  let Uncov := (List.finRange 64).filter (fun i => !(maskGet (covMask64 S) i.val))
+  have hUncov_len : Uncov.length = 6 := by
+    have hcp : popMask64 (covMask64 S) = ((List.finRange 64).filter (fun i => maskGet (covMask64 S) i.val)).length := by
+      rw [popMask64_eq_countP (covMask64_valid S)]
+      induction List.finRange 64 with | nil => rfl | cons x xs ih =>
+        simp only [List.countP_cons, List.filter_cons]; cases maskGet (covMask64 S) x.val <;> simp [ih, Nat.add_comm]
+    have htot := filter_add_not_len (List.finRange 64) (fun i => maskGet (covMask64 S) i.val)
+    rw [List.length_finRange] at htot
+    change ((List.finRange 64).filter (fun i => maskGet (covMask64 S) i.val)).length + Uncov.length = 64 at htot
+    change popMask64 (covMask64 S) = 58 at hpop
+    omega
+  have hD_123 : ∀ j ∈ D, classSize43 col j = 1 ∨ classSize43 col j = 2 ∨ classSize43 col j = 3 := fun j hj => by
+    have hj' := (isDomCol43b_iff col j).mp (List.mem_filter.mp hj).2
+    obtain ⟨u, hu⟩ := hj'.1
+    obtain ⟨w, hw⟩ := hj'.2
+    have hle3 : classSize43 col j ≤ 3 := (hanoi43_dom_class_bounds col hc.1 w j hw).1
+    have hne0 : 1 ≤ classSize43 col j := by
+      have hu_mem : u ∈ (allStates 4 3).filter (fun v => col v == j) :=
+        List.mem_filter.mpr ⟨allStates_complete 3 u, beq_iff_eq.mpr hu⟩
+      dsimp only [classSize43]
+      cases hfl : (allStates 4 3).filter (fun v => col v == j) with
+      | nil => rw [hfl] at hu_mem; cases hu_mem
+      | cons _ _ => simp
+    omega
+  let domOfUncov : Fin 64 → Fin k := fun i => Classical.choose (hc.2 (dec43 i))
+  have hdom_in_D2 : ∀ i ∈ Uncov, domOfUncov i ∈ D2 := fun i hi => by
+    have hunc : maskGet (covMask64 S) i.val = false := by
+      simpa using (List.mem_filter.mp hi).2
+    have hspec := Classical.choose_spec (hc.2 (dec43 i))
+    let j := domOfUncov i
+    have hcov' : ∀ u, col u = j → ClosedNb (HanoiAdj (p := 4) (n := 3)) u (dec43 i) := fun u hu =>
+      closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 u hu)
+    have hjD : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j, (isDomCol43b_iff col j).mpr ⟨hspec.1, dec43 i, hcov'⟩⟩
+    have hj_not_D1 : j ∉ D1 := fun hj1 => by
+      have hwS : domRep43 col j ∈ S := List.mem_map.mpr ⟨j, hj1, rfl⟩
+      have hnb : ClosedNb (HanoiAdj (p := 4) (n := 3)) (domRep43 col j) (dec43 i) :=
+        closedNb_symm (fun h => hanoiAdj_symm h) (hspec.2 (domRep43 col j) (domRep43_spec hspec.1))
+      have hmask : maskGet (covMask64 S) i.val = true := by
+        rw [← enc43_dec43 i]
+        exact (covMask64_get_iff S (dec43 i)).mpr ⟨domRep43 col j, hwS, hnb⟩
+      rw [hunc] at hmask; cases hmask
+    have hj_not_D3 : j ∉ D3 := fun hj3 => by
+      have hnil : D3 = [] := List.length_eq_zero_iff.mp hd3
+      rw [hnil] at hj3; cases hj3
+    rcases hD_123 j hjD with h1 | h2 | h3
+    · have hj1 : j ∈ D1 := List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr h1⟩
+      exact absurd hj1 hj_not_D1
+    · exact List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr h2⟩
+    · have hj3 : j ∈ D3 := List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr h3⟩
+      exact absurd hj3 hj_not_D3
+  have hdisj_lt : ∀ i₁ ∈ Uncov, ∀ i₂ ∈ Uncov, i₁.val < i₂.val →
+      disjMask64 (cnTable64 i₁) (cnTable64 i₂) = true := fun i₁ hi1 i₂ hi2 hlt => by
+    have hm1 : maskGet (covMask64 S) i₁.val = false := by simpa using (List.mem_filter.mp hi1).2
+    have hm2 : maskGet (covMask64 S) i₂.val = false := by simpa using (List.mem_filter.mp hi2).2
+    dsimp only [allUncovPairwiseDisj] at hdisj
+    have hrow := (List.all_eq_true.mp hdisj) i₁ (List.mem_finRange i₁)
+    rw [hm1] at hrow
+    change ((List.finRange 64).all fun j =>
+      if i₁.val < j.val && !(maskGet (covMask64 S) j.val) then
+        disjMask64 (cnTable64 i₁) (cnTable64 j)
+      else true) = true at hrow
+    have hcell := (List.all_eq_true.mp hrow) i₂ (List.mem_finRange i₂)
+    rw [hm2, decide_eq_true hlt] at hcell
+    change disjMask64 (cnTable64 i₁) (cnTable64 i₂) = true at hcell
+    exact hcell
+  have hinj : ∀ i₁ ∈ Uncov, ∀ i₂ ∈ Uncov, domOfUncov i₁ = domOfUncov i₂ → i₁ = i₂ :=
+    fun i₁ hi1 i₂ hi2 heq => by
+      apply Classical.byContradiction
+      intro hne
+      have hd_pair : disjMask64 (cnTable64 i₁) (cnTable64 i₂) = true := by
+        by_cases hlt : i₁.val < i₂.val
+        · exact hdisj_lt i₁ hi1 i₂ hi2 hlt
+        · have hlt2 : i₂.val < i₁.val := by
+            have hne_v : i₁.val ≠ i₂.val := fun e => hne (Fin.ext e)
+            omega
+          exact disjMask64_symm (cnTable64_valid i₂) (cnTable64_valid i₁) (hdisj_lt i₂ hi2 i₁ hi1 hlt2)
+      have hs1 := Classical.choose_spec (hc.2 (dec43 i₁))
+      have hs2 := Classical.choose_spec (hc.2 (dec43 i₂))
+      let u := domRep43 col (domOfUncov i₁)
+      have hu1 : col u = domOfUncov i₁ := domRep43_spec hs1.1
+      have hu2 : col u = domOfUncov i₂ := hu1.trans heq
+      have hnb1 : ClosedNb (HanoiAdj (p := 4) (n := 3)) (dec43 i₁) u := hs1.2 u hu1
+      have hnb2 : ClosedNb (HanoiAdj (p := 4) (n := 3)) (dec43 i₂) u := hs2.2 u hu2
+      have hg1 : maskGet (cnTable64 i₁) (enc43 u).val = true := by
+        rw [cnTable64_spec_dec i₁ (enc43 u), closedNbN_dec43, dec43_enc43, closedNb43b_iff]
+        exact hnb1
+      have hg2 : maskGet (cnTable64 i₂) (enc43 u).val = true := by
+        rw [cnTable64_spec_dec i₂ (enc43 u), closedNbN_dec43, dec43_enc43, closedNb43b_iff]
+        exact hnb2
+      have hcontra := (disjMask64_iff (cnTable64_valid i₁) (cnTable64_valid i₂)).mp hd_pair (enc43 u)
+      simp [hg1, hg2] at hcontra
+  have hnd_map : (Uncov.map domOfUncov).Nodup :=
+    nodup_map_inj_mem (nodup_filter_fin _ _ (List.nodup_finRange 64)) domOfUncov hinj
+  have hle := nodup_length_le_of_subset _ _ hnd_map fun j hj => by
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hj
+    exact hdom_in_D2 i hi
+  rw [List.length_map, hUncov_len] at hle
+  change D2.length = 3 at hd2
+  change 6 ≤ D2.length at hle
+  omega
+
+theorem swapMask64_self (a : Fin 4) {m : Mask64} (hm : ValidMask64 m) :
+    swapMask64 a a m = m := by
+  apply mask64_ext (validMask64_swap a a m) hm
+  intro i
+  rw [← enc43_dec43 i, maskGet_swapMask64]
+  have hid : mapPeg (swapPeg a a) (dec43 i) = dec43 i := by
+    funext k; dsimp only [mapPeg, swapPeg]
+    by_cases h : dec43 i k = a <;> simp [h]
+  rw [hid]
+
+theorem filter_length_mapPeg_swap (a b : Fin 4) (p : State 4 3 → Bool) :
+    ((allStates 4 3).filter (fun v => p (mapPeg (swapPeg a b) v))).length =
+    ((allStates 4 3).filter p).length := by
+  let π : State 4 3 → State 4 3 := mapPeg (swapPeg a b)
+  let L1 := (allStates 4 3).filter (fun v => p (π v))
+  let L2 := (allStates 4 3).filter p
+  have hnd1 : (L1.map π).Nodup :=
+    nodup_map_inj π (fun _ _ h => mapPeg_swap_inj a b h) (nodup_filter_fin _ _ (allStates_nodup 3))
+  have hsub1 : ∀ y ∈ L1.map π, y ∈ L2 := fun y hy => by
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hy
+    exact List.mem_filter.mpr ⟨allStates_complete 3 _, (List.mem_filter.mp hv).2⟩
+  have hle1 := nodup_length_le_of_subset _ _ hnd1 hsub1
+  rw [List.length_map] at hle1
+  have hnd2 : (L2.map π).Nodup :=
+    nodup_map_inj π (fun _ _ h => mapPeg_swap_inj a b h) (nodup_filter_fin _ _ (allStates_nodup 3))
+  have hsub2 : ∀ y ∈ L2.map π, y ∈ L1 := fun y hy => by
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hy
+    refine List.mem_filter.mpr ⟨allStates_complete 3 _, ?_⟩
+    change p (π (π v)) = true
+    rw [show π (π v) = v from mapPeg_swap_invol a b v]
+    exact (List.mem_filter.mp hv).2
+  have hle2 := nodup_length_le_of_subset _ _ hnd2 hsub2
+  rw [List.length_map] at hle2
+  change L1.length ≤ L2.length at hle1
+  change L2.length ≤ L1.length at hle2
+  change L1.length = L2.length
+  omega
+
+theorem swapCol43_preserves (a b : Fin 4) {k : Nat} (col : State 4 3 → Fin k)
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col) :
+    let col' : State 4 3 → Fin k := fun v => col (mapPeg (swapPeg a b) v)
+    IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col' ∧
+    (∀ j : Fin k, classSize43 col' j = classSize43 col j) ∧
+    (∀ j : Fin k, isDomCol43b col' j = isDomCol43b col j) ∧
+    (∀ c : Fin 4,
+      (layerFilter43 c (singList43 col')).length =
+        (layerFilter43 (swapPeg a b c) (singList43 col)).length ∧
+      uiLayer64 c (covMask64 (layerFilter43 c (singList43 col'))) =
+        uiLayer64 (swapPeg a b c) (covMask64 (layerFilter43 (swapPeg a b c) (singList43 col)))) := by
+  let col' : State 4 3 → Fin k := fun v => col (mapPeg (swapPeg a b) v)
+  have hc' := mapPeg_swap_isDominatorColoring a b col hc
+  have hcs : ∀ j : Fin k, classSize43 col' j = classSize43 col j := fun j =>
+    filter_length_mapPeg_swap a b (fun v => col v == j)
+  have hdom_iff : ∀ j : Fin k, isDomCol43b col' j = isDomCol43b col j := fun j => by
+    apply Bool.eq_iff_iff.mpr
+    rw [isDomCol43b_iff, isDomCol43b_iff]
+    constructor
+    · rintro ⟨⟨u, hu⟩, v, hv⟩
+      refine ⟨⟨mapPeg (swapPeg a b) u, hu⟩, mapPeg (swapPeg a b) v, fun y hy => ?_⟩
+      have h1 := hv (mapPeg (swapPeg a b) y) (by dsimp only [col']; rwa [mapPeg_swap_invol])
+      have h2 := (mapPeg_closedNb_iff (swapPeg a b) (fun _ _ => swapPeg_inj a b) (mapPeg (swapPeg a b) y) v).mpr h1
+      rwa [mapPeg_swap_invol] at h2
+    · rintro ⟨⟨u, hu⟩, v, hv⟩
+      refine ⟨⟨mapPeg (swapPeg a b) u, by dsimp only [col']; rwa [mapPeg_swap_invol]⟩,
+        mapPeg (swapPeg a b) v, fun y hy => ?_⟩
+      have h1 := hv _ hy
+      rw [← mapPeg_swap_invol a b v] at h1
+      exact (mapPeg_closedNb_iff (swapPeg a b) (fun _ _ => swapPeg_inj a b) y (mapPeg (swapPeg a b) v)).mp h1
+  have hD_eq : domCols43 col' = domCols43 col := by
+    dsimp only [domCols43]; congr 1; funext j; exact hdom_iff j
+  have hD1_eq : domCols43_sz col' 1 = domCols43_sz col 1 := by
+    dsimp only [domCols43_sz]
+    rw [hD_eq]
+    congr 1; funext j; rw [hcs j]
+  have hrep_swap : ∀ j ∈ domCols43_sz col 1,
+      domRep43 col' j = mapPeg (swapPeg a b) (domRep43 col j) := fun j hj => by
+    have hj' := (isDomCol43b_iff col j).mp (List.mem_filter.mp (List.mem_filter.mp hj).1).2
+    have hcs1 : classSize43 col j = 1 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+    have hcs1' : classSize43 col' j = 1 := (hcs j).trans hcs1
+    have hj'' : IsDomCol43 col' j := (isDomCol43b_iff col' j).mp ((hdom_iff j).trans ((isDomCol43b_iff col j).mpr hj'))
+    let L' := (allStates 4 3).filter (fun v => col' v == j)
+    have h1 : domRep43 col' j ∈ L' := List.mem_filter.mpr ⟨allStates_complete 3 _, beq_iff_eq.mpr (domRep43_spec hj''.1)⟩
+    have h2 : mapPeg (swapPeg a b) (domRep43 col j) ∈ L' := List.mem_filter.mpr ⟨allStates_complete 3 _, by
+      apply beq_iff_eq.mpr; dsimp only [col']; rw [mapPeg_swap_invol]; exact domRep43_spec hj'.1⟩
+    obtain ⟨z, hz⟩ : ∃ z, L' = [z] := by
+      cases hL : L' with
+      | nil => change L'.length = 1 at hcs1'; rw [hL] at hcs1'; simp at hcs1'
+      | cons x xs => cases xs with | nil => exact ⟨x, rfl⟩ | cons _ _ => change L'.length = 1 at hcs1'; rw [hL] at hcs1'; simp at hcs1'
+    rw [hz, List.mem_singleton] at h1 h2
+    exact h1.trans h2.symm
+  have hlay : ∀ c : Fin 4,
+      (layerFilter43 c (singList43 col')).length =
+        (layerFilter43 (swapPeg a b c) (singList43 col)).length ∧
+      uiLayer64 c (covMask64 (layerFilter43 c (singList43 col'))) =
+        uiLayer64 (swapPeg a b c) (covMask64 (layerFilter43 (swapPeg a b c) (singList43 col))) := fun c => by
+    let A := layerFilter43 c (singList43 col')
+    let B := (layerFilter43 (swapPeg a b c) (singList43 col)).map (mapPeg (swapPeg a b))
+    have hpermAB : ∀ x, x ∈ A ↔ x ∈ B := fun x => by
+      simp only [A, B, layerFilter43, singList43, List.mem_filter, List.mem_map, beq_iff_eq]
+      rw [hD1_eq]
+      constructor
+      · rintro ⟨⟨j, hj, rfl⟩, hx2⟩
+        refine ⟨domRep43 col j, ⟨⟨j, hj, rfl⟩, ?_⟩, (hrep_swap j hj).symm⟩
+        rw [hrep_swap j hj] at hx2
+        dsimp only [mapPeg] at hx2
+        have hx2' := congrArg (swapPeg a b) hx2
+        rw [swapPeg_invol] at hx2'
+        exact hx2'
+      · rintro ⟨w, ⟨⟨j, hj, rfl⟩, hw2⟩, rfl⟩
+        refine ⟨⟨j, hj, hrep_swap j hj⟩, ?_⟩
+        dsimp only [mapPeg]; rw [hw2, swapPeg_invol]
+    have hndA : A.Nodup := nodup_filter_fin _ _ (singList43_nd col')
+    have hndB : B.Nodup := nodup_map_inj _ (fun _ _ h => mapPeg_swap_inj a b h)
+      (nodup_filter_fin _ _ (singList43_nd col))
+    have hlenAB : A.length = B.length := by
+      have h1 := nodup_length_le_of_subset _ _ hndA (fun x hx => (hpermAB x).mp hx)
+      have h2 := nodup_length_le_of_subset _ _ hndB (fun x hx => (hpermAB x).mpr hx)
+      omega
+    have hlen_final : A.length = (layerFilter43 (swapPeg a b c) (singList43 col)).length := by
+      simpa [B, List.length_map] using hlenAB
+    have hcovAB : covMask64 A = swapMask64 a b (covMask64 (layerFilter43 (swapPeg a b c) (singList43 col))) := by
+      rw [covMask64_perm hpermAB]; exact covMask64_mapPeg_swap a b _
+    have hui_final : uiLayer64 c (covMask64 A) =
+        uiLayer64 (swapPeg a b c) (covMask64 (layerFilter43 (swapPeg a b c) (singList43 col))) := by
+      rw [hcovAB]
+      have heq := uiLayer64_swapMask64 a b (swapPeg a b c) (covMask64 (layerFilter43 (swapPeg a b c) (singList43 col)))
+      rwa [swapPeg_invol] at heq
+    exact ⟨hlen_final, hui_final⟩
+  exact ⟨hc', hcs, hdom_iff, hlay⟩
+
+noncomputable def swapColIfLt (a b : Fin 4) {k : Nat} (col : State 4 3 → Fin k) : State 4 3 → Fin k :=
+  if (layerFilter43 b (singList43 col)).length < (layerFilter43 a (singList43 col)).length then
+    fun v => col (mapPeg (swapPeg a b) v)
+  else col
+
+theorem sort4_network_arith
+    {a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3 e0 e1 e2 e3 f0 f1 f2 f3 : Nat}
+    (h1a : b0 ≤ b2) (_h1b : (b0 = a0 ∧ b2 = a2) ∨ (b0 = a2 ∧ b2 = a0)) (_h1_1 : b1 = a1) (_h1_3 : b3 = a3)
+    (h2a : c1 ≤ c3) (_h2b : (c1 = b1 ∧ c3 = b3) ∨ (c1 = b3 ∧ c3 = b1)) (h2_0 : c0 = b0) (h2_2 : c2 = b2)
+    (h3a : d0 ≤ d1) (h3b : (d0 = c0 ∧ d1 = c1) ∨ (d0 = c1 ∧ d1 = c0)) (h3_2 : d2 = c2) (h3_3 : d3 = c3)
+    (h4a : e2 ≤ e3) (h4b : (e2 = d2 ∧ e3 = d3) ∨ (e2 = d3 ∧ e3 = d2)) (h4_0 : e0 = d0) (h4_1 : e1 = d1)
+    (h5a : f1 ≤ f2) (h5b : (f1 = e1 ∧ f2 = e2) ∨ (f1 = e2 ∧ f2 = e1)) (h5_0 : f0 = e0) (h5_3 : f3 = e3) :
+    f0 ≤ f1 ∧ f1 ≤ f2 ∧ f2 ≤ f3 := by
+  omega
+
+theorem swapColIfLt_spec (a b : Fin 4) {k : Nat} (col : State 4 3 → Fin k)
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col) :
+    let col' := swapColIfLt a b col
+    let la := (layerFilter43 a (singList43 col)).length
+    let lb := (layerFilter43 b (singList43 col)).length
+    let la' := (layerFilter43 a (singList43 col')).length
+    let lb' := (layerFilter43 b (singList43 col')).length
+    IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col' ∧
+    la' ≤ lb' ∧
+    ((la' = la ∧ lb' = lb) ∨ (la' = lb ∧ lb' = la)) ∧
+    (∀ c : Fin 4, c ≠ a → c ≠ b →
+      (layerFilter43 c (singList43 col')).length = (layerFilter43 c (singList43 col)).length) := by
+  by_cases hlt : (layerFilter43 b (singList43 col)).length < (layerFilter43 a (singList43 col)).length
+  · have hcol' : swapColIfLt a b col = fun v => col (mapPeg (swapPeg a b) v) := by
+      dsimp only [swapColIfLt]; split; rfl; contradiction
+    dsimp only
+    rw [hcol']
+    have hp := swapCol43_preserves a b col hc
+    have ha := (hp.2.2.2 a).1; rw [swapPeg_a] at ha
+    have hb := (hp.2.2.2 b).1; rw [swapPeg_b] at hb
+    refine ⟨hp.1, by omega, Or.inr ⟨ha, hb⟩, fun c hca hcb => ?_⟩
+    have hc_eq := (hp.2.2.2 c).1
+    have hsw : swapPeg a b c = c := by
+      dsimp only [swapPeg]; simp [hca, hcb]
+    rwa [hsw] at hc_eq
+  · have hcol' : swapColIfLt a b col = col := by
+      dsimp only [swapColIfLt]; split; contradiction; rfl
+    dsimp only
+    rw [hcol']
+    exact ⟨hc, by omega, Or.inl ⟨rfl, rfl⟩, fun _ _ _ => rfl⟩
+
+theorem exists_sorted_domColoring {k : Nat} (col : State 4 3 → Fin k)
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col) :
+    ∃ col' : State 4 3 → Fin k,
+      IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col' ∧
+      let S := singList43 col'
+      (layerFilter43 ⟨0, by decide⟩ S).length ≤ (layerFilter43 ⟨1, by decide⟩ S).length ∧
+      (layerFilter43 ⟨1, by decide⟩ S).length ≤ (layerFilter43 ⟨2, by decide⟩ S).length ∧
+      (layerFilter43 ⟨2, by decide⟩ S).length ≤ (layerFilter43 ⟨3, by decide⟩ S).length := by
+  let c1 := swapColIfLt ⟨0, by decide⟩ ⟨2, by decide⟩ col
+  have h1 := swapColIfLt_spec ⟨0, by decide⟩ ⟨2, by decide⟩ col hc
+  let c2 := swapColIfLt ⟨1, by decide⟩ ⟨3, by decide⟩ c1
+  have h2 := swapColIfLt_spec ⟨1, by decide⟩ ⟨3, by decide⟩ c1 h1.1
+  let c3 := swapColIfLt ⟨0, by decide⟩ ⟨1, by decide⟩ c2
+  have h3 := swapColIfLt_spec ⟨0, by decide⟩ ⟨1, by decide⟩ c2 h2.1
+  let c4 := swapColIfLt ⟨2, by decide⟩ ⟨3, by decide⟩ c3
+  have h4 := swapColIfLt_spec ⟨2, by decide⟩ ⟨3, by decide⟩ c3 h3.1
+  let c5 := swapColIfLt ⟨1, by decide⟩ ⟨2, by decide⟩ c4
+  have h5 := swapColIfLt_spec ⟨1, by decide⟩ ⟨2, by decide⟩ c4 h4.1
+  dsimp only at h1 h2 h3 h4 h5
+  have hord := sort4_network_arith
+    h1.2.1 h1.2.2.1 (h1.2.2.2 ⟨1, by decide⟩ (by decide) (by decide)) (h1.2.2.2 ⟨3, by decide⟩ (by decide) (by decide))
+    h2.2.1 h2.2.2.1 (h2.2.2.2 ⟨0, by decide⟩ (by decide) (by decide)) (h2.2.2.2 ⟨2, by decide⟩ (by decide) (by decide))
+    h3.2.1 h3.2.2.1 (h3.2.2.2 ⟨2, by decide⟩ (by decide) (by decide)) (h3.2.2.2 ⟨3, by decide⟩ (by decide) (by decide))
+    h4.2.1 h4.2.2.1 (h4.2.2.2 ⟨0, by decide⟩ (by decide) (by decide)) (h4.2.2.2 ⟨1, by decide⟩ (by decide) (by decide))
+    h5.2.1 h5.2.2.1 (h5.2.2.2 ⟨0, by decide⟩ (by decide) (by decide)) (h5.2.2.2 ⟨3, by decide⟩ (by decide) (by decide))
+  exact ⟨c5, h5.1, hord⟩
+
+def maxPopOfLen (a : Nat) : Nat :=
+  if a = 1 then 6 else if a = 2 then 12 else if a = 3 then 17 else if a = 4 then 22 else if a = 5 then 23 else 28
+
+theorem pop_le_maxPopOfLen (c : Fin 4) (S : List (State 4 3))
+    (hnd : S.Nodup) (hlc : ∀ w ∈ S, w ⟨2, by decide⟩ = c) (hec : ∃ w ∈ S, w ⟨1, by decide⟩ = c) :
+    popMask64 (covMask64 S) ≤ maxPopOfLen S.length := by
+  have hb := hanoi43_layer_c_bounds c S hnd hlc hec
+  dsimp only [maxPopOfLen]
+  by_cases h1 : S.length = 1
+  · simp [h1]; exact (hb.2.1 h1).1
+  · by_cases h2 : S.length = 2
+    · simp only [h2]; exact (hb.2.2.1 h2).1
+    · by_cases h3 : S.length = 3
+      · simp only [h3]; exact (hb.2.2.2.1 h3).1
+      · by_cases h4 : S.length = 4
+        · simp only [h4]; exact (hb.2.2.2.2.1 h4).1
+        · by_cases h5 : S.length = 5
+          · simp only [h5]; exact hb.2.2.2.2.2 h5
+          · simp [h1, h2, h3, h4, h5]; exact hb.1
+
+theorem maxPopOfLen_ge6 {x : Nat} (hx : 6 ≤ x) : maxPopOfLen x = 28 := by
+  have h1 : x ≠ 1 := by omega
+  have h2 : x ≠ 2 := by omega
+  have h3 : x ≠ 3 := by omega
+  have h4 : x ≠ 4 := by omega
+  have h5 : x ≠ 5 := by omega
+  simp only [maxPopOfLen, h1, h2, h3, h4, h5, ↓reduceIte]
+
+theorem s1_10_classify {a0 a1 a2 a3 p0 p1 p2 p3 p : Nat}
+    (h1 : 1 ≤ a0) (h01 : a0 ≤ a1) (h12 : a1 ≤ a2) (h23 : a2 ≤ a3) (hsum : a0 + a1 + a2 + a3 = 10)
+    (hp : 58 ≤ p) (hpsum : p ≤ p0 + p1 + p2 + p3)
+    (b0 : p0 ≤ maxPopOfLen a0) (b1 : p1 ≤ maxPopOfLen a1)
+    (b2 : p2 ≤ maxPopOfLen a2) (b3 : p3 ≤ maxPopOfLen a3) :
+    (a0 = 2 ∧ a1 = 2 ∧ a2 = 2 ∧ a3 = 4) ∨ (a0 = 2 ∧ a1 = 2 ∧ a2 = 3 ∧ a3 = 3) := by
+  by_cases hge6 : 6 ≤ a3
+  · have ha0_eq : a0 = 1 := by omega
+    have ha1_eq : a1 = 1 := by omega
+    have ha2_le : a2 = 1 ∨ a2 = 2 := by omega
+    rw [ha0_eq] at b0; rw [ha1_eq] at b1
+    have h6_0 : p0 ≤ 6 := by simpa [maxPopOfLen] using b0
+    have h6_1 : p1 ≤ 6 := by simpa [maxPopOfLen] using b1
+    have h28_3 : p3 ≤ 28 := by rwa [maxPopOfLen_ge6 hge6] at b3
+    rcases ha2_le with ha2_1 | ha2_2
+    · rw [ha2_1] at b2; have : p2 ≤ 6 := by simpa [maxPopOfLen] using b2
+      omega
+    · rw [ha2_2] at b2; have : p2 ≤ 12 := by simpa [maxPopOfLen] using b2
+      omega
+  · have ha3_le5 : a3 ≤ 5 := by omega
+    have hfin : ∀ a0 a1 a2 a3 : Fin 6,
+        1 ≤ a0.val → a0.val ≤ a1.val → a1.val ≤ a2.val → a2.val ≤ a3.val →
+        a0.val + a1.val + a2.val + a3.val = 10 →
+        58 ≤ maxPopOfLen a0.val + maxPopOfLen a1.val + maxPopOfLen a2.val + maxPopOfLen a3.val →
+        (a0.val = 2 ∧ a1.val = 2 ∧ a2.val = 2 ∧ a3.val = 4) ∨
+        (a0.val = 2 ∧ a1.val = 2 ∧ a2.val = 3 ∧ a3.val = 3) := by decide
+    exact hfin ⟨a0, by omega⟩ ⟨a1, by omega⟩ ⟨a2, by omega⟩ ⟨a3, by omega⟩
+      h1 h01 h12 h23 hsum (by dsimp only; omega)
+
+theorem s1_11_classify {a0 a1 a2 a3 p0 p1 p2 p3 p : Nat}
+    (h2 : 2 ≤ a0) (h01 : a0 ≤ a1) (h12 : a1 ≤ a2) (h23 : a2 ≤ a3) (hsum : a0 + a1 + a2 + a3 = 11)
+    (hp : 61 ≤ p) (hpsum : p ≤ p0 + p1 + p2 + p3)
+    (b0 : p0 ≤ maxPopOfLen a0) (b1 : p1 ≤ maxPopOfLen a1)
+    (b2 : p2 ≤ maxPopOfLen a2) (b3 : p3 ≤ maxPopOfLen a3) :
+    (a0 = 2 ∧ a1 = 2 ∧ a2 = 3 ∧ a3 = 4) ∨ (a0 = 2 ∧ a1 = 3 ∧ a2 = 3 ∧ a3 = 3) := by
+  have ha0_eq : a0 = 2 := by omega
+  subst ha0_eq
+  have ha1_ub : a1 = 2 ∨ a1 = 3 := by omega
+  have ha2_ub : a2 = 2 ∨ a2 = 3 := by omega
+  rcases ha1_ub with rfl | rfl <;> rcases ha2_ub with rfl | rfl
+  · have ha3_eq : a3 = 5 := by omega
+    subst ha3_eq; dsimp only [maxPopOfLen] at b0 b1 b2 b3; simp at b0 b1 b2 b3; omega
+  · have ha3_eq : a3 = 4 := by omega
+    subst ha3_eq; omega
+  · exfalso; omega
+  · have ha3_eq : a3 = 3 := by omega
+    subst ha3_eq; omega
+
+theorem eq_bounds_12_12_12_22 {p0 p1 p2 p3 p s2 s3 : Nat}
+    (h0 : p0 ≤ 12) (h1 : p1 ≤ 12) (h2 : p2 ≤ 12) (h3 : p3 ≤ 22)
+    (hpsum : p ≤ p0 + p1 + p2 + p3) (hs : s2 + s3 = 3) (hunc : 64 ≤ p + 2 * s2 + s3) :
+    p0 = 12 ∧ p1 = 12 ∧ p2 = 12 ∧ p3 = 22 ∧ p = 58 ∧ s2 = 3 ∧ s3 = 0 ∧ p = p0 + p1 + p2 + p3 := by
+  omega
+
+theorem eq_bounds_12_12_17_17 {p0 p1 p2 p3 p s2 s3 : Nat}
+    (h0 : p0 ≤ 12) (h1 : p1 ≤ 12) (h2 : p2 ≤ 17) (h3 : p3 ≤ 17)
+    (hpsum : p ≤ p0 + p1 + p2 + p3) (hs : s2 + s3 = 3) (hunc : 64 ≤ p + 2 * s2 + s3) :
+    p0 = 12 ∧ p1 = 12 ∧ p2 = 17 ∧ p3 = 17 ∧ p = 58 ∧ s2 = 3 ∧ s3 = 0 ∧ p = p0 + p1 + p2 + p3 := by
+  omega
+
+theorem bounds_2234_arith {p0 p1 p2 p3 p s2 s3 u0 u1 u2 u3 : Nat}
+    (h0 : p0 ≤ 12) (h1 : p1 ≤ 12) (h2 : p2 ≤ 17) (h3 : p3 ≤ 22)
+    (hpsum : p ≤ p0 + p1 + p2 + p3) (hs : s2 + s3 = 2) (hs3 : 3 ≤ s2 + 2 * s3)
+    (hunc : 64 ≤ p + 2 * s2 + s3) (hui : u0 + u1 + u2 + u3 ≤ s2) :
+    u0 ≤ 1 ∧ u1 ≤ 1 ∧ u2 ≤ 1 ∧ u3 ≤ 1 ∧ 15 ≤ p2 ∧ 20 ≤ p3 ∧ 61 ≤ p := by
+  omega
+
+theorem eq_bounds_12_16_16_17 {p0 p1 p2 p3 p s2 s3 u0 : Nat}
+    (h0 : p0 ≤ 12) (h1 : p1 ≤ 16) (h2 : p2 ≤ 16) (h3 : p3 ≤ 17)
+    (hpsum : p ≤ p0 + p1 + p2 + p3) (hs : s2 + s3 = 2) (hs3 : 3 ≤ s2 + 2 * s3)
+    (hunc : 64 ≤ p + 2 * s2 + s3) (hui : u0 ≤ s2) :
+    p0 = 12 ∧ p1 = 16 ∧ p2 = 16 ∧ p3 = 17 ∧ p = 61 ∧ p = p0 + p1 + p2 + p3 ∧ u0 ≤ 1 := by
+  omega
+
+theorem dominator_chromatic_H43_lower {k : Nat} {col : State 4 3 → Fin k}
+    (hc : IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col) (hk : k ≤ 16) : False := by
+  obtain ⟨col', hc', ha01, ha12, ha23⟩ := exists_sorted_domColoring col hc
+  have hdata := H43_lower_k_ge_13_and_parts hc' hk
+  dsimp only at hdata
+  rcases hdata with ⟨_, _, hs1, hs23, hs23_lb, hcov_eq, hpop_lb, hui_sum, hlay⟩
+  let S := singList43 col'
+  let S0 := layerFilter43 ⟨0, by decide⟩ S
+  let S1 := layerFilter43 ⟨1, by decide⟩ S
+  let S2 := layerFilter43 ⟨2, by decide⟩ S
+  let S3 := layerFilter43 ⟨3, by decide⟩ S
+  let M0 := covMask64 S0
+  let M1 := covMask64 S1
+  let M2 := covMask64 S2
+  let M3 := covMask64 S3
+  have ha_sum : S0.length + S1.length + S2.length + S3.length = (domCols43_sz col' 1).length := by
+    have := layerFilter43_sum_len S
+    simpa [S, singList43, List.length_map, S0, S1, S2, S3, layerFilter43] using this
+  have hb0 := hanoi43_layer_c_bounds ⟨0, by decide⟩ S0 (hlay ⟨0, by decide⟩).1 (hlay ⟨0, by decide⟩).2.1 (hlay ⟨0, by decide⟩).2.2.1
+  have hb1 := hanoi43_layer_c_bounds ⟨1, by decide⟩ S1 (hlay ⟨1, by decide⟩).1 (hlay ⟨1, by decide⟩).2.1 (hlay ⟨1, by decide⟩).2.2.1
+  have hb2 := hanoi43_layer_c_bounds ⟨2, by decide⟩ S2 (hlay ⟨2, by decide⟩).1 (hlay ⟨2, by decide⟩).2.1 (hlay ⟨2, by decide⟩).2.2.1
+  have hb3 := hanoi43_layer_c_bounds ⟨3, by decide⟩ S3 (hlay ⟨3, by decide⟩).1 (hlay ⟨3, by decide⟩).2.1 (hlay ⟨3, by decide⟩).2.2.1
+  have ha0_ge := (hlay ⟨0, by decide⟩).2.2.2
+  have hp_sum_ge : popMask64 (covMask64 S) ≤ popMask64 M0 + popMask64 M1 + popMask64 M2 + popMask64 M3 := by
+    rw [hcov_eq]
+    exact popMask64_le_sum_4 (covMask64_valid S0) (covMask64_valid S1) (covMask64_valid S2) (covMask64_valid S3)
+  have hm0 := pop_le_maxPopOfLen ⟨0, by decide⟩ S0 (hlay ⟨0, by decide⟩).1 (hlay ⟨0, by decide⟩).2.1 (hlay ⟨0, by decide⟩).2.2.1
+  have hm1 := pop_le_maxPopOfLen ⟨1, by decide⟩ S1 (hlay ⟨1, by decide⟩).1 (hlay ⟨1, by decide⟩).2.1 (hlay ⟨1, by decide⟩).2.2.1
+  have hm2 := pop_le_maxPopOfLen ⟨2, by decide⟩ S2 (hlay ⟨2, by decide⟩).1 (hlay ⟨2, by decide⟩).2.1 (hlay ⟨2, by decide⟩).2.2.1
+  have hm3 := pop_le_maxPopOfLen ⟨3, by decide⟩ S3 (hlay ⟨3, by decide⟩).1 (hlay ⟨3, by decide⟩).2.1 (hlay ⟨3, by decide⟩).2.2.1
+  have hpop_lb' : 64 ≤ popMask64 (covMask64 S) + 2 * (domCols43_sz col' 2).length + (domCols43_sz col' 3).length :=
+    hpop_lb
+  have hui_sum' : uiLayer64 ⟨0, by decide⟩ M0 + uiLayer64 ⟨1, by decide⟩ M1 +
+      uiLayer64 ⟨2, by decide⟩ M2 + uiLayer64 ⟨3, by decide⟩ M3 ≤ (domCols43_sz col' 2).length :=
+    hui_sum
+  rcases hs1 with hs1_10 | hs1_11
+  · have h58 : 58 ≤ popMask64 (covMask64 S) := by
+      clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3; omega
+    have hcls := s1_10_classify ha0_ge ha01 ha12 ha23 (ha_sum.trans hs1_10) h58 hp_sum_ge hm0 hm1 hm2 hm3
+    rcases hcls with ⟨ha0, ha1, ha2, ha3⟩ | ⟨ha0, ha1, ha2, ha3⟩
+    · have hb0_2 := hb0.2.2.1 ha0; have hb1_2 := hb1.2.2.1 ha1
+      have hb2_2 := hb2.2.2.1 ha2; have hb3_4 := hb3.2.2.2.2.1 ha3
+      obtain ⟨hp0_eq, hp1_eq, hp2_eq, hp3_eq, hpop_eq, hd2_eq, hd3_eq, hpsum_eq⟩ :=
+        eq_bounds_12_12_12_22 hb0_2.1 hb1_2.1 hb2_2.1 hb3_4.1 hp_sum_ge (hs23.trans (by rw [hs1_10])) hpop_lb
+      have ht0 : M0 ∈ tableA2_12 := by
+        have h := hb0_2.2.2.2.1 hp0_eq; rwa [swapMask64_self ⟨0, by decide⟩ (covMask64_valid S0)] at h
+      have ht1 : M1 ∈ tableA2_12_L1 := by
+        rw [← tableA2_12_L1_eq]
+        exact swapMask64_mem_imp (covMask64_valid S1) (hb1_2.2.2.2.1 hp1_eq)
+      have ht2 : M2 ∈ tableA2_12_L2 := by
+        rw [← tableA2_12_L2_eq]
+        exact swapMask64_mem_imp (covMask64_valid S2) (hb2_2.2.2.2.1 hp2_eq)
+      have ht3 : M3 = maskA4_22_L3 := by
+        rw [← maskA4_22_L3_eq, ← hb3_4.2.1 hp3_eq, swapMask64_invol ⟨0, by decide⟩ ⟨3, by decide⟩ (covMask64_valid S3)]
+      have hdisj4 := popMask64_or_4_eq_imp_disj (covMask64_valid S0) (covMask64_valid S1)
+        (covMask64_valid S2) (covMask64_valid S3) (by rw [← hcov_eq]; exact hpsum_eq)
+      have hall_uncov : allUncovPairwiseDisj (covMask64 S) = true := by
+        rw [hcov_eq]; change allUncovPairwiseDisj (orMask64 M0 (orMask64 M1 (orMask64 M2 M3))) = true
+        rw [ht3]
+        exact case_2224_uncov ht0 ht1 ht2 hdisj4.1 hdisj4.2.1
+          (by rw [← show covMask64 S3 = maskA4_22_L3 from ht3]; exact hdisj4.2.2.1)
+          hdisj4.2.2.2.1
+          (by rw [← show covMask64 S3 = maskA4_22_L3 from ht3]; exact hdisj4.2.2.2.2.1)
+          (by rw [← show covMask64 S3 = maskA4_22_L3 from ht3]; exact hdisj4.2.2.2.2.2)
+      exact uncov_pairwise_disj_contra hc' hpop_eq hd2_eq hd3_eq hall_uncov
+    · have hb0_2 := hb0.2.2.1 ha0; have hb1_2 := hb1.2.2.1 ha1
+      have hb2_3 := hb2.2.2.2.1 ha2; have hb3_3 := hb3.2.2.2.1 ha3
+      obtain ⟨hp0_eq, hp1_eq, hp2_eq, hp3_eq, hpop_eq, hd2_eq, hd3_eq, hpsum_eq⟩ :=
+        eq_bounds_12_12_17_17 hb0_2.1 hb1_2.1 hb2_3.1 hb3_3.1 hp_sum_ge (hs23.trans (by rw [hs1_10])) hpop_lb
+      have ht0 : M0 ∈ tableA2_12 := by
+        have h := hb0_2.2.2.2.1 hp0_eq; rwa [swapMask64_self ⟨0, by decide⟩ (covMask64_valid S0)] at h
+      have ht1 : M1 ∈ tableA2_12_L1 := by
+        rw [← tableA2_12_L1_eq]
+        exact swapMask64_mem_imp (covMask64_valid S1) (hb1_2.2.2.2.1 hp1_eq)
+      have ht2 : M2 ∈ tableA3_17_L2 := by
+        rw [← tableA3_17_L2_eq]
+        exact swapMask64_mem_imp (covMask64_valid S2) (hb2_3.2.2.1 hp2_eq)
+      have ht3 : M3 ∈ tableA3_17_L3 := by
+        rw [← tableA3_17_L3_eq]
+        exact swapMask64_mem_imp (covMask64_valid S3) (hb3_3.2.2.1 hp3_eq)
+      have hdisj4 := popMask64_or_4_eq_imp_disj (covMask64_valid S0) (covMask64_valid S1)
+        (covMask64_valid S2) (covMask64_valid S3) (by rw [← hcov_eq]; exact hpsum_eq)
+      have hall_uncov : allUncovPairwiseDisj (covMask64 S) = true := by
+        rw [hcov_eq]; change allUncovPairwiseDisj (orMask64 M0 (orMask64 M1 (orMask64 M2 M3))) = true
+        exact case_2233_uncov ht0 ht1 ht2 ht3 hdisj4.1 hdisj4.2.1 hdisj4.2.2.1 hdisj4.2.2.2.1 hdisj4.2.2.2.2.1 hdisj4.2.2.2.2.2
+      exact uncov_pairwise_disj_contra hc' hpop_eq hd2_eq hd3_eq hall_uncov
+  · have hui_top : uiLayer64 ⟨0, by decide⟩ M0 + uiLayer64 ⟨1, by decide⟩ M1 +
+        uiLayer64 ⟨2, by decide⟩ M2 + uiLayer64 ⟨3, by decide⟩ M3 ≤ 1 := by
+      clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3 hpop_lb hui_sum; omega
+    have h61 : 61 ≤ popMask64 (covMask64 S) := by
+      clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3 hpop_lb hui_sum; omega
+    by_cases ha0_eq1 : S0.length = 1
+    · have hu0_3 : 3 ≤ uiLayer64 ⟨0, by decide⟩ M0 := (hb0.2.1 ha0_eq1).2
+      clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3 hpop_lb hui_sum; omega
+    · have ha0_ge2 : 2 ≤ S0.length := Nat.lt_of_le_of_ne ha0_ge (Ne.symm ha0_eq1)
+      have hcls := s1_11_classify ha0_ge2 ha01 ha12 ha23 (ha_sum.trans hs1_11) h61 hp_sum_ge hm0 hm1 hm2 hm3
+      rcases hcls with ⟨ha0, ha1, ha2, ha3⟩ | ⟨ha0, ha1, ha2, ha3⟩
+      · have hb0_2 := hb0.2.2.1 ha0; have hb1_2 := hb1.2.2.1 ha1
+        have hb2_3 := hb2.2.2.2.1 ha2; have hb3_4 := hb3.2.2.2.2.1 ha3
+        obtain ⟨hu0_le1, hu1_le1, hu2_le1, hu3_le1, hp2_15, hp3_20, hpop61⟩ :=
+          bounds_2234_arith hb0_2.1 hb1_2.1 hb2_3.1 hb3_4.1 hp_sum_ge (hs23.trans (by rw [hs1_11])) hs23_lb hpop_lb' hui_sum'
+        have hu0_0 : uiLayer64 ⟨0, by decide⟩ M0 = 0 := hb0_2.2.1 hu0_le1
+        have hu1_0 : uiLayer64 ⟨1, by decide⟩ M1 = 0 := hb1_2.2.1 hu1_le1
+        have ht0 : M0 ∈ tableA2_ui0 := by
+          have h := hb0_2.2.2.1 hu0_0; rwa [swapMask64_self ⟨0, by decide⟩ (covMask64_valid S0)] at h
+        have ht1 : M1 ∈ tableA2_ui0_L1 := by
+          rw [← tableA2_ui0_L1_eq]
+          exact swapMask64_mem_imp (covMask64_valid S1) (hb1_2.2.2.1 hu1_0)
+        have ht2 : ∃ x, (M2, x) ∈ tableA3_15_ui1_L2 := by
+          refine ⟨uiLayer64 ⟨2, by decide⟩ M2, ?_⟩
+          rw [← tableA3_15_ui1_L2_eq]
+          exact swapMask64_pair_mem_imp (covMask64_valid S2) (hb2_3.2.2.2.2 hp2_15 hu2_le1)
+        have ht3 : ∃ x, (M3, x) ∈ tableA4_20_ui1_L3 := by
+          refine ⟨uiLayer64 ⟨3, by decide⟩ M3, ?_⟩
+          rw [← tableA4_20_ui1_L3_eq]
+          exact swapMask64_pair_mem_imp (covMask64_valid S3) (hb3_4.2.2 hp3_20 hu3_le1)
+        have h60 := case_2234_elim (covMask64_valid S0) (covMask64_valid S1)
+          (covMask64_valid S2) (covMask64_valid S3) ht0 ht1 ht2 ht3
+        rw [← hcov_eq] at h60
+        exact absurd (Nat.le_trans hpop61 h60) (by decide)
+      · have hswap_u12 : ∃ col'' : State 4 3 → Fin k,
+            IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k col'' ∧
+            let S' := singList43 col''
+            (layerFilter43 ⟨0, by decide⟩ S').length = 2 ∧
+            (layerFilter43 ⟨1, by decide⟩ S').length = 3 ∧
+            (layerFilter43 ⟨2, by decide⟩ S').length = 3 ∧
+            (layerFilter43 ⟨3, by decide⟩ S').length = 3 ∧
+            uiLayer64 ⟨1, by decide⟩ (covMask64 (layerFilter43 ⟨1, by decide⟩ S')) = 0 ∧
+            uiLayer64 ⟨2, by decide⟩ (covMask64 (layerFilter43 ⟨2, by decide⟩ S')) = 0 := by
+          by_cases hu1_0 : uiLayer64 ⟨1, by decide⟩ M1 = 0
+          · by_cases hu2_0 : uiLayer64 ⟨2, by decide⟩ M2 = 0
+            · exact ⟨col', hc', ha0, ha1, ha2, ha3, hu1_0, hu2_0⟩
+            · have hsw := swapCol43_preserves ⟨2, by decide⟩ ⟨3, by decide⟩ col' hc'
+              dsimp only at hsw
+              refine ⟨_, hsw.1, ?_, ?_, ?_, ?_, ?_, ?_⟩
+              · rw [(hsw.2.2.2 ⟨0, by decide⟩).1]; exact ha0
+              · rw [(hsw.2.2.2 ⟨1, by decide⟩).1]; exact ha1
+              · rw [(hsw.2.2.2 ⟨2, by decide⟩).1, swapPeg_a]; exact ha3
+              · rw [(hsw.2.2.2 ⟨3, by decide⟩).1, swapPeg_b]; exact ha2
+              · rw [(hsw.2.2.2 ⟨1, by decide⟩).2]; exact hu1_0
+              · rw [(hsw.2.2.2 ⟨2, by decide⟩).2, swapPeg_a]; change uiLayer64 ⟨3, by decide⟩ M3 = 0
+                clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3 hsw; omega
+          · have hsw := swapCol43_preserves ⟨1, by decide⟩ ⟨3, by decide⟩ col' hc'
+            dsimp only at hsw
+            refine ⟨_, hsw.1, ?_, ?_, ?_, ?_, ?_, ?_⟩
+            · rw [(hsw.2.2.2 ⟨0, by decide⟩).1]; exact ha0
+            · rw [(hsw.2.2.2 ⟨1, by decide⟩).1, swapPeg_a]; exact ha3
+            · rw [(hsw.2.2.2 ⟨2, by decide⟩).1]; exact ha2
+            · rw [(hsw.2.2.2 ⟨3, by decide⟩).1, swapPeg_b]; exact ha1
+            · rw [(hsw.2.2.2 ⟨1, by decide⟩).2, swapPeg_a]; change uiLayer64 ⟨3, by decide⟩ M3 = 0
+              clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3 hsw; omega
+            · rw [(hsw.2.2.2 ⟨2, by decide⟩).2]; change uiLayer64 ⟨2, by decide⟩ M2 = 0
+              clear hcov_eq hb0 hb1 hb2 hb3 hm0 hm1 hm2 hm3 hsw; omega
+        obtain ⟨col'', hc'', ha0', ha1', ha2', ha3', hu1_0', hu2_0'⟩ := hswap_u12
+        have hdata'' := H43_lower_k_ge_13_and_parts hc'' hk
+        dsimp only at hdata''
+        rcases hdata'' with ⟨_, _, _, hs23'', hs23_lb'', hcov'', hpop_lb'', hui_sum'', hlay''⟩
+        let S' := singList43 col''
+        let S'0 := layerFilter43 ⟨0, by decide⟩ S'
+        let S'1 := layerFilter43 ⟨1, by decide⟩ S'
+        let S'2 := layerFilter43 ⟨2, by decide⟩ S'
+        let S'3 := layerFilter43 ⟨3, by decide⟩ S'
+        let M'0 := covMask64 S'0; let M'1 := covMask64 S'1
+        let M'2 := covMask64 S'2; let M'3 := covMask64 S'3
+        have hb'0 := (hanoi43_layer_c_bounds ⟨0, by decide⟩ S'0 (hlay'' ⟨0, by decide⟩).1 (hlay'' ⟨0, by decide⟩).2.1 (hlay'' ⟨0, by decide⟩).2.2.1).2.2.1 ha0'
+        have hb'1 := (hanoi43_layer_c_bounds ⟨1, by decide⟩ S'1 (hlay'' ⟨1, by decide⟩).1 (hlay'' ⟨1, by decide⟩).2.1 (hlay'' ⟨1, by decide⟩).2.2.1).2.2.2.1 ha1'
+        have hb'2 := (hanoi43_layer_c_bounds ⟨2, by decide⟩ S'2 (hlay'' ⟨2, by decide⟩).1 (hlay'' ⟨2, by decide⟩).2.1 (hlay'' ⟨2, by decide⟩).2.2.1).2.2.2.1 ha2'
+        have hb'3 := (hanoi43_layer_c_bounds ⟨3, by decide⟩ S'3 (hlay'' ⟨3, by decide⟩).1 (hlay'' ⟨3, by decide⟩).2.1 (hlay'' ⟨3, by decide⟩).2.2.1).2.2.2.1 ha3'
+        have hd1''_11 : (domCols43_sz col'' 1).length = 11 := by
+          have hsum_len := layerFilter43_sum_len S'
+          change S'0.length + S'1.length + S'2.length + S'3.length = S'.length at hsum_len
+          have hmap_len : S'.length = (domCols43_sz col'' 1).length := by
+            simp [S', singList43, List.length_map]
+          rw [← hmap_len, ← hsum_len, ha0', ha1', ha2', ha3']
+        have hp_sum'' : popMask64 (covMask64 S') ≤ popMask64 M'0 + popMask64 M'1 + popMask64 M'2 + popMask64 M'3 := by
+          rw [hcov'']
+          exact popMask64_le_sum_4 (covMask64_valid S'0) (covMask64_valid S'1) (covMask64_valid S'2) (covMask64_valid S'3)
+        have hui0_le : uiLayer64 ⟨0, by decide⟩ M'0 ≤ (domCols43_sz col'' 2).length :=
+          Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_trans (Nat.le_add_right _ _) hui_sum''))
+        obtain ⟨hp'0, hp'1, hp'2, hp'3, _, hpsum'', hu0_le1'⟩ :=
+          eq_bounds_12_16_16_17 hb'0.1 (hb'1.2.1 hu1_0') (hb'2.2.1 hu2_0') hb'3.1
+            hp_sum'' (hs23''.trans (by rw [hd1''_11])) hs23_lb'' hpop_lb'' hui0_le
+        have hu0_0' : uiLayer64 ⟨0, by decide⟩ M'0 = 0 := hb'0.2.1 hu0_le1'
+        have hm'0 : M'0 ∈ tableA2_12_ui0 := by
+          have h := hb'0.2.2.2.2 hp'0 hu0_0'; rwa [swapMask64_self ⟨0, by decide⟩ (covMask64_valid S'0)] at h
+        have hm'1 : M'1 ∈ tableA3_16_ui0_L1 := by
+          rw [← tableA3_16_ui0_L1_eq]
+          exact swapMask64_mem_imp (covMask64_valid S'1) (hb'1.2.2.2.1 hp'1 hu1_0')
+        have hm'2 : M'2 ∈ tableA3_16_ui0_L2 := by
+          rw [← tableA3_16_ui0_L2_eq]
+          exact swapMask64_mem_imp (covMask64_valid S'2) (hb'2.2.2.2.1 hp'2 hu2_0')
+        have hm'3 : M'3 ∈ tableA3_17_L3 := by
+          rw [← tableA3_17_L3_eq]
+          exact swapMask64_mem_imp (covMask64_valid S'3) (hb'3.2.2.1 hp'3)
+        have hdisj4 := popMask64_or_4_eq_imp_disj (covMask64_valid S'0) (covMask64_valid S'1)
+          (covMask64_valid S'2) (covMask64_valid S'3) (by rw [← hcov'']; exact hpsum'')
+        exact case_2333_elim hm'0 hm'1 hm'2 hm'3
+          hdisj4.1 hdisj4.2.1 hdisj4.2.2.1 hdisj4.2.2.2.1 hdisj4.2.2.2.2.1 hdisj4.2.2.2.2.2
+
+/-- Exact dominator chromatic number of the 4-peg 3-disc Hanoi graph `H_4^3`: `χ_d(H_4^3) = 17`
+    (Hinz & Movarraei 2020), completing the exact `(γ, dim, χ_d) = (13, 4, 17)` triple on `H_4^3`. -/
+theorem dominator_chromatic_H43_exact :
+    (∃ c : State 4 3 → Fin 17, IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) 17 c) ∧
+    (∀ k, (∃ c : State 4 3 → Fin k, IsDominatorColoring (HanoiAdj (p := 4) (n := 3)) k c) → 17 ≤ k) := by
+  refine ⟨?_, ?_⟩
+  · obtain ⟨D, hDlen, hDdom⟩ := domination_H43_exact.1
+    obtain ⟨c, hc⟩ := (dominator_chromatic_hanoi_bounds (p := 4) (n := 3) (by decide) (by decide)).1 D hDdom
+    refine ⟨fun v => ⟨(c v).val, by have := (c v).isLt; omega⟩,
+      ⟨fun u v hadj heq => hc.1 u v hadj (Fin.ext (congrArg (@Fin.val 17) heq)), fun v => ?_⟩⟩
+    obtain ⟨j, ⟨u₀, hu₀⟩, hdom⟩ := hc.2 v
+    refine ⟨⟨j.val, by have := j.isLt; omega⟩, ⟨u₀, Fin.ext (by dsimp only; exact congrArg (@Fin.val (4 + D.length)) hu₀)⟩,
+      fun u hu => hdom u (Fin.ext (congrArg (@Fin.val 17) hu))⟩
+  · intro k ⟨c, hc⟩
+    apply Classical.byContradiction
+    intro hlt
+    exact dominator_chromatic_H43_lower hc (by omega)
 
 end HanoiSierpinski

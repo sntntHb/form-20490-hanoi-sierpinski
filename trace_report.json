@@ -18,6 +18,7 @@
     "hanoi_4_3_dist_diam_dim_exact": true,
     "hanoi_superlinear_hierarchy": true,
     "hanoi_4_bousch_frame_stewart_all_n": true,
+    "hanoi_4_3_dominator_chromatic_exact": true,
     "proof_static_audit": true
   },
   "details": {
@@ -481,6 +482,14 @@
       "diam_5": true,
       "R43_resolves": true,
       "no_3_resolving": true
+    },
+    "chi43_exact": {
+      "upper_17_valid": true,
+      "layer0_max_pop": true,
+      "case_2224_uncov_disj": true,
+      "case_2233_uncov_disj": true,
+      "case_2234_pop_le_60": true,
+      "case_2333_empty": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
