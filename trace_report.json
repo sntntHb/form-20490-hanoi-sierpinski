@@ -19,6 +19,7 @@
     "hanoi_superlinear_hierarchy": true,
     "hanoi_4_bousch_frame_stewart_all_n": true,
     "hanoi_4_3_dominator_chromatic_exact": true,
+    "hanoi_diameter_lt_p_and_H53_19": true,
     "proof_static_audit": true
   },
   "details": {
@@ -490,6 +491,12 @@
       "case_2233_uncov_disj": true,
       "case_2234_pop_le_60": true,
       "case_2333_empty": true
+    },
+    "diam_lt_p_H53_19": {
+      "constructive_lt_p_ok": true,
+      "cases_checked": 480,
+      "adversarial_H9_8_ok": true,
+      "witD_5_3_19_dominates": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

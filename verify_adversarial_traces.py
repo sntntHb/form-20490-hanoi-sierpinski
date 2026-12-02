@@ -2,11 +2,11 @@
 """Adversarial trace verifier for FORM-20490 (Hanoi / Sierpinski graphs).
 
 Independent brute-force cross-checks of every computational and combinatorial claim
-formalised in Proof.lean (Sections 1.1 - 1.22). Standard library only.
+formalised in Proof.lean (Sections 1.1 - 1.23). Standard library only.
 Exit code 0 iff every criterion passes. States are tuples s[0..n-1]; s[0] = smallest disc.
 """
 from collections import deque
-import itertools, json, pathlib, re, sys
+import itertools, json, pathlib, random, re, sys
 
 def states(p, n):
     return list(itertools.product(range(p), repeat=n))
@@ -629,7 +629,91 @@ def main():
     }
     res["hanoi_4_3_dominator_chromatic_exact"] = all(chi43_exact_checks.values())
 
-    # 16. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 16. Exact diameter diam(H_p^n) = 2n - 1 for 1 <= n < p & tightened gamma(H_5^3) <= 19 (Section 1.23).
+    def solve_lt_p(p, n, u, v):
+        if u == v:
+            return [u]
+        if n == 1:
+            return [u, v]
+        def lift_walk(k, c, sub_walk):
+            pegs = [x for x in range(p) if x != c]
+            out = []
+            for s in sub_walk:
+                full = [None] * n
+                full[k] = c
+                idx = 0
+                for i in range(n):
+                    if i == k: continue
+                    full[i] = pegs[s[idx]]
+                    idx += 1
+                out.append(tuple(full))
+            return out
+        def proj(k, c, s):
+            pegs = [x for x in range(p) if x != c]
+            inv = {x: i for i, x in enumerate(pegs)}
+            return tuple(inv[s[i]] for i in range(n) if i != k)
+        used = set(u) | set(v)
+        for c in range(p):
+            if c not in used:
+                walk = [u]
+                u1 = (c,) + u[1:]
+                if u1 != u: walk.append(u1)
+                v1 = (c,) + v[1:]
+                sub = solve_lt_p(p - 1, n - 1, proj(0, c, u1), proj(0, c, v1))
+                walk.extend(lift_walk(0, c, sub)[1:])
+                if v1 != v: walk.append(v)
+                return walk
+        for k in range(n):
+            c = v[k]
+            if u.count(c) == 0 and v.count(c) == 1:
+                blockers = [j for j in range(k) if u[j] == u[k]]
+                if len(blockers) <= 1:
+                    walk = [u]
+                    cur = list(u)
+                    if len(blockers) == 1:
+                        j0 = blockers[0]
+                        forb = {u[k], c} | {u[j] for j in range(j0)}
+                        q = next(x for x in range(p) if x not in forb)
+                        cur[j0] = q
+                        walk.append(tuple(cur))
+                    cur[k] = c
+                    u2 = tuple(cur)
+                    walk.append(u2)
+                    sub = solve_lt_p(p - 1, n - 1, proj(k, c, u2), proj(k, c, v))
+                    walk.extend(lift_walk(k, c, sub)[1:])
+                    return walk
+        for k in range(n):
+            c = u[k]
+            if v.count(c) == 0 and u.count(c) == 1:
+                blockers = [j for j in range(k) if v[j] == v[k]]
+                if len(blockers) <= 1:
+                    return list(reversed(solve_lt_p(p, n, v, u)))
+        raise RuntimeError(f"solve_lt_p failed on p={p}, n={n}")
+
+    rng23 = random.Random(7)
+    lt_p_ok = True
+    lt_p_cases = 0
+    for (p_i, n_i, trials) in [(4, 3, 120), (5, 4, 120), (6, 5, 100), (7, 6, 80), (9, 8, 60)]:
+        for _ in range(trials):
+            u = tuple(rng23.randrange(p_i) for _ in range(n_i))
+            v = tuple(rng23.randrange(p_i) for _ in range(n_i))
+            w = solve_lt_p(p_i, n_i, u, v)
+            lt_p_cases += 1
+            if w[0] != u or w[-1] != v or len(w) - 1 > 2 * n_i - 1 or not all(hanoi_adj(a, b) for a, b in zip(w, w[1:])):
+                lt_p_ok = False
+    w_adv = solve_lt_p(9, 8, (0, 0, 1, 1, 2, 3, 1, 0), (4, 6, 5, 7, 4, 5, 8, 4))
+    lt_p_adv_ok = (len(w_adv) - 1 <= 15) and all(hanoi_adj(a, b) for a, b in zip(w_adv, w_adv[1:]))
+    D53_19 = extract_wtree_tuples(src, "witD_5_3_19", 3)
+    h53_19_ok = len(D53_19) == 19 and len(set(D53_19)) == 19 and dominates(D53_19, 5, 3, "hanoi")
+    diam_lt_p_checks = {
+        "constructive_lt_p_ok": lt_p_ok,
+        "cases_checked": lt_p_cases,
+        "adversarial_H9_8_ok": lt_p_adv_ok,
+        "witD_5_3_19_dominates": h53_19_ok,
+    }
+    res["hanoi_diameter_lt_p_and_H53_19"] = lt_p_ok and lt_p_adv_ok and h53_19_ok
+
+    # 17. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -682,6 +766,11 @@ def main():
         "hanoi_4_frame_stewart_optimal",
         "dominator_chromatic_H43_lower",
         "dominator_chromatic_H43_exact",
+        "hanoi_diameter_exact_lt_p",
+        "hanoi_n3_diameter_exact",
+        "hanoi_n4_diameter_exact",
+        "witL_5_3_19_isDom",
+        "domination_H53_le_19",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -692,6 +781,7 @@ def main():
                        "hanoi_n2": hanoi_n2, "dom_chrom": dom_chrom,
                        "chi_complete": chi_complete, "hanoi43_exact": hanoi43_exact,
                        "chi43_exact": chi43_exact_checks,
+                       "diam_lt_p_H53_19": diam_lt_p_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
