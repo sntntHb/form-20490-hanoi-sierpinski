@@ -22412,4 +22412,12201 @@ theorem domination_H53_le_19 :
     ∃ L : List (State 5 3), L.length = 19 ∧ IsDomList (HanoiAdj (p := 5) (n := 3)) L :=
   ⟨witL_5_3_19, witL_5_3_19_length, witL_5_3_19_isDom⟩
 
+/-! ## Section 1.24: Exact Diagonal Diameter `diam(H_p^p) = 2 * p + 1` (`p ≥ 3`) and Unified `1 ≤ n ≤ p` -/
+
+/-! ### Part 1: Largest-Disc Freezing and Multi-Disc Subset Freezing -/
+
+def appendBottomState {p n : Nat} (c : Fin p) (s : State p n) : State p (n + 1) :=
+  fun i => if h : i.val < n then s ⟨i.val, h⟩ else c
+
+def dropBottomState {p n : Nat} (u : State p (n + 1)) : State p n :=
+  fun i => u ⟨i.val, by have := i.isLt; omega⟩
+
+theorem appendBottomState_hanoiAdj {p n : Nat} (c : Fin p) {s₁ s₂ : State p n}
+    (hadj : HanoiAdj s₁ s₂) :
+    HanoiAdj (appendBottomState c s₁) (appendBottomState c s₂) := by
+  obtain ⟨d, hne, heq, htop⟩ := hadj
+  refine ⟨⟨d.val, by have := d.isLt; omega⟩, ?_, ?_, ?_⟩
+  · simp only [appendBottomState, d.isLt, ↓reduceDIte]
+    exact hne
+  · intro i hi
+    by_cases hilt : i.val < n
+    · simp only [appendBottomState, hilt, ↓reduceDIte]
+      have hid : (⟨i.val, hilt⟩ : Fin n) ≠ d := fun e =>
+        hi (Fin.ext (show i.val = d.val from congrArg Fin.val e))
+      exact heq _ hid
+    · simp only [appendBottomState, hilt, ↓reduceDIte]
+  · intro j hj
+    have hjlt : j.val < n := by have := d.isLt; omega
+    simp only [appendBottomState, hjlt, d.isLt, ↓reduceDIte]
+    exact htop ⟨j.val, hjlt⟩ hj
+
+theorem appendBottomState_walk {p n : Nat} (c : Fin p) {s₁ s₂ : State p n} {L : Nat}
+    (hw : Walk (HanoiAdj (p := p) (n := n)) s₁ s₂ L) :
+    Walk (HanoiAdj (p := p) (n := n + 1)) (appendBottomState c s₁) (appendBottomState c s₂) L :=
+  Walk.map (appendBottomState c) (fun _ _ h => appendBottomState_hanoiAdj c h) hw
+
+theorem appendBottomState_dropBottomState {p n : Nat} (c : Fin p) (u : State p (n + 1))
+    (hlast : u ⟨n, Nat.lt_succ_self n⟩ = c) :
+    appendBottomState c (dropBottomState u) = u := by
+  funext i
+  by_cases hi : i.val < n
+  · simp only [appendBottomState, hi, ↓reduceDIte, dropBottomState]
+  · simp only [appendBottomState, hi, ↓reduceDIte]
+    have hieq : i = ⟨n, Nat.lt_succ_self n⟩ := Fin.ext (by dsimp only; have := i.isLt; omega)
+    rw [hieq, hlast]
+
+theorem hanoi_walk_same_last_disc {p : Nat} (hp : 2 ≤ p) (u v : State p p)
+    (hlast : u ⟨p - 1, by omega⟩ = v ⟨p - 1, by omega⟩) :
+    ∃ L, L ≤ 2 * (p - 1) - 1 ∧ Walk (HanoiAdj (p := p) (n := p)) u v L := by
+  obtain ⟨m, rfl⟩ : ∃ m, p = m + 1 := ⟨p - 1, by omega⟩
+  have hm1 : 1 ≤ m := by omega
+  have hmlt : m < m + 1 := Nat.lt_succ_self m
+  let c : Fin (m + 1) := u ⟨m, hmlt⟩
+  have hvlast : v ⟨m, hmlt⟩ = c := hlast.symm
+  obtain ⟨L, hL, hw⟩ := hanoi_walk_le_of_lt_p m (m + 1) hm1 hmlt (dropBottomState u) (dropBottomState v)
+  have hwl := appendBottomState_walk c hw
+  rw [appendBottomState_dropBottomState c u rfl, appendBottomState_dropBottomState c v hvlast] at hwl
+  exact ⟨L, by omega, hwl⟩
+
+def freeList {n : Nat} (P : Fin n → Bool) : List (Fin n) :=
+  (List.finRange n).filter P
+
+def freeIdx {n : Nat} (P : Fin n → Bool) (i : Fin n) : Nat :=
+  ((List.finRange n).filter (fun j => decide (j.val < i.val) && P j)).length
+
+theorem strictlyInc_filter_lt_eq_of_getElem {n : Nat} :
+    ∀ (L : List (Fin n)) (_ : StrictlyInc L) (t : Nat) (ht : t < L.length),
+      (L.filter (fun j => decide (j.val < (L[t]'ht).val))).length = t
+  | [], _, _, ht => by simp at ht
+  | a :: as, hinc, 0, _ => by
+      simp only [List.getElem_cons_zero, List.filter_cons]
+      have haf : decide (a.val < a.val) = false := decide_eq_false (Nat.lt_irrefl a.val)
+      simp only [haf, Bool.false_eq_true, ↓reduceIte]
+      rw [List.length_eq_zero_iff, List.eq_nil_iff_forall_not_mem]
+      intro b hb
+      have hm := List.mem_filter.mp hb
+      have hlt := decide_eq_true_iff.mp hm.2
+      have hgt := hinc.1 b hm.1
+      omega
+  | a :: as, hinc, t + 1, ht => by
+      have ht' : t < as.length := by simp only [List.length_cons] at ht; omega
+      simp only [List.getElem_cons_succ, List.filter_cons]
+      have hmem : as[t]'ht' ∈ as := List.getElem_mem ht'
+      have halt : a.val < (as[t]'ht').val := hinc.1 _ hmem
+      have hat : decide (a.val < (as[t]'ht').val) = true := decide_eq_true halt
+      simp only [hat, ↓reduceIte, List.length_cons]
+      rw [strictlyInc_filter_lt_eq_of_getElem as hinc.2 t ht']
+
+theorem freeIdx_eq_filter_freeList {n : Nat} (P : Fin n → Bool) (i : Fin n) :
+    freeIdx P i = ((freeList P).filter (fun j => decide (j.val < i.val))).length := by
+  dsimp only [freeIdx, freeList]
+  rw [List.filter_filter]
+
+theorem freeIdx_lt {n : Nat} (P : Fin n → Bool) (i : Fin n) (hi : P i = true) :
+    freeIdx P i < (freeList P).length := by
+  rw [freeIdx_eq_filter_freeList]
+  have hnd : ((freeList P).filter (fun j => decide (j.val < i.val))).Nodup :=
+    nodup_filter_s23 _ _ (nodup_filter_s23 _ _ (List.nodup_finRange n))
+  have hle := nodup_length_lt_of_strict_subset hnd
+    (fun x hx => (List.mem_filter.mp hx).1)
+    (List.mem_filter.mpr ⟨List.mem_finRange i, hi⟩)
+    (fun h => by have := decide_eq_true_iff.mp (List.mem_filter.mp h).2; omega)
+  omega
+
+theorem freeIdx_strictMono {n : Nat} (P : Fin n → Bool) {i j : Fin n}
+    (hi : P i = true) (_hj : P j = true) (hlt : i.val < j.val) :
+    freeIdx P i < freeIdx P j := by
+  rw [freeIdx_eq_filter_freeList, freeIdx_eq_filter_freeList]
+  have hnd : ((freeList P).filter (fun x => decide (x.val < i.val))).Nodup :=
+    nodup_filter_s23 _ _ (nodup_filter_s23 _ _ (List.nodup_finRange n))
+  have hle := nodup_length_lt_of_strict_subset hnd
+    (fun x hx => by
+      have hm := List.mem_filter.mp hx
+      have hxl := decide_eq_true_iff.mp hm.2
+      exact List.mem_filter.mpr ⟨hm.1, decide_eq_true (Nat.lt_trans hxl hlt)⟩)
+    (List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨List.mem_finRange i, hi⟩, decide_eq_true hlt⟩)
+    (fun h => by have := decide_eq_true_iff.mp (List.mem_filter.mp h).2; omega)
+  dsimp only [freeList] at hle ⊢
+  omega
+
+theorem freeIdx_inj {n : Nat} (P : Fin n → Bool) {i j : Fin n}
+    (hi : P i = true) (hj : P j = true) (heq : freeIdx P i = freeIdx P j) : i = j := by
+  apply Fin.ext
+  by_cases hlt : i.val < j.val
+  · have := freeIdx_strictMono P hi hj hlt; omega
+  · by_cases hgt : j.val < i.val
+    · have := freeIdx_strictMono P hj hi hgt; omega
+    · omega
+
+theorem freeIdx_getElem {n : Nat} (P : Fin n → Bool) (t : Fin (freeList P).length) :
+    freeIdx P ((freeList P)[t.val]'t.isLt) = t.val := by
+  rw [freeIdx_eq_filter_freeList]
+  exact strictlyInc_filter_lt_eq_of_getElem (freeList P)
+    (strictlyInc_filter _ (strictlyInc_finRange n) P) t.val t.isLt
+
+theorem getElem_freeList_P {n : Nat} (P : Fin n → Bool) (t : Fin (freeList P).length) :
+    P ((freeList P)[t.val]'t.isLt) = true :=
+  (List.mem_filter.mp (List.getElem_mem t.isLt)).2
+
+def insertFrozen {p' n : Nat} (e : Fin (p' + 1)) (P : Fin n → Bool)
+    (s : State p' (freeList P).length) : State (p' + 1) n :=
+  fun i => if h : P i = true then skipFin e (s ⟨freeIdx P i, freeIdx_lt P i h⟩) else e
+
+def projFrozen {p' n : Nat} (e : Fin (p' + 1)) (P : Fin n → Bool)
+    (u : State (p' + 1) n) (hu : ∀ i, P i = true → u i ≠ e) : State p' (freeList P).length :=
+  fun t => unskipFin e (u ((freeList P)[t.val]'t.isLt)) (hu _ (getElem_freeList_P P t))
+
+theorem insertFrozen_hanoiAdj {p' n : Nat} (e : Fin (p' + 1)) (P : Fin n → Bool)
+    {s₁ s₂ : State p' (freeList P).length} (hadj : HanoiAdj s₁ s₂) :
+    HanoiAdj (insertFrozen e P s₁) (insertFrozen e P s₂) := by
+  obtain ⟨d, hne, heq, htop⟩ := hadj
+  let d' : Fin n := (freeList P)[d.val]'d.isLt
+  have hdP : P d' = true := getElem_freeList_P P d
+  have hdIdx : (⟨freeIdx P d', freeIdx_lt P d' hdP⟩ : Fin (freeList P).length) = d :=
+    Fin.ext (freeIdx_getElem P d)
+  refine ⟨d', ?_, ?_, ?_⟩
+  · simp only [insertFrozen, hdP, ↓reduceDIte, hdIdx]
+    exact fun h => hne (skipFin_inj e h)
+  · intro i hi
+    by_cases hiP : P i = true
+    · simp only [insertFrozen, hiP, ↓reduceDIte]
+      have hidx_ne : (⟨freeIdx P i, freeIdx_lt P i hiP⟩ : Fin (freeList P).length) ≠ d := fun h => by
+        have hv : freeIdx P i = freeIdx P d' := (congrArg Fin.val h).trans (freeIdx_getElem P d).symm
+        exact hi (freeIdx_inj P hiP hdP hv)
+      rw [heq _ hidx_ne]
+    · dsimp only [insertFrozen]; rw [dite_eq_right hiP, dite_eq_right hiP]
+  · intro j hj
+    simp only [insertFrozen, hdP, ↓reduceDIte, hdIdx]
+    by_cases hjP : P j = true
+    · simp only [hjP, ↓reduceDIte]
+      have hjlt : (⟨freeIdx P j, freeIdx_lt P j hjP⟩ : Fin (freeList P).length).val < d.val := by
+        have h1 := freeIdx_strictMono P hjP hdP hj
+        rw [freeIdx_getElem P d] at h1
+        exact h1
+      have ht := htop _ hjlt
+      exact ⟨fun h => ht.1 (skipFin_inj e h), fun h => ht.2 (skipFin_inj e h)⟩
+    · rw [dite_eq_right hjP]
+      exact ⟨(skipFin_ne e _).symm, (skipFin_ne e _).symm⟩
+
+theorem insertFrozen_walk {p' n : Nat} (e : Fin (p' + 1)) (P : Fin n → Bool)
+    {s₁ s₂ : State p' (freeList P).length} {L : Nat}
+    (hw : Walk (HanoiAdj (p := p') (n := (freeList P).length)) s₁ s₂ L) :
+    Walk (HanoiAdj (p := p' + 1) (n := n)) (insertFrozen e P s₁) (insertFrozen e P s₂) L :=
+  Walk.map (insertFrozen e P) (fun _ _ h => insertFrozen_hanoiAdj e P h) hw
+
+theorem insertFrozen_projFrozen {p' n : Nat} (e : Fin (p' + 1)) (P : Fin n → Bool)
+    (u : State (p' + 1) n) (hiff : ∀ i, P i = true ↔ u i ≠ e) :
+    insertFrozen e P (projFrozen e P u (fun i hi => (hiff i).mp hi)) = u := by
+  funext i
+  by_cases hiP : P i = true
+  · simp only [insertFrozen, hiP, ↓reduceDIte, projFrozen]
+    have hidx_eq : ((freeList P)[freeIdx P i]'(freeIdx_lt P i hiP)) = i := by
+      have hP' := getElem_freeList_P P ⟨freeIdx P i, freeIdx_lt P i hiP⟩
+      have hfeq := freeIdx_getElem P ⟨freeIdx P i, freeIdx_lt P i hiP⟩
+      exact freeIdx_inj P hP' hiP hfeq
+    simp only [hidx_eq]
+    exact skipFin_unskipFin e (u i) ((hiff i).mp hiP)
+  · dsimp only [insertFrozen]; rw [dite_eq_right hiP]
+    exact (Classical.byContradiction fun hne => hiP ((hiff i).mpr hne)).symm
+
+/-! ### Part 2: Two-Empty-Peg Stacking Lemma (`hanoi_stack_rank_le1_two_empty`) -/
+
+def StrictlyDec {n : Nat} : List (Fin n) → Prop
+  | [] => True
+  | a :: as => (∀ b ∈ as, b.val < a.val) ∧ StrictlyDec as
+
+theorem strictlyDec_append {n : Nat} :
+    ∀ (l₁ l₂ : List (Fin n)), StrictlyDec l₁ → StrictlyDec l₂ →
+      (∀ a ∈ l₁, ∀ b ∈ l₂, b.val < a.val) → StrictlyDec (l₁ ++ l₂)
+  | [], _, _, h2, _ => h2
+  | a :: as, l₂, h1, h2, hcross => by
+      simp only [List.cons_append, StrictlyDec]
+      refine ⟨fun b hb => ?_, strictlyDec_append as l₂ h1.2 h2 (fun x hx y hy => hcross x (List.mem_cons_of_mem _ hx) y hy)⟩
+      rcases List.mem_append.mp hb with hba | hbl2
+      · exact h1.1 b hba
+      · exact hcross a (List.mem_cons_self ..) b hbl2
+
+theorem strictlyDec_reverse {n : Nat} :
+    ∀ (L : List (Fin n)), StrictlyInc L → StrictlyDec L.reverse
+  | [], _ => trivial
+  | a :: as, hinc => by
+      rw [List.reverse_cons]
+      have hsingle : StrictlyDec [a] := And.intro (fun _ hb => by cases hb) trivial
+      refine strictlyDec_append as.reverse [a] (strictlyDec_reverse as hinc.2) hsingle ?_
+      intro x hx y hy
+      have hy_eq : y = a := by simpa using hy
+      subst hy_eq
+      exact hinc.1 x (List.mem_reverse.mp hx)
+
+theorem nodup_reverse_s24 {α : Type} : ∀ (L : List α), L.Nodup → L.reverse.Nodup
+  | [], _ => List.nodup_nil
+  | a :: as, hnd => by
+      have hc := List.nodup_cons.mp hnd
+      rw [List.reverse_cons]
+      refine List.nodup_append.mpr ⟨nodup_reverse_s24 as hc.2,
+        List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩, fun x hx y hy hxy => ?_⟩
+      subst hxy
+      have hya : x = a := by simpa using hy
+      subst hya
+      exact hc.1 (List.mem_reverse.mp hx)
+
+theorem strictlyDec_filter {n : Nat} :
+    ∀ (L : List (Fin n)), StrictlyDec L → ∀ (q : Fin n → Bool), StrictlyDec (L.filter q)
+  | [], _, _ => trivial
+  | a :: as, hdec, q => by
+      simp only [List.filter_cons]
+      by_cases hqa : q a = true
+      · simp only [hqa, ↓reduceIte, StrictlyDec]
+        exact ⟨fun b hb => hdec.1 b (List.mem_filter.mp hb).1, strictlyDec_filter as hdec.2 q⟩
+      · simp only [Bool.eq_false_iff.mpr hqa, Bool.false_eq_true, ↓reduceIte]
+        exact strictlyDec_filter as hdec.2 q
+
+theorem hanoi_move_list_to_peg {p n : Nat} :
+    ∀ (ds : List (Fin n)), StrictlyDec ds →
+      ∀ (s : State p n) (t : Fin p),
+        (∀ d ∈ ds, s d ≠ t) →
+        (∀ d ∈ ds, ∀ j : Fin n, j.val < d.val → s j ≠ s d) →
+        (∀ d₁ ∈ ds, ∀ d₂ ∈ ds, d₁ ≠ d₂ → s d₁ ≠ s d₂) →
+        (∀ d ∈ ds, ∀ j : Fin n, j.val < d.val → s j ≠ t) →
+        ∃ s' : State p n,
+          Walk (HanoiAdj (p := p) (n := n)) s s' ds.length ∧
+          (∀ i, s' i = if i ∈ ds then t else s i)
+  | [], _, s, t, _, _, _, _ => ⟨s, Walk.nil s, fun i => by simp⟩
+  | d :: rest, hdec, s, t, hne, htop, hdisj, htgt => by
+      have hd_ne : s d ≠ t := hne d (List.mem_cons_self ..)
+      have hd_top : ∀ j : Fin n, j.val < d.val → s j ≠ s d ∧ s j ≠ t := fun j hj =>
+        ⟨htop d (List.mem_cons_self ..) j hj, htgt d (List.mem_cons_self ..) j hj⟩
+      let s₁ : State p n := fun i => if i = d then t else s i
+      have hadj : HanoiAdj s s₁ := hanoi_single_move_step s d t hd_ne hd_top
+      have hrest_ne_d : ∀ x ∈ rest, x ≠ d := fun x hx e => by
+        have hlt := hdec.1 x hx; rw [e] at hlt; exact Nat.lt_irrefl _ hlt
+      have hs1_rest : ∀ x ∈ rest, s₁ x = s x := fun x hx => by
+        simp [s₁, hrest_ne_d x hx]
+      obtain ⟨s', hw', hs'_eq⟩ := hanoi_move_list_to_peg rest hdec.2 s₁ t
+        (fun x hx => by rw [hs1_rest x hx]; exact hne x (List.mem_cons_of_mem _ hx))
+        (fun x hx j hj => by
+          rw [hs1_rest x hx]
+          have hjd : j ≠ d := fun e => by
+            have hlt := hdec.1 x hx; rw [e] at hj; omega
+          simp only [s₁, hjd, ↓reduceIte]
+          exact htop x (List.mem_cons_of_mem _ hx) j hj)
+        (fun x hx y hy hxy => by
+          rw [hs1_rest x hx, hs1_rest y hy]
+          exact hdisj x (List.mem_cons_of_mem _ hx) y (List.mem_cons_of_mem _ hy) hxy)
+        (fun x hx j hj => by
+          have hjd : j ≠ d := fun e => by
+            have hlt := hdec.1 x hx; rw [e] at hj; omega
+          simp only [s₁, hjd, ↓reduceIte]
+          exact htgt x (List.mem_cons_of_mem _ hx) j hj)
+      refine ⟨s', Walk.cons hadj hw', fun i => ?_⟩
+      rw [hs'_eq i]
+      by_cases hir : i ∈ rest
+      · simp [hir]
+      · by_cases hid : i = d
+        · subst hid; simp [s₁]
+        · simp [hir, hid, s₁]
+
+theorem rankState_eq_zero_iff {p n : Nat} (s : State p n) (k : Fin n) :
+    rankState s k = 0 ↔ ∀ j : Fin n, j.val < k.val → s j ≠ s k := by
+  dsimp only [rankState]
+  rw [List.length_eq_zero_iff, List.eq_nil_iff_forall_not_mem]
+  constructor
+  · intro h j hj heq
+    exact h j (List.mem_filter.mpr ⟨List.mem_finRange j, Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true hj, beq_iff_eq.mpr heq⟩⟩)
+  · intro h j hj
+    have hm := List.mem_filter.mp hj
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hm
+    exact h j hm.2.1 hm.2.2
+
+theorem rankState_eq_one_exists_unique {p n : Nat} {s : State p n} {k : Fin n}
+    (h1 : rankState s k = 1) :
+    ∃ j₀ : Fin n, j₀.val < k.val ∧ s j₀ = s k ∧
+      ∀ j : Fin n, j.val < k.val → s j = s k → j = j₀ := by
+  let L := (List.finRange n).filter (fun j => decide (j.val < k.val) && (s j == s k))
+  have hlen : L.length = 1 := h1
+  have hne : L ≠ [] := fun h => by rw [h] at hlen; simp at hlen
+  obtain ⟨j₀, rest, hcons⟩ := List.exists_cons_of_ne_nil hne
+  have hrest_nil : rest = [] := List.length_eq_zero_iff.mp (by rw [hcons, List.length_cons] at hlen; omega)
+  have hj0_mem : j₀ ∈ L := by rw [hcons]; exact List.mem_cons_self ..
+  have hj0_spec := List.mem_filter.mp hj0_mem
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hj0_spec
+  refine ⟨j₀, hj0_spec.2.1, hj0_spec.2.2, fun j hj hje => ?_⟩
+  have hjm : j ∈ L := List.mem_filter.mpr ⟨List.mem_finRange j, Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true hj, beq_iff_eq.mpr hje⟩⟩
+  rw [hcons, hrest_nil] at hjm
+  simpa using hjm
+
+theorem rankState_congr_below {p n : Nat} (s₁ s₂ : State p n) (x : Fin n)
+    (h : ∀ j : Fin n, j.val ≤ x.val → s₁ j = s₂ j) :
+    rankState s₁ x = rankState s₂ x := by
+  dsimp only [rankState]
+  congr 1
+  apply List.filter_congr
+  intro j _
+  by_cases hj : j.val < x.val
+  · simp [hj, h j (Nat.le_of_lt hj), h x (Nat.le_refl x.val)]
+  · simp [hj]
+
+theorem hanoi_place_unblocked_or_Kpair {p n : Nat} :
+    ∀ (ks : List (Fin n)), StrictlyDec ks →
+      ∀ (s : State p n) (e park : Fin p), e ≠ park →
+        (∀ k ∈ ks, s k ≠ e ∧ s k ≠ park) →
+        (∀ k ∈ ks, ∀ j : Fin n, j.val < k.val → s j ≠ e) →
+        (∀ k ∈ ks, ∀ j : Fin n, j.val < k.val → s j ≠ park) →
+        (∀ k ∈ ks, rankState s k ≤ 1) →
+        ∃ (s' : State p n) (L : Nat),
+          L ≤ ks.length + 2 * (ks.filter (fun k => decide (rankState s k = 1))).length ∧
+          Walk (HanoiAdj (p := p) (n := n)) s s' L ∧
+          (∀ i, s' i = if i ∈ ks then e else s i)
+  | [], _, s, e, _, _, _, _, _, _ => ⟨s, 0, by simp, Walk.nil s, fun i => by simp⟩
+  | k :: rest, hdec, s, e, park, hep, hne, he_gt, hpark_gt, hrk => by
+      have hk_ne := hne k (List.mem_cons_self ..)
+      have hk_rk := hrk k (List.mem_cons_self ..)
+      have hrest_lt : ∀ x ∈ rest, x.val < k.val := hdec.1
+      let s₁ : State p n := fun i => if i = k then e else s i
+      have hstep : ∃ L₁, L₁ ≤ (if rankState s k = 1 then 3 else 1) ∧ Walk (HanoiAdj (p := p) (n := n)) s s₁ L₁ := by
+        by_cases h0 : rankState s k = 0
+        · have htop : ∀ j : Fin n, j.val < k.val → s j ≠ s k ∧ s j ≠ e := fun j hj =>
+            ⟨(rankState_eq_zero_iff s k).mp h0 j hj, he_gt k (List.mem_cons_self ..) j hj⟩
+          exact ⟨1, by simp [h0], Walk.single (hanoi_single_move_step s k e hk_ne.1 htop)⟩
+        · have h1 : rankState s k = 1 := by omega
+          obtain ⟨ka, hka_lt, hka_eq, hka_uniq⟩ := rankState_eq_one_exists_unique h1
+          have hka_ne_k : ka ≠ k := fun h => by rw [h] at hka_lt; exact Nat.lt_irrefl _ hka_lt
+          have hka_top1 : ∀ j : Fin n, j.val < ka.val → s j ≠ s ka ∧ s j ≠ park := fun j hj => by
+            refine ⟨fun hje => ?_, hpark_gt k (List.mem_cons_self ..) j (Nat.lt_trans hj hka_lt)⟩
+            have := hka_uniq j (Nat.lt_trans hj hka_lt) (hje.trans hka_eq)
+            rw [this] at hj; exact Nat.lt_irrefl _ hj
+          let sa : State p n := fun i => if i = ka then park else s i
+          have hadj1 : HanoiAdj s sa :=
+            hanoi_single_move_step s ka park (by rw [hka_eq]; exact hk_ne.2) hka_top1
+          have htop2 : ∀ j : Fin n, j.val < k.val → sa j ≠ sa k ∧ sa j ≠ e := fun j hj => by
+            have hsak : sa k = s k := by simp [sa, hka_ne_k.symm]
+            rw [hsak]
+            by_cases hjka : j = ka
+            · subst hjka; simp only [sa, ↓reduceIte]; exact ⟨hk_ne.2.symm, hep.symm⟩
+            · simp only [sa, hjka, ↓reduceIte]
+              exact ⟨fun hje => hjka (hka_uniq j hj hje), he_gt k (List.mem_cons_self ..) j hj⟩
+          let sb : State p n := fun i => if i = k then e else sa i
+          have hadj2 : HanoiAdj sa sb :=
+            hanoi_single_move_step sa k e (by simp only [sa, hka_ne_k.symm, ↓reduceIte]; exact hk_ne.1) htop2
+          have htop3 : ∀ j : Fin n, j.val < ka.val → sb j ≠ sb ka ∧ sb j ≠ s k := fun j hj => by
+            have hjk : j ≠ k := fun h => by rw [h] at hj; omega
+            have hjka : j ≠ ka := fun h => by rw [h] at hj; exact Nat.lt_irrefl _ hj
+            have hsbka : sb ka = park := by simp [sb, sa, hka_ne_k]
+            have hsbj : sb j = s j := by simp [sb, sa, hjk, hjka]
+            rw [hsbka, hsbj]
+            refine ⟨hpark_gt k (List.mem_cons_self ..) j (Nat.lt_trans hj hka_lt), fun hje => ?_⟩
+            have := hka_uniq j (Nat.lt_trans hj hka_lt) hje
+            rw [this] at hj; exact Nat.lt_irrefl _ hj
+          have hs1_eq : (fun i => if i = ka then s k else sb i) = s₁ := funext fun i => by
+            by_cases hika : i = ka
+            · subst hika; simp [s₁, hka_ne_k, hka_eq]
+            · by_cases hik : i = k
+              · subst hik; simp [sb, s₁, hika]
+              · simp [sb, sa, s₁, hika, hik]
+          have hadj3 : HanoiAdj sb s₁ := by
+            rw [← hs1_eq]
+            exact hanoi_single_move_step sb ka (s k) (by simp only [sb, sa, hka_ne_k, ↓reduceIte]; exact hk_ne.2.symm) htop3
+          exact ⟨3, by simp [h1], Walk.cons hadj1 (Walk.cons hadj2 (Walk.single hadj3))⟩
+      obtain ⟨L₁, hL₁_le, hw₁⟩ := hstep
+      have hs1_below : ∀ x ∈ rest, ∀ j : Fin n, j.val ≤ x.val → s₁ j = s j := fun x hx j hj => by
+        have hjk : j ≠ k := fun h => by have := hrest_lt x hx; rw [h] at hj; omega
+        simp [s₁, hjk]
+      have hrk_rest : ∀ x ∈ rest, rankState s₁ x = rankState s x := fun x hx =>
+        rankState_congr_below s₁ s x (hs1_below x hx)
+      obtain ⟨s', L₂, hL₂_le, hw₂, hs'_eq⟩ := hanoi_place_unblocked_or_Kpair rest hdec.2 s₁ e park hep
+        (fun x hx => by rw [hs1_below x hx x (Nat.le_refl _)]; exact hne x (List.mem_cons_of_mem _ hx))
+        (fun x hx j hj => by rw [hs1_below x hx j (Nat.le_of_lt hj)]; exact he_gt x (List.mem_cons_of_mem _ hx) j hj)
+        (fun x hx j hj => by rw [hs1_below x hx j (Nat.le_of_lt hj)]; exact hpark_gt x (List.mem_cons_of_mem _ hx) j hj)
+        (fun x hx => by rw [hrk_rest x hx]; exact hrk x (List.mem_cons_of_mem _ hx))
+      have hfilt_rest : rest.filter (fun x => decide (rankState s₁ x = 1)) =
+          rest.filter (fun x => decide (rankState s x = 1)) := by
+        apply List.filter_congr
+        intro x hx; rw [hrk_rest x hx]
+      rw [hfilt_rest] at hL₂_le
+      refine ⟨s', L₁ + L₂, ?_, Walk.trans hw₁ hw₂, fun i => ?_⟩
+      · rw [List.length_cons, List.filter_cons]
+        by_cases h1 : rankState s k = 1
+        · simp only [h1, decide_true, ↓reduceIte, List.length_cons] at hL₁_le ⊢; omega
+        · simp only [h1, decide_false, ↓reduceIte, Bool.false_eq_true] at hL₁_le ⊢; omega
+      · rw [hs'_eq i]
+        by_cases hir : i ∈ rest
+        · simp [hir]
+        · by_cases hik : i = k
+          · subst hik; simp [s₁]
+          · simp [hir, hik, s₁]
+
+theorem hanoi_stack_rank_le1_two_empty {p n : Nat} (u : State p n)
+    (e c₂ : Fin p) (hec : e ≠ c₂)
+    (hu_e : ∀ i, u i ≠ e) (hu_c2 : ∀ i, u i ≠ c₂)
+    (K : Fin n → Bool)
+    (hrk : ∀ i, K i = true → rankState u i ≤ 1) :
+    ∃ (u' : State p n) (L : Nat),
+      L ≤ 2 * ((List.finRange n).filter K).length ∧
+      Walk (HanoiAdj (p := p) (n := n)) u u' L ∧
+      (∀ i, u' i = e ↔ K i = true) := by
+  let K_inc := (List.finRange n).filter K
+  let K_list := K_inc.reverse
+  have hK_dec : StrictlyDec K_list := strictlyDec_reverse K_inc (strictlyInc_filter _ (strictlyInc_finRange n) K)
+  have hK_nd : K_list.Nodup := nodup_reverse_s24 _ (nodup_filter_s23 _ _ (List.nodup_finRange n))
+  have hK_len : K_list.length = K_inc.length := List.length_reverse
+  have hK_mem : ∀ i : Fin n, i ∈ K_list ↔ K i = true := fun i => by
+    simp [K_list, K_inc, List.mem_reverse, List.mem_filter, List.mem_finRange]
+  let hasB0 : Fin n → Bool := fun k =>
+    (List.finRange n).any (fun b => !K b && decide (b.val < k.val) && (u b == u k))
+  have hhasB0_iff : ∀ k : Fin n, hasB0 k = true ↔ ∃ b : Fin n, K b = false ∧ b.val < k.val ∧ u b = u k := fun k => by
+    simp only [hasB0, List.any_eq_true, List.mem_finRange, true_and, Bool.and_eq_true,
+      Bool.not_eq_true', decide_eq_true_eq, beq_iff_eq, and_assoc]
+  let isB0 : Fin n → Bool := fun b =>
+    !K b && (List.finRange n).any (fun k => K k && decide (b.val < k.val) && (u b == u k))
+  have hisB0_iff : ∀ b : Fin n, isB0 b = true ↔ K b = false ∧ ∃ k : Fin n, K k = true ∧ b.val < k.val ∧ u b = u k := fun b => by
+    simp only [isB0, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_true, List.mem_finRange,
+      true_and, decide_eq_true_eq, beq_iff_eq, and_assoc]
+  let B0_inc := (List.finRange n).filter isB0
+  let B0_list := B0_inc.reverse
+  have hB0_dec : StrictlyDec B0_list := strictlyDec_reverse B0_inc (strictlyInc_filter _ (strictlyInc_finRange n) isB0)
+  have hB0_nd : B0_list.Nodup := nodup_reverse_s24 _ (nodup_filter_s23 _ _ (List.nodup_finRange n))
+  have hB0_mem : ∀ b : Fin n, b ∈ B0_list ↔ isB0 b = true := fun b => by
+    simp [B0_list, B0_inc, List.mem_reverse, List.mem_filter, List.mem_finRange]
+  -- Disjoint subset count bound: B0_list.length + 2 * |K_Kblk| ≤ K_list.length
+  let K_B0 := K_list.filter hasB0
+  let K_Kblk := K_list.filter (fun k => decide (rankState u k = 1) && !hasB0 k)
+  let K_top := K_list.filter (fun k => decide (rankState u k = 0))
+  have hB0_rank0 : ∀ b ∈ B0_list, rankState u b = 0 := fun b hb => by
+    obtain ⟨_, k, hkK, hbk, hbu⟩ := (hisB0_iff b).mp ((hB0_mem b).mp hb)
+    have hrk_k := hrk k hkK
+    have hge1 : 1 ≤ rankState u k := by
+      have hm : b ∈ (List.finRange n).filter (fun j => decide (j.val < k.val) && (u j == u k)) :=
+        List.mem_filter.mpr ⟨List.mem_finRange b, Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true hbk, beq_iff_eq.mpr hbu⟩⟩
+      cases hf : (List.finRange n).filter (fun j => decide (j.val < k.val) && (u j == u k)) with
+      | nil => rw [hf] at hm; cases hm
+      | cons _ _ => change ((List.finRange n).filter (fun j => decide (j.val < k.val) && (u j == u k))).length ≥ 1; rw [hf]; simp
+    obtain ⟨j₀, _, _, hj0_uniq⟩ := rankState_eq_one_exists_unique (by omega : rankState u k = 1)
+    have hbj0 : b = j₀ := hj0_uniq b hbk hbu
+    rw [rankState_eq_zero_iff]
+    intro j hj hju
+    have hje := hj0_uniq j (Nat.lt_trans hj hbk) (hju.trans hbu)
+    rw [← hbj0] at hje; rw [hje] at hj; exact Nat.lt_irrefl _ hj
+  have hB0_le_KB0 : B0_list.length ≤ K_B0.length := by
+    have hex : ∀ b : Fin n, b ∈ B0_list → ∃ k ∈ K_B0, b.val < k.val ∧ u b = u k := fun b hb => by
+      obtain ⟨hbK, k, hkK, hbk, hbu⟩ := (hisB0_iff b).mp ((hB0_mem b).mp hb)
+      refine ⟨k, List.mem_filter.mpr ⟨(hK_mem k).mpr hkK, (hhasB0_iff k).mpr ⟨b, hbK, hbk, hbu⟩⟩, hbk, hbu⟩
+    let f : Fin n → Fin n := fun b =>
+      if h : b ∈ B0_list then Classical.choose (hex b h) else b
+    have hf_in : ∀ b ∈ B0_list, f b ∈ K_B0 := fun b hb => by
+      simp only [f, hb, ↓reduceDIte]; exact (Classical.choose_spec (hex b hb)).1
+    have hf_inj : ∀ b₁ ∈ B0_list, ∀ b₂ ∈ B0_list, f b₁ = f b₂ → b₁ = b₂ := fun b₁ h1 b₂ h2 heq => by
+      simp only [f, h1, h2, ↓reduceDIte] at heq
+      let k₁ := Classical.choose (hex b₁ h1)
+      let k₂ := Classical.choose (hex b₂ h2)
+      have hs1 : k₁ ∈ K_B0 ∧ b₁.val < k₁.val ∧ u b₁ = u k₁ := Classical.choose_spec (hex b₁ h1)
+      have hs2 : k₂ ∈ K_B0 ∧ b₂.val < k₂.val ∧ u b₂ = u k₂ := Classical.choose_spec (hex b₂ h2)
+      have hk12 : k₁ = k₂ := heq
+      rw [hk12] at hs1
+      have hk2_K : K k₂ = true := (hK_mem k₂).mp (List.mem_filter.mp hs2.1).1
+      have hrk2 := hrk k₂ hk2_K
+      have hge1 : 1 ≤ rankState u k₂ := by
+        have hm : b₂ ∈ (List.finRange n).filter (fun j => decide (j.val < k₂.val) && (u j == u k₂)) :=
+          List.mem_filter.mpr ⟨List.mem_finRange b₂, Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true hs2.2.1, beq_iff_eq.mpr hs2.2.2⟩⟩
+        cases hf : (List.finRange n).filter (fun j => decide (j.val < k₂.val) && (u j == u k₂)) with
+        | nil => rw [hf] at hm; cases hm
+        | cons _ _ => change ((List.finRange n).filter _).length ≥ 1; rw [hf]; simp
+      obtain ⟨j₀, _, _, hj0_uniq⟩ := rankState_eq_one_exists_unique (by omega : rankState u k₂ = 1)
+      exact (hj0_uniq b₁ hs1.2.1 hs1.2.2).trans (hj0_uniq b₂ hs2.2.1 hs2.2.2).symm
+    have hmap_nd : (B0_list.map f).Nodup := by
+      have gen : ∀ l : List (Fin n), l.Nodup → (∀ x ∈ l, x ∈ B0_list) → (l.map f).Nodup := fun l hl hsub => by
+        induction l with
+        | nil => exact List.nodup_nil
+        | cons a as ih =>
+            have hc := List.nodup_cons.mp hl
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc.2 (fun x hx => hsub x (List.mem_cons_of_mem _ hx))⟩
+            obtain ⟨y, hy, hfy⟩ := List.mem_map.mp hm
+            exact hc.1 (hf_inj y (hsub y (List.mem_cons_of_mem _ hy)) a (hsub a (List.mem_cons_self ..)) hfy ▸ hy)
+      exact gen B0_list hB0_nd (fun _ h => h)
+    have hle := nodup_length_le_of_subset (B0_list.map f) K_B0 hmap_nd (fun y hy => by
+      obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hy; exact hf_in b hb)
+    simpa [List.length_map] using hle
+  have hKKblk_le_Ktop : K_Kblk.length ≤ K_top.length := by
+    have hex : ∀ k ∈ K_Kblk, ∃ ka ∈ K_top, ka.val < k.val ∧ u ka = u k := fun k hk => by
+      have hm := List.mem_filter.mp hk
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hm
+      obtain ⟨ka, hka_lt, hka_eq, hka_uniq⟩ := rankState_eq_one_exists_unique hm.2.1
+      have hkaK : K ka = true := by
+        cases hkaB : K ka with
+        | true => rfl
+        | false =>
+            exfalso
+            have ht : hasB0 k = true := (hhasB0_iff k).mpr ⟨ka, hkaB, hka_lt, hka_eq⟩
+            rw [hm.2.2] at ht; cases ht
+      have hka_rk0 : rankState u ka = 0 := by
+        rw [rankState_eq_zero_iff]
+        intro j hj hju
+        have := hka_uniq j (Nat.lt_trans hj hka_lt) (hju.trans hka_eq)
+        rw [this] at hj; exact Nat.lt_irrefl _ hj
+      exact ⟨ka, List.mem_filter.mpr ⟨(hK_mem ka).mpr hkaK, decide_eq_true hka_rk0⟩, hka_lt, hka_eq⟩
+    let g : Fin n → Fin n := fun k =>
+      if h : k ∈ K_Kblk then Classical.choose (hex k h) else k
+    have hg_in : ∀ k ∈ K_Kblk, g k ∈ K_top := fun k hk => by
+      simp only [g, hk, ↓reduceDIte]; exact (Classical.choose_spec (hex k hk)).1
+    have hg_inj : ∀ k₁ ∈ K_Kblk, ∀ k₂ ∈ K_Kblk, g k₁ = g k₂ → k₁ = k₂ := fun k₁ h1 k₂ h2 heq => by
+      simp only [g, h1, h2, ↓reduceDIte] at heq
+      let ka₁ := Classical.choose (hex k₁ h1)
+      let ka₂ := Classical.choose (hex k₂ h2)
+      have hs1 : ka₁ ∈ K_top ∧ ka₁.val < k₁.val ∧ u ka₁ = u k₁ := Classical.choose_spec (hex k₁ h1)
+      have hs2 : ka₂ ∈ K_top ∧ ka₂.val < k₂.val ∧ u ka₂ = u k₂ := Classical.choose_spec (hex k₂ h2)
+      have hka12 : ka₁ = ka₂ := heq
+      rw [hka12] at hs1
+      have hk1_rk : rankState u k₁ = 1 :=
+        decide_eq_true_eq.mp (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp h1).2).1
+      have hk2_rk : rankState u k₂ = 1 :=
+        decide_eq_true_eq.mp (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp h2).2).1
+      have hu12 : u k₁ = u k₂ := hs1.2.2.symm.trans hs2.2.2
+      apply Fin.ext
+      by_cases hlt : k₁.val < k₂.val
+      · obtain ⟨j₀, _, _, hj0_uniq⟩ := rankState_eq_one_exists_unique hk2_rk
+        have e1 := hj0_uniq ka₂ hs2.2.1 hs2.2.2
+        have e2 := hj0_uniq k₁ hlt hu12
+        have : ka₂ = k₁ := e1.trans e2.symm
+        rw [this] at hs1; exact absurd hs1.2.1 (Nat.lt_irrefl _)
+      · by_cases hgt : k₂.val < k₁.val
+        · obtain ⟨j₀, _, _, hj0_uniq⟩ := rankState_eq_one_exists_unique hk1_rk
+          have e1 := hj0_uniq ka₂ hs1.2.1 hs1.2.2
+          have e2 := hj0_uniq k₂ hgt hu12.symm
+          have : ka₂ = k₂ := e1.trans e2.symm
+          rw [this] at hs2; exact absurd hs2.2.1 (Nat.lt_irrefl _)
+        · omega
+    have hmap_nd : (K_Kblk.map g).Nodup := by
+      have gen : ∀ l : List (Fin n), l.Nodup → (∀ x ∈ l, x ∈ K_Kblk) → (l.map g).Nodup := fun l hl hsub => by
+        induction l with
+        | nil => exact List.nodup_nil
+        | cons a as ih =>
+            have hc := List.nodup_cons.mp hl
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc.2 (fun x hx => hsub x (List.mem_cons_of_mem _ hx))⟩
+            obtain ⟨y, hy, hgy⟩ := List.mem_map.mp hm
+            exact hc.1 (hg_inj y (hsub y (List.mem_cons_of_mem _ hy)) a (hsub a (List.mem_cons_self ..)) hgy ▸ hy)
+      exact gen K_Kblk (nodup_filter_s23 _ _ hK_nd) (fun _ h => h)
+    have hle := nodup_length_le_of_subset (K_Kblk.map g) K_top hmap_nd (fun y hy => by
+      obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hy; exact hg_in k hk)
+    simpa [List.length_map] using hle
+  have hpart_le : K_B0.length + K_Kblk.length + K_top.length ≤ K_list.length := by
+    have hnd1 := nodup_filter_s23 hasB0 K_list hK_nd
+    have hnd2 := nodup_filter_s23 (fun k => decide (rankState u k = 1) && !hasB0 k) K_list hK_nd
+    have hnd3 := nodup_filter_s23 (fun k => decide (rankState u k = 0)) K_list hK_nd
+    have hdisj12 : ∀ x ∈ K_B0, ∀ y ∈ K_Kblk, x ≠ y := fun x hx y hy hxy => by
+      subst hxy
+      have h1 := (List.mem_filter.mp hx).2
+      have h2 := (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp hy).2).2
+      simp [h1] at h2
+    have hdisj13 : ∀ x ∈ K_B0, ∀ y ∈ K_top, x ≠ y := fun x hx y hy hxy => by
+      subst hxy
+      obtain ⟨b, _, hbk, hbu⟩ := (hhasB0_iff x).mp (List.mem_filter.mp hx).2
+      have hr0 := decide_eq_true_eq.mp (List.mem_filter.mp hy).2
+      exact (rankState_eq_zero_iff u x).mp hr0 b hbk hbu
+    have hdisj23 : ∀ x ∈ K_Kblk, ∀ y ∈ K_top, x ≠ y := fun x hx y hy hxy => by
+      subst hxy
+      have hr1 := decide_eq_true_eq.mp (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp hx).2).1
+      have hr0 := decide_eq_true_eq.mp (List.mem_filter.mp hy).2
+      omega
+    have hnd12 : (K_B0 ++ K_Kblk).Nodup := List.nodup_append.mpr ⟨hnd1, hnd2, hdisj12⟩
+    have hnd123 : ((K_B0 ++ K_Kblk) ++ K_top).Nodup := List.nodup_append.mpr ⟨hnd12, hnd3, fun x hx y hy => by
+      rcases List.mem_append.mp hx with hx1 | hx2
+      · exact hdisj13 x hx1 y hy
+      · exact hdisj23 x hx2 y hy⟩
+    have hsub := nodup_length_le_of_subset ((K_B0 ++ K_Kblk) ++ K_top) K_list hnd123 (fun x hx => by
+      rcases List.mem_append.mp hx with hx12 | hx3
+      · rcases List.mem_append.mp hx12 with hx1 | hx2
+        · exact (List.mem_filter.mp hx1).1
+        · exact (List.mem_filter.mp hx2).1
+      · exact (List.mem_filter.mp hx3).1)
+    simp only [List.length_append] at hsub
+    exact hsub
+  have hcount_bound : B0_list.length + 2 * K_Kblk.length ≤ K_list.length := by omega
+  -- Split on whether K_B0 is empty
+  cases hKB0_eq : K_B0 with
+  | nil =>
+      have hno_B0 : ∀ k ∈ K_list, hasB0 k = false := fun k hk => by
+        cases hbk : hasB0 k with
+        | false => rfl
+        | true =>
+            exfalso
+            have hm : k ∈ K_B0 := List.mem_filter.mpr ⟨hk, hbk⟩
+            rw [hKB0_eq] at hm; cases hm
+      obtain ⟨u', L, hL_le, hw, hu'_eq⟩ := hanoi_place_unblocked_or_Kpair K_list hK_dec u e c₂ hec
+        (fun k _ => ⟨hu_e k, hu_c2 k⟩)
+        (fun _ _ j _ => hu_e j)
+        (fun _ _ j _ => hu_c2 j)
+        (fun k hk => hrk k ((hK_mem k).mp hk))
+      have hfilt_eq : K_list.filter (fun k => decide (rankState u k = 1)) = K_Kblk := by
+        apply List.filter_congr
+        intro k hk; simp [hno_B0 k hk]
+      rw [hfilt_eq] at hL_le
+      refine ⟨u', L, ?_, hw, fun i => ?_⟩
+      · change L ≤ 2 * K_inc.length; omega
+      rw [hu'_eq i]
+      by_cases hiK : i ∈ K_list
+      · simp [hiK, (hK_mem i).mp hiK]
+      · simp [hiK, hu_e i, show K i ≠ true from fun h => hiK ((hK_mem i).mpr h)]
+  | cons kstar restB0 =>
+      have hkstar_mem : kstar ∈ K_B0 := by rw [hKB0_eq]; exact List.mem_cons_self ..
+      have hkstar_in_K : kstar ∈ K_list := (List.mem_filter.mp hkstar_mem).1
+      have hkstar_hasB0 : hasB0 kstar = true := (List.mem_filter.mp hkstar_mem).2
+      have hkstar_max : ∀ k ∈ K_list, kstar.val < k.val → hasB0 k = false := fun k hk hlt => by
+        cases hbk : hasB0 k with
+        | false => rfl
+        | true =>
+            exfalso
+            have hm : k ∈ K_B0 := List.mem_filter.mpr ⟨hk, hbk⟩
+            rw [hKB0_eq] at hm
+            rcases List.mem_cons.mp hm with rfl | hrest
+            · exact Nat.lt_irrefl _ hlt
+            · have hdec_B0 : StrictlyDec K_B0 := strictlyDec_filter K_list hK_dec hasB0
+              rw [hKB0_eq] at hdec_B0
+              have := hdec_B0.1 k hrest; omega
+      let K_hi := K_list.filter (fun k => decide (kstar.val < k.val))
+      let K_lo := K_list.filter (fun k => decide (k.val < kstar.val))
+      have hKhi_dec : StrictlyDec K_hi := strictlyDec_filter K_list hK_dec _
+      have hKlo_dec : StrictlyDec K_lo := strictlyDec_filter K_list hK_dec _
+      -- Phase 1: place K_hi onto e using park = c₂
+      obtain ⟨u₁, L₁, hL₁_le, hw₁, hu₁_eq⟩ := hanoi_place_unblocked_or_Kpair K_hi hKhi_dec u e c₂ hec
+        (fun k _ => ⟨hu_e k, hu_c2 k⟩)
+        (fun _ _ j _ => hu_e j)
+        (fun _ _ j _ => hu_c2 j)
+        (fun k hk => hrk k ((hK_mem k).mp (List.mem_filter.mp hk).1))
+      have hB0_not_Khi : ∀ b ∈ B0_list, b ∉ K_hi := fun b hb hhi => by
+        have hbK := ((hisB0_iff b).mp ((hB0_mem b).mp hb)).1
+        have hbK' := (hK_mem b).mp (List.mem_filter.mp hhi).1
+        rw [hbK] at hbK'; cases hbK'
+      have hB0_u1 : ∀ b ∈ B0_list, u₁ b = u b := fun b hb => by
+        rw [hu₁_eq b]; simp [hB0_not_Khi b hb]
+      have hB0_lt_kstar : ∀ b ∈ B0_list, b.val < kstar.val := fun b hb => by
+        obtain ⟨hbK, k, hkK, hbk, hbu⟩ := (hisB0_iff b).mp ((hB0_mem b).mp hb)
+        have hkb0 : hasB0 k = true := (hhasB0_iff k).mpr ⟨b, hbK, hbk, hbu⟩
+        have hkle : k.val ≤ kstar.val := Classical.byContradiction fun hgt => by
+          have := hkstar_max k ((hK_mem k).mpr hkK) (by omega)
+          rw [this] at hkb0; cases hkb0
+        omega
+      -- Phase 2: move B0_list onto c₂
+      obtain ⟨u₂, hw₂, hu₂_eq⟩ := hanoi_move_list_to_peg B0_list hB0_dec u₁ c₂
+        (fun b hb => by rw [hB0_u1 b hb]; exact hu_c2 b)
+        (fun b hb j hj => by
+          rw [hB0_u1 b hb]
+          have hj_not_hi : j ∉ K_hi := fun hhi => by
+            have hgt := decide_eq_true_eq.mp (List.mem_filter.mp hhi).2
+            have hbl := hB0_lt_kstar b hb; omega
+          rw [hu₁_eq j]; simp only [hj_not_hi, ↓reduceIte]
+          exact (rankState_eq_zero_iff u b).mp (hB0_rank0 b hb) j hj)
+        (fun b₁ h1 b₂ h2 hne heq => by
+          rw [hB0_u1 b₁ h1, hB0_u1 b₂ h2] at heq
+          by_cases hlt : b₁.val < b₂.val
+          · exact (rankState_eq_zero_iff u b₂).mp (hB0_rank0 b₂ h2) b₁ hlt heq
+          · have hgt : b₂.val < b₁.val := by
+              have : b₁.val ≠ b₂.val := fun e => hne (Fin.ext e); omega
+            exact (rankState_eq_zero_iff u b₁).mp (hB0_rank0 b₁ h1) b₂ hgt heq.symm)
+        (fun b hb j hj => by
+          have hj_not_hi : j ∉ K_hi := fun hhi => by
+            have hgt := decide_eq_true_eq.mp (List.mem_filter.mp hhi).2
+            have hbl := hB0_lt_kstar b hb; omega
+          rw [hu₁_eq j]; simp only [hj_not_hi, ↓reduceIte]; exact hu_c2 j)
+      -- Phase 3: single move kstar → e
+      have hkstar_not_Khi : kstar ∉ K_hi := fun h => by
+        have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; exact Nat.lt_irrefl _ this
+      have hkstar_not_B0 : kstar ∉ B0_list := fun h => by
+        have h1 := ((hisB0_iff kstar).mp ((hB0_mem kstar).mp h)).1
+        have h2 := (hK_mem kstar).mp hkstar_in_K
+        rw [h1] at h2; cases h2
+      have hu2_kstar : u₂ kstar = u kstar := by
+        rw [hu₂_eq kstar, ite_eq_right hkstar_not_B0, hu₁_eq kstar, ite_eq_right hkstar_not_Khi]
+      obtain ⟨bstar, hbstar_nK, hbstar_lt, hbstar_eq⟩ := (hhasB0_iff kstar).mp hkstar_hasB0
+      have hkstar_rk1 : rankState u kstar = 1 := by
+        have hrk_le := hrk kstar ((hK_mem kstar).mp hkstar_in_K)
+        have hge1 : 1 ≤ rankState u kstar := by
+          have hm : bstar ∈ (List.finRange n).filter (fun j => decide (j.val < kstar.val) && (u j == u kstar)) :=
+            List.mem_filter.mpr ⟨List.mem_finRange bstar, Bool.and_eq_true _ _ |>.mpr ⟨decide_eq_true hbstar_lt, beq_iff_eq.mpr hbstar_eq⟩⟩
+          cases hf : (List.finRange n).filter (fun j => decide (j.val < kstar.val) && (u j == u kstar)) with
+          | nil => rw [hf] at hm; cases hm
+          | cons _ _ => change ((List.finRange n).filter _).length ≥ 1; rw [hf]; simp
+        omega
+      obtain ⟨j₀, _, _, hj0_uniq⟩ := rankState_eq_one_exists_unique hkstar_rk1
+      have hbstar_uniq : ∀ j : Fin n, j.val < kstar.val → u j = u kstar → j = bstar := fun j hj hju =>
+        (hj0_uniq j hj hju).trans (hj0_uniq bstar hbstar_lt hbstar_eq).symm
+      have hbstar_in_B0 : bstar ∈ B0_list :=
+        (hB0_mem bstar).mpr ((hisB0_iff bstar).mpr ⟨hbstar_nK, kstar, (hK_mem kstar).mp hkstar_in_K, hbstar_lt, hbstar_eq⟩)
+      have hkstar_top2 : ∀ j : Fin n, j.val < kstar.val → u₂ j ≠ u₂ kstar ∧ u₂ j ≠ e := fun j hj => by
+        rw [hu2_kstar, hu₂_eq j]
+        by_cases hjB0 : j ∈ B0_list
+        · simp only [hjB0, ↓reduceIte]; exact ⟨(hu_c2 kstar).symm, hec.symm⟩
+        · have hj_not_hi : j ∉ K_hi := fun h => by
+            have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; omega
+          simp only [hjB0, ↓reduceIte, hu₁_eq j, hj_not_hi]
+          exact ⟨fun hju => hjB0 (hbstar_uniq j hj hju ▸ hbstar_in_B0), hu_e j⟩
+      let u₃ : State p n := fun i => if i = kstar then e else u₂ i
+      have hadj3 : HanoiAdj u₂ u₃ := hanoi_single_move_step u₂ kstar e (by rw [hu2_kstar]; exact hu_e kstar) hkstar_top2
+      -- Phase 4: place K_lo onto e using park = u kstar
+      have hKlo_not_B0 : ∀ k ∈ K_lo, k ∉ B0_list := fun k hk hB => by
+        have h1 := ((hisB0_iff k).mp ((hB0_mem k).mp hB)).1
+        have h2 := (hK_mem k).mp (List.mem_filter.mp hk).1
+        rw [h1] at h2; cases h2
+      have hKlo_u3 : ∀ k ∈ K_lo, u₃ k = u k := fun k hk => by
+        have hlt := decide_eq_true_eq.mp (List.mem_filter.mp hk).2
+        have hne_ks : k ≠ kstar := fun h => by rw [h] at hlt; exact Nat.lt_irrefl _ hlt
+        have hnot_hi : k ∉ K_hi := fun h => by
+          have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; omega
+        simp only [u₃, hne_ks, ↓reduceIte, hu₂_eq k, hKlo_not_B0 k hk, hu₁_eq k, hnot_hi]
+      have hu3_below_kstar_ne_qstar : ∀ j : Fin n, j.val < kstar.val → u₃ j ≠ u kstar := fun j hj => by
+        have hne_ks : j ≠ kstar := fun h => by rw [h] at hj; exact Nat.lt_irrefl _ hj
+        simp only [u₃, hne_ks, ↓reduceIte]
+        have := (hkstar_top2 j hj).1
+        rwa [hu2_kstar] at this
+      have hu3_below_kstar_ne_e : ∀ j : Fin n, j.val < kstar.val → u₃ j ≠ e := fun j hj => by
+        have hne_ks : j ≠ kstar := fun h => by rw [h] at hj; exact Nat.lt_irrefl _ hj
+        simp only [u₃, hne_ks, ↓reduceIte]
+        exact (hkstar_top2 j hj).2
+      have hKlo_rk3 : ∀ k ∈ K_lo, rankState u₃ k = if rankState u k = 1 ∧ hasB0 k = false then 1 else 0 := fun k hk => by
+        have hkK := (hK_mem k).mp (List.mem_filter.mp hk).1
+        have hlt := decide_eq_true_eq.mp (List.mem_filter.mp hk).2
+        have hrk_le := hrk k hkK
+        have hu3k : u₃ k = u k := hKlo_u3 k hk
+        by_cases h0 : rankState u k = 0
+        · have h0' : rankState u₃ k = 0 := by
+            rw [rankState_eq_zero_iff]
+            intro j hj
+            rw [hu3k]
+            have hj_ne_ks : j ≠ kstar := fun h => by rw [h] at hj; omega
+            have hj_not_hi : j ∉ K_hi := fun h => by
+              have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; omega
+            simp only [u₃, hj_ne_ks, ↓reduceIte, hu₂_eq j]
+            by_cases hjB : j ∈ B0_list
+            · simp only [hjB, ↓reduceIte]; exact (hu_c2 k).symm
+            · simp only [hjB, ↓reduceIte, hu₁_eq j, hj_not_hi]
+              exact (rankState_eq_zero_iff u k).mp h0 j hj
+          simp [h0, h0']
+        · have h1 : rankState u k = 1 := by omega
+          obtain ⟨j₁, hj1_lt, hj1_eq, hj1_uniq⟩ := rankState_eq_one_exists_unique h1
+          by_cases hb0 : hasB0 k = false
+          · have hj1_K : K j₁ = true := by
+              cases hK1 : K j₁ with
+              | true => rfl
+              | false =>
+                  exfalso
+                  have ht := (hhasB0_iff k).mpr ⟨j₁, hK1, hj1_lt, hj1_eq⟩
+                  rw [hb0] at ht; cases ht
+            have hj1_in_Klo : j₁ ∈ K_lo :=
+              List.mem_filter.mpr ⟨(hK_mem j₁).mpr hj1_K, decide_eq_true (Nat.lt_trans hj1_lt hlt)⟩
+            have hu3_j1 : u₃ j₁ = u k := (hKlo_u3 j₁ hj1_in_Klo).trans hj1_eq
+            have hfilt_eq : (List.finRange n).filter (fun j => decide (j.val < k.val) && (u₃ j == u₃ k)) =
+                (List.finRange n).filter (fun j => decide (j.val < k.val) && (u j == u k)) := by
+              apply List.filter_congr
+              intro j _
+              by_cases hjlt : j.val < k.val
+              · rw [hu3k]
+                have hj_ne_ks : j ≠ kstar := fun h => by rw [h] at hjlt; omega
+                have hj_not_hi : j ∉ K_hi := fun h => by
+                  have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; omega
+                simp only [u₃, hj_ne_ks, ↓reduceIte, hu₂_eq j]
+                by_cases hjB : j ∈ B0_list
+                · have hne1 : c₂ ≠ u k := (hu_c2 k).symm
+                  have hne2 : u j ≠ u k := fun hju => by
+                    have := hj1_uniq j hjlt hju
+                    subst this
+                    have := ((hisB0_iff j).mp ((hB0_mem j).mp hjB)).1
+                    rw [hj1_K] at this; cases this
+                  simp only [hjlt, decide_true, Bool.true_and, hjB, ↓reduceIte]
+                  rw [beq_eq_false_iff_ne.mpr hne1, beq_eq_false_iff_ne.mpr hne2]
+                · simp [hjlt, hjB, hu₁_eq j, hj_not_hi]
+              · simp [hjlt]
+            have hrk3_1 : rankState u₃ k = 1 := by
+              change ((List.finRange n).filter (fun j => decide (j.val < k.val) && (u₃ j == u₃ k))).length = 1
+              rw [hfilt_eq]; exact h1
+            simp [h1, hb0, hrk3_1]
+          · have hb0t : hasB0 k = true := by
+              cases hb : hasB0 k with
+              | true => rfl
+              | false => exact absurd hb hb0
+            obtain ⟨b₁, hb1_nK, hb1_lt, hb1_eq⟩ := (hhasB0_iff k).mp hb0t
+            have hb1_in_B0 : b₁ ∈ B0_list :=
+              (hB0_mem b₁).mpr ((hisB0_iff b₁).mpr ⟨hb1_nK, k, hkK, hb1_lt, hb1_eq⟩)
+            have hrk3_0 : rankState u₃ k = 0 := by
+              rw [rankState_eq_zero_iff]
+              intro j hj
+              rw [hu3k]
+              have hj_ne_ks : j ≠ kstar := fun h => by rw [h] at hj; omega
+              have hj_not_hi : j ∉ K_hi := fun h => by
+                have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; omega
+              simp only [u₃, hj_ne_ks, ↓reduceIte, hu₂_eq j]
+              by_cases hjB : j ∈ B0_list
+              · simp only [hjB, ↓reduceIte]; exact (hu_c2 k).symm
+              · simp only [hjB, ↓reduceIte, hu₁_eq j, hj_not_hi]
+                intro hju
+                have hje : j = b₁ := (hj1_uniq j hj hju).trans (hj1_uniq b₁ hb1_lt hb1_eq).symm
+                exact hjB (hje ▸ hb1_in_B0)
+            simp [hb0t, hrk3_0]
+      obtain ⟨u₄, L₄, hL₄_le, hw₄, hu₄_eq⟩ := hanoi_place_unblocked_or_Kpair K_lo hKlo_dec u₃ e (u kstar) (hu_e kstar).symm
+        (fun k hk => by
+          have hlt := decide_eq_true_eq.mp (List.mem_filter.mp hk).2
+          exact ⟨hu3_below_kstar_ne_e k hlt, hu3_below_kstar_ne_qstar k hlt⟩)
+        (fun k hk j hj => hu3_below_kstar_ne_e j (Nat.lt_trans hj (decide_eq_true_eq.mp (List.mem_filter.mp hk).2)))
+        (fun k hk j hj => hu3_below_kstar_ne_qstar j (Nat.lt_trans hj (decide_eq_true_eq.mp (List.mem_filter.mp hk).2)))
+        (fun k hk => by rw [hKlo_rk3 k hk]; split <;> omega)
+      -- Count total moves
+      have hK_split_len : K_hi.length + 1 + K_lo.length = K_list.length := by
+        have hnd_hi := nodup_filter_s23 (fun k => decide (kstar.val < k.val)) K_list hK_nd
+        have hnd_lo := nodup_filter_s23 (fun k => decide (k.val < kstar.val)) K_list hK_nd
+        have hdisj1 : kstar ∉ K_hi := hkstar_not_Khi
+        have hdisj2 : kstar ∉ K_lo := fun h => by have := decide_eq_true_eq.mp (List.mem_filter.mp h).2; omega
+        have hdisj3 : ∀ x ∈ K_hi, ∀ y ∈ K_lo, x ≠ y := fun x hx y hy hxy => by
+          subst hxy
+          have h1 := decide_eq_true_eq.mp (List.mem_filter.mp hx).2
+          have h2 := decide_eq_true_eq.mp (List.mem_filter.mp hy).2
+          omega
+        have hnd_all : (K_hi ++ (kstar :: K_lo)).Nodup :=
+          List.nodup_append.mpr ⟨hnd_hi, List.nodup_cons.mpr ⟨hdisj2, hnd_lo⟩, fun x hx y hy hxy => by
+            subst hxy
+            rcases List.mem_cons.mp hy with rfl | hyl
+            · exact hdisj1 hx
+            · exact hdisj3 x hx x hyl rfl⟩
+        have hle1 := nodup_length_le_of_subset (K_hi ++ (kstar :: K_lo)) K_list hnd_all (fun x hx => by
+          rcases List.mem_append.mp hx with hxh | hxr
+          · exact (List.mem_filter.mp hxh).1
+          · rcases List.mem_cons.mp hxr with rfl | hxl
+            · exact hkstar_in_K
+            · exact (List.mem_filter.mp hxl).1)
+        have hle2 := nodup_length_le_of_subset K_list (K_hi ++ (kstar :: K_lo)) hK_nd (fun x hx => by
+          by_cases hgt : kstar.val < x.val
+          · exact List.mem_append_left _ (List.mem_filter.mpr ⟨hx, decide_eq_true hgt⟩)
+          · by_cases hlt : x.val < kstar.val
+            · exact List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hx, decide_eq_true hlt⟩))
+            · have heq : x = kstar := Fin.ext (by omega)
+              subst heq; exact List.mem_append_right _ (List.mem_cons_self ..))
+        simp only [List.length_append, List.length_cons] at hle1 hle2
+        omega
+      have hKblk_split : (K_hi.filter (fun k => decide (rankState u k = 1))).length +
+          (K_lo.filter (fun k => decide (rankState u₃ k = 1))).length ≤ K_Kblk.length := by
+        let A := K_hi.filter (fun k => decide (rankState u k = 1))
+        let B := K_lo.filter (fun k => decide (rankState u₃ k = 1))
+        have hndA : A.Nodup := nodup_filter_s23 _ _ (nodup_filter_s23 _ _ hK_nd)
+        have hndB : B.Nodup := nodup_filter_s23 _ _ (nodup_filter_s23 _ _ hK_nd)
+        have hdisjAB : ∀ x ∈ A, ∀ y ∈ B, x ≠ y := fun x hx y hy hxy => by
+          subst hxy
+          have h1 := decide_eq_true_eq.mp (List.mem_filter.mp (List.mem_filter.mp hx).1).2
+          have h2 := decide_eq_true_eq.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).2
+          omega
+        have hle := nodup_length_le_of_subset (A ++ B) K_Kblk (List.nodup_append.mpr ⟨hndA, hndB, hdisjAB⟩) (fun x hx => by
+          rcases List.mem_append.mp hx with hxA | hxB
+          · have hm := List.mem_filter.mp hxA
+            have hm1 := List.mem_filter.mp hm.1
+            have hnb := hkstar_max x hm1.1 (decide_eq_true_eq.mp hm1.2)
+            exact List.mem_filter.mpr ⟨hm1.1, by simp [hm.2, hnb]⟩
+          · have hm := List.mem_filter.mp hxB
+            have hm1 := List.mem_filter.mp hm.1
+            have hr3 := decide_eq_true_eq.mp hm.2
+            rw [hKlo_rk3 x hm.1] at hr3
+            by_cases hc : rankState u x = 1 ∧ hasB0 x = false
+            · exact List.mem_filter.mpr ⟨hm1.1, by simp [hc.1, hc.2]⟩
+            · simp [hc] at hr3)
+        simpa [List.length_append] using hle
+      have hwalk := Walk.trans hw₁ (Walk.trans hw₂ (Walk.cons hadj3 hw₄))
+      refine ⟨u₄, L₁ + (B0_list.length + (L₄ + 1)), ?_, hwalk, fun i => ?_⟩
+      · change L₁ + (B0_list.length + (L₄ + 1)) ≤ 2 * K_inc.length; omega
+      rw [hu₄_eq i]
+      by_cases hi_lo : i ∈ K_lo
+      · simp [hi_lo, (hK_mem i).mp (List.mem_filter.mp hi_lo).1]
+      · simp only [hi_lo, ↓reduceIte]
+        by_cases hi_ks : i = kstar
+        · subst hi_ks; simp [u₃, (hK_mem i).mp hkstar_in_K]
+        · simp only [u₃, hi_ks, ↓reduceIte, hu₂_eq i]
+          by_cases hi_B0 : i ∈ B0_list
+          · have hniK := ((hisB0_iff i).mp ((hB0_mem i).mp hi_B0)).1
+            simp [hi_B0, hec.symm, hniK]
+          · simp only [hi_B0, ↓reduceIte, hu₁_eq i]
+            by_cases hi_hi : i ∈ K_hi
+            · simp [hi_hi, (hK_mem i).mp (List.mem_filter.mp hi_hi).1]
+            · simp only [hi_hi, ↓reduceIte]
+              constructor
+              · intro he; exact absurd he (hu_e i)
+              · intro hKi
+                exfalso
+                have hiK := (hK_mem i).mpr hKi
+                by_cases hgt : kstar.val < i.val
+                · exact hi_hi (List.mem_filter.mpr ⟨hiK, decide_eq_true hgt⟩)
+                · by_cases hlt : i.val < kstar.val
+                  · exact hi_lo (List.mem_filter.mpr ⟨hiK, decide_eq_true hlt⟩)
+                  · exact hi_ks (Fin.ext (by omega))
+
+/-! ### Part 3: Extremal Structure and Exact Diagonal Diameter `diam(H_p^p) = 2 * p + 1` -/
+
+theorem pointwise_pigeonhole_strict (r s : Nat) (h : 1 ≤ r + s)
+    (hnot : ¬(r = 0 ∨ s = 0 ∨ (r = 1 ∧ s = 1))) :
+    2 + (r - 2) + (s - 2) + 1 ≤
+      r + s + (if r = 0 ∧ s = 1 then 1 else 0) + (if s = 0 ∧ r = 1 then 1 else 0) := by
+  by_cases hr0 : r = 0 <;> by_cases hr1 : r = 1 <;>
+    by_cases hs0 : s = 0 <;> by_cases hs1 : s = 1 <;>
+    simp_all <;> omega
+
+theorem sum_map_lt_of_le_and_exists_lt {α : Type} (l : List α) (f g : α → Nat)
+    (hle : ∀ x ∈ l, f x ≤ g x) (hlt : ∃ x ∈ l, f x < g x) :
+    (l.map f).sum < (l.map g).sum := by
+  induction l with
+  | nil => obtain ⟨_, hx, _⟩ := hlt; cases hx
+  | cons a as ih =>
+      simp only [List.map_cons, List.sum_cons]
+      obtain ⟨x, hx, hfx⟩ := hlt
+      rcases List.mem_cons.mp hx with rfl | hxs
+      · have hrest := sum_map_le_sum_map as f g (fun y hy => hle y (List.mem_cons_of_mem _ hy))
+        omega
+      · have ha := hle a (List.mem_cons_self ..)
+        have hrest := ih (fun y hy => hle y (List.mem_cons_of_mem _ hy)) ⟨x, hxs, hfx⟩
+        omega
+
+theorem no_avoiding_peg_forces_3move_last {p' : Nat} (hp' : 3 ≤ p')
+    (u : State (p' + 1) (p' + 1)) (a b : Fin (p' + 1)) (hab : a ≠ b)
+    (j₀ : Fin (p' + 1)) (hj₀_lt : j₀.val < p')
+    (hcase : (u j₀ = a ∧ u ⟨p', Nat.lt_succ_self p'⟩ = a ∧ (∀ i, u i ≠ b) ∧ (∀ j : Fin (p' + 1), j.val < p' → u j = a → j = j₀)) ∨
+             (u j₀ = b ∧ u ⟨p', Nat.lt_succ_self p'⟩ = a ∧ (∀ i, i ≠ j₀ → u i ≠ b) ∧ (∀ j : Fin (p' + 1), j.val < p' → u j ≠ a))) :
+    ∃ (u' : State (p' + 1) (p' + 1)) (L : Nat),
+      L ≤ 3 ∧ Walk (HanoiAdj (p := p' + 1) (n := p' + 1)) u u' L ∧ u' ⟨p', Nat.lt_succ_self p'⟩ = b := by
+  let dlast : Fin (p' + 1) := ⟨p', Nat.lt_succ_self p'⟩
+  have hj0_top : ∀ j : Fin (p' + 1), j.val < j₀.val → u j ≠ u j₀ := fun j hj heq => by
+    rcases hcase with ⟨hja, _, _, huniq⟩ | ⟨hjb, _, huniq, _⟩
+    · have := huniq j (Nat.lt_trans hj hj₀_lt) (heq.trans hja)
+      rw [this] at hj; exact Nat.lt_irrefl _ hj
+    · have := huniq j (fun e => by rw [e] at hj; exact Nat.lt_irrefl _ hj)
+      exact this (heq.trans hjb)
+  by_cases havoid : ∃ q : Fin (p' + 1), q ≠ a ∧ q ≠ b ∧ ∀ j : Fin (p' + 1), j.val < j₀.val → u j ≠ q
+  · obtain ⟨q, hqa, hqb, hq_pref⟩ := havoid
+    have hq_ne_uj0 : u j₀ ≠ q := by
+      rcases hcase with ⟨hja, _, _, _⟩ | ⟨hjb, _, _, _⟩
+      · rw [hja]; exact hqa.symm
+      · rw [hjb]; exact hqb.symm
+    let u₁ : State (p' + 1) (p' + 1) := fun i => if i = j₀ then q else u i
+    have hadj1 : HanoiAdj u u₁ := hanoi_single_move_step u j₀ q hq_ne_uj0 (fun j hj => ⟨hj0_top j hj, hq_pref j hj⟩)
+    have hdl_ne_j0 : dlast ≠ j₀ := fun e => by have := congrArg Fin.val e; dsimp [dlast] at this; omega
+    have hu1_dl : u₁ dlast = a := by
+      simp only [u₁, hdl_ne_j0, ↓reduceIte]
+      rcases hcase with ⟨_, h, _, _⟩ | ⟨_, h, _, _⟩ <;> exact h
+    have htop2 : ∀ j : Fin (p' + 1), j.val < dlast.val → u₁ j ≠ u₁ dlast ∧ u₁ j ≠ b := fun j hj => by
+      rw [hu1_dl]
+      by_cases hjj0 : j = j₀
+      · subst hjj0; simp only [u₁, ↓reduceIte]; exact ⟨hqa, hqb⟩
+      · simp only [u₁, hjj0, ↓reduceIte]
+        rcases hcase with ⟨_, _, hnb, huniq⟩ | ⟨_, _, huniq, hna⟩
+        · exact ⟨fun hja => hjj0 (huniq j hj hja), hnb j⟩
+        · exact ⟨hna j hj, huniq j hjj0⟩
+    let u₂ : State (p' + 1) (p' + 1) := fun i => if i = dlast then b else u₁ i
+    have hadj2 : HanoiAdj u₁ u₂ := hanoi_single_move_step u₁ dlast b (by rw [hu1_dl]; exact hab) htop2
+    exact ⟨u₂, 2, by omega, Walk.cons hadj1 (Walk.single hadj2), by simp [u₂, dlast]⟩
+  · -- Every peg q ≠ a, b holds some disc < j₀
+    have hsurj : ∀ q : Fin (p' + 1), q ≠ a → q ≠ b → ∃ j : Fin (p' + 1), j.val < j₀.val ∧ u j = q := fun q hqa hqb =>
+      Classical.byContradiction fun hno => havoid ⟨q, hqa, hqb, fun j hj hju => hno ⟨j, hj, hju⟩⟩
+    let otherPegs := ((List.finRange (p' + 1)).erase a).erase b
+    have hother_nd : otherPegs.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange (p' + 1)))
+    have hb_in_er : b ∈ (List.finRange (p' + 1)).erase a := mem_erase_of_ne (List.mem_finRange b) hab.symm
+    have hother_len : otherPegs.length = p' - 1 := by
+      have h1 := erase_length_of_mem (List.mem_finRange a)
+      have h2 := erase_length_of_mem hb_in_er
+      simp only [List.length_finRange] at h1
+      dsimp only [otherPegs]; omega
+    let prefDiscs := (List.finRange (p' + 1)).filter (fun j => decide (j.val < j₀.val))
+    have hpref_len : prefDiscs.length = j₀.val := by
+      have hjlt_len : j₀.val < (List.finRange (p' + 1)).length := by simp [j₀.isLt]
+      have h := strictlyInc_filter_lt_eq_of_getElem (List.finRange (p' + 1)) (strictlyInc_finRange (p' + 1)) j₀.val hjlt_len
+      have hget : (List.finRange (p' + 1))[j₀.val]'hjlt_len = j₀ := by
+        simp [List.getElem_finRange]
+      rwa [hget] at h
+    have hother_sub : ∀ q ∈ otherPegs, q ∈ prefDiscs.map u := fun q hq => by
+      have hqb : q ≠ b := fun e => not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange (p' + 1))) (e ▸ hq)
+      have hqa : q ≠ a := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange (p' + 1)) (e ▸ List.mem_of_mem_erase hq)
+      obtain ⟨j, hjlt, hju⟩ := hsurj q hqa hqb
+      exact List.mem_map.mpr ⟨j, List.mem_filter.mpr ⟨List.mem_finRange j, decide_eq_true hjlt⟩, hju⟩
+    have hj0_ge : p' - 1 ≤ j₀.val := by
+      have hle := nodup_length_le_of_subset otherPegs (prefDiscs.map u) hother_nd hother_sub
+      rw [hother_len, List.length_map, hpref_len] at hle
+      exact hle
+    have hj0_eq : j₀.val = p' - 1 := by omega
+    -- u is injective on prefDiscs (since |otherPegs| = |prefDiscs| and otherPegs ⊆ prefDiscs.map u)
+    have hpref_img_other : ∀ j ∈ prefDiscs, u j ∈ otherPegs := fun j hj => by
+      have hjlt : j.val < j₀.val := decide_eq_true_eq.mp (List.mem_filter.mp hj).2
+      have hne_j0 : j ≠ j₀ := fun e => by rw [e] at hjlt; exact Nat.lt_irrefl _ hjlt
+      have hja : u j ≠ a := by
+        rcases hcase with ⟨hja0, _, _, huniq⟩ | ⟨_, _, _, hna⟩
+        · intro heq; exact hne_j0 (huniq j (Nat.lt_trans hjlt hj₀_lt) heq)
+        · exact hna j (Nat.lt_trans hjlt hj₀_lt)
+      have hjb : u j ≠ b := by
+        rcases hcase with ⟨_, _, hnb, _⟩ | ⟨_, _, huniq, _⟩
+        · exact hnb j
+        · exact huniq j hne_j0
+      exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange (u j)) hja) hjb
+    have hpref_inj : ∀ j₁ ∈ prefDiscs, ∀ j₂ ∈ prefDiscs, u j₁ = u j₂ → j₁ = j₂ := fun j₁ h1 j₂ h2 heq => by
+      apply Classical.byContradiction
+      intro hne
+      let rest := prefDiscs.erase j₁
+      have hrest_len : rest.length = p' - 2 := by
+        have := erase_length_of_mem h1
+        dsimp [rest]; omega
+      have hsub_rest : ∀ q ∈ otherPegs, q ∈ rest.map u := fun q hq => by
+        obtain ⟨j, hj, hju⟩ := List.mem_map.mp (hother_sub q hq)
+        by_cases hjj1 : j = j₁
+        · subst hjj1
+          exact List.mem_map.mpr ⟨j₂, mem_erase_of_ne h2 (fun e => hne e.symm), heq.symm.trans hju⟩
+        · exact List.mem_map.mpr ⟨j, mem_erase_of_ne hj hjj1, hju⟩
+      have hle := nodup_length_le_of_subset otherPegs (rest.map u) hother_nd hsub_rest
+      rw [hother_len, List.length_map, hrest_len] at hle
+      omega
+    let d0 : Fin (p' + 1) := ⟨0, by omega⟩
+    let d1 : Fin (p' + 1) := ⟨1, by omega⟩
+    have hd0_in : d0 ∈ prefDiscs := List.mem_filter.mpr ⟨List.mem_finRange d0, decide_eq_true (by dsimp [d0]; omega)⟩
+    have hd1_in : d1 ∈ prefDiscs := List.mem_filter.mpr ⟨List.mem_finRange d1, decide_eq_true (by dsimp [d1]; omega)⟩
+    have hd0_ne_d1 : d0 ≠ d1 := fun e => by have := congrArg Fin.val e; dsimp [d0, d1] at this; omega
+    have hu0_ne_u1 : u d0 ≠ u d1 := fun h => hd0_ne_d1 (hpref_inj d0 hd0_in d1 hd1_in h)
+    have hu0_ne_a : u d0 ≠ a := fun h =>
+      not_mem_erase_self_of_nodup (List.nodup_finRange (p' + 1)) (h ▸ List.mem_of_mem_erase (hpref_img_other d0 hd0_in))
+    have hu0_ne_b : u d0 ≠ b := fun h =>
+      not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange (p' + 1))) (h ▸ hpref_img_other d0 hd0_in)
+    -- Move 1: d0 → u d1
+    let u₁ : State (p' + 1) (p' + 1) := fun i => if i = d0 then u d1 else u i
+    have hadj1 : HanoiAdj u u₁ := hanoi_single_move_step u d0 (u d1) hu0_ne_u1 (fun j hj => by dsimp [d0] at hj; omega)
+    -- Move 2: j₀ → u d0 (which is now empty!)
+    have hj0_ne_d0 : j₀ ≠ d0 := fun e => by have := congrArg Fin.val e; dsimp [d0] at this; omega
+    have hu1_j0_ne_u0 : u₁ j₀ ≠ u d0 := by
+      simp only [u₁, hj0_ne_d0, ↓reduceIte]
+      rcases hcase with ⟨hja, _, _, _⟩ | ⟨hjb, _, _, _⟩
+      · rw [hja]; exact hu0_ne_a.symm
+      · rw [hjb]; exact hu0_ne_b.symm
+    have htop2 : ∀ j : Fin (p' + 1), j.val < j₀.val → u₁ j ≠ u₁ j₀ ∧ u₁ j ≠ u d0 := fun j hj => by
+      have hj_in : j ∈ prefDiscs := List.mem_filter.mpr ⟨List.mem_finRange j, decide_eq_true hj⟩
+      simp only [u₁, hj0_ne_d0, ↓reduceIte]
+      by_cases hjd0 : j = d0
+      · subst hjd0; simp only [↓reduceIte]; exact ⟨hj0_top d1 (by dsimp [d1]; omega), hu0_ne_u1.symm⟩
+      · simp only [hjd0, ↓reduceIte]
+        exact ⟨hj0_top j hj, fun h => hjd0 (hpref_inj j hj_in d0 hd0_in h)⟩
+    let u₂ : State (p' + 1) (p' + 1) := fun i => if i = j₀ then u d0 else u₁ i
+    have hadj2 : HanoiAdj u₁ u₂ := hanoi_single_move_step u₁ j₀ (u d0) hu1_j0_ne_u0 htop2
+    -- Move 3: dlast → b
+    have hdl_ne_j0 : dlast ≠ j₀ := fun e => by have := congrArg Fin.val e; dsimp [dlast] at this; omega
+    have hdl_ne_d0 : dlast ≠ d0 := fun e => by have := congrArg Fin.val e; dsimp [dlast, d0] at this; omega
+    have hu2_dl : u₂ dlast = a := by
+      simp only [u₂, hdl_ne_j0, ↓reduceIte, u₁, hdl_ne_d0]
+      rcases hcase with ⟨_, h, _, _⟩ | ⟨_, h, _, _⟩ <;> exact h
+    have htop3 : ∀ j : Fin (p' + 1), j.val < dlast.val → u₂ j ≠ u₂ dlast ∧ u₂ j ≠ b := fun j hj => by
+      rw [hu2_dl]
+      by_cases hjj0 : j = j₀
+      · subst hjj0; simp only [u₂, ↓reduceIte]; exact ⟨hu0_ne_a, hu0_ne_b⟩
+      · simp only [u₂, hjj0, ↓reduceIte]
+        have hjlt : j.val < j₀.val := by have : j.val ≠ j₀.val := fun e => hjj0 (Fin.ext e); dsimp [dlast] at hj; omega
+        by_cases hjd0 : j = d0
+        · subst hjd0; simp only [u₁, ↓reduceIte]
+          have h1o := hpref_img_other d1 hd1_in
+          exact ⟨fun h => not_mem_erase_self_of_nodup (List.nodup_finRange (p' + 1)) (h ▸ List.mem_of_mem_erase h1o),
+                 fun h => not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange (p' + 1))) (h ▸ h1o)⟩
+        · simp only [u₁, hjd0, ↓reduceIte]
+          have hjo := hpref_img_other j (List.mem_filter.mpr ⟨List.mem_finRange j, decide_eq_true hjlt⟩)
+          exact ⟨fun h => not_mem_erase_self_of_nodup (List.nodup_finRange (p' + 1)) (h ▸ List.mem_of_mem_erase hjo),
+                 fun h => not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange (p' + 1))) (h ▸ hjo)⟩
+    let u₃ : State (p' + 1) (p' + 1) := fun i => if i = dlast then b else u₂ i
+    have hadj3 : HanoiAdj u₂ u₃ := hanoi_single_move_step u₂ dlast b (by rw [hu2_dl]; exact hab) htop3
+    exact ⟨u₃, 3, by omega, Walk.cons hadj1 (Walk.cons hadj2 (Walk.single hadj3)), by simp [u₃, dlast]⟩
+
+theorem eq_p_empty_peg_ge2_of_rank_ge2 {p : Nat} (u v : State p p)
+    (hall : ∀ x : Fin p, (∃ i, u i = x) ∨ (∃ i, v i = x))
+    (hRu_eq_Sv : ∀ k : Fin p, 2 ≤ rankState u k ↔ (cntState u (v k) = 0 ∧ cntState v (v k) = 1))
+    (hk0 : ∃ k : Fin p, 2 ≤ rankState u k) :
+    ∃ e c₂ : Fin p, e ≠ c₂ ∧ cntState u e = 0 ∧ cntState u c₂ = 0 ∧ 2 ≤ cntState v e := by
+  obtain ⟨k0, hk0_rk⟩ := hk0
+  let c₂ : Fin p := v k0
+  have hc2_spec := (hRu_eq_Sv k0).mp hk0_rk
+  -- Sum identity: |{x | cnt u x = 0}| + p = p + ∑ (cnt u x - 1)
+  have hpt_empty : ∀ x : Fin p,
+      (if cntState u x = 0 then 1 else 0) + cntState u x = 1 + (cntState u x - 1) := fun x => by
+    cases h : cntState u x <;> simp <;> omega
+  have hsum_eq : ((List.finRange p).map (fun x => (if cntState u x = 0 then 1 else 0) + cntState u x)).sum =
+      ((List.finRange p).map (fun x => 1 + (cntState u x - 1))).sum := by
+    congr 1; apply List.map_congr_left; intro x _; exact hpt_empty x
+  rw [sum_map_add, sum_map_add, sum_cntState u] at hsum_eq
+  have hones : ((List.finRange p).map (fun _ : Fin p => (1 : Nat))).sum = p := by
+    have gen : ∀ L : List (Fin p), (L.map (fun _ => (1 : Nat))).sum = L.length := fun L => by
+      induction L with | nil => rfl | cons _ _ ih => simp [ih]; omega
+    rw [gen, List.length_finRange]
+  rw [hones] at hsum_eq
+  have hempty_eq : ((List.finRange p).map (fun x => if cntState u x = 0 then 1 else 0)).sum =
+      ((List.finRange p).map (fun x => cntState u x - 1)).sum := by omega
+  -- Show ∑ (cnt u x - 2) < ∑ (cnt u x - 1) since u k0 has cnt ≥ 3
+  have hx0_ge3 : 3 ≤ cntState u (u k0) := by
+    have hlt_len := nodup_length_lt_of_strict_subset
+      (nodup_filter_s23 _ _ (List.nodup_finRange p) : ((List.finRange p).filter (fun j => decide (j.val < k0.val) && (u j == u k0))).Nodup)
+      (fun j hj => List.mem_filter.mpr ⟨List.mem_finRange j, (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp hj).2).2⟩)
+      (List.mem_filter.mpr ⟨List.mem_finRange k0, beq_iff_eq.mpr rfl⟩)
+      (fun h => by
+        have := decide_eq_true_eq.mp (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp h).2).1
+        exact Nat.lt_irrefl _ this)
+    change rankState u k0 + 1 ≤ cntState u (u k0) at hlt_len
+    omega
+  have hsum_lt : ((List.finRange p).map (fun x => cntState u x - 2)).sum <
+      ((List.finRange p).map (fun x => cntState u x - 1)).sum :=
+    sum_map_lt_of_le_and_exists_lt (List.finRange p) _ _
+      (fun x _ => by omega)
+      ⟨u k0, List.mem_finRange _, by omega⟩
+  -- Since R_u = S_v, |S_v| = |R_u| = ∑ (cnt u x - 2) < |{x | cnt u x = 0}|
+  have hRu_eq_len : ((List.finRange p).filter (fun k => (cntState u (v k) == 0) && (cntState v (v k) == 1))).length =
+      ((List.finRange p).filter (fun k => decide (2 ≤ rankState u k))).length := by
+    congr 1; apply List.filter_congr; intro k _
+    by_cases h : 2 ≤ rankState u k
+    · have h2 := (hRu_eq_Sv k).mp h; simp [h, h2.1, h2.2]
+    · have h2 : ¬(cntState u (v k) = 0 ∧ cntState v (v k) = 1) := fun hc => h ((hRu_eq_Sv k).mpr hc)
+      have hf : ((cntState u (v k) == 0) && (cntState v (v k) == 1)) = false := by
+        cases h1 : (cntState u (v k) == 0) <;> cases h3 : (cntState v (v k) == 1) <;> simp_all
+      simp [h, hf]
+  rw [card_SV_eq u v, card_rankState_ge2 u] at hRu_eq_len
+  -- So there exists x with cnt u x = 0 and ¬(cnt u x = 0 ∧ cnt v x = 1)
+  have hex_e : ∃ e : Fin p, cntState u e = 0 ∧ cntState v e ≠ 1 := by
+    apply Classical.byContradiction
+    intro hno
+    have hle := sum_map_le_sum_map (List.finRange p)
+      (fun x => if cntState u x = 0 then 1 else 0)
+      (fun x => if cntState u x = 0 ∧ cntState v x = 1 then 1 else 0)
+      (fun x _ => by
+        by_cases hu0 : cntState u x = 0
+        · have hv1 : cntState v x = 1 := Classical.byContradiction fun hne => hno ⟨x, hu0, hne⟩
+          simp [hu0, hv1]
+        · simp [hu0])
+    omega
+  obtain ⟨e, he_u0, he_vne1⟩ := hex_e
+  have he_vge1 : 1 ≤ cntState v e := by
+    rcases hall e with ⟨i, hi⟩ | ⟨i, hi⟩
+    · exact absurd hi ((cntState_eq_zero_iff u e).mp he_u0 i)
+    · have : cntState v e ≠ 0 := fun hz => (cntState_eq_zero_iff v e).mp hz i hi; omega
+  have he_ne_c2 : e ≠ c₂ := fun h => by rw [h] at he_vne1; exact he_vne1 hc2_spec.2
+  exact ⟨e, c₂, he_ne_c2, he_u0, hc2_spec.1, by omega⟩
+
+theorem hanoi_eq_p_step_from_SV {p' : Nat} (hp' : 3 ≤ p')
+    (ih : ∀ u' v' : State p' p', ∃ L, L ≤ 2 * p' + 1 ∧ Walk (HanoiAdj (p := p') (n := p')) u' v' L)
+    (u v : State (p' + 1) (p' + 1)) (k : Fin (p' + 1))
+    (hcnt0 : cntState u (v k) = 0) (hcnt1 : cntState v (v k) = 1) (hrk : rankState u k ≤ 1) :
+    ∃ L, L ≤ 2 * (p' + 1) + 1 ∧ Walk (HanoiAdj (p := p' + 1) (n := p' + 1)) u v L := by
+  let c : Fin (p' + 1) := v k
+  have hu_nc : ∀ i, u i ≠ c := (cntState_eq_zero_iff u c).mp hcnt0
+  have hv_uniq : ∀ i, i ≠ k → v i ≠ c := fun i hi heq => hi (cntState_eq_one_iff hcnt1 i k heq rfl)
+  by_cases h0 : rankState u k = 0
+  · have htop : ∀ j : Fin (p' + 1), j.val < k.val → u j ≠ u k ∧ u j ≠ c := fun j hj =>
+      ⟨(rankState_eq_zero_iff u k).mp h0 j hj, hu_nc j⟩
+    let u₁ : State (p' + 1) (p' + 1) := fun i => if i = k then c else u i
+    have hadj1 : HanoiAdj u u₁ := hanoi_single_move_step u k c (hu_nc k) htop
+    have hu1_k : u₁ k = c := by simp [u₁]
+    have hu1_off : ∀ i, i ≠ k → u₁ i ≠ c := fun i hi => by simp only [u₁, hi, ↓reduceIte]; exact hu_nc i
+    obtain ⟨Lsub, hLsub_le, hwsub⟩ := ih (projState k c u₁ hu1_off) (projState k c v hv_uniq)
+    have hwlift := insertState_walk k c hwsub
+    rw [insertState_projState k c u₁ hu1_k hu1_off, insertState_projState k c v rfl hv_uniq] at hwlift
+    exact ⟨Lsub + 1, by omega, Walk.cons hadj1 hwlift⟩
+  · have h1 : rankState u k = 1 := by omega
+    obtain ⟨j₀, hj₀_lt, hj₀_eq, hj₀_uniq⟩ := rankState_eq_one_exists_unique h1
+    by_cases hjp : j₀.val + 2 < p' + 1
+    · obtain ⟨q, hq_uk, hq_c, hq_pref⟩ := exists_peg_avoiding_two_and_prefix u (u k) c j₀ hjp
+      have htop1 : ∀ j : Fin (p' + 1), j.val < j₀.val → u j ≠ u j₀ ∧ u j ≠ q := fun j hj => by
+        refine ⟨fun heq => ?_, hq_pref j hj⟩
+        have hje := hj₀_uniq j (Nat.lt_trans hj hj₀_lt) (heq.trans hj₀_eq)
+        rw [hje] at hj; exact Nat.lt_irrefl _ hj
+      let u₁ : State (p' + 1) (p' + 1) := fun i => if i = j₀ then q else u i
+      have hadj1 : HanoiAdj u u₁ := hanoi_single_move_step u j₀ q (by rw [hj₀_eq]; exact hq_uk.symm) htop1
+      have hk_ne_j0 : k ≠ j₀ := fun e => by rw [e] at hj₀_lt; exact Nat.lt_irrefl _ hj₀_lt
+      have htop2 : ∀ j : Fin (p' + 1), j.val < k.val → u₁ j ≠ u₁ k ∧ u₁ j ≠ c := fun j hj => by
+        have hu1k : u₁ k = u k := by simp [u₁, hk_ne_j0]
+        rw [hu1k]
+        by_cases hjj0 : j = j₀
+        · subst hjj0; simp only [u₁, ↓reduceIte]; exact ⟨hq_uk, hq_c⟩
+        · simp only [u₁, hjj0, ↓reduceIte]; exact ⟨fun heq => hjj0 (hj₀_uniq j hj heq), hu_nc j⟩
+      let u₂ : State (p' + 1) (p' + 1) := fun i => if i = k then c else u₁ i
+      have hadj2 : HanoiAdj u₁ u₂ :=
+        hanoi_single_move_step u₁ k c (by simp only [u₁, hk_ne_j0, ↓reduceIte]; exact hu_nc k) htop2
+      have hu2_k : u₂ k = c := by simp [u₂]
+      have hu2_off : ∀ i, i ≠ k → u₂ i ≠ c := fun i hi => by
+        simp only [u₂, hi, ↓reduceIte, u₁]; split; exact hq_c; exact hu_nc i
+      obtain ⟨Lsub, hLsub_le, hwsub⟩ := ih (projState k c u₂ hu2_off) (projState k c v hv_uniq)
+      have hwlift := insertState_walk k c hwsub
+      rw [insertState_projState k c u₂ hu2_k hu2_off, insertState_projState k c v rfl hv_uniq] at hwlift
+      exact ⟨Lsub + 1 + 1, by omega, Walk.cons hadj1 (Walk.cons hadj2 hwlift)⟩
+    · -- j₀.val + 2 ≥ p' + 1 forces k = ⟨p', _⟩ and j₀.val = p' - 1
+      have hk_last : k = ⟨p', Nat.lt_succ_self p'⟩ := Fin.ext (by dsimp only; have := k.isLt; omega)
+      subst hk_last
+      obtain ⟨u', L₁, hL₁_le, hw₁, hu'_last⟩ := no_avoiding_peg_forces_3move_last hp' u (u ⟨p', Nat.lt_succ_self p'⟩) c
+        (hu_nc _) j₀ hj₀_lt (Or.inl ⟨hj₀_eq, rfl, hu_nc, hj₀_uniq⟩)
+      obtain ⟨L₂, hL₂_le, hw₂⟩ := hanoi_walk_same_last_disc (by omega : 2 ≤ p' + 1) u' v hu'_last
+      exact ⟨L₁ + L₂, by omega, Walk.trans hw₁ hw₂⟩
+
+theorem hanoi_walk_le_of_eq_p :
+    ∀ p : Nat, 3 ≤ p →
+      ∀ u v : State p p, ∃ L, L ≤ 2 * p + 1 ∧ Walk (HanoiAdj (p := p) (n := p)) u v L := by
+  intro p hp
+  induction p with
+  | zero => omega
+  | succ p' ih =>
+      by_cases hp3 : p' + 1 = 3
+      · have hp'2 : p' = 2 := by omega
+        subst hp'2
+        intro u v
+        obtain ⟨L, hL, hw⟩ := (hanoi3_diameter_exact (n := 3) (by decide)).1 u v
+        exact ⟨L, by omega, hw⟩
+      · have hp'_ge3 : 3 ≤ p' := by omega
+        have ih_sub := ih hp'_ge3
+        intro u v
+        let dlast : Fin (p' + 1) := ⟨p', Nat.lt_succ_self p'⟩
+        -- Case 0: same bottom disc
+        by_cases hlast : u dlast = v dlast
+        · obtain ⟨L, hL, hw⟩ := hanoi_walk_same_last_disc (by omega : 2 ≤ p' + 1) u v hlast
+          exact ⟨L, by omega, hw⟩
+        -- Case 1: common empty peg
+        by_cases hfree : ∃ c : Fin (p' + 1), (∀ i, u i ≠ c) ∧ (∀ i, v i ≠ c)
+        · obtain ⟨c, huc, hvc⟩ := hfree
+          let d0 : Fin (p' + 1) := ⟨0, Nat.zero_lt_succ _⟩
+          let u₁ : State (p' + 1) (p' + 1) := fun i => if i = d0 then c else u i
+          have hadj1 : HanoiAdj u u₁ :=
+            hanoi_single_move_step u d0 c (huc d0) (fun j hj => by dsimp [d0] at hj; omega)
+          let v₁ : State (p' + 1) (p' + 1) := fun i => if i = d0 then c else v i
+          have hv1_eq : (fun i => if i = d0 then v d0 else v₁ i) = v := funext fun i => by
+            by_cases hi : i = d0 <;> simp [v₁, hi]
+          have hadj2 : HanoiAdj v₁ v := by
+            rw [← hv1_eq]
+            exact hanoi_single_move_step v₁ d0 (v d0) (by simp only [v₁, ↓reduceIte]; exact (hvc d0).symm)
+              (fun j hj => by dsimp [d0] at hj; omega)
+          have hu1_off : ∀ i, i ≠ d0 → u₁ i ≠ c := fun i hi => by simp [u₁, hi, huc i]
+          have hv1_off : ∀ i, i ≠ d0 → v₁ i ≠ c := fun i hi => by simp [v₁, hi, hvc i]
+          obtain ⟨Lsub, hLsub_le, hwsub⟩ := ih_sub (projState d0 c u₁ hu1_off) (projState d0 c v₁ hv1_off)
+          have hwlift := insertState_walk d0 c hwsub
+          rw [insertState_projState d0 c u₁ (by simp [u₁]) hu1_off,
+              insertState_projState d0 c v₁ (by simp [v₁]) hv1_off] at hwlift
+          exact ⟨Lsub + 1 + 1, by omega, Walk.cons hadj1 (Walk.trans hwlift (Walk.single hadj2))⟩
+        -- No common empty peg
+        have hall : ∀ x : Fin (p' + 1), (∃ i, u i = x) ∨ (∃ i, v i = x) := fun x =>
+          Classical.byContradiction fun hno =>
+            hfree ⟨x, fun i heq => hno (Or.inl ⟨i, heq⟩), fun i heq => hno (Or.inr ⟨i, heq⟩)⟩
+        -- Case 2: SV_good or SU_good
+        by_cases hgood :
+            (∃ k : Fin (p' + 1), cntState u (v k) = 0 ∧ cntState v (v k) = 1 ∧ rankState u k ≤ 1) ∨
+            (∃ k : Fin (p' + 1), cntState v (u k) = 0 ∧ cntState u (u k) = 1 ∧ rankState v k ≤ 1)
+        · rcases hgood with ⟨k, h0, h1, hrk⟩ | ⟨k, h0, h1, hrk⟩
+          · exact hanoi_eq_p_step_from_SV hp'_ge3 ih_sub u v k h0 h1 hrk
+          · obtain ⟨L, hL_le, hw⟩ := hanoi_eq_p_step_from_SV hp'_ge3 ih_sub v u k h0 h1 hrk
+            exact ⟨L, hL_le, Walk.symm (fun h => hanoiAdj_symm h) hw⟩
+        -- Case 3: Extremal structure (R_u = S_v, R_v = S_u, every peg has (0,*), (*,0), or (1,1))
+        have hno1 : ∀ k ∈ (List.finRange (p' + 1)).filter (fun k => (cntState u (v k) == 0) && (cntState v (v k) == 1)),
+            k ∈ (List.finRange (p' + 1)).filter (fun k => decide (2 ≤ rankState u k)) := fun k hk => by
+          have hm := List.mem_filter.mp hk
+          simp only [Bool.and_eq_true, beq_iff_eq] at hm
+          refine List.mem_filter.mpr ⟨List.mem_finRange k, decide_eq_true (Classical.byContradiction fun hlt => ?_)⟩
+          exact hgood (Or.inl ⟨k, hm.2.1, hm.2.2, by omega⟩)
+        have hno2 : ∀ k ∈ (List.finRange (p' + 1)).filter (fun k => (cntState v (u k) == 0) && (cntState u (u k) == 1)),
+            k ∈ (List.finRange (p' + 1)).filter (fun k => decide (2 ≤ rankState v k)) := fun k hk => by
+          have hm := List.mem_filter.mp hk
+          simp only [Bool.and_eq_true, beq_iff_eq] at hm
+          refine List.mem_filter.mpr ⟨List.mem_finRange k, decide_eq_true (Classical.byContradiction fun hlt => ?_)⟩
+          exact hgood (Or.inr ⟨k, hm.2.1, hm.2.2, by omega⟩)
+        have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_s23 _ _ (List.nodup_finRange (p' + 1))) hno1
+        have hle2 := nodup_length_le_of_subset _ _ (nodup_filter_s23 _ _ (List.nodup_finRange (p' + 1))) hno2
+        have hle1' := hle1; have hle2' := hle2
+        rw [card_SV_eq u v, card_rankState_ge2 u] at hle1'
+        rw [card_SV_eq v u, card_rankState_ge2 v] at hle2'
+        have hpt : ∀ x ∈ List.finRange (p' + 1),
+            2 + (cntState u x - 2) + (cntState v x - 2) ≤
+              cntState u x + cntState v x +
+              (if cntState u x = 0 ∧ cntState v x = 1 then 1 else 0) +
+              (if cntState v x = 0 ∧ cntState u x = 1 then 1 else 0) := fun x _ => by
+          have hpos : 1 ≤ cntState u x + cntState v x := by
+            rcases hall x with ⟨i, hi⟩ | ⟨i, hi⟩
+            · have h0 : cntState u x ≠ 0 := fun hz => (cntState_eq_zero_iff u x).mp hz i hi; omega
+            · have h0 : cntState v x ≠ 0 := fun hz => (cntState_eq_zero_iff v x).mp hz i hi; omega
+          exact pointwise_pigeonhole_arith (cntState u x) (cntState v x) hpos
+        have htwos : ((List.finRange (p' + 1)).map (fun _ : Fin (p' + 1) => (2 : Nat))).sum = 2 * (p' + 1) := by
+          have gen : ∀ L : List (Fin (p' + 1)), (L.map (fun _ => (2 : Nat))).sum = 2 * L.length := fun L => by
+            induction L with | nil => rfl | cons _ _ ihL => simp [ihL]; omega
+          rw [gen, List.length_finRange]
+        have hsum_pt := sum_map_le_sum_map (List.finRange (p' + 1)) _ _ hpt
+        rw [sum_map_add, sum_map_add, htwos] at hsum_pt
+        rw [sum_map_add, sum_map_add, sum_map_add, sum_cntState u, sum_cntState v] at hsum_pt
+        -- Equality at every peg
+        have hpeg_eq : ∀ x : Fin (p' + 1), cntState u x = 0 ∨ cntState v x = 0 ∨ (cntState u x = 1 ∧ cntState v x = 1) := fun x =>
+          Classical.byContradiction fun hnot => by
+            have hpos : 1 ≤ cntState u x + cntState v x := by
+              rcases hall x with ⟨i, hi⟩ | ⟨i, hi⟩
+              · have h0 : cntState u x ≠ 0 := fun hz => (cntState_eq_zero_iff u x).mp hz i hi; omega
+              · have h0 : cntState v x ≠ 0 := fun hz => (cntState_eq_zero_iff v x).mp hz i hi; omega
+            have hstr := pointwise_pigeonhole_strict (cntState u x) (cntState v x) hpos hnot
+            have hlt_sum := sum_map_lt_of_le_and_exists_lt (List.finRange (p' + 1)) _ _ hpt ⟨x, List.mem_finRange x, by omega⟩
+            rw [sum_map_add, sum_map_add, htwos] at hlt_sum
+            rw [sum_map_add, sum_map_add, sum_map_add, sum_cntState u, sum_cntState v] at hlt_sum
+            omega
+        -- Exact set equalities R_u = S_v and R_v = S_u
+        have hlen_eq1 : ((List.finRange (p' + 1)).filter (fun k => (cntState u (v k) == 0) && (cntState v (v k) == 1))).length =
+            ((List.finRange (p' + 1)).filter (fun k => decide (2 ≤ rankState u k))).length := by
+          rw [card_SV_eq u v, card_rankState_ge2 u]; omega
+        have hlen_eq2 : ((List.finRange (p' + 1)).filter (fun k => (cntState v (u k) == 0) && (cntState u (u k) == 1))).length =
+            ((List.finRange (p' + 1)).filter (fun k => decide (2 ≤ rankState v k))).length := by
+          rw [card_SV_eq v u, card_rankState_ge2 v]; omega
+        have hRu_eq_Sv : ∀ k : Fin (p' + 1), 2 ≤ rankState u k ↔ (cntState u (v k) = 0 ∧ cntState v (v k) = 1) := fun k => by
+          constructor
+          · intro hr
+            apply Classical.byContradiction
+            intro hnot
+            have hlt := nodup_length_lt_of_strict_subset (nodup_filter_s23 _ _ (List.nodup_finRange (p' + 1))) hno1
+              (List.mem_filter.mpr ⟨List.mem_finRange k, decide_eq_true hr⟩)
+              (fun hm => by
+                have h2 := (List.mem_filter.mp hm).2
+                simp only [Bool.and_eq_true, beq_iff_eq] at h2; exact hnot h2)
+            omega
+          · intro hc
+            have hm := hno1 k (List.mem_filter.mpr ⟨List.mem_finRange k, by simp [hc.1, hc.2]⟩)
+            exact decide_eq_true_eq.mp (List.mem_filter.mp hm).2
+        have hRv_eq_Su : ∀ k : Fin (p' + 1), 2 ≤ rankState v k ↔ (cntState v (u k) = 0 ∧ cntState u (u k) = 1) := fun k => by
+          constructor
+          · intro hr
+            apply Classical.byContradiction
+            intro hnot
+            have hlt := nodup_length_lt_of_strict_subset (nodup_filter_s23 _ _ (List.nodup_finRange (p' + 1))) hno2
+              (List.mem_filter.mpr ⟨List.mem_finRange k, decide_eq_true hr⟩)
+              (fun hm => by
+                have h2 := (List.mem_filter.mp hm).2
+                simp only [Bool.and_eq_true, beq_iff_eq] at h2; exact hnot h2)
+            omega
+          · intro hc
+            have hm := hno2 k (List.mem_filter.mpr ⟨List.mem_finRange k, by simp [hc.1, hc.2]⟩)
+            exact decide_eq_true_eq.mp (List.mem_filter.mp hm).2
+        -- Helper for Subcase 3A (given R_u ≠ ∅, solve u ↝ v in ≤ 2 * (p' + 1) + 1)
+        have hsub3A : ∀ (s₁ s₂ : State (p' + 1) (p' + 1)),
+            (∀ x, (∃ i, s₁ i = x) ∨ (∃ i, s₂ i = x)) →
+            (∀ k, 2 ≤ rankState s₁ k ↔ (cntState s₁ (s₂ k) = 0 ∧ cntState s₂ (s₂ k) = 1)) →
+            (∃ k, 2 ≤ rankState s₁ k) →
+            ∃ L, L ≤ 2 * (p' + 1) + 1 ∧ Walk (HanoiAdj (p := p' + 1) (n := p' + 1)) s₁ s₂ L := by
+          intro s₁ s₂ hall_s hR_s hex_s
+          obtain ⟨e, c₂, hec, he_u0, hc2_u0, he_vge2⟩ := eq_p_empty_peg_ge2_of_rank_ge2 s₁ s₂ hall_s hR_s hex_s
+          let K : Fin (p' + 1) → Bool := fun i => s₂ i == e
+          have hrk_K : ∀ i, K i = true → rankState s₁ i ≤ 1 := fun i hi => by
+            have hie : s₂ i = e := beq_iff_eq.mp hi
+            apply Classical.byContradiction
+            intro hgt
+            have := ((hR_s i).mp (by omega)).2
+            rw [hie] at this; omega
+          obtain ⟨u', L₁, hL₁_le, hw₁, hu'_e⟩ := hanoi_stack_rank_le1_two_empty s₁ e c₂ hec
+            ((cntState_eq_zero_iff s₁ e).mp he_u0) ((cntState_eq_zero_iff s₁ c₂).mp hc2_u0) K hrk_K
+          have hK_len : ((List.finRange (p' + 1)).filter K).length = cntState s₂ e := rfl
+          rw [hK_len] at hL₁_le
+          let P : Fin (p' + 1) → Bool := fun i => !K i
+          have hP_add : (freeList P).length + cntState s₂ e = p' + 1 := by
+            have := filter_add_not_len (List.finRange (p' + 1)) K
+            simp only [List.length_finRange] at this
+            change cntState s₂ e + (freeList P).length = p' + 1 at this
+            omega
+          by_cases hfull : (freeList P).length = 0
+          · have heq_v : u' = s₂ := funext fun i => by
+              have hni : i ∉ freeList P := by rw [List.length_eq_zero_iff.mp hfull]; intro h; cases h
+              have hKi : K i = true := by
+                cases h : K i with
+                | true => rfl
+                | false => exfalso; exact hni (List.mem_filter.mpr ⟨List.mem_finRange i, by simp [P, h]⟩)
+              rw [(hu'_e i).mpr hKi, (beq_iff_eq.mp hKi).symm]
+            rw [heq_v] at hw₁
+            have hcnt_le : cntState s₂ e ≤ p' + 1 := by omega
+            exact ⟨L₁, by omega, hw₁⟩
+          · have hm_pos : 1 ≤ (freeList P).length := by omega
+            have hm_lt : (freeList P).length < p' := by omega
+            have hu'_iff : ∀ i, P i = true ↔ u' i ≠ e := fun i => by
+              simp only [P, Bool.not_eq_true']
+              constructor
+              · intro hKf heq; have := (hu'_e i).mp heq; rw [hKf] at this; cases this
+              · intro hne; cases h : K i with | false => rfl | true => exact absurd ((hu'_e i).mpr h) hne
+            have hs2_iff : ∀ i, P i = true ↔ s₂ i ≠ e := fun i => by
+              simp only [P, K, Bool.not_eq_true', beq_eq_false_iff_ne]
+            obtain ⟨L₂, hL₂_le, hw₂⟩ := hanoi_walk_le_of_lt_p (freeList P).length p' hm_pos hm_lt
+              (projFrozen e P u' (fun i hi => (hu'_iff i).mp hi))
+              (projFrozen e P s₂ (fun i hi => (hs2_iff i).mp hi))
+            have hwlift := insertFrozen_walk e P hw₂
+            rw [insertFrozen_projFrozen e P u' hu'_iff, insertFrozen_projFrozen e P s₂ hs2_iff] at hwlift
+            exact ⟨L₁ + L₂, by omega, Walk.trans hw₁ hwlift⟩
+        -- Subcase 3A: R_u ≠ ∅ or R_v ≠ ∅
+        by_cases hRu_ne : ∃ k : Fin (p' + 1), 2 ≤ rankState u k
+        · exact hsub3A u v hall hRu_eq_Sv hRu_ne
+        by_cases hRv_ne : ∃ k : Fin (p' + 1), 2 ≤ rankState v k
+        · obtain ⟨L, hL, hw⟩ := hsub3A v u (fun x => (hall x).symm) hRv_eq_Su hRv_ne
+          exact ⟨L, hL, Walk.symm (fun h => hanoiAdj_symm h) hw⟩
+        -- Subcase 3B: R_u = ∅ and R_v = ∅ (every peg in u has cnt ≤ 2)
+        have hu_cnt_le2 : ∀ x : Fin (p' + 1), cntState u x ≤ 2 := fun x => by
+          apply Classical.byContradiction
+          intro hgt
+          have hge3 : 3 ≤ cntState u x := by omega
+          have hsum_ge1 : 1 ≤ ((List.finRange (p' + 1)).map (fun y => cntState u y - 2)).sum := by
+            have := sum_map_le_sum_map (List.finRange (p' + 1)) (fun y => if y = x then 1 else 0)
+              (fun y => cntState u y - 2) (fun y _ => by
+                by_cases h : y = x
+                · subst h; simp; omega
+                · simp [h])
+            have hind : ((List.finRange (p' + 1)).map (fun y => if y = x then 1 else 0)).sum = 1 := by
+              have h1 := sum_finRange_indicator x
+              have hcongr : (List.finRange (p' + 1)).map (fun y => if y = x then 1 else 0) =
+                  (List.finRange (p' + 1)).map (fun y => if (x == y) = true then 1 else 0) := by
+                apply List.map_congr_left; intro y _
+                by_cases h : y = x
+                · subst h; simp
+                · have hne : x ≠ y := fun e => h e.symm
+                  simp [h, hne]
+              rw [hcongr, h1]
+            omega
+          rw [← card_rankState_ge2 u] at hsum_ge1
+          cases hf : (List.finRange (p' + 1)).filter (fun k => decide (2 ≤ rankState u k)) with
+          | nil => rw [hf] at hsum_ge1; simp at hsum_ge1
+          | cons k _ =>
+              have hm : k ∈ (List.finRange (p' + 1)).filter (fun k => decide (2 ≤ rankState u k)) := by
+                rw [hf]; exact List.mem_cons_self ..
+              exact hRu_ne ⟨k, decide_eq_true_eq.mp (List.mem_filter.mp hm).2⟩
+        let a : Fin (p' + 1) := u dlast
+        let b : Fin (p' + 1) := v dlast
+        have hab : a ≠ b := hlast
+        have hvb_ge1 : 1 ≤ cntState v b := by
+          have : cntState v b ≠ 0 := fun hz => (cntState_eq_zero_iff v b).mp hz dlast rfl
+          omega
+        have hub_le1 : cntState u b ≤ 1 := by
+          rcases hpeg_eq b with h0 | h0 | ⟨h1, _⟩ <;> omega
+        have hua_ge1 : 1 ≤ cntState u a := by
+          have : cntState u a ≠ 0 := fun hz => (cntState_eq_zero_iff u a).mp hz dlast rfl
+          omega
+        have hua_le2 : cntState u a ≤ 2 := hu_cnt_le2 a
+        -- Four cases for (cntState u a, cntState u b) ∈ {(1,0), (2,0), (1,1), (2,1)}
+        by_cases hub0 : cntState u b = 0
+        · have hu_nb : ∀ i, u i ≠ b := (cntState_eq_zero_iff u b).mp hub0
+          by_cases hua1 : cntState u a = 1
+          · -- (1, 0): move dlast → b (1 move) + same_last_disc
+            have htop : ∀ j : Fin (p' + 1), j.val < dlast.val → u j ≠ u dlast ∧ u j ≠ b := fun j hj =>
+              ⟨fun hje => by have := cntState_eq_one_iff hua1 j dlast hje rfl; rw [this] at hj; exact Nat.lt_irrefl _ hj, hu_nb j⟩
+            let u₁ : State (p' + 1) (p' + 1) := fun i => if i = dlast then b else u i
+            have hadj1 : HanoiAdj u u₁ := hanoi_single_move_step u dlast b hab htop
+            obtain ⟨L₂, hL₂_le, hw₂⟩ := hanoi_walk_same_last_disc (by omega : 2 ≤ p' + 1) u₁ v (by simp [u₁, dlast, b])
+            exact ⟨L₂ + 1, by omega, Walk.cons hadj1 hw₂⟩
+          · -- (2, 0): rankState u dlast = 1, b empty
+            have hua2 : cntState u a = 2 := by omega
+            have hrk_dl : rankState u dlast = 1 := by
+              have hle_rk : rankState u dlast ≤ 1 := Classical.byContradiction fun hgt => hRu_ne ⟨dlast, by omega⟩
+              have hne0 : rankState u dlast ≠ 0 := fun h0 => by
+                have hall_a : ∀ i : Fin (p' + 1), u i = a → i = dlast := fun i hi => by
+                  by_cases hlt : i.val < dlast.val
+                  · exact absurd hi ((rankState_eq_zero_iff u dlast).mp h0 i hlt)
+                  · exact Fin.ext (by have := i.isLt; dsimp [dlast] at hlt ⊢; omega)
+                have hle1 := nodup_length_le_of_subset ((List.finRange (p' + 1)).filter (fun i => u i == a)) [dlast]
+                  (nodup_filter_s23 _ _ (List.nodup_finRange (p' + 1)))
+                  (fun i hi => by simp [hall_a i (beq_iff_eq.mp (List.mem_filter.mp hi).2)])
+                change cntState u a ≤ 1 at hle1; omega
+              omega
+            obtain ⟨j₀, hj₀_lt, hj₀_eq, hj₀_uniq⟩ := rankState_eq_one_exists_unique hrk_dl
+            obtain ⟨u', L₁, hL₁_le, hw₁, hu'_last⟩ :=
+              no_avoiding_peg_forces_3move_last hp'_ge3 u a b hab j₀ hj₀_lt (Or.inl ⟨hj₀_eq, rfl, hu_nb, hj₀_uniq⟩)
+            obtain ⟨L₂, hL₂_le, hw₂⟩ := hanoi_walk_same_last_disc (by omega : 2 ≤ p' + 1) u' v hu'_last
+            exact ⟨L₁ + L₂, by omega, Walk.trans hw₁ hw₂⟩
+        · have hub1 : cntState u b = 1 := by omega
+          have hex_jb : ∃ j_b : Fin (p' + 1), u j_b = b := by
+            apply Classical.byContradiction; intro hno
+            have := (cntState_eq_zero_iff u b).mpr (fun i hi => hno ⟨i, hi⟩); omega
+          obtain ⟨j_b, hjb_eq⟩ := hex_jb
+          have hjb_lt : j_b.val < p' := by
+            have hne : j_b ≠ dlast := fun e => hab (by rw [← hjb_eq, e])
+            have := j_b.isLt
+            have : j_b.val ≠ p' := fun e => hne (Fin.ext e)
+            omega
+          have hjb_uniq : ∀ i : Fin (p' + 1), i ≠ j_b → u i ≠ b := fun i hi heq =>
+            hi (cntState_eq_one_iff hub1 i j_b heq hjb_eq)
+          by_cases hua1 : cntState u a = 1
+          · -- (1, 1): dlast alone on a, j_b alone on b
+            have hna : ∀ j : Fin (p' + 1), j.val < p' → u j ≠ a := fun j hj heq => by
+              have := cntState_eq_one_iff hua1 j dlast heq rfl
+              rw [this] at hj; exact Nat.lt_irrefl _ hj
+            obtain ⟨u', L₁, hL₁_le, hw₁, hu'_last⟩ :=
+              no_avoiding_peg_forces_3move_last hp'_ge3 u a b hab j_b hjb_lt (Or.inr ⟨hjb_eq, rfl, hjb_uniq, hna⟩)
+            obtain ⟨L₂, hL₂_le, hw₂⟩ := hanoi_walk_same_last_disc (by omega : 2 ≤ p' + 1) u' v hu'_last
+            exact ⟨L₁ + L₂, by omega, Walk.trans hw₁ hw₂⟩
+          · -- (2, 1): {j_a, dlast} on a, {j_b} on b, and ∃ empty peg e in u!
+            have hua2 : cntState u a = 2 := by omega
+            have hrk_dl : rankState u dlast = 1 := by
+              have hle_rk : rankState u dlast ≤ 1 := Classical.byContradiction fun hgt => hRu_ne ⟨dlast, by omega⟩
+              have hne0 : rankState u dlast ≠ 0 := fun h0 => by
+                have hall_a : ∀ i : Fin (p' + 1), u i = a → i = dlast := fun i hi => by
+                  by_cases hlt : i.val < dlast.val
+                  · exact absurd hi ((rankState_eq_zero_iff u dlast).mp h0 i hlt)
+                  · exact Fin.ext (by have := i.isLt; dsimp [dlast] at hlt ⊢; omega)
+                have hle1 := nodup_length_le_of_subset ((List.finRange (p' + 1)).filter (fun i => u i == a)) [dlast]
+                  (nodup_filter_s23 _ _ (List.nodup_finRange (p' + 1)))
+                  (fun i hi => by simp [hall_a i (beq_iff_eq.mp (List.mem_filter.mp hi).2)])
+                change cntState u a ≤ 1 at hle1; omega
+              omega
+            obtain ⟨j_a, hja_lt, hja_eq, hja_uniq⟩ := rankState_eq_one_exists_unique hrk_dl
+            have hja_ne_jb : j_a ≠ j_b := fun e => hab (by dsimp only [a]; rw [← hja_eq, e, hjb_eq])
+            -- There exists an empty peg e in u (since ∑ cnt u = p' + 1 and cnt u a = 2)
+            have hex_e : ∃ e : Fin (p' + 1), cntState u e = 0 := by
+              apply Classical.byContradiction
+              intro hno
+              have hge1 : ∀ x ∈ List.finRange (p' + 1), 1 ≤ cntState u x := fun x _ => by
+                have : cntState u x ≠ 0 := fun h => hno ⟨x, h⟩; omega
+              have hlt := sum_map_lt_of_le_and_exists_lt (List.finRange (p' + 1)) (fun _ => 1) (cntState u)
+                hge1 ⟨a, List.mem_finRange a, by omega⟩
+              have hones : ((List.finRange (p' + 1)).map (fun _ : Fin (p' + 1) => (1 : Nat))).sum = p' + 1 := by
+                have gen : ∀ L : List (Fin (p' + 1)), (L.map (fun _ => (1 : Nat))).sum = L.length := fun L => by
+                  induction L with | nil => rfl | cons _ _ ihL => simp [ihL]; omega
+                rw [gen, List.length_finRange]
+              rw [hones, sum_cntState u] at hlt; omega
+            obtain ⟨e, he0⟩ := hex_e
+            have hu_ne_e : ∀ i, u i ≠ e := (cntState_eq_zero_iff u e).mp he0
+            have hea : e ≠ a := fun h => hu_ne_e dlast (by rw [h])
+            have heb : e ≠ b := fun h => hu_ne_e j_b (by rw [hjb_eq, h])
+            have hja_top : ∀ j : Fin (p' + 1), j.val < j_a.val → u j ≠ a := fun j hj heq => by
+              have := hja_uniq j (Nat.lt_trans hj hja_lt) heq
+              rw [this] at hj; exact Nat.lt_irrefl _ hj
+            have hjb_top : ∀ j : Fin (p' + 1), j.val < j_b.val → u j ≠ b := fun j hj =>
+              hjb_uniq j (fun h => by rw [h] at hj; exact Nat.lt_irrefl _ hj)
+            -- Move max(j_a, j_b) → e, then min(j_a, j_b) → e, then dlast → b
+            have h3move : ∃ u₃ : State (p' + 1) (p' + 1),
+                Walk (HanoiAdj (p := p' + 1) (n := p' + 1)) u u₃ 3 ∧ u₃ dlast = b := by
+              have hstep_pair : ∀ (hi lo : Fin (p' + 1)), lo.val < hi.val →
+                  (hi = j_a ∧ lo = j_b ∨ hi = j_b ∧ lo = j_a) →
+                  ∃ u₃ : State (p' + 1) (p' + 1),
+                    Walk (HanoiAdj (p := p' + 1) (n := p' + 1)) u u₃ 3 ∧ u₃ dlast = b := by
+                intro hi lo hlt hpair
+                have hhi_top : ∀ j : Fin (p' + 1), j.val < hi.val → u j ≠ u hi ∧ u j ≠ e := fun j hj => by
+                  rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+                  · exact ⟨by rw [hja_eq]; exact hja_top j hj, hu_ne_e j⟩
+                  · exact ⟨by rw [hjb_eq]; exact hjb_top j hj, hu_ne_e j⟩
+                let u₁ : State (p' + 1) (p' + 1) := fun i => if i = hi then e else u i
+                have hadj1 : HanoiAdj u u₁ := hanoi_single_move_step u hi e (hu_ne_e hi) hhi_top
+                have hlo_ne_hi : lo ≠ hi := fun h => by rw [h] at hlt; exact Nat.lt_irrefl _ hlt
+                have hlo_top : ∀ j : Fin (p' + 1), j.val < lo.val → u₁ j ≠ u₁ lo ∧ u₁ j ≠ e := fun j hj => by
+                  have hj_ne_hi : j ≠ hi := fun h => by rw [h] at hj; omega
+                  simp only [u₁, hj_ne_hi, hlo_ne_hi, ↓reduceIte]
+                  rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+                  · exact ⟨by rw [hjb_eq]; exact hjb_top j hj, hu_ne_e j⟩
+                  · exact ⟨by rw [hja_eq]; exact hja_top j hj, hu_ne_e j⟩
+                let u₂ : State (p' + 1) (p' + 1) := fun i => if i = lo then e else u₁ i
+                have hadj2 : HanoiAdj u₁ u₂ :=
+                  hanoi_single_move_step u₁ lo e (by simp only [u₁, hlo_ne_hi, ↓reduceIte]; exact hu_ne_e lo) hlo_top
+                have hdl_ne_hi : dlast ≠ hi := fun h => by
+                  rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (have := congrArg Fin.val h; dsimp [dlast] at this; omega)
+                have hdl_ne_lo : dlast ≠ lo := fun h => by
+                  rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> (have := congrArg Fin.val h; dsimp [dlast] at this; omega)
+                have hu2_dl : u₂ dlast = a := by simp [u₂, u₁, hdl_ne_lo, hdl_ne_hi, a]
+                have hdl_top : ∀ j : Fin (p' + 1), j.val < dlast.val → u₂ j ≠ u₂ dlast ∧ u₂ j ≠ b := fun j hj => by
+                  rw [hu2_dl]
+                  by_cases hjlo : j = lo
+                  · subst hjlo; simp only [u₂, ↓reduceIte]; exact ⟨hea, heb⟩
+                  · by_cases hjhi : j = hi
+                    · subst hjhi; simp only [u₂, u₁, hjlo, ↓reduceIte]; exact ⟨hea, heb⟩
+                    · simp only [u₂, u₁, hjlo, hjhi, ↓reduceIte]
+                      have hj_ne_ja : j ≠ j_a := by rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+                      have hj_ne_jb : j ≠ j_b := by rcases hpair with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> assumption
+                      exact ⟨fun h => hj_ne_ja (hja_uniq j hj h), hjb_uniq j hj_ne_jb⟩
+                let u₃ : State (p' + 1) (p' + 1) := fun i => if i = dlast then b else u₂ i
+                have hadj3 : HanoiAdj u₂ u₃ := hanoi_single_move_step u₂ dlast b (by rw [hu2_dl]; exact hab) hdl_top
+                exact ⟨u₃, Walk.cons hadj1 (Walk.cons hadj2 (Walk.single hadj3)), by simp [u₃]⟩
+              by_cases hlt : j_b.val < j_a.val
+              · exact hstep_pair j_a j_b hlt (Or.inl ⟨rfl, rfl⟩)
+              · have hgt : j_a.val < j_b.val := by
+                  have : j_a.val ≠ j_b.val := fun e => hja_ne_jb (Fin.ext e); omega
+                exact hstep_pair j_b j_a hgt (Or.inr ⟨rfl, rfl⟩)
+            obtain ⟨u₃, hw₁, hu₃_last⟩ := h3move
+            obtain ⟨L₂, hL₂_le, hw₂⟩ := hanoi_walk_same_last_disc (by omega : 2 ≤ p' + 1) u₃ v hu₃_last
+            exact ⟨3 + L₂, by omega, Walk.trans hw₁ hw₂⟩
+
+/-- Exact diagonal diameter of `H_p^p` for ALL `3 ≤ p`: `diam(H_p^p) = 2 * p + 1`. -/
+theorem hanoi_diameter_exact_eq_p {p : Nat} (hp : 3 ≤ p) :
+    (∀ u v : State p p, ∃ d, HasDist (HanoiAdj (p := p) (n := p)) u v d ∧ d ≤ 2 * p + 1) ∧
+    (∃ u v : State p p, HasDist (HanoiAdj (p := p) (n := p)) u v (2 * p + 1)) := by
+  refine ⟨fun u v => ?_, ?_⟩
+  · obtain ⟨L, hL_le, hw⟩ := hanoi_walk_le_of_eq_p p hp u v
+    obtain ⟨d, hd, hd_le⟩ := exists_hasDist_of_walk L hw
+    exact ⟨d, hd, Nat.le_trans hd_le hL_le⟩
+  · have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun h => by
+      have hv := congrArg Fin.val h; dsimp only at hv; omega
+    have hquad : p ≤ p * (p - 1) / 2 := by
+      have h2p : 2 * p ≤ p * (p - 1) := by
+        have hp2 : 2 ≤ p - 1 := by omega
+        calc 2 * p = p * 2 := Nat.mul_comm 2 p
+          _ ≤ p * (p - 1) := Nat.mul_le_mul_left p hp2
+      omega
+    have hdist := hanoi_ext_dist_exact_quadratic hp (Nat.le_refl p) hquad ⟨0, by omega⟩ ⟨1, by omega⟩ h01
+    have hval : 4 * p - 2 * p + 1 = 2 * p + 1 := by omega
+    rw [hval] at hdist
+    exact ⟨extState ⟨0, by omega⟩, extState ⟨1, by omega⟩, hdist⟩
+
+/-- Unified exact diameter of `H_p^n` across the ENTIRE sub-diagonal + diagonal triangle `1 ≤ n ≤ p` (`3 ≤ p`):
+    `diam(H_p^n) = 2 * n - 1` for `1 ≤ n < p`, and `diam(H_p^p) = 2 * p + 1`. -/
+theorem hanoi_diameter_exact_le_p {p n : Nat} (hp : 3 ≤ p) (hn1 : 1 ≤ n) (hnp : n ≤ p) :
+    (∀ u v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧
+      d ≤ (if n < p then 2 * n - 1 else 2 * p + 1)) ∧
+    (∃ u v : State p n, HasDist (HanoiAdj (p := p) (n := n)) u v
+      (if n < p then 2 * n - 1 else 2 * p + 1)) := by
+  by_cases hlt : n < p
+  · simp only [hlt, ↓reduceIte]
+    exact hanoi_diameter_exact_lt_p hn1 hlt
+  · have heq : n = p := by omega
+    subst heq
+    simp only [Nat.lt_irrefl, ↓reduceIte]
+    exact hanoi_diameter_exact_eq_p hp
+
+/-- Exact diameter of `H_4^4`: `diam(H_4^4) = 9`. -/
+theorem hanoi_4_4_diameter_exact :
+    (∀ u v : State 4 4, ∃ d, HasDist (HanoiAdj (p := 4) (n := 4)) u v d ∧ d ≤ 9) ∧
+    (∃ u v : State 4 4, HasDist (HanoiAdj (p := 4) (n := 4)) u v 9) :=
+  hanoi_diameter_exact_eq_p (p := 4) (by decide)
+
+/-- Exact diameter of `H_5^5`: `diam(H_5^5) = 11`. -/
+theorem hanoi_5_5_diameter_exact :
+    (∀ u v : State 5 5, ∃ d, HasDist (HanoiAdj (p := 5) (n := 5)) u v d ∧ d ≤ 11) ∧
+    (∃ u v : State 5 5, HasDist (HanoiAdj (p := 5) (n := 5)) u v 11) :=
+  hanoi_diameter_exact_eq_p (p := 5) (by decide)
+
+/-! ## Section 1.25: General Hanoi Dominator-Class Structure & Exact `χ_d(H_p^3) = γ(H_p^3) + p` (`p ≥ 85`, Even `p ≥ 50`) -/
+
+/-! ### Part 1: Common-Neighbor and Independent-Set Bounds in All Hanoi Graphs `H_p^n` -/
+
+theorem hanoi_nonadj_common_nb_two_choices {p n : Nat} {a b w₀ : State p n}
+    (hab : a ≠ b) (hnadj : ¬ HanoiAdj a b)
+    (haw₀ : HanoiAdj a w₀) (hbw₀ : HanoiAdj b w₀) :
+    ∃ d₁ d₂ : Fin n, d₁ ≠ d₂ ∧ a d₁ ≠ b d₁ ∧ a d₂ ≠ b d₂ ∧
+      ∀ w : State p n, HanoiAdj a w → HanoiAdj b w →
+        w = setDisc a d₁ (b d₁) ∨ w = setDisc a d₂ (b d₂) := by
+  obtain ⟨d₁, hne1, heq1, htop1⟩ := haw₀
+  obtain ⟨d₂, hne2, heq2, htop2⟩ := hanoiAdj_symm hbw₀
+  have hd12 : d₁ ≠ d₂ := by
+    intro hdeq
+    subst hdeq
+    apply hnadj
+    refine ⟨d₁, ?_, ?_, ?_⟩
+    · intro hab_d1
+      apply hab
+      funext i
+      by_cases hi : i = d₁
+      · subst hi; exact hab_d1
+      · exact (heq1 i hi).trans (heq2 i hi)
+    · intro i hi
+      exact (heq1 i hi).trans (heq2 i hi)
+    · intro j hj
+      have hj_ne : j ≠ d₁ := fun e => by rw [e] at hj; exact Nat.lt_irrefl _ hj
+      have hwj : w₀ j = a j := (heq1 j hj_ne).symm
+      refine ⟨(htop1 j hj).1, ?_⟩
+      have := (htop2 j hj).2
+      rwa [hwj] at this
+  have hab_d1 : a d₁ ≠ b d₁ := by
+    rw [← heq2 d₁ hd12]; exact hne1
+  have hab_d2 : a d₂ ≠ b d₂ := by
+    rw [heq1 d₂ hd12.symm]; exact hne2
+  have hab_rest : ∀ i : Fin n, i ≠ d₁ → i ≠ d₂ → a i = b i := fun i h1 h2 =>
+    (heq1 i h1).trans (heq2 i h2)
+  refine ⟨d₁, d₂, hd12, hab_d1, hab_d2, fun w haw hbw => ?_⟩
+  obtain ⟨da, hnea, heqa, _⟩ := haw
+  obtain ⟨db, hneb, heqb, _⟩ := hanoiAdj_symm hbw
+  by_cases hda1 : da = d₁
+  · rw [hda1] at heqa
+    have hdb2 : db = d₂ := by
+      apply Classical.byContradiction
+      intro hne
+      have h1 : w d₂ = a d₂ := (heqa d₂ hd12.symm).symm
+      have h2 : w d₂ = b d₂ := heqb d₂ (fun e => hne e.symm)
+      exact hab_d2 (h1.symm.trans h2)
+    rw [hdb2] at heqb
+    left
+    funext i
+    by_cases hi1 : i = d₁
+    · rw [hi1, setDisc_self, heqb d₁ hd12]
+    · rw [setDisc_ne a hi1, heqa i hi1]
+  · have hda2 : da = d₂ := by
+      apply Classical.byContradiction
+      intro hne
+      have h1 : w d₁ = a d₁ := (heqa d₁ (fun e => hda1 e.symm)).symm
+      have h2 : w d₂ = a d₂ := (heqa d₂ (fun e => hne e.symm)).symm
+      by_cases hdb1 : db = d₁
+      · rw [hdb1] at heqb
+        have h3 : w d₂ = b d₂ := heqb d₂ hd12.symm
+        exact hab_d2 (h2.symm.trans h3)
+      · have h3 : w d₁ = b d₁ := heqb d₁ (fun e => hdb1 e.symm)
+        exact hab_d1 (h1.symm.trans h3)
+    rw [hda2] at heqa
+    have hdb1 : db = d₁ := by
+      apply Classical.byContradiction
+      intro hne
+      have h1 : w d₁ = a d₁ := (heqa d₁ hd12).symm
+      have h2 : w d₁ = b d₁ := heqb d₁ (fun e => hne e.symm)
+      exact hab_d1 (h1.symm.trans h2)
+    rw [hdb1] at heqb
+    right
+    funext i
+    by_cases hi2 : i = d₂
+    · rw [hi2, setDisc_self, heqb d₂ hd12.symm]
+    · rw [setDisc_ne a hi2, heqa i hi2]
+
+/-- Any two distinct non-adjacent vertices in `H_p^n` have at most `2` common neighbors. -/
+theorem hanoi_nonadj_common_nb_le_two {p n : Nat} {a b : State p n}
+    (hab : a ≠ b) (hnadj : ¬ HanoiAdj a b)
+    (W : List (State p n)) (hW_nd : W.Nodup)
+    (hW : ∀ w ∈ W, HanoiAdj a w ∧ HanoiAdj b w) :
+    W.length ≤ 2 := by
+  cases W with
+  | nil => simp
+  | cons w₀ ws =>
+      have hw0 := hW w₀ (List.mem_cons_self ..)
+      obtain ⟨d₁, d₂, _, _, _, hchoices⟩ := hanoi_nonadj_common_nb_two_choices hab hnadj hw0.1 hw0.2
+      have hle := nodup_length_le_of_subset (w₀ :: ws) [setDisc a d₁ (b d₁), setDisc a d₂ (b d₂)] hW_nd
+        (fun w hw => by
+          have h := hW w hw
+          rcases hchoices w h.1 h.2 with rfl | rfl <;> simp)
+      simpa using hle
+
+/-- Any independent set of size `≥ 3` in `H_p^n` has at most ONE common dominator. -/
+theorem hanoi_dom_class_ge_three_unique_dom {p n : Nat} {a b c w₁ w₂ : State p n}
+    (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
+    (hnab : ¬ HanoiAdj a b) (hnac : ¬ HanoiAdj a c) (hnbc : ¬ HanoiAdj b c)
+    (hw1a : ClosedNb (HanoiAdj (p := p) (n := n)) w₁ a)
+    (hw1b : ClosedNb (HanoiAdj (p := p) (n := n)) w₁ b)
+    (hw1c : ClosedNb (HanoiAdj (p := p) (n := n)) w₁ c)
+    (hw2a : ClosedNb (HanoiAdj (p := p) (n := n)) w₂ a)
+    (hw2b : ClosedNb (HanoiAdj (p := p) (n := n)) w₂ b)
+    (hw2c : ClosedNb (HanoiAdj (p := p) (n := n)) w₂ c) :
+    w₁ = w₂ := by
+  have h1a : HanoiAdj w₁ a := by
+    rcases hw1a with rfl | h
+    · exfalso; rcases hw1b with h' | h'
+      · exact hab h'
+      · exact hnab h'
+    · exact h
+  have h1b : HanoiAdj w₁ b := by
+    rcases hw1b with rfl | h
+    · exact absurd (hanoiAdj_symm h1a) hnab
+    · exact h
+  have h1c : HanoiAdj w₁ c := by
+    rcases hw1c with rfl | h
+    · exact absurd (hanoiAdj_symm h1a) hnac
+    · exact h
+  have h2a : HanoiAdj w₂ a := by
+    rcases hw2a with rfl | h
+    · exfalso; rcases hw2b with h' | h'
+      · exact hab h'
+      · exact hnab h'
+    · exact h
+  have h2b : HanoiAdj w₂ b := by
+    rcases hw2b with rfl | h
+    · exact absurd (hanoiAdj_symm h2a) hnab
+    · exact h
+  have h2c : HanoiAdj w₂ c := by
+    rcases hw2c with rfl | h
+    · exact absurd (hanoiAdj_symm h2a) hnac
+    · exact h
+  apply Classical.byContradiction
+  intro hw12
+  obtain ⟨d₁, d₂, hd12, hab1, hab2, hch⟩ :=
+    hanoi_nonadj_common_nb_two_choices hab hnab (hanoiAdj_symm h1a) (hanoiAdj_symm h1b)
+  have h1_ch := hch w₁ (hanoiAdj_symm h1a) (hanoiAdj_symm h1b)
+  have h2_ch := hch w₂ (hanoiAdj_symm h2a) (hanoiAdj_symm h2b)
+  -- w₁ and w₂ differ at BOTH d₁ and d₂, hence are non-adjacent
+  have hnw12 : ¬ HanoiAdj w₁ w₂ := by
+    intro ⟨d, _, heq, _⟩
+    have hdiff : w₁ d₁ ≠ w₂ d₁ ∧ w₁ d₂ ≠ w₂ d₂ := by
+      rcases h1_ch with rfl | rfl <;> rcases h2_ch with rfl | rfl
+      · exact absurd rfl hw12
+      · exact ⟨by simp [setDisc_self, setDisc_ne a hd12, hab1.symm],
+               by simp [setDisc_self, setDisc_ne a hd12.symm, hab2]⟩
+      · exact ⟨by simp [setDisc_self, setDisc_ne a hd12, hab1],
+               by simp [setDisc_self, setDisc_ne a hd12.symm, hab2.symm]⟩
+      · exact absurd rfl hw12
+    by_cases hd1 : d = d₁
+    · subst hd1; exact hdiff.2 (heq d₂ hd12.symm)
+    · exact hdiff.1 (heq d₁ (fun e => hd1 e.symm))
+  have hnd3 : ([a, b, c] : List (State p n)).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hab, hac],
+      List.nodup_cons.mpr ⟨by simp [hbc],
+        List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩⟩⟩
+  have hle2 := hanoi_nonadj_common_nb_le_two hw12 hnw12 [a, b, c] hnd3 (fun x hx => by
+    simp only [List.mem_cons] at hx
+    rcases hx with rfl | rfl | rfl | h0
+    · exact ⟨h1a, h2a⟩
+    · exact ⟨h1b, h2b⟩
+    · exact ⟨h1c, h2c⟩
+    · cases h0)
+  simp at hle2
+
+/-- In any proper coloring of `H_p^n` (`1 ≤ n`), every dominated color class has size at most `n`. -/
+theorem hanoi_dom_class_card_le_n {p n k : Nat} (hn : 1 ≤ n)
+    (c : State p n → Fin k) (hc : IsProperColoring (HanoiAdj (p := p) (n := n)) k c)
+    (j : Fin k) (v : State p n) (hdom : ∀ u, c u = j → ClosedNb (HanoiAdj (p := p) (n := n)) v u) :
+    ((allStates p n).filter (fun u => c u == j)).length ≤ n := by
+  let C := (allStates p n).filter (fun u => c u == j)
+  have hC_nd : C.Nodup := nodup_filter_fin _ _ (allStates_nodup n)
+  by_cases hcv : c v = j
+  · have hsub : ∀ u ∈ C, u ∈ [v] := fun u hu => by
+      have hcu : c u = j := beq_iff_eq.mp (List.mem_filter.mp hu).2
+      rcases hdom u hcu with rfl | hadj
+      · simp
+      · exact absurd (hcv.trans hcu.symm) (hc v u hadj)
+    have hle := nodup_length_le_of_subset C [v] hC_nd hsub
+    simp only [List.length_cons, List.length_nil] at hle
+    change C.length ≤ n; omega
+  · have hadj_all : ∀ u : State p n, u ∈ C → HanoiAdj v u := fun u hu => by
+      have hcu : c u = j := beq_iff_eq.mp (List.mem_filter.mp hu).2
+      rcases hdom u hcu with rfl | hadj
+      · exact absurd hcu hcv
+      · exact hadj
+    let mv : State p n → Fin n := fun u =>
+      if h : u ∈ C then Classical.choose (hadj_all u h) else ⟨0, hn⟩
+    have hmv_inj : ∀ u₁ ∈ C, ∀ u₂ ∈ C, mv u₁ = mv u₂ → u₁ = u₂ := fun u₁ h1 u₂ h2 heq => by
+      simp only [mv, h1, h2, ↓reduceDIte] at heq
+      let d₁ := Classical.choose (hadj_all u₁ h1)
+      let d₂ := Classical.choose (hadj_all u₂ h2)
+      have hs1 : v d₁ ≠ u₁ d₁ ∧ (∀ i, i ≠ d₁ → v i = u₁ i) ∧
+          (∀ t : Fin n, t.val < d₁.val → v t ≠ v d₁ ∧ v t ≠ u₁ d₁) := Classical.choose_spec (hadj_all u₁ h1)
+      have hs2 : v d₂ ≠ u₂ d₂ ∧ (∀ i, i ≠ d₂ → v i = u₂ i) ∧
+          (∀ t : Fin n, t.val < d₂.val → v t ≠ v d₂ ∧ v t ≠ u₂ d₂) := Classical.choose_spec (hadj_all u₂ h2)
+      have hd12 : d₁ = d₂ := heq
+      rw [hd12] at hs1
+      apply Classical.byContradiction
+      intro hu12
+      have hcu1 : c u₁ = j := beq_iff_eq.mp (List.mem_filter.mp h1).2
+      have hcu2 : c u₂ = j := beq_iff_eq.mp (List.mem_filter.mp h2).2
+      have hadj12 : HanoiAdj u₁ u₂ := by
+        refine ⟨d₂, ?_, ?_, ?_⟩
+        · intro heqd
+          apply hu12
+          funext i
+          by_cases hi : i = d₂
+          · subst hi; exact heqd
+          · exact (hs1.2.1 i hi).symm.trans (hs2.2.1 i hi)
+        · intro i hi
+          exact (hs1.2.1 i hi).symm.trans (hs2.2.1 i hi)
+        · intro t ht
+          have htd : t ≠ d₂ := fun e => by rw [e] at ht; exact Nat.lt_irrefl _ ht
+          have hu1t : u₁ t = v t := (hs1.2.1 t htd).symm
+          rw [hu1t]
+          exact ⟨(hs1.2.2 t ht).2, (hs2.2.2 t ht).2⟩
+      exact hc u₁ u₂ hadj12 (hcu1.trans hcu2.symm)
+    have hmap_nd : (C.map mv).Nodup := by
+      have gen : ∀ l : List (State p n), l.Nodup → (∀ x ∈ l, x ∈ C) → (l.map mv).Nodup := fun l hl hsub => by
+        induction l with
+        | nil => exact List.nodup_nil
+        | cons a as ih =>
+            have hc' := List.nodup_cons.mp hl
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc'.2 (fun x hx => hsub x (List.mem_cons_of_mem _ hx))⟩
+            obtain ⟨y, hy, hmy⟩ := List.mem_map.mp hm
+            exact hc'.1 (hmv_inj y (hsub y (List.mem_cons_of_mem _ hy)) a (hsub a (List.mem_cons_self ..)) hmy ▸ hy)
+      exact gen C hC_nd (fun _ h => h)
+    have hle := nodup_length_le_of_subset (C.map mv) (List.finRange n) hmap_nd (fun _ _ => List.mem_finRange _)
+    simpa [List.length_map, List.length_finRange] using hle
+
+/-! ### Part 2: Closed-Neighborhood Capacity Bound `|N[u]| ≤ 3 * p - 5` in `H_p^3` -/
+
+theorem filter_ne_two_length {p : Nat} (a b : Fin p) (hab : a ≠ b) :
+    ((List.finRange p).filter (fun x => x != a && x != b)).length + 2 = p := by
+  let L := (List.finRange p).filter (fun x => x != a && x != b)
+  have hnd : L.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have ha_not : a ∉ L := fun h => by have := (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp h).2).1; simp at this
+  have hb_not : b ∉ L := fun h => by have := (Bool.and_eq_true _ _ |>.mp (List.mem_filter.mp h).2).2; simp at this
+  have hnd2 : (a :: b :: L).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hab, ha_not], List.nodup_cons.mpr ⟨hb_not, hnd⟩⟩
+  have hle1 := nodup_length_le_of_subset (a :: b :: L) (List.finRange p) hnd2 (fun _ _ => List.mem_finRange _)
+  have hle2 := nodup_length_le_of_subset (List.finRange p) (a :: b :: L) (List.nodup_finRange p) (fun x _ => by
+    by_cases hxa : x = a
+    · subst hxa; simp
+    · by_cases hxb : x = b
+      · subst hxb; simp
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨List.mem_finRange x, by simp [hxa, hxb]⟩)))
+  simp only [List.length_cons, List.length_finRange] at hle1 hle2
+  change L.length + 2 = p; omega
+
+theorem filter_ne_three_length {p : Nat} (a b c : Fin p) (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) :
+    ((List.finRange p).filter (fun x => x != a && x != b && x != c)).length + 3 = p := by
+  let L := (List.finRange p).filter (fun x => x != a && x != b && x != c)
+  have hnd : L.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have ha_not : a ∉ L := fun h => by
+    have := (List.mem_filter.mp h).2; simp only [Bool.and_eq_true, bne_iff_ne] at this; exact this.1.1 rfl
+  have hb_not : b ∉ L := fun h => by
+    have := (List.mem_filter.mp h).2; simp only [Bool.and_eq_true, bne_iff_ne] at this; exact this.1.2 rfl
+  have hc_not : c ∉ L := fun h => by
+    have := (List.mem_filter.mp h).2; simp only [Bool.and_eq_true, bne_iff_ne] at this; exact this.2 rfl
+  have hnd3 : (a :: b :: c :: L).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hab, hac, ha_not],
+      List.nodup_cons.mpr ⟨by simp [hbc, hb_not],
+        List.nodup_cons.mpr ⟨hc_not, hnd⟩⟩⟩
+  have hle1 := nodup_length_le_of_subset (a :: b :: c :: L) (List.finRange p) hnd3 (fun _ _ => List.mem_finRange _)
+  have hle2 := nodup_length_le_of_subset (List.finRange p) (a :: b :: c :: L) (List.nodup_finRange p) (fun x _ => by
+    by_cases hxa : x = a
+    · subst hxa; simp
+    · by_cases hxb : x = b
+      · subst hxb; simp
+      · by_cases hxc : x = c
+        · subst hxc; simp
+        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+            (List.mem_filter.mpr ⟨List.mem_finRange x, by simp [hxa, hxb, hxc]⟩))))
+  simp only [List.length_cons, List.length_finRange] at hle1 hle2
+  change L.length + 3 = p; omega
+
+/-- Every vertex in `H_p^3` (`3 ≤ p`) has closed neighborhood size at most `3 * p - 5`. -/
+theorem hanoi_n3_closedNb_card_le {p : Nat} (hp : 3 ≤ p) (u : State p 3)
+    (L : List (State p 3)) (hL_nd : L.Nodup)
+    (hL : ∀ v ∈ L, ClosedNb (HanoiAdj (p := p) (n := 3)) u v) :
+    L.length ≤ 3 * p - 5 := by
+  let d0 : Fin 3 := ⟨0, by decide⟩
+  let d1 : Fin 3 := ⟨1, by decide⟩
+  let d2 : Fin 3 := ⟨2, by decide⟩
+  let L0 : List (State p 3) := (List.finRange p).map (fun x => setDisc u d0 x)
+  let L1 : List (State p 3) :=
+    if u d0 = u d1 then []
+    else ((List.finRange p).filter (fun x => x != u d0 && x != u d1)).map (fun x => setDisc u d1 x)
+  let L2 : List (State p 3) :=
+    if u d2 = u d0 ∨ u d2 = u d1 then []
+    else ((List.finRange p).filter (fun x => x != u d0 && x != u d1 && x != u d2)).map (fun x => setDisc u d2 x)
+  let cov := L0 ++ L1 ++ L2
+  have hsub : ∀ v ∈ L, v ∈ cov := by
+    intro v hv
+    have hcb : ClosedNb (HanoiAdj (p := p) (n := 3)) u v := hL v hv
+    rcases hcb with rfl | ⟨d, hne, heq, htop⟩
+    · refine List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨u d0, List.mem_finRange _, ?_⟩))
+      funext i; by_cases hi : i = d0 <;> simp [setDisc, hi]
+    · have hdlt := d.isLt
+      have hd012 : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 := by omega
+      rcases hd012 with h0 | h1 | h2
+      · have hd : d = d0 := Fin.ext h0; subst hd
+        refine List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨v d0, List.mem_finRange _, ?_⟩))
+        funext i; by_cases hi : i = d0
+        · subst hi; simp [setDisc]
+        · rw [setDisc_ne u hi, heq i hi]
+      · have hd : d = d1 := Fin.ext h1; subst hd
+        have ht0 := htop d0 (by decide)
+        have h01 : u d0 ≠ u d1 := ht0.1
+        refine List.mem_append_left _ (List.mem_append_right _ ?_)
+        simp only [L1, h01, ↓reduceIte]
+        refine List.mem_map.mpr ⟨v d1, List.mem_filter.mpr ⟨List.mem_finRange _, by simp [ht0.2.symm, hne.symm]⟩, ?_⟩
+        funext i; by_cases hi : i = d1
+        · subst hi; simp [setDisc]
+        · rw [setDisc_ne u hi, heq i hi]
+      · have hd : d = d2 := Fin.ext h2; subst hd
+        have ht0 := htop d0 (by decide)
+        have ht1 := htop d1 (by decide)
+        have hnot2 : ¬(u d2 = u d0 ∨ u d2 = u d1) := fun h => by
+          rcases h with e | e
+          · exact ht0.1 e.symm
+          · exact ht1.1 e.symm
+        refine List.mem_append_right _ ?_
+        simp only [L2, hnot2, ↓reduceIte]
+        refine List.mem_map.mpr ⟨v d2, List.mem_filter.mpr ⟨List.mem_finRange _, by simp [ht0.2.symm, ht1.2.symm, hne.symm]⟩, ?_⟩
+        funext i; by_cases hi : i = d2
+        · subst hi; simp [setDisc]
+        · rw [setDisc_ne u hi, heq i hi]
+  have hle_cov := nodup_length_le_of_subset L cov hL_nd hsub
+  have hL0 : L0.length = p := by simp [L0]
+  have hcov_len : cov.length ≤ 3 * p - 5 := by
+    simp only [cov, List.length_append, hL0]
+    by_cases h01 : u d0 = u d1
+    · simp only [L1, h01, ↓reduceIte, List.length_nil]
+      by_cases h20 : u d2 = u d0
+      · have hdisj : u d2 = u d0 ∨ u d2 = u d1 := Or.inl h20
+        simp only [L2, hdisj, ↓reduceIte, List.length_nil]; omega
+      · have hnot2 : ¬(u d2 = u d0 ∨ u d2 = u d1) := fun h => by
+          rcases h with e | e; exact h20 e; exact h20 (e.trans h01.symm)
+        simp only [L2, hnot2, ↓reduceIte, List.length_map]
+        have hcongr : (List.finRange p).filter (fun x => x != u d0 && x != u d1 && x != u d2) =
+            (List.finRange p).filter (fun x => x != u d0 && x != u d2) := by
+          apply List.filter_congr; intro x _; rw [← h01]; cases (x != u d0) <;> cases (x != u d2) <;> rfl
+        rw [hcongr]
+        have h2 := filter_ne_two_length (u d0) (u d2) (fun e => h20 e.symm)
+        omega
+    · simp only [L1, h01, ↓reduceIte, List.length_map]
+      have h1len := filter_ne_two_length (u d0) (u d1) h01
+      by_cases h201 : u d2 = u d0 ∨ u d2 = u d1
+      · simp only [L2, h201, ↓reduceIte, List.length_nil]; omega
+      · simp only [L2, h201, ↓reduceIte, List.length_map]
+        have h02 : u d0 ≠ u d2 := fun e => h201 (Or.inl e.symm)
+        have h12 : u d1 ≠ u d2 := fun e => h201 (Or.inr e.symm)
+        have h2len := filter_ne_three_length (u d0) (u d1) (u d2) h01 h02 h12
+        omega
+  exact Nat.le_trans hle_cov hcov_len
+
+/-! ### Part 3: Triple-Bound Inequality and Exact `χ_d(H_p^3) = γ(H_p^3) + p` -/
+
+theorem dominator_chromatic_hanoi_n3_lower_of_ub {p B γ k : Nat} (hp : 3 ≤ p)
+    (hγ_le : γ ≤ B)
+    (hγ_lb : ∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)
+    (hineq : 9 * p * B + 6 * p ^ 2 < 5 * p ^ 3 + 16 * B)
+    (c : State p 3 → Fin k) (hc : IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c) :
+    γ + p ≤ k := by
+  apply Classical.byContradiction
+  intro hk_lt
+  have hk_le : k ≤ γ + p - 1 := by omega
+  have hp1 : 1 ≤ p := by omega
+  have hc_proper : IsProperColoring (HanoiAdj (p := p) (n := 3)) k c := hc.1
+  let V := allStates p 3
+  have hV_nd : V.Nodup := allStates_nodup 3
+  have hV_len : V.length = p ^ 3 := allStates_length 3
+  let domOfV : State p 3 → Fin k := fun v => Classical.choose (hc.2 v)
+  let isDomCol : Fin k → Bool := fun j => V.any (fun v => decide (domOfV v = j))
+  let D := (List.finRange k).filter isDomCol
+  let U := (List.finRange k).filter (fun j => !isDomCol j)
+  have hD_nd : D.Nodup := nodup_filter_fin _ _ (List.nodup_finRange k)
+  have hDU_len : D.length + U.length = k := by
+    have := filter_add_not_len (List.finRange k) isDomCol
+    simpa [List.length_finRange] using this
+  -- Extract a dominating list of size D.length, so γ ≤ D.length
+  have hD_dom_ge : γ ≤ D.length := by
+    let repList : List (State p 3) := D.filterMap (fun j => V.find? (fun u => c u == j))
+    have hrep_len : repList.length ≤ D.length := List.length_filterMap_le _ _
+    have hrep_dom : IsDomList (HanoiAdj (p := p) (n := 3)) repList := by
+      intro v
+      let j := domOfV v
+      have hj_spec := Classical.choose_spec (hc.2 v)
+      obtain ⟨u₀, hu₀⟩ := hj_spec.1
+      have hj_in_D : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j,
+        List.any_eq_true.mpr ⟨v, allStates_complete 3 v, decide_eq_true rfl⟩⟩
+      have hex_some : ∃ w, V.find? (fun u => c u == j) = some w := by
+        cases hf : V.find? (fun u => c u == j) with
+        | some w => exact ⟨w, rfl⟩
+        | none =>
+            exfalso
+            have hbad := find?_eq_none_prop (fun u => c u == j) hf u₀ (allStates_complete 3 u₀)
+            simp [hu₀] at hbad
+            exact hbad rfl
+      obtain ⟨w, hw⟩ := hex_some
+      have hw_eq : c w = j := by simpa using find?_some_prop (fun u => c u == j) hw
+      exact ⟨w, List.mem_filterMap.mpr ⟨j, hj_in_D, hw⟩, closedNb_symm hanoiAdj_symm (hj_spec.2 w hw_eq)⟩
+    exact Nat.le_trans (hγ_lb repList hrep_dom) hrep_len
+  let classLen : Fin k → Nat := fun j => (V.filter (fun u => c u == j)).length
+  let D1 := D.filter (fun j => classLen j == 1)
+  let D2 := D.filter (fun j => classLen j == 2)
+  let D3 := D.filter (fun j => decide (3 ≤ classLen j))
+  have hD_pos : ∀ j ∈ D, 1 ≤ classLen j := fun j hj => by
+    have hj_dom := (List.mem_filter.mp hj).2
+    obtain ⟨v, _, hvj⟩ := List.any_eq_true.mp hj_dom
+    have hvj_eq : domOfV v = j := of_decide_eq_true hvj
+    obtain ⟨u₀, hu₀⟩ := (Classical.choose_spec (hc.2 v)).1
+    have hmem : u₀ ∈ V.filter (fun u => c u == j) :=
+      List.mem_filter.mpr ⟨allStates_complete 3 u₀, beq_iff_eq.mpr (hu₀.trans hvj_eq)⟩
+    cases hf : V.filter (fun u => c u == j) with
+    | nil => rw [hf] at hmem; cases hmem
+    | cons _ _ => change (V.filter (fun u => c u == j)).length ≥ 1; rw [hf]; simp
+  have hD_split : ∀ (l : List (Fin k)) (g : Fin k → Nat), (∀ j ∈ l, 1 ≤ classLen j) →
+      (l.map g).sum = ((l.filter (fun j => classLen j == 1)).map g).sum +
+        ((l.filter (fun j => classLen j == 2)).map g).sum +
+        ((l.filter (fun j => decide (3 ≤ classLen j))).map g).sum := by
+    intro l g hpos
+    induction l with
+    | nil => simp
+    | cons a as ih =>
+        have ha_pos := hpos a (List.mem_cons_self ..)
+        have iha := ih (fun x hx => hpos x (List.mem_cons_of_mem _ hx))
+        simp only [List.map_cons, List.sum_cons, List.filter_cons]
+        by_cases h1 : classLen a = 1
+        · simp [h1, iha]; omega
+        · by_cases h2 : classLen a = 2
+          · simp [h2, iha]; omega
+          · have h3 : 3 ≤ classLen a := by omega
+            simp [h1, h2, h3, iha]; omega
+  have hD_len_split : D.length = D1.length + D2.length + D3.length := by
+    have h := hD_split D (fun _ => 1) hD_pos
+    have hones : ∀ l : List (Fin k), (l.map (fun _ => (1 : Nat))).sum = l.length := fun l => by
+      induction l with | nil => rfl | cons _ _ ih => simp [ih]; omega
+    rw [hones D, hones D1, hones D2, hones D3] at h
+    exact h
+  -- Bound 1: p ^ 3 ≤ (3 * p - 5) * D1.length + 2 * D2.length + D3.length
+  have hcov_V : ∀ v ∈ V, domOfV v ∈ D := fun v hv =>
+    List.mem_filter.mpr ⟨List.mem_finRange _, List.any_eq_true.mpr ⟨v, hv, decide_eq_true rfl⟩⟩
+  have hpart_V := sum_filter_eq_length V D domOfV hD_nd hcov_V
+  rw [hV_len] at hpart_V
+  have hB1_split := hD_split D (fun j => (V.filter (fun v => decide (domOfV v = j))).length) hD_pos
+  have hD1_dom_le : ∀ j ∈ D1, (V.filter (fun v => decide (domOfV v = j))).length ≤ 3 * p - 5 := fun j hj => by
+    have hj_in_D := (List.mem_filter.mp hj).1
+    obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hj_in_D).2
+    obtain ⟨u₀, hu₀⟩ := (Classical.choose_spec (hc.2 v₀)).1
+    have hcu0 : c u₀ = j := hu₀.trans (of_decide_eq_true hv0)
+    refine hanoi_n3_closedNb_card_le hp u₀ _ (nodup_filter_fin _ V hV_nd) (fun v hv => ?_)
+    have hvj : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+    exact closedNb_symm hanoiAdj_symm ((Classical.choose_spec (hc.2 v)).2 u₀ (hcu0.trans hvj.symm))
+  have hD2_dom_le : ∀ j ∈ D2, (V.filter (fun v => decide (domOfV v = j))).length ≤ 2 := fun j hj => by
+    have hlen2 : (V.filter (fun u => c u == j)).length = 2 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+    have hfeq : ∃ a b, V.filter (fun u => c u == j) = [a, b] := by
+      cases h1 : V.filter (fun u => c u == j) with
+      | nil => simp [h1] at hlen2
+      | cons a r1 =>
+          cases h2 : r1 with
+          | nil => simp [h1, h2] at hlen2
+          | cons b r2 =>
+              cases h3 : r2 with
+              | nil => exact ⟨a, b, rfl⟩
+              | cons _ _ => simp [h1, h2, h3] at hlen2
+    obtain ⟨a, b, hfab⟩ := hfeq
+    have hnd_ab : (V.filter (fun u => c u == j)).Nodup := nodup_filter_fin _ V hV_nd
+    rw [hfab] at hnd_ab
+    have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd_ab).1 (by simp [e])
+    have ha_in : a ∈ V.filter (fun u => c u == j) := by rw [hfab]; exact List.mem_cons_self ..
+    have hb_in : b ∈ V.filter (fun u => c u == j) := by rw [hfab]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+    have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_in).2
+    have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_in).2
+    have hnab : ¬ HanoiAdj a b := fun h => hc_proper a b h (hca.trans hcb.symm)
+    refine hanoi_nonadj_common_nb_le_two hab hnab _ (nodup_filter_fin _ V hV_nd) (fun w hw => ?_)
+    have hwj : domOfV w = j := of_decide_eq_true (List.mem_filter.mp hw).2
+    have hwa : ClosedNb (HanoiAdj (p := p) (n := 3)) w a := (Classical.choose_spec (hc.2 w)).2 a (hca.trans hwj.symm)
+    have hwb : ClosedNb (HanoiAdj (p := p) (n := 3)) w b := (Classical.choose_spec (hc.2 w)).2 b (hcb.trans hwj.symm)
+    have hwa' : HanoiAdj a w := by
+      rcases hwa with rfl | h
+      · exfalso; rcases hwb with h' | h'
+        · exact hab h'
+        · exact hnab h'
+      · exact hanoiAdj_symm h
+    have hwb' : HanoiAdj b w := by
+      rcases hwb with rfl | h
+      · exact absurd hwa' hnab
+      · exact hanoiAdj_symm h
+    exact ⟨hwa', hwb'⟩
+  have hD3_dom_le : ∀ j ∈ D3, (V.filter (fun v => decide (domOfV v = j))).length ≤ 1 := fun j hj => by
+    have hlen3 : 3 ≤ (V.filter (fun u => c u == j)).length := decide_eq_true_eq.mp (List.mem_filter.mp hj).2
+    have hfeq : ∃ a b d rest, V.filter (fun u => c u == j) = a :: b :: d :: rest := by
+      cases h1 : V.filter (fun u => c u == j) with
+      | nil => simp [h1] at hlen3
+      | cons a r1 =>
+          cases h2 : r1 with
+          | nil => simp [h1, h2] at hlen3
+          | cons b r2 =>
+              cases h3 : r2 with
+              | nil => simp [h1, h2, h3] at hlen3
+              | cons d r3 => exact ⟨a, b, d, r3, rfl⟩
+    obtain ⟨a, b, d, rest, hf⟩ := hfeq
+    have hnd_c : (V.filter (fun u => c u == j)).Nodup := nodup_filter_fin _ V hV_nd
+    rw [hf] at hnd_c
+    have hc1 := List.nodup_cons.mp hnd_c
+    have hc2 := List.nodup_cons.mp hc1.2
+    have hab : a ≠ b := fun e => hc1.1 (by simp [e])
+    have had : a ≠ d := fun e => hc1.1 (by simp [e])
+    have hbd : b ≠ d := fun e => hc2.1 (by simp [e])
+    have ha_in : a ∈ V.filter (fun u => c u == j) := by rw [hf]; exact List.mem_cons_self ..
+    have hb_in : b ∈ V.filter (fun u => c u == j) := by rw [hf]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+    have hd_in : d ∈ V.filter (fun u => c u == j) := by rw [hf]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_in).2
+    have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_in).2
+    have hcd : c d = j := beq_iff_eq.mp (List.mem_filter.mp hd_in).2
+    have hnab : ¬ HanoiAdj a b := fun h => hc_proper a b h (hca.trans hcb.symm)
+    have hnad : ¬ HanoiAdj a d := fun h => hc_proper a d h (hca.trans hcd.symm)
+    have hnbd : ¬ HanoiAdj b d := fun h => hc_proper b d h (hcb.trans hcd.symm)
+    have hnd_w : (V.filter (fun v => decide (domOfV v = j))).Nodup := nodup_filter_fin _ V hV_nd
+    cases hW : V.filter (fun v => decide (domOfV v = j)) with
+    | nil => simp
+    | cons w₁ rW =>
+        cases hW2 : rW with
+        | nil => simp
+        | cons w₂ _ =>
+            exfalso
+            rw [hW, hW2] at hnd_w
+            have hw12 : w₁ ≠ w₂ := fun e => (List.nodup_cons.mp hnd_w).1 (by simp [e])
+            have hw1_in : w₁ ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hW]; exact List.mem_cons_self ..
+            have hw2_in : w₂ ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hW, hW2]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+            have hw1j : domOfV w₁ = j := of_decide_eq_true (List.mem_filter.mp hw1_in).2
+            have hw2j : domOfV w₂ = j := of_decide_eq_true (List.mem_filter.mp hw2_in).2
+            have heq := hanoi_dom_class_ge_three_unique_dom hab had hbd hnab hnad hnbd
+              ((Classical.choose_spec (hc.2 w₁)).2 a (hca.trans hw1j.symm))
+              ((Classical.choose_spec (hc.2 w₁)).2 b (hcb.trans hw1j.symm))
+              ((Classical.choose_spec (hc.2 w₁)).2 d (hcd.trans hw1j.symm))
+              ((Classical.choose_spec (hc.2 w₂)).2 a (hca.trans hw2j.symm))
+              ((Classical.choose_spec (hc.2 w₂)).2 b (hcb.trans hw2j.symm))
+              ((Classical.choose_spec (hc.2 w₂)).2 d (hcd.trans hw2j.symm))
+            exact hw12 heq
+  have hB1_1 := sum_map_le_const_mul D1 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) (3 * p - 5) hD1_dom_le
+  have hB1_2 := sum_map_le_const_mul D2 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 2 hD2_dom_le
+  have hB1_3 := sum_map_le_const_mul D3 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 1 hD3_dom_le
+  have hBound1 : p ^ 3 ≤ (3 * p - 5) * D1.length + 2 * D2.length + D3.length := by
+    have hsplit : (D1.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum +
+        (D2.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum +
+        (D3.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum = p ^ 3 := by
+      rw [← hB1_split]; exact hpart_V
+    omega
+  -- Bound 2: (p - U.length) * p ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length
+  let mkQ : State p 2 → Fin p → State p 3 := fun q a i =>
+    if hi : i.val = 0 then a else q ⟨i.val - 1, by have := i.isLt; omega⟩
+  have hmkQ_inj : ∀ q₁ q₂ a₁ a₂, mkQ q₁ a₁ = mkQ q₂ a₂ → q₁ = q₂ ∧ a₁ = a₂ := fun q₁ q₂ a₁ a₂ h => by
+    constructor
+    · funext j
+      have hj : j.val + 1 < 3 := by have := j.isLt; omega
+      have h1 := congrFun h ⟨j.val + 1, hj⟩
+      dsimp only [mkQ] at h1
+      split at h1
+      · omega
+      · have hfin : (⟨j.val + 1 - 1, by omega⟩ : Fin 2) = j := Fin.ext (Nat.add_sub_cancel j.val 1)
+        rwa [hfin] at h1
+    · have h0 := congrFun h ⟨0, by decide⟩
+      simpa [mkQ] using h0
+  have hmkQ_adj : ∀ q a₁ a₂, a₁ ≠ a₂ → HanoiAdj (mkQ q a₁) (mkQ q a₂) := fun q a₁ a₂ ha => by
+    refine ⟨⟨0, by decide⟩, by simpa [mkQ] using ha, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+    have hi0 : i.val ≠ 0 := fun e => hi (Fin.ext e)
+    dsimp only [mkQ]; rw [dite_eq_right hi0, dite_eq_right hi0]
+  let qs := allStates p 2
+  have hqs_nd : qs.Nodup := allStates_nodup 2
+  have hqs_len : qs.length = p ^ 2 := allStates_length 2
+  let cliqueList : State p 2 → List (State p 3) := fun q => (List.finRange p).map (mkQ q)
+  have hcli_nd : ∀ q ∈ qs, (cliqueList q).Nodup := fun q _ =>
+    nodup_map_inj (mkQ q) (fun _ _ h => (hmkQ_inj q q _ _ h).2) (List.nodup_finRange p)
+  have hcli_disj : ∀ q₁ q₂ v, q₁ ∈ qs → q₂ ∈ qs → v ∈ cliqueList q₁ → v ∈ cliqueList q₂ → q₁ = q₂ := by
+    intro q₁ q₂ v _ _ hv1 hv2
+    obtain ⟨a₁, _, h1⟩ := List.mem_map.mp hv1
+    obtain ⟨a₂, _, h2⟩ := List.mem_map.mp hv2
+    exact (hmkQ_inj q₁ q₂ a₁ a₂ (h1.trans h2.symm)).1
+  let allCli := qs.flatMap cliqueList
+  have hallCli_nd : allCli.Nodup := nodup_flatMap_disj hqs_nd cliqueList hcli_nd hcli_disj
+  have hcli_dom_ge : ∀ q ∈ qs, p - U.length ≤ ((cliqueList q).filter (fun v => isDomCol (c v))).length := by
+    intro q _
+    let colsQ := (cliqueList q).map c
+    have hcols_nd : colsQ.Nodup := by
+      dsimp only [colsQ]
+      have hmap_eq : (cliqueList q).map c = (List.finRange p).map (fun a => c (mkQ q a)) := by
+        simp [cliqueList, List.map_map]
+      rw [hmap_eq]
+      refine nodup_map_inj (fun a => c (mkQ q a)) (fun a₁ a₂ h => ?_) (List.nodup_finRange p)
+      by_cases ha : a₁ = a₂
+      · exact ha
+      · exact absurd h (hc_proper _ _ (hmkQ_adj q a₁ a₂ ha))
+    have hsplit_q : (colsQ.filter isDomCol).length + (colsQ.filter (fun j => !isDomCol j)).length = p := by
+      have hs := filter_add_not_len colsQ isDomCol
+      have hlen : colsQ.length = p := by simp [colsQ, cliqueList]
+      omega
+    have hU_le : (colsQ.filter (fun j => !isDomCol j)).length ≤ U.length :=
+      nodup_length_le_of_subset _ U (nodup_filter_fin _ colsQ hcols_nd) (fun j hj =>
+        List.mem_filter.mpr ⟨List.mem_finRange j, (List.mem_filter.mp hj).2⟩)
+    have hf_len : ((cliqueList q).filter (fun v => isDomCol (c v))).length = (colsQ.filter isDomCol).length := by
+      have hgen : ∀ l : List (Fin p),
+          ((l.map (mkQ q)).filter (fun v => isDomCol (c v))).length =
+          (((l.map (mkQ q)).map c).filter isDomCol).length := fun l => by
+        induction l with
+        | nil => simp
+        | cons a as ih =>
+            dsimp only [List.map]
+            by_cases hc0 : isDomCol (c (mkQ q a)) = true
+            · simp only [List.filter_cons, hc0, ↓reduceIte, List.length_cons, ih]
+            · have hcf : isDomCol (c (mkQ q a)) = false := Bool.eq_false_iff.mpr hc0
+              simp only [List.filter_cons, hcf, Bool.false_eq_true, ↓reduceIte, ih]
+      exact hgen (List.finRange p)
+    omega
+  have hallCli_ge : (p - U.length) * p ^ 2 ≤ (allCli.filter (fun v => isDomCol (c v))).length := by
+    have hsum := sum_map_ge_const_mul qs (fun q => ((cliqueList q).filter (fun v => isDomCol (c v))).length)
+      (p - U.length) hcli_dom_ge
+    rw [hqs_len] at hsum
+    rw [filter_flatMap_length]
+    exact hsum
+  have hallCli_le_V : (allCli.filter (fun v => isDomCol (c v))).length ≤ (V.filter (fun v => isDomCol (c v))).length :=
+    nodup_length_le_of_subset _ _ (nodup_filter_fin _ allCli hallCli_nd) (fun v hv =>
+      List.mem_filter.mpr ⟨allStates_complete 3 v, (List.mem_filter.mp hv).2⟩)
+  have hVD_sum : (V.filter (fun v => isDomCol (c v))).length =
+      (D1.map classLen).sum + (D2.map classLen).sum + (D3.map classLen).sum := by
+    let VD := V.filter (fun v => isDomCol (c v))
+    have hcov_VD : ∀ v ∈ VD, c v ∈ D := fun v hv =>
+      List.mem_filter.mpr ⟨List.mem_finRange _, (List.mem_filter.mp hv).2⟩
+    have hpart_VD := sum_filter_eq_length VD D c hD_nd hcov_VD
+    have hsame_D : D.map (fun j => (VD.filter (fun v => decide (c v = j))).length) = D.map classLen := by
+      apply List.map_congr_left
+      intro j hj
+      have hj_dom : isDomCol j = true := (List.mem_filter.mp hj).2
+      have hflt_eq : VD.filter (fun v => decide (c v = j)) = V.filter (fun v => c v == j) := by
+        dsimp only [VD]
+        rw [List.filter_filter]
+        apply List.filter_congr
+        intro v _
+        by_cases hcv : c v = j
+        · subst hcv; simp [hj_dom]
+        · simp [hcv]
+      simp only [classLen, hflt_eq]
+    change VD.length = _
+    rw [← hpart_VD, hsame_D]
+    exact hD_split D classLen hD_pos
+  have hD1_sz : (D1.map classLen).sum ≤ 1 * D1.length :=
+    sum_map_le_const_mul D1 classLen 1 (fun j hj => by have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+  have hD2_sz : (D2.map classLen).sum ≤ 2 * D2.length :=
+    sum_map_le_const_mul D2 classLen 2 (fun j hj => by have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+  have hD3_sz : (D3.map classLen).sum ≤ 3 * D3.length :=
+    sum_map_le_const_mul D3 classLen 3 (fun j hj => by
+      have hj_dom := (List.mem_filter.mp (List.mem_filter.mp hj).1).2
+      obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp hj_dom
+      have hv0_eq : domOfV v₀ = j := of_decide_eq_true hv0
+      exact hanoi_dom_class_card_le_n (by decide : 1 ≤ 3) c hc_proper j v₀
+        (fun u hu => (Classical.choose_spec (hc.2 v₀)).2 u (hu.trans hv0_eq.symm)))
+  have hBound2 : (p - U.length) * p ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length := by omega
+  -- Subtraction-free combination: substitute p = q + 3
+  obtain ⟨q, rfl⟩ : ∃ q, p = q + 3 := ⟨p - 3, by omega⟩
+  let s := D.length - γ
+  have hD_eq : D.length = γ + s := by omega
+  have hs_diff : 1 + s ≤ (q + 3) - U.length := by omega
+  have hB2s : (1 + s) * (q + 3) ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length :=
+    Nat.le_trans (Nat.mul_le_mul_right ((q + 3) ^ 2) hs_diff) hBound2
+  have h3p5 : 3 * (q + 3) - 5 = 3 * q + 4 := by omega
+  rw [h3p5] at hBound1
+  have hm1 := Nat.mul_le_mul_left 2 hBound1
+  have hm2 := Nat.mul_le_mul_left (3 * q + 3) hB2s
+  have hrhs_le : 2 * ((3 * q + 4) * D1.length + 2 * D2.length + D3.length) +
+      (3 * q + 3) * (D1.length + 2 * D2.length + 3 * D3.length) ≤
+      (9 * q + 11) * (D1.length + D2.length + D3.length) := by
+    have e1 : 2 * ((3 * q + 4) * D1.length + 2 * D2.length + D3.length) =
+        (6 * q + 8) * D1.length + 4 * D2.length + 2 * D3.length := by
+      rw [Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc, ← Nat.mul_assoc]
+      have h1 : 2 * (3 * q + 4) = 6 * q + 8 := by omega
+      rw [h1]
+    have e2 : (3 * q + 3) * (D1.length + 2 * D2.length + 3 * D3.length) =
+        (3 * q + 3) * D1.length + (6 * q + 6) * D2.length + (9 * q + 9) * D3.length := by
+      rw [Nat.mul_add, Nat.mul_add]
+      have h2 : (3 * q + 3) * (2 * D2.length) = (6 * q + 6) * D2.length := by
+        rw [← Nat.mul_assoc]; congr 1; omega
+      have h3 : (3 * q + 3) * (3 * D3.length) = (9 * q + 9) * D3.length := by
+        rw [← Nat.mul_assoc]; congr 1; omega
+      rw [h2, h3]
+    have e3 : (9 * q + 11) * (D1.length + D2.length + D3.length) =
+        (9 * q + 11) * D1.length + (9 * q + 11) * D2.length + (9 * q + 11) * D3.length := by
+      rw [Nat.mul_add, Nat.mul_add]
+    have hD2_le : (6 * q + 10) * D2.length ≤ (9 * q + 11) * D2.length :=
+      Nat.mul_le_mul_right D2.length (by omega)
+    have hD1_eq : (6 * q + 8) * D1.length + (3 * q + 3) * D1.length = (9 * q + 11) * D1.length := by
+      rw [← Nat.add_mul]; congr 1; omega
+    have hD2_eq : 4 * D2.length + (6 * q + 6) * D2.length = (6 * q + 10) * D2.length := by
+      rw [← Nat.add_mul]; congr 1; omega
+    have hD3_eq : 2 * D3.length + (9 * q + 9) * D3.length = (9 * q + 11) * D3.length := by
+      rw [← Nat.add_mul]; congr 1; omega
+    omega
+  have hcomb : 2 * (q + 3) ^ 3 + (3 * q + 3) * ((1 + s) * (q + 3) ^ 2) ≤ (9 * q + 11) * (γ + s) := by
+    rw [← hD_len_split, hD_eq] at hrhs_le; omega
+  have hs_cancel : (9 * q + 11) * s ≤ (3 * q + 3) * (s * (q + 3) ^ 2) := by
+    have hsq : 9 ≤ (q + 3) ^ 2 := by
+      have : (q + 3) ^ 2 = (q + 3) * (q + 3) := Nat.pow_two _
+      have h1 : 3 * 3 ≤ (q + 3) * (q + 3) := Nat.mul_le_mul (by omega) (by omega)
+      omega
+    have h1 : (9 * q + 11) ≤ (3 * q + 3) * 9 := by omega
+    have h2 : (3 * q + 3) * 9 ≤ (3 * q + 3) * (q + 3) ^ 2 := Nat.mul_le_mul_left (3 * q + 3) hsq
+    calc (9 * q + 11) * s ≤ ((3 * q + 3) * (q + 3) ^ 2) * s := Nat.mul_le_mul_right s (Nat.le_trans h1 h2)
+      _ = (3 * q + 3) * (s * (q + 3) ^ 2) := by rw [Nat.mul_assoc, Nat.mul_comm ((q + 3) ^ 2) s]
+  have hlhs_s : (3 * q + 3) * ((1 + s) * (q + 3) ^ 2) =
+      (3 * q + 3) * (q + 3) ^ 2 + (3 * q + 3) * (s * (q + 3) ^ 2) := by
+    rw [Nat.add_mul 1 s, Nat.one_mul, Nat.mul_add]
+  have hrhs_s : (9 * q + 11) * (γ + s) = (9 * q + 11) * γ + (9 * q + 11) * s := Nat.mul_add ..
+  have hmain : 2 * (q + 3) ^ 3 + (3 * q + 3) * (q + 3) ^ 2 ≤ (9 * q + 11) * B := by
+    have hB : (9 * q + 11) * γ ≤ (9 * q + 11) * B := Nat.mul_le_mul_left (9 * q + 11) hγ_le
+    omega
+  have hpow3 : (q + 3) ^ 3 = (q + 3) * (q + 3) ^ 2 := by rw [Nat.pow_succ, Nat.mul_comm]
+  have hLHS_id : 2 * (q + 3) ^ 3 + (3 * q + 3) * (q + 3) ^ 2 + 6 * (q + 3) ^ 2 = 5 * (q + 3) ^ 3 := by
+    rw [hpow3]
+    have h2 : 2 * ((q + 3) * (q + 3) ^ 2) = (2 * q + 6) * (q + 3) ^ 2 := by
+      rw [← Nat.mul_assoc]; exact congrArg (· * (q + 3) ^ 2) (by omega)
+    have h5 : 5 * ((q + 3) * (q + 3) ^ 2) = (5 * q + 15) * (q + 3) ^ 2 := by
+      rw [← Nat.mul_assoc]; exact congrArg (· * (q + 3) ^ 2) (by omega)
+    have hsum : (2 * q + 6) * (q + 3) ^ 2 + (3 * q + 3) * (q + 3) ^ 2 + 6 * (q + 3) ^ 2 =
+        (5 * q + 15) * (q + 3) ^ 2 := by
+      rw [← Nat.add_mul, ← Nat.add_mul]; exact congrArg (· * (q + 3) ^ 2) (by omega)
+    omega
+  have hRHS_id : (9 * q + 11) * B + 16 * B = 9 * (q + 3) * B := by
+    rw [← Nat.add_mul]; exact congrArg (· * B) (by omega)
+  omega
+
+/-- Exact dominator chromatic identity `χ_d(H_p^3) = γ(H_p^3) + p` for any `p ≥ 3` admitting
+    a dominating-set upper bound `B` with `9 * p * B + 6 * p ^ 2 < 5 * p ^ 3 + 16 * B`. -/
+theorem dominator_chromatic_hanoi_n3_exact_of_ub {p B : Nat} (hp : 3 ≤ p)
+    (hB : ∃ L₀ : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L₀ ∧ L₀.length ≤ B)
+    (hineq : 9 * p * B + 6 * p ^ 2 < 5 * p ^ 3 + 16 * B) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → γ + p ≤ k) := by
+  obtain ⟨L₀, hL₀_dom, hL₀_le⟩ := hB
+  obtain ⟨γ, ⟨Lγ, hLγ_len, hLγ_dom⟩, hγ_min⟩ :=
+    exists_min_nat (fun m => ∃ L : List (State p 3), L.length = m ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L)
+      (L₀.length + 1) L₀.length (Nat.lt_succ_self _) ⟨L₀, rfl, hL₀_dom⟩
+  have hγ_lb : ∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length := fun L hL =>
+    Classical.byContradiction fun hlt => hγ_min L.length (by omega) ⟨L, rfl, hL⟩
+  have hγ_le_B : γ ≤ B := Nat.le_trans (hγ_lb L₀ hL₀_dom) hL₀_le
+  obtain ⟨dc, hdc⟩ := (dominator_chromatic_hanoi_bounds (p := p) (n := 3) (by omega) (by decide)).1 Lγ hLγ_dom
+  have hlen_eq : p + Lγ.length = γ + p := by omega
+  refine ⟨γ, ⟨⟨Lγ, hLγ_len, hLγ_dom⟩, hγ_lb⟩,
+    ⟨fun v => Fin.cast hlen_eq (dc v), ?_, ?_⟩,
+    fun k c hc => dominator_chromatic_hanoi_n3_lower_of_ub hp hγ_le_B hγ_lb hineq c hc⟩
+  · intro u v hadj heq
+    exact hdc.1 u v hadj (Fin.ext (by simpa using congrArg Fin.val heq))
+  · intro v
+    obtain ⟨j, ⟨u₀, hu₀⟩, hdom⟩ := hdc.2 v
+    refine ⟨Fin.cast hlen_eq j, ⟨u₀, by simp [hu₀]⟩, fun u hu => ?_⟩
+    exact hdom u (Fin.ext (by simpa using congrArg Fin.val hu))
+
+theorem twoBlock_chi_d_ineq_even {k : Nat} (hk : 25 ≤ k) :
+    9 * (2 * k) * twoBlockF (2 * k) + 6 * (2 * k) ^ 2 <
+      5 * (2 * k) ^ 3 + 16 * twoBlockF (2 * k) := by
+  have htb : twoBlockF (2 * k) = 2 * (k * k) + 6 * k := by
+    unfold twoBlockF
+    have hdiv : 2 * k / 2 = k := by omega
+    rw [hdiv]
+    have hrem : 2 * k - 2 * k = 0 := by omega
+    rw [hrem, Nat.zero_mul, Nat.add_zero]
+    omega
+  rw [htb]
+  have hpow2 : (2 * k) ^ 2 = 4 * (k * k) := by
+    rw [Nat.pow_two]
+    calc 2 * k * (2 * k) = 2 * (k * (2 * k)) := Nat.mul_assoc 2 k (2 * k)
+      _ = 2 * (2 * (k * k)) := by rw [Nat.mul_left_comm k 2 k]
+      _ = 4 * (k * k) := by rw [← Nat.mul_assoc]
+  have hpow3 : (2 * k) ^ 3 = 8 * (k * (k * k)) := by
+    rw [Nat.pow_succ, hpow2]
+    calc 4 * (k * k) * (2 * k) = 4 * (k * k * (2 * k)) := Nat.mul_assoc 4 (k * k) (2 * k)
+      _ = 4 * (2 * (k * (k * k))) := by rw [Nat.mul_comm (k * k) (2 * k), Nat.mul_assoc 2 k (k * k)]
+      _ = 8 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+  rw [hpow2, hpow3]
+  have h1 : 9 * (2 * k) * (2 * (k * k) + 6 * k) = 36 * (k * (k * k)) + 108 * (k * k) := by
+    have h18 : 9 * (2 * k) = 18 * k := by omega
+    rw [h18, Nat.mul_add]
+    have ha : 18 * k * (2 * (k * k)) = 36 * (k * (k * k)) := by
+      calc 18 * k * (2 * (k * k)) = 18 * (k * (2 * (k * k))) := Nat.mul_assoc ..
+        _ = 18 * (2 * (k * (k * k))) := by rw [Nat.mul_left_comm k 2 (k * k)]
+        _ = 36 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+    have hb : 18 * k * (6 * k) = 108 * (k * k) := by
+      calc 18 * k * (6 * k) = 18 * (k * (6 * k)) := Nat.mul_assoc ..
+        _ = 18 * (6 * (k * k)) := by rw [Nat.mul_left_comm k 6 k]
+        _ = 108 * (k * k) := by rw [← Nat.mul_assoc]
+    rw [ha, hb]
+  have h4 : 16 * (2 * (k * k) + 6 * k) = 32 * (k * k) + 96 * k := by
+    rw [Nat.mul_add, ← Nat.mul_assoc]; omega
+  have hdom : 100 * (k * k) ≤ 4 * (k * (k * k)) := by
+    have h4k : 100 ≤ 4 * k := by omega
+    calc 100 * (k * k) ≤ (4 * k) * (k * k) := Nat.mul_le_mul_right (k * k) h4k
+      _ = 4 * (k * (k * k)) := Nat.mul_assoc 4 k (k * k)
+  omega
+
+theorem twoBlock_chi_d_ineq_odd {k : Nat} (hk : 42 ≤ k) :
+    9 * (2 * k + 1) * twoBlockF (2 * k + 1) + 6 * (2 * k + 1) ^ 2 <
+      5 * (2 * k + 1) ^ 3 + 16 * twoBlockF (2 * k + 1) := by
+  have htb : twoBlockF (2 * k + 1) = 2 * (k * k) + 12 * k + 5 := by
+    unfold twoBlockF
+    have hdiv : (2 * k + 1) / 2 = k := by omega
+    rw [hdiv]
+    have hrem : 2 * k + 1 - 2 * k = 1 := by omega
+    rw [hrem, Nat.one_mul]; omega
+  rw [htb]
+  have hpow2 : (2 * k + 1) ^ 2 = 4 * (k * k) + 4 * k + 1 := by
+    rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add]
+    have h4 : 2 * k * (2 * k) = 4 * (k * k) := by
+      calc 2 * k * (2 * k) = 2 * (k * (2 * k)) := Nat.mul_assoc ..
+        _ = 2 * (2 * (k * k)) := by rw [Nat.mul_left_comm k 2 k]
+        _ = 4 * (k * k) := by rw [← Nat.mul_assoc]
+    omega
+  have hpow3 : (2 * k + 1) ^ 3 = 8 * (k * (k * k)) + 12 * (k * k) + 6 * k + 1 := by
+    rw [Nat.pow_succ, hpow2, Nat.mul_add, Nat.mul_one]
+    have h1 : (4 * (k * k) + 4 * k + 1) * (2 * k) = 8 * (k * (k * k)) + 8 * (k * k) + 2 * k := by
+      rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
+      have ha : 4 * (k * k) * (2 * k) = 8 * (k * (k * k)) := by
+        calc 4 * (k * k) * (2 * k) = 4 * (k * k * (2 * k)) := Nat.mul_assoc ..
+          _ = 4 * (2 * (k * (k * k))) := by rw [Nat.mul_comm (k * k) (2 * k), Nat.mul_assoc 2 k (k * k)]
+          _ = 8 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+      have hb : 4 * k * (2 * k) = 8 * (k * k) := by
+        calc 4 * k * (2 * k) = 4 * (k * (2 * k)) := Nat.mul_assoc ..
+          _ = 4 * (2 * (k * k)) := by rw [Nat.mul_left_comm k 2 k]
+          _ = 8 * (k * k) := by rw [← Nat.mul_assoc]
+      rw [ha, hb]
+    omega
+  rw [hpow2, hpow3]
+  have hL : 9 * (2 * k + 1) * (2 * (k * k) + 12 * k + 5) =
+      36 * (k * (k * k)) + 234 * (k * k) + 198 * k + 45 := by
+    have h9 : 9 * (2 * k + 1) = 18 * k + 9 := by omega
+    rw [h9, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_add]
+    have ha : 18 * k * (2 * (k * k)) = 36 * (k * (k * k)) := by
+      calc 18 * k * (2 * (k * k)) = 18 * (k * (2 * (k * k))) := Nat.mul_assoc ..
+        _ = 18 * (2 * (k * (k * k))) := by rw [Nat.mul_left_comm k 2 (k * k)]
+        _ = 36 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+    have hb : 18 * k * (12 * k) = 216 * (k * k) := by
+      calc 18 * k * (12 * k) = 18 * (k * (12 * k)) := Nat.mul_assoc ..
+        _ = 18 * (12 * (k * k)) := by rw [Nat.mul_left_comm k 12 k]
+        _ = 216 * (k * k) := by rw [← Nat.mul_assoc]
+    have hc : 18 * k * 5 = 90 * k := by omega
+    have hd : 9 * (2 * (k * k)) = 18 * (k * k) := by rw [← Nat.mul_assoc]
+    have he : 9 * (12 * k) = 108 * k := by omega
+    omega
+  have hR : 16 * (2 * (k * k) + 12 * k + 5) = 32 * (k * k) + 192 * k + 80 := by
+    rw [Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc]; omega
+  have hdom : 166 * (k * k) ≤ 4 * (k * (k * k)) := by
+    have h4k : 166 ≤ 4 * k := by omega
+    calc 166 * (k * k) ≤ (4 * k) * (k * k) := Nat.mul_le_mul_right (k * k) h4k
+      _ = 4 * (k * (k * k)) := Nat.mul_assoc 4 k (k * k)
+  omega
+
+theorem twoBlock_chi_d_ineq_ge_85 {p : Nat} (hp : 85 ≤ p) :
+    9 * p * twoBlockF p + 6 * p ^ 2 < 5 * p ^ 3 + 16 * twoBlockF p := by
+  obtain ⟨k, rfl | rfl⟩ : ∃ k, p = 2 * k ∨ p = 2 * k + 1 := ⟨p / 2, by omega⟩
+  · exact twoBlock_chi_d_ineq_even (by omega)
+  · exact twoBlock_chi_d_ineq_odd (by omega)
+
+/-- Exact dominator chromatic identity `χ_d(H_{2k}^3) = γ(H_{2k}^3) + 2k` for ALL even `p = 2k ≥ 50`. -/
+theorem dominator_chromatic_hanoi_n3_exact_even_ge_50 {k : Nat} (hk : 25 ≤ k) :
+    ∃ γ : Nat,
+      ((∃ L : List (State (2 * k) 3), L.length = γ ∧ IsDomList (HanoiAdj (p := 2 * k) (n := 3)) L) ∧
+       (∀ L : List (State (2 * k) 3), IsDomList (HanoiAdj (p := 2 * k) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State (2 * k) 3 → Fin (γ + 2 * k),
+        IsDominatorColoring (HanoiAdj (p := 2 * k) (n := 3)) (γ + 2 * k) c) ∧
+      (∀ m (c : State (2 * k) 3 → Fin m),
+        IsDominatorColoring (HanoiAdj (p := 2 * k) (n := 3)) m c → γ + 2 * k ≤ m) := by
+  have hp0 : 0 < 2 * k := by omega
+  have hdom : IsDomList (HanoiAdj (p := 2 * k) (n := 3)) (twoBlockDom hp0 3) :=
+    twoBlockDom_isDom hp0 (by omega) (by decide)
+  have hlen : (twoBlockDom hp0 3).length ≤ twoBlockF (2 * k) := by
+    rw [twoBlockDom_length hp0 3]; simp
+  exact dominator_chromatic_hanoi_n3_exact_of_ub (by omega) ⟨twoBlockDom hp0 3, hdom, hlen⟩
+    (twoBlock_chi_d_ineq_even hk)
+
+/-- Exact dominator chromatic identity `χ_d(H_p^3) = γ(H_p^3) + p` for ALL `p ≥ 85`. -/
+theorem dominator_chromatic_hanoi_n3_exact_ge_85 {p : Nat} (hp : 85 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p),
+        IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ m (c : State p 3 → Fin m),
+        IsDominatorColoring (HanoiAdj (p := p) (n := 3)) m c → γ + p ≤ m) := by
+  have hp0 : 0 < p := by omega
+  have hdom : IsDomList (HanoiAdj (p := p) (n := 3)) (twoBlockDom hp0 3) :=
+    twoBlockDom_isDom hp0 (by omega) (by decide)
+  have hlen : (twoBlockDom hp0 3).length ≤ twoBlockF p := by
+    rw [twoBlockDom_length hp0 3]; simp
+  exact dominator_chromatic_hanoi_n3_exact_of_ub (by omega) ⟨twoBlockDom hp0 3, hdom, hlen⟩
+    (twoBlock_chi_d_ineq_ge_85 hp)
+
+/-! ## Section 1.26: Hamming Sphere-Packing, Kalbfleisch–Stanton Quadratic Bound (`p² ≤ 2γ(H_p^3)`), and Cross-Layer Bound (`15 ≤ γ(H_5^3) ≤ 19`) -/
+
+theorem filter_compl_length_s26 {α : Type} (f : α → Bool) :
+    ∀ l : List α, (l.filter f).length + (l.filter (fun x => !f x)).length = l.length
+  | [] => rfl
+  | x :: xs => by
+      have ih := filter_compl_length_s26 f xs
+      cases hfx : f x <;> simp [List.filter, hfx] <;> omega
+
+theorem filter_eq_nodup_length_s26 {α : Type} [DecidableEq α] (a : α) :
+    ∀ l : List α, l.Nodup → a ∈ l → (l.filter (fun x => decide (x = a))).length = 1
+  | [], _, h => by cases h
+  | x :: xs, hnd, hmem => by
+      have hnd' := List.nodup_cons.mp hnd
+      by_cases hxa : x = a
+      · subst hxa
+        have hzero : xs.filter (fun y => decide (y = x)) = [] := by
+          apply List.filter_eq_nil_iff.mpr
+          intro y hy
+          simp only [decide_eq_true_eq]
+          exact fun e => hnd'.1 (e ▸ hy)
+        simp [List.filter, hzero]
+      · have hmem' : a ∈ xs := by
+          rcases List.mem_cons.mp hmem with rfl | h
+          · exact absurd rfl hxa
+          · exact h
+        have ih := filter_eq_nodup_length_s26 a xs hnd'.2 hmem'
+        simp [List.filter, hxa, ih]
+
+theorem filter_ne_finRange_length_s26 {p : Nat} (a : Fin p) :
+    ((List.finRange p).filter (fun c => c != a)).length = p - 1 := by
+  have h1 := filter_eq_nodup_length_s26 a (List.finRange p) (List.nodup_finRange p) (List.mem_finRange a)
+  have h2 := filter_compl_length_s26 (fun c : Fin p => decide (c = a)) (List.finRange p)
+  rw [List.length_finRange] at h2
+  have hfeq : (List.finRange p).filter (fun c => c != a) =
+      (List.finRange p).filter (fun c => !decide (c = a)) := by
+    apply List.filter_congr
+    intro c _
+    by_cases h : c = a <;> simp [h]
+  rw [hfeq]; omega
+
+theorem filter_ne2_finRange_length_s26 {p : Nat} {a b : Fin p} (hab : a ≠ b) :
+    ((List.finRange p).filter (fun c => (c != a) && (c != b))).length = p - 2 := by
+  let l1 := (List.finRange p).filter (fun c => c != a)
+  have hl1_nd : l1.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hl1_len : l1.length = p - 1 := filter_ne_finRange_length_s26 a
+  have hb_in : b ∈ l1 := List.mem_filter.mpr ⟨List.mem_finRange b, bne_iff_ne.mpr hab.symm⟩
+  have h1 := filter_eq_nodup_length_s26 b l1 hl1_nd hb_in
+  have h2 := filter_compl_length_s26 (fun c : Fin p => decide (c = b)) l1
+  have hfeq : (List.finRange p).filter (fun c => (c != a) && (c != b)) =
+      l1.filter (fun c => !decide (c = b)) := by
+    dsimp only [l1]
+    rw [List.filter_filter]
+    apply List.filter_congr
+    intro c _
+    by_cases h1 : c = a <;> by_cases h2 : c = b <;> simp [h1, h2]
+  rw [hfeq]; omega
+
+theorem length_flatMap_le_const_s26 {α β : Type} (l : List α) (f : α → List β) (k : Nat)
+    (hk : ∀ a ∈ l, (f a).length ≤ k) : (l.flatMap f).length ≤ l.length * k := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons]
+      have ha := hk a (List.mem_cons_self ..)
+      have hih := ih (fun x hx => hk x (List.mem_cons_of_mem _ hx))
+      have hm : (as.length + 1) * k = as.length * k + k := Nat.succ_mul _ _
+      omega
+
+theorem sum_map_ge_const_mul_s26 {α : Type} (l : List α) (f : α → Nat) (c : Nat)
+    (hc : ∀ x ∈ l, c ≤ f x) : l.length * c ≤ (l.map f).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.length_cons, List.map_cons, List.sum_cons]
+      have hx := hc x (List.mem_cons_self ..)
+      have hih := ih (fun y hy => hc y (List.mem_cons_of_mem _ hy))
+      have hm : (xs.length + 1) * c = xs.length * c + c := Nat.succ_mul _ _
+      omega
+
+theorem sum_map_filter_compl_s26 {α : Type} (p : α → Bool) (f : α → Nat) :
+    ∀ l : List α,
+      ((l.filter p).map f).sum + ((l.filter (fun x => !p x)).map f).sum = (l.map f).sum
+  | [] => rfl
+  | x :: xs => by
+      have ih := sum_map_filter_compl_s26 p f xs
+      cases hpx : p x <;> simp [List.filter, hpx] <;> omega
+
+/-- Hamming radius-1 ball around `u : State p n` (size `n * (p - 1) + 1`). -/
+def hammingBall_s26 {p n : Nat} (u : State p n) : List (State p n) :=
+  u :: (List.finRange n).flatMap (fun d =>
+    ((List.finRange p).filter (fun c => c != u d)).map (fun c => setDisc u d c))
+
+theorem hammingBall_s26_length {p n : Nat} (u : State p n) :
+    (hammingBall_s26 u).length = n * (p - 1) + 1 := by
+  unfold hammingBall_s26
+  rw [List.length_cons, length_flatMap_const _ _ (p - 1)]
+  · rw [List.length_finRange]
+  · intro d _
+    rw [List.length_map, filter_ne_finRange_length_s26]
+
+theorem closedNb_mem_hammingBall_s26 {p n : Nat} {u v : State p n}
+    (h : ClosedNb (HanoiAdj (p := p) (n := n)) u v) : v ∈ hammingBall_s26 u := by
+  unfold hammingBall_s26
+  rcases h with rfl | ⟨d, hne, hsame, _⟩
+  · exact List.mem_cons_self ..
+  · apply List.mem_cons_of_mem
+    refine List.mem_flatMap.mpr ⟨d, List.mem_finRange d, List.mem_map.mpr ⟨v d,
+      List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hne.symm⟩, ?_⟩⟩
+    funext i
+    by_cases hi : i = d
+    · subst hi; simp [setDisc_self]
+    · simp [setDisc_ne u hi, hsame i hi]
+
+/-- Universal Hamming sphere-packing lower bound for Hanoi graphs:
+    `p ^ n ≤ |L| * (n * (p - 1) + 1)` for all `1 ≤ p`, `n ≥ 0`.
+    For fixed `n` and large `p`, this improves `hanoi_strict_sphere_packing` (`Θ(p^{n-2})`)
+    by a full factor of `p` to `Ω(p^{n-1} / n)`. -/
+theorem hanoi_hamming_sphere_lower {p n : Nat} (L : List (State p n))
+    (hL : IsDomList (HanoiAdj (p := p) (n := n)) L) :
+    p ^ n ≤ L.length * (n * (p - 1) + 1) := by
+  have hsub : ∀ v ∈ allStates p n, v ∈ L.flatMap hammingBall_s26 := fun v _ => by
+    obtain ⟨u, huL, hcl⟩ := hL v
+    exact List.mem_flatMap.mpr ⟨u, huL, closedNb_mem_hammingBall_s26 hcl⟩
+  have h1 := nodup_length_le_of_subset (allStates p n) (L.flatMap hammingBall_s26)
+    (allStates_nodup n) hsub
+  rw [allStates_length n, length_flatMap_const L hammingBall_s26 (n * (p - 1) + 1)
+    (fun u _ => hammingBall_s26_length u)] at h1
+  exact h1
+
+/-- Coordinate-slice count of a list of `H_p^3` states. -/
+def sliceCount_s26 {p : Nat} (D : List (State p 3)) (k : Fin 3) (c : Fin p) : Nat :=
+  (D.filter (fun u => decide (u k = c))).length
+
+theorem sum_sliceCount_s26 {p : Nat} (D : List (State p 3)) (k : Fin 3) :
+    ((List.finRange p).map (sliceCount_s26 D k)).sum = D.length :=
+  sum_filter_eq_length D (List.finRange p) (fun u => u k) (List.nodup_finRange p)
+    (fun _ _ => List.mem_finRange _)
+
+theorem closedNb_H3_two_agree_s26 {p : Nat} {u v : State p 3}
+    (h : ClosedNb (HanoiAdj (p := p) (n := 3)) u v) {i j k : Fin 3}
+    (hij : i ≠ j) (hik : i ≠ k) (hjk : j ≠ k) :
+    (u i = v i ∧ u j = v j) ∨ (u i = v i ∧ u k = v k) ∨ (u j = v j ∧ u k = v k) := by
+  rcases h with rfl | ⟨d, _, hsame, _⟩
+  · exact Or.inl ⟨rfl, rfl⟩
+  · by_cases hdi : d = i
+    · subst hdi; exact Or.inr (Or.inr ⟨hsame j hij.symm, hsame k hik.symm⟩)
+    · by_cases hdj : d = j
+      · subst hdj; exact Or.inr (Or.inl ⟨hsame i hij, hsame k hjk.symm⟩)
+      · exact Or.inl ⟨hsame i (fun e => hdi e.symm), hsame j (fun e => hdj e.symm)⟩
+
+/-- Kalbfleisch–Stanton (1969) / Rodemich (1970) quadratic domination lower bound for `H_p^3`:
+    `p ^ 2 ≤ 2 * |L|` (i.e. `γ(H_p^3) ≥ ⌈p² / 2⌉`) for ALL `p ≥ 1`. -/
+theorem kalbfleisch_stanton_H3_dom_lower {p : Nat} (hp : 1 ≤ p)
+    (L : List (State p 3)) (hL : IsDomList (HanoiAdj (p := p) (n := 3)) L) :
+    p ^ 2 ≤ 2 * L.length := by
+  let D := dedupList L
+  have hD_le : D.length ≤ L.length := dedupList_length_le L
+  have hD_dom : ∀ v : State p 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := p) (n := 3)) u v := fun v => by
+    obtain ⟨u, huL, hcl⟩ := hL v
+    exact ⟨u, (mem_dedupList L u).mpr huL, hcl⟩
+  have hex_init : ∃ k : Fin 3, ∃ c : Fin p, sliceCount_s26 D k c = sliceCount_s26 D ⟨0, by decide⟩ ⟨0, hp⟩ :=
+    ⟨⟨0, by decide⟩, ⟨0, hp⟩, rfl⟩
+  have hlt_init : sliceCount_s26 D ⟨0, by decide⟩ ⟨0, hp⟩ < D.length + 1 := by
+    have := List.length_filter_le (fun u : State p 3 => decide (u ⟨0, by decide⟩ = ⟨0, hp⟩)) D
+    dsimp only [sliceCount_s26]; omega
+  obtain ⟨a, ⟨k₀, c₀, ha_eq⟩, ha_min⟩ :=
+    exists_min_nat (fun m => ∃ k : Fin 3, ∃ c : Fin p, sliceCount_s26 D k c = m)
+      (D.length + 1) _ hlt_init hex_init
+  have hmin : ∀ (k : Fin 3) (c : Fin p), a ≤ sliceCount_s26 D k c := fun k c =>
+    Classical.byContradiction fun hlt => ha_min (sliceCount_s26 D k c) (by omega) ⟨k, c, rfl⟩
+  have hD_sq : p ^ 2 ≤ 2 * D.length := by
+    by_cases h2a : p ≤ 2 * a
+    · have hsum := sum_map_ge_const_mul_s26 (List.finRange p) (sliceCount_s26 D ⟨0, by decide⟩) a
+        (fun c _ => hmin ⟨0, by decide⟩ c)
+      rw [List.length_finRange, sum_sliceCount_s26] at hsum
+      have hmul : p * p ≤ p * (2 * a) := Nat.mul_le_mul_left p h2a
+      have hpow : p ^ 2 = p * p := Nat.pow_two p
+      have hcomm : p * (2 * a) = 2 * (p * a) := by rw [← Nat.mul_assoc, Nat.mul_comm p 2, Nat.mul_assoc]
+      omega
+    · have h2a_lt : 2 * a < p := by omega
+      -- Choose the other two distinct coordinates i, j of Fin 3
+      let i : Fin 3 := if k₀.val = 0 then ⟨1, by decide⟩ else ⟨0, by decide⟩
+      let j : Fin 3 := if k₀.val = 2 then ⟨1, by decide⟩ else ⟨2, by decide⟩
+      have hdistinct : i ≠ j ∧ i ≠ k₀ ∧ j ≠ k₀ := by
+        have hk : k₀.val = 0 ∨ k₀.val = 1 ∨ k₀.val = 2 := by have := k₀.isLt; omega
+        rcases hk with h0 | h1 | h2
+        · have hk0 : k₀ = ⟨0, by decide⟩ := Fin.ext h0
+          subst hk0; dsimp only [i, j]; decide
+        · have hk1 : k₀ = ⟨1, by decide⟩ := Fin.ext h1
+          subst hk1; dsimp only [i, j]; decide
+        · have hk2 : k₀ = ⟨2, by decide⟩ := Fin.ext h2
+          subst hk2; dsimp only [i, j]; decide
+      let S₀ := D.filter (fun u => decide (u k₀ = c₀))
+      have hS₀_len : S₀.length = a := ha_eq
+      let predA : Fin p → Bool := fun x => S₀.any (fun u => decide (u i = x))
+      let predB : Fin p → Bool := fun y => S₀.any (fun u => decide (u j = y))
+      let Abar := (List.finRange p).filter predA
+      let A := (List.finRange p).filter (fun x => !predA x)
+      let Bbar := (List.finRange p).filter predB
+      let B := (List.finRange p).filter (fun y => !predB y)
+      have hA_part : Abar.length + A.length = p := by
+        have h := filter_compl_length_s26 predA (List.finRange p)
+        rwa [List.length_finRange] at h
+      have hB_part : Bbar.length + B.length = p := by
+        have h := filter_compl_length_s26 predB (List.finRange p)
+        rwa [List.length_finRange] at h
+      have hAbar_le : Abar.length ≤ a := by
+        have hsub : ∀ x ∈ Abar, x ∈ S₀.map (fun u => u i) := fun x hx => by
+          have hpx : predA x = true := (List.mem_filter.mp hx).2
+          obtain ⟨u, huS, hui⟩ := List.any_eq_true.mp hpx
+          exact List.mem_map.mpr ⟨u, huS, of_decide_eq_true hui⟩
+        have hle := nodup_length_le_of_subset Abar (S₀.map (fun u => u i))
+          (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub
+        rw [List.length_map, hS₀_len] at hle; exact hle
+      have hBbar_le : Bbar.length ≤ a := by
+        have hsub : ∀ y ∈ Bbar, y ∈ S₀.map (fun u => u j) := fun y hy => by
+          have hpy : predB y = true := (List.mem_filter.mp hy).2
+          obtain ⟨u, huS, huj⟩ := List.any_eq_true.mp hpy
+          exact List.mem_map.mpr ⟨u, huS, of_decide_eq_true huj⟩
+        have hle := nodup_length_le_of_subset Bbar (S₀.map (fun u => u j))
+          (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub
+        rw [List.length_map, hS₀_len] at hle; exact hle
+      have hA_slice : ∀ x ∈ A, p - a ≤ sliceCount_s26 D i x := fun x hx => by
+        have hx_not : ∀ u ∈ S₀, u i ≠ x := fun u huS heq => by
+          have hfa : (!predA x) = true := (List.mem_filter.mp hx).2
+          have htr : predA x = true := List.any_eq_true.mpr ⟨u, huS, decide_eq_true heq⟩
+          rw [htr] at hfa; cases hfa
+        have hsubB : ∀ y ∈ B, y ∈ (D.filter (fun u => decide (u i = x))).map (fun u => u j) := fun y hy => by
+          have hy_not : ∀ u ∈ S₀, u j ≠ y := fun u huS heq => by
+            have hfb : (!predB y) = true := (List.mem_filter.mp hy).2
+            have htr : predB y = true := List.any_eq_true.mpr ⟨u, huS, decide_eq_true heq⟩
+            rw [htr] at hfb; cases hfb
+          let v : State p 3 := fun t => if t = i then x else if t = j then y else c₀
+          have hvi : v i = x := by dsimp only [v]; rw [ite_eq_left rfl]
+          have hvj : v j = y := by
+            dsimp only [v]; rw [ite_eq_right hdistinct.1.symm, ite_eq_left rfl]
+          have hvk : v k₀ = c₀ := by
+            dsimp only [v]; rw [ite_eq_right hdistinct.2.1.symm, ite_eq_right hdistinct.2.2.symm]
+          obtain ⟨u, huD, hcl⟩ := hD_dom v
+          rcases closedNb_H3_two_agree_s26 hcl hdistinct.1 hdistinct.2.1 hdistinct.2.2 with
+            ⟨hui, huj⟩ | ⟨hui, huk⟩ | ⟨huj, huk⟩
+          · rw [hvi] at hui; rw [hvj] at huj
+            exact List.mem_map.mpr ⟨u, List.mem_filter.mpr ⟨huD, decide_eq_true hui⟩, huj⟩
+          · rw [hvi] at hui; rw [hvk] at huk
+            exact absurd hui (hx_not u (List.mem_filter.mpr ⟨huD, decide_eq_true huk⟩))
+          · rw [hvj] at huj; rw [hvk] at huk
+            exact absurd huj (hy_not u (List.mem_filter.mpr ⟨huD, decide_eq_true huk⟩))
+        have hle := nodup_length_le_of_subset B ((D.filter (fun u => decide (u i = x))).map (fun u => u j))
+          (nodup_filter_fin _ _ (List.nodup_finRange p)) hsubB
+        rw [List.length_map] at hle
+        change p - a ≤ (D.filter (fun u => decide (u i = x))).length
+        omega
+      have hsum_split := sum_map_filter_compl_s26 predA (sliceCount_s26 D i) (List.finRange p)
+      rw [sum_sliceCount_s26] at hsum_split
+      have hs1 : Abar.length * a ≤ (Abar.map (sliceCount_s26 D i)).sum :=
+        sum_map_ge_const_mul_s26 Abar (sliceCount_s26 D i) a (fun x _ => hmin i x)
+      have hs2 : A.length * (p - a) ≤ (A.map (sliceCount_s26 D i)).sum :=
+        sum_map_ge_const_mul_s26 A (sliceCount_s26 D i) (p - a) hA_slice
+      -- Pure Nat algebra: 2 * (α * a + (p - α) * (p - a)) ≥ 2 * (a^2 + (p - a)^2) = p^2 + (p - 2a)^2 ≥ p^2
+      let α := Abar.length
+      let d := a - α
+      let q := p - 2 * a
+      have ha_eq_d : a = α + d := by omega
+      have hp_eq_q : p = 2 * a + q := by omega
+      have hAlen : A.length = a + d + q := by omega
+      have hpa : p - a = a + q := by omega
+      have hD_ge : α * a + (a + d + q) * (a + q) ≤ D.length := by
+        have hsp : (Abar.map (sliceCount_s26 D i)).sum + (A.map (sliceCount_s26 D i)).sum = D.length := hsum_split
+        have : Abar.length * a + A.length * (p - a) ≤ D.length := by omega
+        rwa [hAlen, hpa] at this
+      have halg : (2 * a + q) * (2 * a + q) + q * q = 2 * (a * a + (a + q) * (a + q)) := by
+        simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_left_comm a 2, Nat.mul_left_comm q 2]
+        omega
+      have hmono : a * a + (a + q) * (a + q) ≤ α * a + (a + d + q) * (a + q) := by
+        have e1 : a * a = α * a + d * a := by rw [ha_eq_d, Nat.add_mul]
+        have e2 : (a + d + q) * (a + q) = (a + q) * (a + q) + d * (a + q) := by
+          have : a + d + q = (a + q) + d := by omega
+          rw [this, Nat.add_mul]
+        have hd_le : d * a ≤ d * (a + q) := Nat.mul_le_mul_left d (by omega)
+        omega
+      have hpow : p ^ 2 = (2 * a + q) * (2 * a + q) := by rw [Nat.pow_two, hp_eq_q]
+      omega
+  omega
+
+/-- Asymptotic quadratic domination sandwich for `H_p^3` (`4 ≤ p`), matching the exact leading
+    constant `1 / 2`: `p ^ 2 ≤ 2 * γ(H_p^3)` and `γ(H_p^3) ≤ twoBlockF p = p²/2 + O(p)`. -/
+theorem hanoi_H3_dom_quadratic_sandwich {p : Nat} (hp : 4 ≤ p) :
+    (∃ L : List (State p 3), L.length = twoBlockF p ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+    (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → p ^ 2 ≤ 2 * L.length) := by
+  have hp0 : 0 < p := by omega
+  refine ⟨⟨(twoBlockTriples p).map (mk3 hp0), by rw [List.length_map, twoBlockTriples_length],
+    hanoi_H3_two_block_dom hp0 hp⟩, fun L hL => kalbfleisch_stanton_H3_dom_lower (by omega) L hL⟩
+
+/-- All `p ^ 2` states in layer `c` of `H_p^3` (disc 2 on peg `c`). -/
+def layerStates_s26 {p : Nat} (c : Fin p) : List (State p 3) :=
+  (List.finRange p).flatMap (fun x => (List.finRange p).map (fun y => st3 x y c c))
+
+theorem layerStates_s26_length {p : Nat} (c : Fin p) : (layerStates_s26 c).length = p * p := by
+  unfold layerStates_s26
+  rw [length_flatMap_const _ _ p (fun _ _ => by rw [List.length_map, List.length_finRange]),
+      List.length_finRange]
+
+theorem layerStates_s26_nodup {p : Nat} (c : Fin p) : (layerStates_s26 c).Nodup := by
+  unfold layerStates_s26
+  have hgo : ∀ xs : List (Fin p), xs.Nodup →
+      (xs.flatMap (fun x => (List.finRange p).map (fun y => st3 (n := 3) x y c c))).Nodup := by
+    intro xs hxs
+    induction xs with
+    | nil => exact List.nodup_nil
+    | cons x rest ih =>
+        have hxs' := List.nodup_cons.mp hxs
+        rw [List.flatMap_cons]
+        refine List.nodup_append.mpr ⟨?_, ih hxs'.2, fun u₁ hu1 u₂ hu2 heq => ?_⟩
+        · exact nodup_map_inj _ (fun y₁ y₂ heq => by
+            have h := congrFun heq ⟨1, by decide⟩
+            simpa [st3_at_1] using h) (List.nodup_finRange p)
+        · subst heq
+          obtain ⟨y₁, _, rfl⟩ := List.mem_map.mp hu1
+          obtain ⟨x₂, hx2, hu2'⟩ := List.mem_flatMap.mp hu2
+          obtain ⟨y₂, _, heq⟩ := List.mem_map.mp hu2'
+          have h0 := congrFun heq ⟨0, by decide⟩
+          simp only [st3_at_0] at h0
+          exact hxs'.1 (h0 ▸ hx2)
+  exact hgo (List.finRange p) (List.nodup_finRange p)
+
+/-- Explicit in-layer closed neighborhood superset of `u` inside layer `c` of `H_p^3` (size `≤ 2 * p - 2`). -/
+def inLayerBall_s26 {p : Nat} (c : Fin p) (u : State p 3) : List (State p 3) :=
+  (List.finRange p).map (fun x => st3 x (u ⟨1, by decide⟩) c c) ++
+  (if u ⟨0, by decide⟩ == u ⟨1, by decide⟩ then [] else
+    ((List.finRange p).filter (fun y => (y != u ⟨0, by decide⟩) && (y != u ⟨1, by decide⟩))).map
+      (fun y => st3 (u ⟨0, by decide⟩) y c c))
+
+theorem inLayerBall_s26_length {p : Nat} (hp : 2 ≤ p) (c : Fin p) (u : State p 3) :
+    (inLayerBall_s26 c u).length ≤ 2 * p - 2 := by
+  unfold inLayerBall_s26
+  rw [List.length_append, List.length_map, List.length_finRange]
+  by_cases h01 : u ⟨0, by decide⟩ = u ⟨1, by decide⟩
+  · have hb : (u ⟨0, by decide⟩ == u ⟨1, by decide⟩) = true := beq_iff_eq.mpr h01
+    rw [hb, ite_eq_left rfl]; simp; omega
+  · have hb : (u ⟨0, by decide⟩ == u ⟨1, by decide⟩) = false := beq_eq_false_iff_ne.mpr h01
+    rw [hb, ite_eq_right (by decide), List.length_map, filter_ne2_finRange_length_s26 h01]
+    omega
+
+theorem closedNb_in_layer_mem_s26 {p : Nat} {c : Fin p} {u w : State p 3}
+    (hu : u ⟨2, by decide⟩ = c) (hw : w ⟨2, by decide⟩ = c)
+    (hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) u w) :
+    w ∈ inLayerBall_s26 c u := by
+  unfold inLayerBall_s26
+  rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+  · apply List.mem_append_left
+    refine List.mem_map.mpr ⟨u ⟨0, by decide⟩, List.mem_finRange _, ?_⟩
+    exact (st3_ext (n := 3) (by decide) rfl rfl hu (fun i hi => absurd i.isLt (by omega))).symm
+  · have hd : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 := by have := d.isLt; omega
+    rcases hd with h0 | h1 | h2
+    · have hd0 : d = ⟨0, by decide⟩ := Fin.ext h0
+      subst hd0
+      apply List.mem_append_left
+      refine List.mem_map.mpr ⟨w ⟨0, by decide⟩, List.mem_finRange _, ?_⟩
+      exact (st3_ext (n := 3) (by decide) rfl (hsame ⟨1, by decide⟩ (by decide)).symm hw
+        (fun i hi => absurd i.isLt (by omega))).symm
+    · have hd1 : d = ⟨1, by decide⟩ := Fin.ext h1
+      subst hd1
+      have h01 := htop ⟨0, by decide⟩ (by decide)
+      have hb : (u ⟨0, by decide⟩ == u ⟨1, by decide⟩) = false := beq_eq_false_iff_ne.mpr h01.1
+      apply List.mem_append_right
+      rw [hb, ite_eq_right (by decide)]
+      refine List.mem_map.mpr ⟨w ⟨1, by decide⟩,
+        List.mem_filter.mpr ⟨List.mem_finRange _,
+          (Bool.and_eq_true _ _).mpr ⟨bne_iff_ne.mpr h01.2.symm, bne_iff_ne.mpr hne.symm⟩⟩, ?_⟩
+      exact (st3_ext (n := 3) (by decide) (hsame ⟨0, by decide⟩ (by decide)).symm rfl hw
+        (fun i hi => absurd i.isLt (by omega))).symm
+    · have hd2 : d = ⟨2, by decide⟩ := Fin.ext h2
+      subst hd2
+      exact absurd (hu.trans hw.symm) hne
+
+/-- External-active predicate for cross-layer coverage from layer `c` to layer `c'` in `H_p^3`. -/
+def extAct_s26 {p : Nat} (c c' : Fin p) (u : State p 3) : Bool :=
+  (u ⟨0, by decide⟩ != c) && (u ⟨1, by decide⟩ != c) &&
+  (u ⟨0, by decide⟩ != c') && (u ⟨1, by decide⟩ != c')
+
+theorem closedNb_cross_layer_s26 {p : Nat} {c c' : Fin p} (hcc : c ≠ c') {u w : State p 3}
+    (hu : u ⟨2, by decide⟩ = c) (hw : w ⟨2, by decide⟩ = c')
+    (hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) u w) :
+    extAct_s26 c c' u = true ∧ w = setDisc u ⟨2, by decide⟩ c' := by
+  rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+  · exact absurd (hu.symm.trans hw) hcc
+  · have hd2 : d = ⟨2, by decide⟩ := by
+      apply Classical.byContradiction
+      intro hne2
+      have := hsame ⟨2, by decide⟩ (fun e => hne2 e.symm)
+      exact hcc (hu.symm.trans (this.trans hw))
+    subst hd2
+    have h0 := htop ⟨0, by decide⟩ (by decide)
+    have h1 := htop ⟨1, by decide⟩ (by decide)
+    rw [hu, hw] at h0 h1
+    refine ⟨?_, ?_⟩
+    · simp only [extAct_s26, Bool.and_eq_true, bne_iff_ne]
+      exact ⟨⟨⟨h0.1, h1.1⟩, h0.2⟩, h1.2⟩
+    · funext i
+      by_cases hi : i = ⟨2, by decide⟩
+      · subst hi; rw [setDisc_self, hw]
+      · rw [setDisc_ne u hi, hsame i hi]
+
+theorem closedNb_diag_ccc_s26 {p : Nat} {c : Fin p} {u : State p 3}
+    (hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) u (st3 c c c c)) :
+    u ⟨1, by decide⟩ = c ∧ u ⟨2, by decide⟩ = c := by
+  rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+  · exact ⟨st3_at_1 (i := ⟨1, by decide⟩) rfl c c c c, st3_at_2 (i := ⟨2, by decide⟩) rfl c c c c⟩
+  · have hd : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 := by have := d.isLt; omega
+    rcases hd with h0 | h1 | h2
+    · have hd0 : d = ⟨0, by decide⟩ := Fin.ext h0
+      subst hd0
+      exact ⟨(hsame ⟨1, by decide⟩ (by decide)).trans (st3_at_1 (i := ⟨1, by decide⟩) rfl c c c c),
+             (hsame ⟨2, by decide⟩ (by decide)).trans (st3_at_2 (i := ⟨2, by decide⟩) rfl c c c c)⟩
+    · have hd1 : d = ⟨1, by decide⟩ := Fin.ext h1
+      subst hd1
+      have h01 := htop ⟨0, by decide⟩ (by decide)
+      have hu0 := (hsame ⟨0, by decide⟩ (by decide)).trans (st3_at_0 (i := ⟨0, by decide⟩) rfl c c c c)
+      rw [hu0, st3_at_1 (i := ⟨1, by decide⟩) rfl c c c c] at h01
+      exact absurd rfl h01.2
+    · have hd2 : d = ⟨2, by decide⟩ := Fin.ext h2
+      subst hd2
+      have h02 := htop ⟨0, by decide⟩ (by decide)
+      have hu0 := (hsame ⟨0, by decide⟩ (by decide)).trans (st3_at_0 (i := ⟨0, by decide⟩) rfl c c c c)
+      rw [hu0, st3_at_2 (i := ⟨2, by decide⟩) rfl c c c c] at h02
+      exact absurd rfl h02.2
+
+theorem closedNb_off_cc'c_s26 {p : Nat} {c c' : Fin p} (_hcc : c ≠ c') {u : State p 3}
+    (hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) u (st3 c c' c c)) :
+    u ⟨2, by decide⟩ = c ∧ (u ⟨1, by decide⟩ = c' ∨ (u ⟨0, by decide⟩ = c ∧ u ⟨1, by decide⟩ ≠ c)) := by
+  rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+  · exact ⟨st3_at_2 (i := ⟨2, by decide⟩) rfl c c' c c, Or.inl (st3_at_1 (i := ⟨1, by decide⟩) rfl c c' c c)⟩
+  · have hd : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 := by have := d.isLt; omega
+    rcases hd with h0 | h1 | h2
+    · have hd0 : d = ⟨0, by decide⟩ := Fin.ext h0
+      subst hd0
+      exact ⟨(hsame ⟨2, by decide⟩ (by decide)).trans (st3_at_2 (i := ⟨2, by decide⟩) rfl c c' c c),
+             Or.inl ((hsame ⟨1, by decide⟩ (by decide)).trans (st3_at_1 (i := ⟨1, by decide⟩) rfl c c' c c))⟩
+    · have hd1 : d = ⟨1, by decide⟩ := Fin.ext h1
+      subst hd1
+      have h01 := htop ⟨0, by decide⟩ (by decide)
+      have hu0 := (hsame ⟨0, by decide⟩ (by decide)).trans (st3_at_0 (i := ⟨0, by decide⟩) rfl c c' c c)
+      have hu2 := (hsame ⟨2, by decide⟩ (by decide)).trans (st3_at_2 (i := ⟨2, by decide⟩) rfl c c' c c)
+      rw [hu0] at h01
+      exact ⟨hu2, Or.inr ⟨hu0, fun e => h01.1 e.symm⟩⟩
+    · have hd2 : d = ⟨2, by decide⟩ := Fin.ext h2
+      subst hd2
+      have h02 := htop ⟨0, by decide⟩ (by decide)
+      have hu0 := (hsame ⟨0, by decide⟩ (by decide)).trans (st3_at_0 (i := ⟨0, by decide⟩) rfl c c' c c)
+      rw [hu0, st3_at_2 (i := ⟨2, by decide⟩) rfl c c' c c] at h02
+      exact absurd rfl h02.2
+
+theorem layer_ge_two_and_extAct_le_s26 {p : Nat} (_hp : 2 ≤ p)
+    {D : List (State p 3)} (_hnd : D.Nodup)
+    (hD : ∀ v : State p 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := p) (n := 3)) u v)
+    (c c' : Fin p) (hcc : c ≠ c') :
+    let Dc := D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+    2 ≤ Dc.length ∧ (Dc.filter (extAct_s26 c c')).length + 2 ≤ Dc.length := by
+  intro Dc
+  obtain ⟨u₁, hu1D, hcl1⟩ := hD (st3 c c c c)
+  obtain ⟨u₂, hu2D, hcl2⟩ := hD (st3 c c' c c)
+  have h1 := closedNb_diag_ccc_s26 hcl1
+  have h2 := closedNb_off_cc'c_s26 hcc hcl2
+  have hu1_in : u₁ ∈ Dc := List.mem_filter.mpr ⟨hu1D, decide_eq_true h1.2⟩
+  have hu2_in : u₂ ∈ Dc := List.mem_filter.mpr ⟨hu2D, decide_eq_true h2.1⟩
+  have hne12 : u₁ ≠ u₂ := fun e => by
+    subst e
+    rcases h2.2 with h2b | ⟨_, h2ne⟩
+    · exact hcc (h1.1.symm.trans h2b)
+    · exact h2ne h1.1
+  have he1 : extAct_s26 c c' u₁ = false := by
+    unfold extAct_s26; rw [h1.1]; simp
+  have he2 : extAct_s26 c c' u₂ = false := by
+    rcases h2.2 with h2b | ⟨h2a, _⟩
+    · unfold extAct_s26; rw [h2b]; simp
+    · unfold extAct_s26; rw [h2a]; simp
+  have hsub2 : ∀ x ∈ [u₁, u₂], x ∈ Dc.filter (fun u => !extAct_s26 c c' u) := fun x hx => by
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact List.mem_filter.mpr ⟨hu1_in, by simp [he1]⟩
+    · rw [List.mem_singleton.mp hx]
+      exact List.mem_filter.mpr ⟨hu2_in, by simp [he2]⟩
+  have hnd2 : ([u₁, u₂] : List (State p 3)).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hne12], List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩⟩
+  have hge2_bad := nodup_length_le_of_subset [u₁, u₂] _ hnd2 hsub2
+  simp only [List.length_cons, List.length_nil] at hge2_bad
+  have hcompl := filter_compl_length_s26 (extAct_s26 c c') Dc
+  exact ⟨by omega, by omega⟩
+
+theorem cross_layer_if_size_two_s26 {p : Nat} (hp : 3 ≤ p)
+    {D : List (State p 3)} (hnd : D.Nodup)
+    (hD : ∀ v : State p 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := p) (n := 3)) u v)
+    (c' : Fin p) (hc2 : (D.filter (fun u => decide (u ⟨2, by decide⟩ = c'))).length = 2) :
+    p ^ 2 + 4 ≤ D.length + 2 * p := by
+  let Dc : Fin p → List (State p 3) := fun c => D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  let others := (List.finRange p).filter (fun c => c != c')
+  have hcov : ∀ w ∈ layerStates_s26 c',
+      w ∈ (Dc c').flatMap (inLayerBall_s26 c') ++
+          others.flatMap (fun c => ((Dc c).filter (extAct_s26 c c')).map (fun u => setDisc u ⟨2, by decide⟩ c')) := by
+    intro w hw
+    obtain ⟨x, _, hw'⟩ := List.mem_flatMap.mp hw
+    obtain ⟨y, _, rfl⟩ := List.mem_map.mp hw'
+    have hw2 : (st3 (n := 3) x y c' c') ⟨2, by decide⟩ = c' :=
+      st3_at_2 (i := ⟨2, by decide⟩) rfl x y c' c'
+    obtain ⟨u, huD, hcl⟩ := hD (st3 x y c' c')
+    by_cases hu2 : u ⟨2, by decide⟩ = c'
+    · apply List.mem_append_left
+      exact List.mem_flatMap.mpr ⟨u, List.mem_filter.mpr ⟨huD, decide_eq_true hu2⟩,
+        closedNb_in_layer_mem_s26 hu2 hw2 hcl⟩
+    · apply List.mem_append_right
+      obtain ⟨hact, hweq⟩ := closedNb_cross_layer_s26 hu2 rfl hw2 hcl
+      refine List.mem_flatMap.mpr ⟨u ⟨2, by decide⟩,
+        List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hu2⟩,
+        List.mem_map.mpr ⟨u, List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨huD, decide_eq_true rfl⟩, hact⟩,
+          hweq.symm⟩⟩
+  have hcard := nodup_length_le_of_subset (layerStates_s26 c') _ (layerStates_s26_nodup c') hcov
+  rw [layerStates_s26_length, List.length_append] at hcard
+  have hin_le : ((Dc c').flatMap (inLayerBall_s26 c')).length ≤ 2 * (2 * p - 2) := by
+    have h := length_flatMap_le_const_s26 (Dc c') (inLayerBall_s26 c') (2 * p - 2)
+      (fun u _ => inLayerBall_s26_length (by omega) c' u)
+    have hc2' : (Dc c').length = 2 := hc2
+    rw [hc2'] at h; exact h
+  have hout_sum : (others.flatMap (fun c => ((Dc c).filter (extAct_s26 c c')).map (fun u => setDisc u ⟨2, by decide⟩ c'))).length =
+      (others.map (fun c => ((Dc c).filter (extAct_s26 c c')).length)).sum := by
+    clear hcov hcard hin_le
+    induction others with
+    | nil => rfl
+    | cons a as ih =>
+        simp only [List.flatMap_cons, List.length_append, List.length_map, List.map_cons, List.sum_cons, ih]
+  have hout_bound : (others.map (fun c => ((Dc c).filter (extAct_s26 c c')).length)).sum + 2 * (p - 1) ≤
+      (others.map (fun c => (Dc c).length)).sum := by
+    have hstep : ∀ l : List (Fin p), (∀ c ∈ l, c ≠ c') →
+        (l.map (fun c => ((Dc c).filter (extAct_s26 c c')).length)).sum + 2 * l.length ≤
+        (l.map (fun c => (Dc c).length)).sum := by
+      intro l hl
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          have ha_ne := hl a (List.mem_cons_self ..)
+          have h2 : ((Dc a).filter (extAct_s26 a c')).length + 2 ≤ (Dc a).length :=
+            (layer_ge_two_and_extAct_le_s26 (by omega) hnd hD a c' ha_ne).2
+          have hih := ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+          simp only [List.map_cons, List.sum_cons, List.length_cons]
+          omega
+    have hlen_o : others.length = p - 1 := filter_ne_finRange_length_s26 c'
+    have hres := hstep others (fun c hc => bne_iff_ne.mp (List.mem_filter.mp hc).2)
+    rwa [hlen_o] at hres
+  have hsum_all : (others.map (fun c => (Dc c).length)).sum + (Dc c').length = D.length := by
+    have hpart := sum_map_filter_compl_s26 (fun c : Fin p => decide (c = c')) (fun c => (Dc c).length) (List.finRange p)
+    have htot : ((List.finRange p).map (fun c => (Dc c).length)).sum = D.length :=
+      sum_sliceCount_s26 D ⟨2, by decide⟩
+    have hfeq : (List.finRange p).filter (fun c => !decide (c = c')) = others := by
+      dsimp only [others]
+      apply List.filter_congr
+      intro c _; by_cases h : c = c' <;> simp [h]
+    have hsing : ((List.finRange p).filter (fun c => decide (c = c'))).map (fun c => (Dc c).length) = [(Dc c').length] := by
+      have hlen1 := filter_eq_nodup_length_s26 c' (List.finRange p) (List.nodup_finRange p) (List.mem_finRange c')
+      have hmem1 : c' ∈ (List.finRange p).filter (fun c => decide (c = c')) :=
+        List.mem_filter.mpr ⟨List.mem_finRange c', decide_eq_true rfl⟩
+      cases hflt : (List.finRange p).filter (fun c => decide (c = c')) with
+      | nil => rw [hflt] at hmem1; cases hmem1
+      | cons x xs =>
+          rw [hflt] at hlen1 hmem1
+          have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hlen1; omega)
+          subst hxs
+          have hx : x = c' := (List.mem_singleton.mp hmem1).symm
+          subst hx; rfl
+    rw [htot, hfeq, hsing] at hpart
+    simp only [List.sum_cons, List.sum_nil, Nat.add_zero] at hpart
+    omega
+  have hpow : p ^ 2 = p * p := Nat.pow_two p
+  have hDc' : (Dc c').length = 2 := hc2
+  omega
+
+/-- Pure deductive cross-layer domination lower bound for `H_p^3` (`3 ≤ p`):
+    every dominating list `L` satisfies either `3 * p ≤ L.length` (when every layer has `≥ 3` vertices)
+    or `p ^ 2 - 2 * p + 4 ≤ L.length` (when some layer has size `2`). -/
+theorem hanoi_H3_cross_layer_dom_lower {p : Nat} (hp : 3 ≤ p)
+    (L : List (State p 3)) (hL : IsDomList (HanoiAdj (p := p) (n := 3)) L) :
+    3 * p ≤ L.length ∨ p ^ 2 + 4 ≤ L.length + 2 * p := by
+  let D := dedupList L
+  have hD_nd : D.Nodup := dedupList_nodup L
+  have hD_le : D.length ≤ L.length := dedupList_length_le L
+  have hD_dom : ∀ v : State p 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := p) (n := 3)) u v := fun v => by
+    obtain ⟨u, huL, hcl⟩ := hL v
+    exact ⟨u, (mem_dedupList L u).mpr huL, hcl⟩
+  let Dc : Fin p → List (State p 3) := fun c => D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  by_cases hall : ∀ c : Fin p, 3 ≤ (Dc c).length
+  · left
+    have hsum := sum_map_ge_const_mul_s26 (List.finRange p) (fun c => (Dc c).length) 3 (fun c _ => hall c)
+    have htot : ((List.finRange p).map (fun c => (Dc c).length)).sum = D.length :=
+      sum_sliceCount_s26 D ⟨2, by decide⟩
+    rw [List.length_finRange, htot] at hsum
+    omega
+  · right
+    have hex : ∃ c : Fin p, (Dc c).length < 3 :=
+      Classical.byContradiction fun h => hall (fun c => Classical.byContradiction fun hlt => h ⟨c, by omega⟩)
+    obtain ⟨c', hc'_lt⟩ := hex
+    let c_other : Fin p := if c'.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+    have hne : c' ≠ c_other := by
+      dsimp only [c_other]
+      by_cases h0 : c'.val = 0
+      · rw [ite_eq_left h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+      · rw [ite_eq_right h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+    have hge2 : 2 ≤ (Dc c').length := (layer_ge_two_and_extAct_le_s26 (by omega) hD_nd hD_dom c' c_other hne).1
+    have hc2 : (Dc c').length = 2 := by omega
+    have hcr := cross_layer_if_size_two_s26 hp hD_nd hD_dom c' hc2
+    omega
+
+/-- Any `Nodup` dominating set of `H_5^3` of size `≤ 18` has at least `3` vertices in every layer. -/
+theorem domination_H53_le18_every_layer_ge_three {L : List (State 5 3)}
+    (hnd : L.Nodup) (hL : IsDomList (HanoiAdj (p := 5) (n := 3)) L) (hle : L.length ≤ 18) :
+    ∀ c : Fin 5, 3 ≤ (L.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length := by
+  intro c
+  apply Classical.byContradiction
+  intro hlt
+  let c_other : Fin 5 := if c.val = 0 then ⟨1, by decide⟩ else ⟨0, by decide⟩
+  have hne : c ≠ c_other := by
+    dsimp only [c_other]
+    by_cases h0 : c.val = 0
+    · rw [ite_eq_left h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+    · rw [ite_eq_right h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+  have hge2 := (layer_ge_two_and_extAct_le_s26 (by decide) hnd hL c c_other hne).1
+  have hc2 : (L.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length = 2 := by omega
+  have hcr := cross_layer_if_size_two_s26 (by decide) hnd hL c hc2
+  omega
+
+/-- Machine-checked domination bounds on `H_5^3`: `15 ≤ γ(H_5^3) ≤ 19`. -/
+theorem domination_H53_bounds :
+    (∃ L : List (State 5 3), L.length = 19 ∧ IsDomList (HanoiAdj (p := 5) (n := 3)) L) ∧
+    (∀ L : List (State 5 3), IsDomList (HanoiAdj (p := 5) (n := 3)) L → 15 ≤ L.length) := by
+  refine ⟨domination_H53_le_19, fun L hL => ?_⟩
+  rcases hanoi_H3_cross_layer_dom_lower (by decide) L hL with h1 | h2 <;> omega
+
+/-! ## Section 1.27: Metric Dimension (`dim(H_p^1) = p - 1`, Universal Peg-Swap & Diameter-Entropy Bounds, and Exact `H_5^3` Distances + `4 ≤ dim(H_5^3) ≤ 6`) -/
+
+def swapPeg27 {p : Nat} (a b x : Fin p) : Fin p :=
+  if x = a then b else if x = b then a else x
+
+theorem swapPeg27_invol {p : Nat} (a b x : Fin p) : swapPeg27 a b (swapPeg27 a b x) = x := by
+  unfold swapPeg27
+  by_cases hxa : x = a
+  · subst hxa
+    rw [ite_eq_left rfl]
+    by_cases hba : b = x
+    · subst hba; rw [ite_eq_left rfl]
+    · rw [ite_eq_right hba, ite_eq_left rfl]
+  · rw [ite_eq_right hxa]
+    by_cases hxb : x = b
+    · subst hxb; rw [ite_eq_left rfl, ite_eq_left rfl]
+    · rw [ite_eq_right hxb, ite_eq_right hxa, ite_eq_right hxb]
+
+theorem swapPeg27_inj {p : Nat} (a b : Fin p) {x y : Fin p}
+    (h : swapPeg27 a b x = swapPeg27 a b y) : x = y := by
+  have := congrArg (swapPeg27 a b) h
+  rwa [swapPeg27_invol, swapPeg27_invol] at this
+
+theorem swapPeg27_ne {p : Nat} {a b x : Fin p} (hxa : x ≠ a) (hxb : x ≠ b) :
+    swapPeg27 a b x = x := by
+  unfold swapPeg27; rw [ite_eq_right hxa, ite_eq_right hxb]
+
+def swapState27 {p n : Nat} (a b : Fin p) (u : State p n) : State p n :=
+  fun i => swapPeg27 a b (u i)
+
+theorem swapState27_invol {p n : Nat} (a b : Fin p) (u : State p n) :
+    swapState27 a b (swapState27 a b u) = u := by
+  funext i; exact swapPeg27_invol a b (u i)
+
+theorem hanoiAdj_swap27 {p n : Nat} (a b : Fin p) {u v : State p n}
+    (h : HanoiAdj (p := p) (n := n) u v) :
+    HanoiAdj (p := p) (n := n) (swapState27 a b u) (swapState27 a b v) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨d, fun e => hne (swapPeg27_inj a b e),
+    fun i hi => congrArg (swapPeg27 a b) (hsame i hi),
+    fun j hj => ⟨fun e => (htop j hj).1 (swapPeg27_inj a b e),
+                 fun e => (htop j hj).2 (swapPeg27_inj a b e)⟩⟩
+
+theorem walk_swap27 {p n : Nat} (a b : Fin p) : ∀ {u v : State p n} {k : Nat},
+    Walk (HanoiAdj (p := p) (n := n)) u v k →
+    Walk (HanoiAdj (p := p) (n := n)) (swapState27 a b u) (swapState27 a b v) k
+  | _, _, 0, Walk.nil _ => Walk.nil _
+  | _, _, _ + 1, Walk.cons hadj hrest => Walk.cons (hanoiAdj_swap27 a b hadj) (walk_swap27 a b hrest)
+
+theorem hasDist_unique_s27 {V : Type} {Adj : V → V → Prop} {u v : V} {d₁ d₂ : Nat}
+    (h1 : HasDist Adj u v d₁) (h2 : HasDist Adj u v d₂) : d₁ = d₂ :=
+  Nat.le_antisymm (h1.2 d₂ h2.1) (h2.2 d₁ h1.1)
+
+theorem walk_zero_eq_s27 {V : Type} {Adj : V → V → Prop} {u v : V} (hw : Walk Adj u v 0) : u = v := by
+  cases hw; rfl
+
+theorem hasDist_swap27 {p n : Nat} (a b : Fin p) {u v : State p n} {d : Nat}
+    (hd : HasDist (HanoiAdj (p := p) (n := n)) u v d) :
+    HasDist (HanoiAdj (p := p) (n := n)) (swapState27 a b u) (swapState27 a b v) d := by
+  refine ⟨walk_swap27 a b hd.1, fun m hm => ?_⟩
+  have hm' := walk_swap27 a b hm
+  rw [swapState27_invol, swapState27_invol] at hm'
+  exact hd.2 m hm'
+
+/-- Universal peg-transposition lower bound on metric dimension of `H_p^n`:
+    `p - 1 ≤ n * |R|` for ALL `2 ≤ p`, `1 ≤ n`, and every resolving list `R` of `H_p^n`. -/
+theorem hanoi_metric_dim_peg_swap_lower {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n)
+    (R : List (State p n)) (hR : IsResolvingList (HanoiAdj (p := p) (n := n)) R) :
+    p - 1 ≤ n * R.length := by
+  apply Classical.byContradiction
+  intro hlt
+  let used : List (Fin p) := R.flatMap (fun w => (List.finRange n).map w)
+  have hused_len : used.length = R.length * n := by
+    dsimp only [used]
+    rw [length_flatMap_const R _ n (fun w _ => by rw [List.length_map, List.length_finRange])]
+  let unused : List (Fin p) := (List.finRange p).filter (fun c => !(used.any (fun x => decide (x = c))))
+  have hunused_nd : unused.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  let hit : List (Fin p) := (List.finRange p).filter (fun c => used.any (fun x => decide (x = c)))
+  have hpart : hit.length + unused.length = p := by
+    have h := filter_compl_length_s26 (fun c : Fin p => used.any (fun x => decide (x = c))) (List.finRange p)
+    rwa [List.length_finRange] at h
+  have hhit_le : hit.length ≤ used.length := by
+    have hsub : ∀ c ∈ hit, c ∈ used := fun c hc => by
+      obtain ⟨x, hx, heq⟩ := List.any_eq_true.mp (List.mem_filter.mp hc).2
+      rw [of_decide_eq_true heq] at hx; exact hx
+    exact nodup_length_le_of_subset hit used (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub
+  have hunused_ge2 : 2 ≤ unused.length := by
+    have hmul : R.length * n = n * R.length := Nat.mul_comm _ _
+    omega
+  cases hu_eq : unused with
+  | nil => rw [hu_eq] at hunused_ge2; simp at hunused_ge2
+  | cons a rest =>
+      cases hr_eq : rest with
+      | nil => rw [hu_eq, hr_eq] at hunused_ge2; simp at hunused_ge2
+      | cons b _ =>
+          have hab : a ≠ b := by
+            rw [hu_eq, hr_eq] at hunused_nd
+            have h1 := (List.nodup_cons.mp hunused_nd).1
+            intro e; subst e; exact h1 (List.mem_cons_self ..)
+          have ha_un : a ∈ unused := by rw [hu_eq]; exact List.mem_cons_self ..
+          have hb_un : b ∈ unused := by rw [hu_eq, hr_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+          have hnot_used : ∀ c ∈ unused, ∀ w ∈ R, ∀ i : Fin n, w i ≠ c := fun c hc w hw i heq => by
+            have hfc := (List.mem_filter.mp hc).2
+            have hmem : c ∈ used := List.mem_flatMap.mpr ⟨w, hw, List.mem_map.mpr ⟨i, List.mem_finRange i, heq⟩⟩
+            have htr : used.any (fun x => decide (x = c)) = true :=
+              List.any_eq_true.mpr ⟨c, hmem, decide_eq_true rfl⟩
+            rw [htr] at hfc; cases hfc
+          have hne_ext : extState (n := n) a ≠ extState (n := n) b := fun e =>
+            hab (congrFun e ⟨0, hn⟩)
+          obtain ⟨w, hwR, d₁, d₂, hda, hdb, hdne⟩ := hR (extState a) (extState b) hne_ext
+          have hw_fix : swapState27 a b w = w := by
+            funext i
+            exact swapPeg27_ne (hnot_used a ha_un w hwR i) (hnot_used b hb_un w hwR i)
+          have hext_swap : swapState27 a b (extState (n := n) a) = extState (n := n) b := by
+            funext i; unfold swapState27 extState swapPeg27; rw [ite_eq_left rfl]
+          have hda_swap := hasDist_swap27 a b hda
+          rw [hext_swap, hw_fix] at hda_swap
+          exact hdne (hasDist_unique_s27 hda_swap hdb)
+
+/-- Exact metric dimension of the 1-disc Hanoi graph `H_p^1 ≅ K_p`: `dim(H_p^1) = p - 1` (`2 ≤ p`). -/
+theorem hanoi_n1_metric_dim_exact {p : Nat} (hp : 2 ≤ p) :
+    (∃ R : List (State p 1), R.length = p - 1 ∧ IsResolvingList (HanoiAdj (p := p) (n := 1)) R) ∧
+    (∀ R : List (State p 1), IsResolvingList (HanoiAdj (p := p) (n := 1)) R → p - 1 ≤ R.length) := by
+  constructor
+  · let R1 : List (State p 1) :=
+      (List.finRange (p - 1)).map (fun i => fun _ : Fin 1 => ⟨i.val, by have := i.isLt; omega⟩)
+    refine ⟨R1, by dsimp only [R1]; rw [List.length_map, List.length_finRange], fun u v huv => ?_⟩
+    have hadj_ne : ∀ x y : State p 1, x ≠ y → HanoiAdj (p := p) (n := 1) x y := fun x y hxy => by
+      refine ⟨⟨0, by decide⟩, fun e => hxy (funext fun i => by
+        have hi : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+        subst hi; exact e), fun i hi => absurd (Fin.ext (by have := i.isLt; omega)) hi,
+        fun j hj => absurd hj (by omega)⟩
+    have hdist1 : ∀ x y : State p 1, x ≠ y → HasDist (HanoiAdj (p := p) (n := 1)) x y 1 := fun x y hxy =>
+      ⟨Walk.single (hadj_ne x y hxy), fun m hm => by
+        by_cases hm0 : m = 0
+        · subst hm0; exact absurd (walk_zero_eq_s27 hm) hxy
+        · omega⟩
+    have h0ne : (u ⟨0, by decide⟩).val ≠ (v ⟨0, by decide⟩).val := fun e =>
+      huv (funext fun i => by
+        have hi : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+        subst hi; exact Fin.ext e)
+    by_cases hu_lt : (u ⟨0, by decide⟩).val < p - 1
+    · refine ⟨u, List.mem_map.mpr ⟨⟨(u ⟨0, by decide⟩).val, hu_lt⟩, List.mem_finRange _,
+        funext fun i => by
+          have hi : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+          subst hi; rfl⟩, 0, 1, ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩, hdist1 v u huv.symm, by decide⟩
+    · have hv_lt : (v ⟨0, by decide⟩).val < p - 1 := by
+        have := (u ⟨0, by decide⟩).isLt; have := (v ⟨0, by decide⟩).isLt; omega
+      refine ⟨v, List.mem_map.mpr ⟨⟨(v ⟨0, by decide⟩).val, hv_lt⟩, List.mem_finRange _,
+        funext fun i => by
+          have hi : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+          subst hi; rfl⟩, 1, 0, hdist1 u v huv, ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩, by decide⟩
+  · intro R hR
+    have h := hanoi_metric_dim_peg_swap_lower hp (by decide : 1 ≤ 1) R hR
+    omega
+
+/-- Universal information-theoretic diameter-entropy lower bound on metric dimension:
+    in any connected graph on `State p n` of diameter `≤ D` (`1 ≤ D`), every resolving list `R`
+    satisfies `p ^ n ≤ R.length + D ^ R.length`. -/
+theorem metric_dim_diameter_entropy_lower {p n D : Nat} (hD : 1 ≤ D)
+    (Adj : State p n → State p n → Prop)
+    (hdiam : ∀ u v : State p n, ∃ d, HasDist Adj u v d ∧ d ≤ D)
+    (R : List (State p n)) (hR : IsResolvingList Adj R) :
+    p ^ n ≤ R.length + D ^ R.length := by
+  let inPred : State p n → Bool := fun u => R.any (fun r => decide (r = u))
+  let inR := (allStates p n).filter inPred
+  let outR := (allStates p n).filter (fun u => !inPred u)
+  have hpart : inR.length + outR.length = p ^ n := by
+    have h := filter_compl_length_s26 inPred (allStates p n)
+    rwa [allStates_length n] at h
+  have hin_le : inR.length ≤ R.length := by
+    have hsub : ∀ u ∈ inR, u ∈ R := fun u hu => by
+      obtain ⟨r, hrR, hru⟩ := List.any_eq_true.mp (List.mem_filter.mp hu).2
+      rw [of_decide_eq_true hru] at hrR; exact hrR
+    exact nodup_length_le_of_subset inR R (nodup_filter_fin _ _ (allStates_nodup n)) hsub
+  let distOf (u r : State p n) : Nat := Classical.choose (hdiam u r)
+  have hdistOf : ∀ u r : State p n, HasDist Adj u r (distOf u r) ∧ distOf u r ≤ D :=
+    fun u r => Classical.choose_spec (hdiam u r)
+  let sig (u : State p n) : State D R.length := fun i =>
+    let d := distOf u (R.get i)
+    if h : 1 ≤ d then ⟨d - 1, by have := (hdistOf u (R.get i)).2; omega⟩ else ⟨0, hD⟩
+  have hsig_inj : ∀ u ∈ outR, ∀ v ∈ outR, sig u = sig v → u = v := fun u hu v hv heq => by
+    apply Classical.byContradiction
+    intro huv
+    obtain ⟨w, hwR, d₁, d₂, hda, hdb, hdne⟩ := hR u v huv
+    have hex_i : ∃ i : Fin R.length, R.get i = w := by
+      clear hR hpart hin_le sig heq hda hdb hdne hu hv huv
+      induction R with
+      | nil => cases hwR
+      | cons x xs ih =>
+          rcases List.mem_cons.mp hwR with rfl | hw'
+          · exact ⟨⟨0, by simp⟩, rfl⟩
+          · obtain ⟨i, hi⟩ := ih hw'
+            exact ⟨⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩, hi⟩
+    obtain ⟨i, hi⟩ := hex_i
+    have hu_not_w : u ≠ w := fun e => by
+      have hfu := (List.mem_filter.mp hu).2
+      have htr : inPred u = true := List.any_eq_true.mpr ⟨w, hwR, decide_eq_true e.symm⟩
+      rw [htr] at hfu; cases hfu
+    have hv_not_w : v ≠ w := fun e => by
+      have hfv := (List.mem_filter.mp hv).2
+      have htr : inPred v = true := List.any_eq_true.mpr ⟨w, hwR, decide_eq_true e.symm⟩
+      rw [htr] at hfv; cases hfv
+    have hdu_pos : 1 ≤ distOf u (R.get i) := by
+      by_cases h0 : distOf u (R.get i) = 0
+      · have hhd := (hdistOf u (R.get i)).1
+        rw [h0, hi] at hhd
+        exact absurd (walk_zero_eq_s27 hhd.1) hu_not_w
+      · omega
+    have hdv_pos : 1 ≤ distOf v (R.get i) := by
+      by_cases h0 : distOf v (R.get i) = 0
+      · have hhd := (hdistOf v (R.get i)).1
+        rw [h0, hi] at hhd
+        exact absurd (walk_zero_eq_s27 hhd.1) hv_not_w
+      · omega
+    have hsi := congrFun heq i
+    dsimp only [sig] at hsi
+    rw [dite_eq_left hdu_pos, dite_eq_left hdv_pos] at hsi
+    have hval := congrArg Fin.val hsi
+    dsimp only at hval
+    have hdeq : distOf u w = distOf v w := by rw [← hi]; omega
+    have hdu := (hdistOf u (R.get i)).1; rw [hi] at hdu
+    have hdv := (hdistOf v (R.get i)).1; rw [hi] at hdv
+    have h1 : d₁ = distOf u w := hasDist_unique_s27 hda hdu
+    have h2 : d₂ = distOf v w := hasDist_unique_s27 hdb hdv
+    exact hdne (by omega)
+  have hmap_nd : (outR.map sig).Nodup := by
+    have hgo : ∀ l : List (State p n), l.Nodup → (∀ u ∈ l, ∀ v ∈ l, sig u = sig v → u = v) →
+        (l.map sig).Nodup := by
+      intro l hnd hinj
+      induction l with
+      | nil => exact List.nodup_nil
+      | cons x xs ih =>
+          have hnd' := List.nodup_cons.mp hnd
+          refine List.nodup_cons.mpr ⟨fun hmem => ?_,
+            ih hnd'.2 (fun u hu v hv => hinj u (List.mem_cons_of_mem _ hu) v (List.mem_cons_of_mem _ hv))⟩
+          obtain ⟨y, hy, hsy⟩ := List.mem_map.mp hmem
+          have heq := hinj y (List.mem_cons_of_mem _ hy) x (List.mem_cons_self ..) hsy
+          exact hnd'.1 (heq ▸ hy)
+    exact hgo outR (nodup_filter_fin _ _ (allStates_nodup n)) hsig_inj
+  have hout_le : outR.length ≤ D ^ R.length := by
+    have hle := nodup_length_le_of_subset (outR.map sig) (allStates D R.length) hmap_nd
+      (fun s _ => allStates_complete R.length s)
+    rw [List.length_map, allStates_length] at hle
+    exact hle
+  omega
+
+/-- Diameter-entropy metric dimension lower bound in the sub-diagonal regime `1 ≤ n < p`:
+    `p ^ n ≤ |R| + (2 * n - 1) ^ |R|`. -/
+theorem hanoi_metric_dim_lt_p_lower {p n : Nat} (hn : 1 ≤ n) (hnp : n < p)
+    (R : List (State p n)) (hR : IsResolvingList (HanoiAdj (p := p) (n := n)) R) :
+    p ^ n ≤ R.length + (2 * n - 1) ^ R.length :=
+  metric_dim_diameter_entropy_lower (by omega) (HanoiAdj (p := p) (n := n))
+    (hanoi_diameter_exact_lt_p hn hnp).1 R hR
+
+/-- Diameter-entropy metric dimension lower bound on the diagonal `H_p^p` (`3 ≤ p`):
+    `p ^ p ≤ |R| + (2 * p + 1) ^ |R|`. -/
+theorem hanoi_metric_dim_eq_p_lower {p : Nat} (hp : 3 ≤ p)
+    (R : List (State p p)) (hR : IsResolvingList (HanoiAdj (p := p) (n := p)) R) :
+    p ^ p ≤ R.length + (2 * p + 1) ^ R.length :=
+  metric_dim_diameter_entropy_lower (by omega) (HanoiAdj (p := p) (n := p))
+    (hanoi_diameter_exact_eq_p hp).1 R hR
+
+/-- Concrete lower bound `4 ≤ dim(H_5^4)` (`5^4 = 625 > 3 + 7^3 = 346`). -/
+theorem hanoi_5_4_metric_dim_ge_four (R : List (State 5 4))
+    (hR : IsResolvingList (HanoiAdj (p := 5) (n := 4)) R) : 4 ≤ R.length := by
+  have h := hanoi_metric_dim_lt_p_lower (p := 5) (n := 4) (by decide) (by decide) R hR
+  apply Classical.byContradiction; intro hlt
+  have hcases : R.length = 0 ∨ R.length = 1 ∨ R.length = 2 ∨ R.length = 3 := by omega
+  rcases hcases with hm | hm | hm | hm <;> rw [hm] at h <;> simp at h
+
+/-- Concrete lower bound `4 ≤ dim(H_5^5)` (`5^5 = 3125 > 3 + 11^3 = 1334`). -/
+theorem hanoi_5_5_metric_dim_ge_four (R : List (State 5 5))
+    (hR : IsResolvingList (HanoiAdj (p := 5) (n := 5)) R) : 4 ≤ R.length := by
+  have h := hanoi_metric_dim_eq_p_lower (p := 5) (by decide) R hR
+  apply Classical.byContradiction; intro hlt
+  have hcases : R.length = 0 ∨ R.length = 1 ∨ R.length = 2 ∨ R.length = 3 := by omega
+  rcases hcases with hm | hm | hm | hm <;> rw [hm] at h <;> simp at h
+
+/-- Concrete lower bound `4 ≤ dim(H_6^3)` (`6^3 = 216 > 3 + 5^3 = 128`). -/
+theorem hanoi_6_3_metric_dim_ge_four (R : List (State 6 3))
+    (hR : IsResolvingList (HanoiAdj (p := 6) (n := 3)) R) : 4 ≤ R.length := by
+  have h := hanoi_metric_dim_lt_p_lower (p := 6) (n := 3) (by decide) (by decide) R hR
+  apply Classical.byContradiction; intro hlt
+  have hcases : R.length = 0 ∨ R.length = 1 ∨ R.length = 2 ∨ R.length = 3 := by omega
+  rcases hcases with hm | hm | hm | hm <;> rw [hm] at h <;> simp at h
+
+
+/-! ### Part 4: Exact All-Pairs Distance (`hanoi_5_3_dist_exact`) and Metric Dimension `4 ≤ dim(H_5^3) ≤ 6` -/
+
+def code53 (u : State 5 3) : Fin 125 :=
+  ⟨(u ⟨0, by decide⟩).val + 5 * (u ⟨1, by decide⟩).val + 25 * (u ⟨2, by decide⟩).val, by
+    have h0 := (u ⟨0, by decide⟩).isLt
+    have h1 := (u ⟨1, by decide⟩).isLt
+    have h2 := (u ⟨2, by decide⟩).isLt
+    omega⟩
+
+def decode53 (c : Fin 125) : State 5 3 := fun i =>
+  match i.val with
+  | 0 => ⟨c.val % 5, Nat.mod_lt _ (by decide)⟩
+  | 1 => ⟨(c.val / 5) % 5, Nat.mod_lt _ (by decide)⟩
+  | _ => ⟨c.val / 25, by have := c.isLt; omega⟩
+
+theorem code53_decode53 (c : Fin 125) : code53 (decode53 c) = c := by
+  apply Fin.ext
+  simp only [code53, decode53]
+  have := c.isLt; omega
+
+theorem decode53_code53 (u : State 5 3) : decode53 (code53 u) = u := by
+  funext i
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have hi : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 := by have := i.isLt; omega
+  rcases hi with h | h | h
+  · have hi' : i = ⟨0, by decide⟩ := Fin.ext h
+    subst hi'; apply Fin.ext; simp only [decode53, code53]; omega
+  · have hi' : i = ⟨1, by decide⟩ := Fin.ext h
+    subst hi'; apply Fin.ext; simp only [decode53, code53]; omega
+  · have hi' : i = ⟨2, by decide⟩ := Fin.ext h
+    subst hi'; apply Fin.ext; simp only [decode53, code53]; omega
+
+def pickNth5 (xs : List (Fin 5)) (i : Nat) : Fin 5 × List (Fin 5) :=
+  match xs, i with
+  | [], _ => (⟨0, by decide⟩, [])
+  | x :: rest, 0 => (x, rest)
+  | x :: rest, i + 1 =>
+      let r := pickNth5 rest i
+      (r.1, x :: r.2)
+
+def perm120 (k : Fin 120) (x : Fin 5) : Fin 5 :=
+  let r0 := [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨3, by decide⟩, ⟨4, by decide⟩]
+  let p0 := pickNth5 r0 (k.val / 24)
+  let k1 := k.val % 24
+  let p1 := pickNth5 p0.2 (k1 / 6)
+  let k2 := k1 % 6
+  let p2 := pickNth5 p1.2 (k2 / 2)
+  let k3 := k2 % 2
+  let p3 := pickNth5 p2.2 k3
+  let p4 := pickNth5 p3.2 0
+  match x.val with
+  | 0 => p0.1 | 1 => p1.1 | 2 => p2.1 | 3 => p3.1 | _ => p4.1
+
+def permState53 (k : Fin 120) (u : State 5 3) : State 5 3 := fun i => perm120 k (u i)
+
+def permCode53 (k : Fin 120) (c : Fin 125) : Fin 125 :=
+  let x : Fin 5 := ⟨c.val % 5, Nat.mod_lt _ (by decide)⟩
+  let y : Fin 5 := ⟨(c.val / 5) % 5, Nat.mod_lt _ (by decide)⟩
+  let z : Fin 5 := ⟨c.val / 25, by have := c.isLt; omega⟩
+  ⟨(perm120 k x).val + 5 * (perm120 k y).val + 25 * (perm120 k z).val, by
+    have := (perm120 k x).isLt; have := (perm120 k y).isLt; have := (perm120 k z).isLt; omega⟩
+
+theorem permCode53_eq (k : Fin 120) (c : Fin 125) :
+    permCode53 k c = code53 (permState53 k (decode53 c)) := rfl
+
+def rep53 (o : Fin 5) : Fin 125 :=
+  match o.val with
+  | 0 => ⟨0, by decide⟩
+  | 1 => ⟨1, by decide⟩
+  | 2 => ⟨5, by decide⟩
+  | 3 => ⟨6, by decide⟩
+  | _ => ⟨11, by decide⟩
+
+def mkCode53 (x y z : Fin 5) : Fin 125 :=
+  ⟨x.val + 5 * y.val + 25 * z.val, by have := x.isLt; have := y.isLt; have := z.isLt; omega⟩
+
+theorem decode53_mkCode53_0 (x y z : Fin 5) : decode53 (mkCode53 x y z) ⟨0, by decide⟩ = x := by
+  apply Fin.ext; simp only [decode53, mkCode53]; have := x.isLt; have := y.isLt; have := z.isLt; omega
+
+theorem decode53_mkCode53_1 (x y z : Fin 5) : decode53 (mkCode53 x y z) ⟨1, by decide⟩ = y := by
+  apply Fin.ext; simp only [decode53, mkCode53]; have := x.isLt; have := y.isLt; have := z.isLt; omega
+
+theorem decode53_mkCode53_2 (x y z : Fin 5) : decode53 (mkCode53 x y z) ⟨2, by decide⟩ = z := by
+  apply Fin.ext; simp only [decode53, mkCode53]; have := x.isLt; have := y.isLt; have := z.isLt; omega
+
+def nbrs53 (u : Fin 125) : List (Fin 125) :=
+  let x : Fin 5 := ⟨u.val % 5, Nat.mod_lt _ (by decide)⟩
+  let y : Fin 5 := ⟨(u.val / 5) % 5, Nat.mod_lt _ (by decide)⟩
+  let z : Fin 5 := ⟨u.val / 25, by have := u.isLt; omega⟩
+  let m0 := ((List.finRange 5).filter (fun c => c != x)).map (fun c => mkCode53 c y z)
+  let m1 := if x == y then [] else ((List.finRange 5).filter (fun c => (c != x) && (c != y))).map (fun c => mkCode53 x c z)
+  let m2 := if (x == z) || (y == z) then [] else ((List.finRange 5).filter (fun c => (c != x) && (c != y) && (c != z))).map (fun c => mkCode53 x y c)
+  m0 ++ m1 ++ m2
+
+theorem hanoiAdj_mem_nbrs53 (u v : Fin 125) (h : HanoiAdj (decode53 u) (decode53 v)) :
+    v ∈ nbrs53 u := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  let x : Fin 5 := ⟨u.val % 5, Nat.mod_lt _ (by decide)⟩
+  let y : Fin 5 := ⟨(u.val / 5) % 5, Nat.mod_lt _ (by decide)⟩
+  let z : Fin 5 := ⟨u.val / 25, by have := u.isLt; omega⟩
+  have hv_eq : mkCode53 (decode53 v ⟨0, by decide⟩) (decode53 v ⟨1, by decide⟩) (decode53 v ⟨2, by decide⟩) = v :=
+    code53_decode53 v
+  have hd : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 := by have := d.isLt; omega
+  rcases hd with h0 | h1 | h2
+  · have hd0 : d = ⟨0, by decide⟩ := Fin.ext h0; subst hd0
+    unfold nbrs53
+    apply List.mem_append_left; apply List.mem_append_left
+    refine List.mem_map.mpr ⟨decode53 v ⟨0, by decide⟩,
+      List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hne.symm⟩, ?_⟩
+    change mkCode53 (decode53 v ⟨0, by decide⟩) (decode53 u ⟨1, by decide⟩) (decode53 u ⟨2, by decide⟩) = v
+    rw [hsame ⟨1, by decide⟩ (by decide), hsame ⟨2, by decide⟩ (by decide)]
+    exact hv_eq
+  · have hd1 : d = ⟨1, by decide⟩ := Fin.ext h1; subst hd1
+    have h01 := htop ⟨0, by decide⟩ (by decide)
+    have hxy : (x == y) = false := beq_eq_false_iff_ne.mpr h01.1
+    unfold nbrs53
+    apply List.mem_append_left; apply List.mem_append_right
+    change v ∈ (if x == y then [] else ((List.finRange 5).filter (fun c => (c != x) && (c != y))).map (fun c => mkCode53 x c z))
+    rw [hxy, ite_eq_right (by decide)]
+    refine List.mem_map.mpr ⟨decode53 v ⟨1, by decide⟩,
+      List.mem_filter.mpr ⟨List.mem_finRange _,
+        (Bool.and_eq_true _ _).mpr ⟨bne_iff_ne.mpr h01.2.symm, bne_iff_ne.mpr hne.symm⟩⟩, ?_⟩
+    change mkCode53 (decode53 u ⟨0, by decide⟩) (decode53 v ⟨1, by decide⟩) (decode53 u ⟨2, by decide⟩) = v
+    rw [hsame ⟨0, by decide⟩ (by decide), hsame ⟨2, by decide⟩ (by decide)]
+    exact hv_eq
+  · have hd2 : d = ⟨2, by decide⟩ := Fin.ext h2; subst hd2
+    have h02 := htop ⟨0, by decide⟩ (by decide)
+    have h12 := htop ⟨1, by decide⟩ (by decide)
+    have hxz : (x == z) = false := beq_eq_false_iff_ne.mpr h02.1
+    have hyz : (y == z) = false := beq_eq_false_iff_ne.mpr h12.1
+    unfold nbrs53
+    apply List.mem_append_right
+    change v ∈ (if (x == z) || (y == z) then [] else ((List.finRange 5).filter (fun c => (c != x) && (c != y) && (c != z))).map (fun c => mkCode53 x y c))
+    rw [hxz, hyz]; simp only [Bool.or_self]
+    rw [ite_eq_right (by decide)]
+    refine List.mem_map.mpr ⟨decode53 v ⟨2, by decide⟩,
+      List.mem_filter.mpr ⟨List.mem_finRange _,
+        (Bool.and_eq_true _ _).mpr ⟨(Bool.and_eq_true _ _).mpr ⟨bne_iff_ne.mpr h02.2.symm, bne_iff_ne.mpr h12.2.symm⟩, bne_iff_ne.mpr hne.symm⟩⟩, ?_⟩
+    change mkCode53 (decode53 u ⟨0, by decide⟩) (decode53 u ⟨1, by decide⟩) (decode53 v ⟨2, by decide⟩) = v
+    rw [hsame ⟨0, by decide⟩ (by decide), hsame ⟨1, by decide⟩ (by decide)]
+    exact hv_eq
+
+theorem mem_nbrs53_hanoiAdj (u v : Fin 125) (h : v ∈ nbrs53 u) :
+    HanoiAdj (decode53 u) (decode53 v) := by
+  let x : Fin 5 := ⟨u.val % 5, Nat.mod_lt _ (by decide)⟩
+  let y : Fin 5 := ⟨(u.val / 5) % 5, Nat.mod_lt _ (by decide)⟩
+  let z : Fin 5 := ⟨u.val / 25, by have := u.isLt; omega⟩
+  unfold nbrs53 at h
+  rcases List.mem_append.mp h with h01 | h2
+  · rcases List.mem_append.mp h01 with h0 | h1
+    · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h0
+      have hcx : c ≠ x := bne_iff_ne.mp (List.mem_filter.mp hc).2
+      refine ⟨⟨0, by decide⟩, ?_, fun i hi => ?_, fun j hj => by have hj' : j.val < 0 := hj; omega⟩
+      · rw [decode53_mkCode53_0]; exact hcx.symm
+      · have hi' : i.val = 1 ∨ i.val = 2 := by
+          have := i.isLt; have : i.val ≠ 0 := fun e => hi (Fin.ext e); omega
+        rcases hi' with h1 | h2
+        · have hi1 : i = ⟨1, by decide⟩ := Fin.ext h1; subst hi1; rw [decode53_mkCode53_1]; rfl
+        · have hi2 : i = ⟨2, by decide⟩ := Fin.ext h2; subst hi2; rw [decode53_mkCode53_2]; rfl
+    · by_cases hxy : (x == y) = true
+      · change v ∈ (if x == y then [] else _) at h1
+        rw [hxy, ite_eq_left rfl] at h1; cases h1
+      · change v ∈ (if x == y then [] else _) at h1
+        have hxyf : (x == y) = false := by cases hb : (x == y) <;> simp_all
+        rw [hxyf, ite_eq_right (by decide)] at h1
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h1
+        have hcf := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc).2
+        have hcx : c ≠ x := bne_iff_ne.mp hcf.1
+        have hcy : c ≠ y := bne_iff_ne.mp hcf.2
+        have hxy_ne : x ≠ y := beq_eq_false_iff_ne.mp hxyf
+        refine ⟨⟨1, by decide⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+        · rw [decode53_mkCode53_1]; exact hcy.symm
+        · have hi' : i.val = 0 ∨ i.val = 2 := by
+            have := i.isLt; have : i.val ≠ 1 := fun e => hi (Fin.ext e); omega
+          rcases hi' with h0 | h2
+          · have hi0 : i = ⟨0, by decide⟩ := Fin.ext h0; subst hi0; rw [decode53_mkCode53_0]; rfl
+          · have hi2 : i = ⟨2, by decide⟩ := Fin.ext h2; subst hi2; rw [decode53_mkCode53_2]; rfl
+        · have hj' : j.val < 1 := hj
+          have hj0 : j = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+          subst hj0; rw [decode53_mkCode53_1]; exact ⟨hxy_ne, hcx.symm⟩
+  · by_cases hxz : ((x == z) || (y == z)) = true
+    · change v ∈ (if (x == z) || (y == z) then [] else _) at h2
+      rw [hxz, ite_eq_left rfl] at h2; cases h2
+    · change v ∈ (if (x == z) || (y == z) then [] else _) at h2
+      have hxzf : ((x == z) || (y == z)) = false := by cases hb : ((x == z) || (y == z)) <;> simp_all
+      rw [hxzf, ite_eq_right (by decide)] at h2
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h2
+      have hcf := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc).2
+      have hcf1 := (Bool.and_eq_true _ _).mp hcf.1
+      have hcx : c ≠ x := bne_iff_ne.mp hcf1.1
+      have hcy : c ≠ y := bne_iff_ne.mp hcf1.2
+      have hcz : c ≠ z := bne_iff_ne.mp hcf.2
+      have hxz_ne : x ≠ z := beq_eq_false_iff_ne.mp (Bool.or_eq_false_iff.mp hxzf).1
+      have hyz_ne : y ≠ z := beq_eq_false_iff_ne.mp (Bool.or_eq_false_iff.mp hxzf).2
+      refine ⟨⟨2, by decide⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+      · rw [decode53_mkCode53_2]; exact hcz.symm
+      · have hi' : i.val = 0 ∨ i.val = 1 := by
+          have := i.isLt; have : i.val ≠ 2 := fun e => hi (Fin.ext e); omega
+        rcases hi' with h0 | h1
+        · have hi0 : i = ⟨0, by decide⟩ := Fin.ext h0; subst hi0; rw [decode53_mkCode53_0]; rfl
+        · have hi1 : i = ⟨1, by decide⟩ := Fin.ext h1; subst hi1; rw [decode53_mkCode53_1]; rfl
+      · have hj' : j.val = 0 ∨ j.val = 1 := by omega
+        rcases hj' with h0 | h1
+        · have hj0 : j = ⟨0, by decide⟩ := Fin.ext h0; subst hj0; rw [decode53_mkCode53_2]; exact ⟨hxz_ne, hcx.symm⟩
+        · have hj1 : j = ⟨1, by decide⟩ := Fin.ext h1; subst hj1; rw [decode53_mkCode53_2]; exact ⟨hyz_ne, hcy.symm⟩
+
+def invPerm120 (k : Fin 120) : Fin 120 :=
+  match k.val / 24 with
+  | 0 => match (k.val / 6) % 4 with
+    | 0 => match k.val % 6 with | 0 => ⟨0, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨4, by decide⟩ | 4 => ⟨3, by decide⟩ | _ => ⟨5, by decide⟩
+    | 1 => match k.val % 6 with | 0 => ⟨6, by decide⟩ | 1 => ⟨7, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨18, by decide⟩ | 4 => ⟨13, by decide⟩ | _ => ⟨19, by decide⟩
+    | 2 => match k.val % 6 with | 0 => ⟨8, by decide⟩ | 1 => ⟨10, by decide⟩ | 2 => ⟨14, by decide⟩ | 3 => ⟨20, by decide⟩ | 4 => ⟨16, by decide⟩ | _ => ⟨22, by decide⟩
+    | _ => match k.val % 6 with | 0 => ⟨9, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨15, by decide⟩ | 3 => ⟨21, by decide⟩ | 4 => ⟨17, by decide⟩ | _ => ⟨23, by decide⟩
+  | 1 => match (k.val / 6) % 4 with
+    | 0 => match k.val % 6 with | 0 => ⟨24, by decide⟩ | 1 => ⟨25, by decide⟩ | 2 => ⟨26, by decide⟩ | 3 => ⟨28, by decide⟩ | 4 => ⟨27, by decide⟩ | _ => ⟨29, by decide⟩
+    | 1 => match k.val % 6 with | 0 => ⟨48, by decide⟩ | 1 => ⟨49, by decide⟩ | 2 => ⟨72, by decide⟩ | 3 => ⟨96, by decide⟩ | 4 => ⟨73, by decide⟩ | _ => ⟨97, by decide⟩
+    | 2 => match k.val % 6 with | 0 => ⟨50, by decide⟩ | 1 => ⟨52, by decide⟩ | 2 => ⟨74, by decide⟩ | 3 => ⟨98, by decide⟩ | 4 => ⟨76, by decide⟩ | _ => ⟨100, by decide⟩
+    | _ => match k.val % 6 with | 0 => ⟨51, by decide⟩ | 1 => ⟨53, by decide⟩ | 2 => ⟨75, by decide⟩ | 3 => ⟨99, by decide⟩ | 4 => ⟨77, by decide⟩ | _ => ⟨101, by decide⟩
+  | 2 => match (k.val / 6) % 4 with
+    | 0 => match k.val % 6 with | 0 => ⟨30, by decide⟩ | 1 => ⟨31, by decide⟩ | 2 => ⟨36, by decide⟩ | 3 => ⟨42, by decide⟩ | 4 => ⟨37, by decide⟩ | _ => ⟨43, by decide⟩
+    | 1 => match k.val % 6 with | 0 => ⟨54, by decide⟩ | 1 => ⟨55, by decide⟩ | 2 => ⟨78, by decide⟩ | 3 => ⟨102, by decide⟩ | 4 => ⟨79, by decide⟩ | _ => ⟨103, by decide⟩
+    | 2 => match k.val % 6 with | 0 => ⟨60, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨84, by decide⟩ | 3 => ⟨108, by decide⟩ | 4 => ⟨90, by decide⟩ | _ => ⟨114, by decide⟩
+    | _ => match k.val % 6 with | 0 => ⟨61, by decide⟩ | 1 => ⟨67, by decide⟩ | 2 => ⟨85, by decide⟩ | 3 => ⟨109, by decide⟩ | 4 => ⟨91, by decide⟩ | _ => ⟨115, by decide⟩
+  | 3 => match (k.val / 6) % 4 with
+    | 0 => match k.val % 6 with | 0 => ⟨32, by decide⟩ | 1 => ⟨34, by decide⟩ | 2 => ⟨38, by decide⟩ | 3 => ⟨44, by decide⟩ | 4 => ⟨40, by decide⟩ | _ => ⟨46, by decide⟩
+    | 1 => match k.val % 6 with | 0 => ⟨56, by decide⟩ | 1 => ⟨58, by decide⟩ | 2 => ⟨80, by decide⟩ | 3 => ⟨104, by decide⟩ | 4 => ⟨82, by decide⟩ | _ => ⟨106, by decide⟩
+    | 2 => match k.val % 6 with | 0 => ⟨62, by decide⟩ | 1 => ⟨68, by decide⟩ | 2 => ⟨86, by decide⟩ | 3 => ⟨110, by decide⟩ | 4 => ⟨92, by decide⟩ | _ => ⟨116, by decide⟩
+    | _ => match k.val % 6 with | 0 => ⟨64, by decide⟩ | 1 => ⟨70, by decide⟩ | 2 => ⟨88, by decide⟩ | 3 => ⟨112, by decide⟩ | 4 => ⟨94, by decide⟩ | _ => ⟨118, by decide⟩
+  | _ => match (k.val / 6) % 4 with
+    | 0 => match k.val % 6 with | 0 => ⟨33, by decide⟩ | 1 => ⟨35, by decide⟩ | 2 => ⟨39, by decide⟩ | 3 => ⟨45, by decide⟩ | 4 => ⟨41, by decide⟩ | _ => ⟨47, by decide⟩
+    | 1 => match k.val % 6 with | 0 => ⟨57, by decide⟩ | 1 => ⟨59, by decide⟩ | 2 => ⟨81, by decide⟩ | 3 => ⟨105, by decide⟩ | 4 => ⟨83, by decide⟩ | _ => ⟨107, by decide⟩
+    | 2 => match k.val % 6 with | 0 => ⟨63, by decide⟩ | 1 => ⟨69, by decide⟩ | 2 => ⟨87, by decide⟩ | 3 => ⟨111, by decide⟩ | 4 => ⟨93, by decide⟩ | _ => ⟨117, by decide⟩
+    | _ => match k.val % 6 with | 0 => ⟨65, by decide⟩ | 1 => ⟨71, by decide⟩ | 2 => ⟨89, by decide⟩ | 3 => ⟨113, by decide⟩ | 4 => ⟨95, by decide⟩ | _ => ⟨119, by decide⟩
+
+def norm53 (u : Fin 125) : Fin 5 × Fin 120 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => (⟨0, by decide⟩, ⟨0, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨0, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨6, by decide⟩) | 3 => (⟨1, by decide⟩, ⟨8, by decide⟩) | _ => (⟨1, by decide⟩, ⟨9, by decide⟩)
+    | 1 => match u.val % 5 with | 0 => (⟨2, by decide⟩, ⟨0, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨0, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨6, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨8, by decide⟩) | _ => (⟨4, by decide⟩, ⟨9, by decide⟩)
+    | 2 => match u.val % 5 with | 0 => (⟨2, by decide⟩, ⟨6, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨0, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨6, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨14, by decide⟩) | _ => (⟨4, by decide⟩, ⟨15, by decide⟩)
+    | 3 => match u.val % 5 with | 0 => (⟨2, by decide⟩, ⟨8, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨2, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨12, by decide⟩) | 3 => (⟨3, by decide⟩, ⟨8, by decide⟩) | _ => (⟨4, by decide⟩, ⟨17, by decide⟩)
+    | _ => match u.val % 5 with | 0 => (⟨2, by decide⟩, ⟨9, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨3, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨13, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨16, by decide⟩) | _ => (⟨3, by decide⟩, ⟨9, by decide⟩)
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => (⟨3, by decide⟩, ⟨24, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨24, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨48, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨50, by decide⟩) | _ => (⟨4, by decide⟩, ⟨51, by decide⟩)
+    | 1 => match u.val % 5 with | 0 => (⟨1, by decide⟩, ⟨24, by decide⟩) | 1 => (⟨0, by decide⟩, ⟨24, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨48, by decide⟩) | 3 => (⟨1, by decide⟩, ⟨50, by decide⟩) | _ => (⟨1, by decide⟩, ⟨51, by decide⟩)
+    | 2 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨24, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨48, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨48, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨74, by decide⟩) | _ => (⟨4, by decide⟩, ⟨75, by decide⟩)
+    | 3 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨26, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨50, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨72, by decide⟩) | 3 => (⟨3, by decide⟩, ⟨50, by decide⟩) | _ => (⟨4, by decide⟩, ⟨77, by decide⟩)
+    | _ => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨27, by decide⟩) | 1 => (⟨2, by decide⟩, ⟨51, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨73, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨76, by decide⟩) | _ => (⟨3, by decide⟩, ⟨51, by decide⟩)
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => (⟨3, by decide⟩, ⟨30, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨54, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨30, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨60, by decide⟩) | _ => (⟨4, by decide⟩, ⟨61, by decide⟩)
+    | 1 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨30, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨54, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨54, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨84, by decide⟩) | _ => (⟨4, by decide⟩, ⟨85, by decide⟩)
+    | 2 => match u.val % 5 with | 0 => (⟨1, by decide⟩, ⟨30, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨54, by decide⟩) | 2 => (⟨0, by decide⟩, ⟨30, by decide⟩) | 3 => (⟨1, by decide⟩, ⟨60, by decide⟩) | _ => (⟨1, by decide⟩, ⟨61, by decide⟩)
+    | 3 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨36, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨78, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨60, by decide⟩) | 3 => (⟨3, by decide⟩, ⟨60, by decide⟩) | _ => (⟨4, by decide⟩, ⟨91, by decide⟩)
+    | _ => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨37, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨79, by decide⟩) | 2 => (⟨2, by decide⟩, ⟨61, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨90, by decide⟩) | _ => (⟨3, by decide⟩, ⟨61, by decide⟩)
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => (⟨3, by decide⟩, ⟨32, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨56, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨62, by decide⟩) | 3 => (⟨2, by decide⟩, ⟨32, by decide⟩) | _ => (⟨4, by decide⟩, ⟨64, by decide⟩)
+    | 1 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨32, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨56, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨86, by decide⟩) | 3 => (⟨2, by decide⟩, ⟨56, by decide⟩) | _ => (⟨4, by decide⟩, ⟨88, by decide⟩)
+    | 2 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨38, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨80, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨62, by decide⟩) | 3 => (⟨2, by decide⟩, ⟨62, by decide⟩) | _ => (⟨4, by decide⟩, ⟨94, by decide⟩)
+    | 3 => match u.val % 5 with | 0 => (⟨1, by decide⟩, ⟨32, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨56, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨62, by decide⟩) | 3 => (⟨0, by decide⟩, ⟨32, by decide⟩) | _ => (⟨1, by decide⟩, ⟨64, by decide⟩)
+    | _ => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨40, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨82, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨92, by decide⟩) | 3 => (⟨2, by decide⟩, ⟨64, by decide⟩) | _ => (⟨3, by decide⟩, ⟨64, by decide⟩)
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => (⟨3, by decide⟩, ⟨33, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨57, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨63, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨65, by decide⟩) | _ => (⟨2, by decide⟩, ⟨33, by decide⟩)
+    | 1 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨33, by decide⟩) | 1 => (⟨3, by decide⟩, ⟨57, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨87, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨89, by decide⟩) | _ => (⟨2, by decide⟩, ⟨57, by decide⟩)
+    | 2 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨39, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨81, by decide⟩) | 2 => (⟨3, by decide⟩, ⟨63, by decide⟩) | 3 => (⟨4, by decide⟩, ⟨95, by decide⟩) | _ => (⟨2, by decide⟩, ⟨63, by decide⟩)
+    | 3 => match u.val % 5 with | 0 => (⟨4, by decide⟩, ⟨41, by decide⟩) | 1 => (⟨4, by decide⟩, ⟨83, by decide⟩) | 2 => (⟨4, by decide⟩, ⟨93, by decide⟩) | 3 => (⟨3, by decide⟩, ⟨65, by decide⟩) | _ => (⟨2, by decide⟩, ⟨65, by decide⟩)
+    | _ => match u.val % 5 with | 0 => (⟨1, by decide⟩, ⟨33, by decide⟩) | 1 => (⟨1, by decide⟩, ⟨57, by decide⟩) | 2 => (⟨1, by decide⟩, ⟨63, by decide⟩) | 3 => (⟨1, by decide⟩, ⟨65, by decide⟩) | _ => (⟨0, by decide⟩, ⟨33, by decide⟩)
+
+def dist53_0 (u : Fin 125) : Nat :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 1 | _ => 1
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 3 | 2 => 2 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 2 | 3 => 3 | _ => 2
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 2 | 3 => 2 | _ => 3
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 4 | 2 => 5 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 5 | 1 => 4 | 2 => 5 | 3 => 4 | _ => 4
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 3 | _ => 4
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 4 | 2 => 4 | 3 => 5 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 5 | 1 => 4 | 2 => 4 | 3 => 5 | _ => 4
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 3 | 3 => 4 | _ => 4
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 4 | 2 => 4 | 3 => 4 | _ => 5
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 3 | _ => 4
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 3 | 3 => 4 | _ => 4
+    | _ => match u.val % 5 with | 0 => 5 | 1 => 4 | 2 => 4 | 3 => 4 | _ => 5
+
+def dist53_1 (u : Fin 125) : Nat :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 1 | 1 => 0 | 2 => 1 | 3 => 1 | _ => 1
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 3 | 2 => 2 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | _ => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+
+def dist53_2 (u : Fin 125) : Nat :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 3 | 1 => 3 | 2 => 2 | 3 => 2 | _ => 2
+    | 1 => match u.val % 5 with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 1 | _ => 1
+    | 2 => match u.val % 5 with | 0 => 1 | 1 => 2 | 2 => 2 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 1 | 1 => 2 | 2 => 2 | 3 => 2 | _ => 2
+    | _ => match u.val % 5 with | 0 => 1 | 1 => 2 | 2 => 2 | 3 => 2 | _ => 2
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 3 | _ => 3
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 2 | 3 => 3 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 3 | 3 => 4 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 3 | 3 => 4 | _ => 3
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 2 | 3 => 2 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 3 | 3 => 3 | _ => 4
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 3 | 3 => 3 | _ => 4
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+
+def dist53_3 (u : Fin 125) : Nat :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 3 | 1 => 3 | 2 => 2 | 3 => 2 | _ => 2
+    | 1 => match u.val % 5 with | 0 => 1 | 1 => 0 | 2 => 1 | 3 => 1 | _ => 1
+    | 2 => match u.val % 5 with | 0 => 2 | 1 => 3 | 2 => 3 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 2 | 1 => 3 | 2 => 2 | 3 => 3 | _ => 2
+    | _ => match u.val % 5 with | 0 => 2 | 1 => 3 | 2 => 2 | 3 => 2 | _ => 3
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 5 | 1 => 5 | 2 => 4 | 3 => 4 | _ => 4
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 3 | 3 => 4 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 4
+
+def dist53_4 (u : Fin 125) : Nat :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 1 => match u.val % 5 with | 0 => 2 | 1 => 3 | 2 => 3 | 3 => 2 | _ => 2
+    | 2 => match u.val % 5 with | 0 => 1 | 1 => 0 | 2 => 1 | 3 => 1 | _ => 1
+    | 3 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | _ => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 3 | 1 => 3 | 2 => 2 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 3 | 3 => 3 | _ => 3
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | 1 => match u.val % 5 with | 0 => 4 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 4 | 1 => 3 | 2 => 4 | 3 => 4 | _ => 4
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | 1 => match u.val % 5 with | 0 => 3 | 1 => 4 | 2 => 4 | 3 => 3 | _ => 3
+    | 2 => match u.val % 5 with | 0 => 2 | 1 => 1 | 2 => 2 | 3 => 2 | _ => 2
+    | 3 => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+    | _ => match u.val % 5 with | 0 => 3 | 1 => 2 | 2 => 3 | 3 => 3 | _ => 3
+
+def prev53_0 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨0, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨0, by decide⟩ | 3 => ⟨0, by decide⟩ | _ => ⟨0, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨7, by decide⟩ | 1 => ⟨7, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨3, by decide⟩ | _ => ⟨4, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨11, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨11, by decide⟩ | 3 => ⟨3, by decide⟩ | _ => ⟨4, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨16, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨16, by decide⟩ | _ => ⟨4, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨21, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨3, by decide⟩ | _ => ⟨21, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨27, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨40, by decide⟩ | 1 => ⟨32, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨38, by decide⟩ | 1 => ⟨38, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨42, by decide⟩ | 1 => ⟨42, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨47, by decide⟩ | 1 => ⟨47, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨51, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨67, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨58, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨58, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨65, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨61, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨66, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨66, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨71, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨71, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨76, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨88, by decide⟩ | _ => ⟨84, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨82, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨82, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨86, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨86, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨85, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨91, by decide⟩ | _ => ⟨84, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨96, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨96, by decide⟩ | _ => ⟨24, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨101, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨114, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨107, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨107, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨111, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨111, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨116, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨116, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨110, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨121, by decide⟩
+
+def prev53_1 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨1, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨1, by decide⟩ | 3 => ⟨1, by decide⟩ | _ => ⟨1, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨7, by decide⟩ | 1 => ⟨7, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨3, by decide⟩ | _ => ⟨4, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨11, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨11, by decide⟩ | 3 => ⟨3, by decide⟩ | _ => ⟨4, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨16, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨16, by decide⟩ | _ => ⟨4, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨21, by decide⟩ | 1 => ⟨1, by decide⟩ | 2 => ⟨2, by decide⟩ | 3 => ⟨3, by decide⟩ | _ => ⟨21, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨27, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨40, by decide⟩ | 1 => ⟨32, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨38, by decide⟩ | 1 => ⟨38, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨42, by decide⟩ | 1 => ⟨42, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨47, by decide⟩ | 1 => ⟨47, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨51, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨67, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨58, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨58, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨65, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨61, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨66, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨66, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨71, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨71, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨76, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨88, by decide⟩ | _ => ⟨84, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨82, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨82, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨86, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨86, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨85, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨91, by decide⟩ | _ => ⟨84, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨96, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨96, by decide⟩ | _ => ⟨24, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨101, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨114, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨107, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨107, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨111, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨111, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨116, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨116, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨110, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨121, by decide⟩
+
+def prev53_2 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨2, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨5, by decide⟩ | 2 => ⟨5, by decide⟩ | 3 => ⟨5, by decide⟩ | _ => ⟨5, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨10, by decide⟩ | 2 => ⟨10, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨15, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨15, by decide⟩ | _ => ⟨9, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨20, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨20, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨27, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨40, by decide⟩ | 1 => ⟨32, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨38, by decide⟩ | 1 => ⟨38, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨42, by decide⟩ | 1 => ⟨42, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨47, by decide⟩ | 1 => ⟨47, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨53, by decide⟩ | 1 => ⟨53, by decide⟩ | 2 => ⟨57, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨56, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨56, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨55, by decide⟩ | 1 => ⟨63, by decide⟩ | 2 => ⟨63, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨55, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨57, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨55, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨57, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨77, by decide⟩ | 1 => ⟨77, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨83, by decide⟩ | _ => ⟨84, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨81, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨81, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨80, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨83, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨80, by decide⟩ | 1 => ⟨92, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨92, by decide⟩ | _ => ⟨84, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨80, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨83, by decide⟩ | _ => ⟨24, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨102, by decide⟩ | 1 => ⟨102, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨109, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨106, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨106, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨105, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨109, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨105, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨109, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨105, by decide⟩ | 1 => ⟨122, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨122, by decide⟩
+
+def prev53_3 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨2, by decide⟩ | 1 => ⟨2, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨6, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨6, by decide⟩ | 3 => ⟨6, by decide⟩ | _ => ⟨6, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨10, by decide⟩ | 2 => ⟨10, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨15, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨15, by decide⟩ | _ => ⟨9, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨5, by decide⟩ | 1 => ⟨20, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨20, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨27, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨40, by decide⟩ | 1 => ⟨32, by decide⟩ | 2 => ⟨42, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨38, by decide⟩ | 1 => ⟨38, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨42, by decide⟩ | 1 => ⟨42, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨47, by decide⟩ | 1 => ⟨47, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨53, by decide⟩ | 1 => ⟨53, by decide⟩ | 2 => ⟨57, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨56, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨56, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨55, by decide⟩ | 1 => ⟨63, by decide⟩ | 2 => ⟨63, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨55, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨57, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨55, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨57, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨77, by decide⟩ | 1 => ⟨77, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨83, by decide⟩ | _ => ⟨84, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨81, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨81, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨80, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨83, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨80, by decide⟩ | 1 => ⟨92, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨92, by decide⟩ | _ => ⟨84, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨80, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨83, by decide⟩ | _ => ⟨24, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨102, by decide⟩ | 1 => ⟨102, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨109, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨106, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨106, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨105, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨109, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨105, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨109, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨105, by decide⟩ | 1 => ⟨122, by decide⟩ | 2 => ⟨107, by decide⟩ | 3 => ⟨108, by decide⟩ | _ => ⟨122, by decide⟩
+
+def prev53_4 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨1, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨1, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨10, by decide⟩ | 1 => ⟨5, by decide⟩ | 2 => ⟨5, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨11, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨11, by decide⟩ | 3 => ⟨11, by decide⟩ | _ => ⟨11, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨10, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨16, by decide⟩ | 3 => ⟨16, by decide⟩ | _ => ⟨14, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨10, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨21, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨21, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨28, by decide⟩ | 1 => ⟨36, by decide⟩ | 2 => ⟨28, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨35, by decide⟩ | 1 => ⟨33, by decide⟩ | 2 => ⟨33, by decide⟩ | 3 => ⟨38, by decide⟩ | _ => ⟨39, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨37, by decide⟩ | 1 => ⟨37, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨35, by decide⟩ | 1 => ⟨36, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨35, by decide⟩ | 1 => ⟨36, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨51, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨67, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨58, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨58, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨65, by decide⟩ | 1 => ⟨66, by decide⟩ | 2 => ⟨61, by decide⟩ | 3 => ⟨58, by decide⟩ | _ => ⟨59, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨66, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨66, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨19, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨71, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨71, by decide⟩ | 3 => ⟨23, by decide⟩ | _ => ⟨24, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨76, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨76, by decide⟩ | 3 => ⟨88, by decide⟩ | _ => ⟨89, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨85, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨88, by decide⟩ | _ => ⟨9, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨86, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨86, by decide⟩ | _ => ⟨14, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨85, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨91, by decide⟩ | 3 => ⟨91, by decide⟩ | _ => ⟨89, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨96, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨22, by decide⟩ | 3 => ⟨96, by decide⟩ | _ => ⟨24, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨101, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨101, by decide⟩ | 3 => ⟨113, by decide⟩ | _ => ⟨114, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨110, by decide⟩ | 1 => ⟨6, by decide⟩ | 2 => ⟨7, by decide⟩ | 3 => ⟨8, by decide⟩ | _ => ⟨114, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨111, by decide⟩ | 1 => ⟨11, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨111, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨116, by decide⟩ | 1 => ⟨16, by decide⟩ | 2 => ⟨17, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨116, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨110, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨121, by decide⟩ | 3 => ⟨113, by decide⟩ | _ => ⟨121, by decide⟩
+
+def rank53 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨107, by decide⟩ | 1 => ⟨89, by decide⟩ | 2 => ⟨55, by decide⟩ | 3 => ⟨40, by decide⟩ | _ => ⟨44, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨8, by decide⟩ | 1 => ⟨4, by decide⟩ | 2 => ⟨19, by decide⟩ | 3 => ⟨9, by decide⟩ | _ => ⟨12, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨32, by decide⟩ | 1 => ⟨83, by decide⟩ | 2 => ⟨82, by decide⟩ | 3 => ⟨33, by decide⟩ | _ => ⟨34, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨38, by decide⟩ | 1 => ⟨87, by decide⟩ | 2 => ⟨54, by decide⟩ | 3 => ⟨103, by decide⟩ | _ => ⟨42, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨36, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨49, by decide⟩ | 3 => ⟨37, by decide⟩ | _ => ⟨93, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨117, by decide⟩ | 1 => ⟨100, by decide⟩ | 2 => ⟨74, by decide⟩ | 3 => ⟨102, by decide⟩ | _ => ⟨62, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨101, by decide⟩ | 1 => ⟨124, by decide⟩ | 2 => ⟨114, by decide⟩ | 3 => ⟨122, by decide⟩ | _ => ⟨106, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨39, by decide⟩ | 1 => ⟨88, by decide⟩ | 2 => ⟨84, by decide⟩ | 3 => ⟨90, by decide⟩ | _ => ⟨45, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨98, by decide⟩ | 1 => ⟨121, by decide⟩ | 2 => ⟨113, by decide⟩ | 3 => ⟨123, by decide⟩ | _ => ⟨104, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨51, by decide⟩ | 1 => ⟨95, by decide⟩ | 2 => ⟨71, by decide⟩ | 3 => ⟨96, by decide⟩ | _ => ⟨109, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨119, by decide⟩ | 1 => ⟨110, by decide⟩ | 2 => ⟨80, by decide⟩ | 3 => ⟨69, by decide⟩ | _ => ⟨72, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨27, by decide⟩ | 1 => ⟨5, by decide⟩ | 2 => ⟨26, by decide⟩ | 3 => ⟨14, by decide⟩ | _ => ⟨17, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨81, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨120, by decide⟩ | 3 => ⟨70, by decide⟩ | _ => ⟨73, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨68, by decide⟩ | 1 => ⟨94, by decide⟩ | 2 => ⟨67, by decide⟩ | 3 => ⟨112, by decide⟩ | _ => ⟨52, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨65, by decide⟩ | 1 => ⟨92, by decide⟩ | 2 => ⟨64, by decide⟩ | 3 => ⟨48, by decide⟩ | _ => ⟨108, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨77, by decide⟩ | 1 => ⟨56, by decide⟩ | 2 => ⟨29, by decide⟩ | 3 => ⟨21, by decide⟩ | _ => ⟨24, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨1, by decide⟩ | 1 => ⟨0, by decide⟩ | 2 => ⟨6, by decide⟩ | 3 => ⟨2, by decide⟩ | _ => ⟨3, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨10, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨35, by decide⟩ | 3 => ⟨11, by decide⟩ | _ => ⟨13, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨22, by decide⟩ | 1 => ⟨58, by decide⟩ | 2 => ⟨30, by decide⟩ | 3 => ⟨78, by decide⟩ | _ => ⟨25, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨15, by decide⟩ | 1 => ⟨50, by decide⟩ | 2 => ⟨28, by decide⟩ | 3 => ⟨16, by decide⟩ | _ => ⟨66, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨116, by decide⟩ | 1 => ⟨99, by decide⟩ | 2 => ⟨76, by decide⟩ | 3 => ⟨57, by decide⟩ | _ => ⟨60, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨18, by decide⟩ | 1 => ⟨7, by decide⟩ | 2 => ⟨31, by decide⟩ | 3 => ⟨20, by decide⟩ | _ => ⟨23, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨43, by decide⟩ | 1 => ⟨91, by decide⟩ | 2 => ⟨85, by decide⟩ | 3 => ⟨46, by decide⟩ | _ => ⟨47, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨53, by decide⟩ | 1 => ⟨97, by decide⟩ | 2 => ⟨75, by decide⟩ | 3 => ⟨115, by decide⟩ | _ => ⟨59, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨61, by decide⟩ | 1 => ⟨105, by decide⟩ | 2 => ⟨79, by decide⟩ | 3 => ⟨63, by decide⟩ | _ => ⟨118, by decide⟩
+
+def sorted53 (u : Fin 125) : Fin 125 :=
+  match u.val / 25 with
+  | 0 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨81, by decide⟩ | 1 => ⟨80, by decide⟩ | 2 => ⟨83, by decide⟩ | 3 => ⟨84, by decide⟩ | _ => ⟨6, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨56, by decide⟩ | 1 => ⟨82, by decide⟩ | 2 => ⟨106, by decide⟩ | 3 => ⟨5, by decide⟩ | _ => ⟨8, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨85, by decide⟩ | 1 => ⟨88, by decide⟩ | 2 => ⟨9, by decide⟩ | 3 => ⟨89, by decide⟩ | _ => ⟨58, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨95, by decide⟩ | 1 => ⟨98, by decide⟩ | 2 => ⟨59, by decide⟩ | 3 => ⟨105, by decide⟩ | _ => ⟨7, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨108, by decide⟩ | 1 => ⟨78, by decide⟩ | 2 => ⟨90, by decide⟩ | 3 => ⟨109, by decide⟩ | _ => ⟨79, by decide⟩
+  | 1 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨94, by decide⟩ | 1 => ⟨57, by decide⟩ | 2 => ⟨55, by decide⟩ | 3 => ⟨97, by decide⟩ | _ => ⟨77, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨92, by decide⟩ | 1 => ⟨107, by decide⟩ | 2 => ⟨10, by decide⟩ | 3 => ⟨13, by decide⟩ | _ => ⟨14, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨87, by decide⟩ | 1 => ⟨20, by decide⟩ | 2 => ⟨23, by decide⟩ | 3 => ⟨15, by decide⟩ | _ => ⟨35, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨3, by decide⟩ | 1 => ⟨86, by decide⟩ | 2 => ⟨19, by decide⟩ | 3 => ⟨110, by decide⟩ | _ => ⟨4, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨39, by decide⟩ | 1 => ⟨113, by decide⟩ | 2 => ⟨114, by decide⟩ | 3 => ⟨73, by decide⟩ | _ => ⟨22, by decide⟩
+  | 2 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨96, by decide⟩ | 1 => ⟨45, by decide⟩ | 2 => ⟨69, by decide⟩ | 3 => ⟨115, by decide⟩ | _ => ⟨17, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨2, by decide⟩ | 1 => ⟨76, by decide⟩ | 2 => ⟨103, by decide⟩ | 3 => ⟨91, by decide⟩ | _ => ⟨119, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨104, by decide⟩ | 1 => ⟨120, by decide⟩ | 2 => ⟨29, by decide⟩ | 3 => ⟨123, by decide⟩ | _ => ⟨72, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨70, by decide⟩ | 1 => ⟨99, by decide⟩ | 2 => ⟨67, by decide⟩ | 3 => ⟨65, by decide⟩ | _ => ⟨53, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨63, by decide⟩ | 1 => ⟨47, by decide⟩ | 2 => ⟨54, by decide⟩ | 3 => ⟨64, by decide⟩ | _ => ⟨27, by decide⟩
+  | 3 => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨117, by decide⟩ | 1 => ⟨102, by decide⟩ | 2 => ⟨75, by decide⟩ | 3 => ⟨93, by decide⟩ | _ => ⟨122, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨52, by decide⟩ | 1 => ⟨60, by decide⟩ | 2 => ⟨12, by decide⟩ | 3 => ⟨11, by decide⟩ | _ => ⟨37, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨112, by decide⟩ | 1 => ⟨21, by decide⟩ | 2 => ⟨16, by decide⟩ | 3 => ⟨36, by decide⟩ | _ => ⟨1, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨38, by decide⟩ | 1 => ⟨111, by decide⟩ | 2 => ⟨71, by decide⟩ | 3 => ⟨24, by decide⟩ | _ => ⟨66, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨46, by decide⟩ | 1 => ⟨48, by decide⟩ | 2 => ⟨116, by decide⟩ | 3 => ⟨40, by decide⟩ | _ => ⟨101, by decide⟩
+  | _ => match (u.val / 5) % 5 with
+    | 0 => match u.val % 5 with | 0 => ⟨26, by decide⟩ | 1 => ⟨30, by decide⟩ | 2 => ⟨28, by decide⟩ | 3 => ⟨18, by decide⟩ | _ => ⟨44, by decide⟩
+    | 1 => match u.val % 5 with | 0 => ⟨121, by decide⟩ | 1 => ⟨34, by decide⟩ | 2 => ⟨0, by decide⟩ | 3 => ⟨74, by decide⟩ | _ => ⟨49, by decide⟩
+    | 2 => match u.val % 5 with | 0 => ⟨51, by decide⟩ | 1 => ⟨61, by decide⟩ | 2 => ⟨68, by decide⟩ | 3 => ⟨42, by decide⟩ | _ => ⟨32, by decide⟩
+    | 3 => match u.val % 5 with | 0 => ⟨118, by decide⟩ | 1 => ⟨100, by decide⟩ | 2 => ⟨25, by decide⟩ | 3 => ⟨124, by decide⟩ | _ => ⟨50, by decide⟩
+    | _ => match u.val % 5 with | 0 => ⟨62, by decide⟩ | 1 => ⟨41, by decide⟩ | 2 => ⟨33, by decide⟩ | 3 => ⟨43, by decide⟩ | _ => ⟨31, by decide⟩
+
+def hitPairs53 (o : Fin 5) : List (Fin 125 × Fin 125 × Nat × Nat) :=
+  match o.val with
+  | 0 => [(⟨5, by decide⟩, ⟨6, by decide⟩, 17036545506836898719, 2171325400055331361), (⟨67, by decide⟩, ⟨68, by decide⟩, 17926633218781051419, 1953368340449587431), (⟨54, by decide⟩, ⟨64, by decide⟩, 1117771217412030463, 142001965384009406), (⟨32, by decide⟩, ⟨41, by decide⟩, 9547390177325084143, 2213234000010514368), (⟨83, by decide⟩, ⟨94, by decide⟩, 17153618521238641467, 150802364124642301), (⟨64, by decide⟩, ⟨72, by decide⟩, 408711774691726661, 2305842941324892182), (⟨57, by decide⟩, ⟨67, by decide⟩, 5800601420221666325, 1514689415438467009), (⟨50, by decide⟩, ⟨100, by decide⟩, 1125899877859691, 68719474688), (⟨114, by decide⟩, ⟨122, by decide⟩, 18446261407752454481, 24794796271017983), (⟨80, by decide⟩, ⟨81, by decide⟩, 10267244550494831255, 911479704708250409), (⟨3, by decide⟩, ⟨4, by decide⟩, 8330678794539179239, 484572811491684484), (⟨83, by decide⟩, ⟨91, by decide⟩, 13855324253593063433, 1783777684898229336), (⟨88, by decide⟩, ⟨94, by decide⟩, 3570790281278055645, 297307890497567686), (⟨10, by decide⟩, ⟨20, by decide⟩, 1134941203139101675, 358104615715035199), (⟨13, by decide⟩, ⟨16, by decide⟩, 9989690981652368053, 1513397878863527232), (⟨92, by decide⟩, ⟨98, by decide⟩, 1152322131768307293, 224834949506897953), (⟨45, by decide⟩, ⟨72, by decide⟩, 5800636320650667321, 743141806066241603)]
+  | 1 => [(⟨5, by decide⟩, ⟨6, by decide⟩, 17036545506836898719, 2171325400055331361), (⟨52, by decide⟩, ⟨63, by decide⟩, 694178297699617362, 2143510904254170342), (⟨83, by decide⟩, ⟨90, by decide⟩, 17796700314937687042, 2006832930915202206), (⟨34, by decide⟩, ⟨36, by decide⟩, 10711158054490361591, 358047131054779346), (⟨104, by decide⟩, ⟨122, by decide⟩, 2270634301515459914, 25568382550270078), (⟨33, by decide⟩, ⟨46, by decide⟩, 17241210560473453435, 412442549478816687), (⟨32, by decide⟩, ⟨41, by decide⟩, 9547390177325084143, 2213234000010514368), (⟨109, by decide⟩, ⟨120, by decide⟩, 8861268099667590146, 32513580714292693), (⟨78, by decide⟩, ⟨94, by decide⟩, 15128148802410846406, 76559009689601019), (⟨57, by decide⟩, ⟨60, by decide⟩, 66173859249752066, 1681509422891660980), (⟨13, by decide⟩, ⟨14, by decide⟩, 8330642510652218599, 149054336188944516), (⟨85, by decide⟩, ⟨87, by decide⟩, 2917579213725714967, 762992853975103653), (⟨60, by decide⟩, ⟨64, by decide⟩, 16656860586322504010, 743821683039539868), (⟨28, by decide⟩, ⟨40, by decide⟩, 7710937397801799779, 1586863603381306753), (⟨4, by decide⟩, ⟨16, by decide⟩, 198707482133542050, 853230513056289), (⟨3, by decide⟩, ⟨4, by decide⟩, 8330678794539179239, 484572811491684484)]
+  | 2 => [(⟨25, by decide⟩, ⟨26, by decide⟩, 15988223738738634751, 2099274196861821473), (⟨52, by decide⟩, ⟨61, by decide⟩, 904096561142457272, 1679274663361738354), (⟨83, by decide⟩, ⟨92, by decide⟩, 2341363678905363887, 2231243591293116356), (⟨83, by decide⟩, ⟨94, by decide⟩, 17153618521238641467, 150802364124642301), (⟨92, by decide⟩, ⟨94, by decide⟩, 3570275930140412267, 224834948063517638), (⟨104, by decide⟩, ⟨121, by decide⟩, 9140125779219592108, 30216975799932371), (⟨90, by decide⟩, ⟨91, by decide⟩, 14430259593467286452, 2082642485721737017), (⟨60, by decide⟩, ⟨67, by decide⟩, 966874774123848680, 2139022808486966914), (⟨21, by decide⟩, ⟨24, by decide⟩, 11507123966520240108, 874330300291703626), (⟨57, by decide⟩, ⟨64, by decide⟩, 589383631684066999, 214063884382509782), (⟨90, by decide⟩, ⟨98, by decide⟩, 15670692335535554544, 446293833493689211), (⟨78, by decide⟩, ⟨91, by decide⟩, 18355513162642117556, 2006771081237828702), (⟨53, by decide⟩, ⟨73, by decide⟩, 18410731768291591136, 22586168828690461), (⟨61, by decide⟩, ⟨72, by decide⟩, 928902075989647287, 669482285654706354), (⟨48, by decide⟩, ⟨49, by decide⟩, 3645944382479109286, 430175415839433214)]
+  | 3 => [(⟨25, by decide⟩, ⟨26, by decide⟩, 15988223738738634751, 2099274196861821473), (⟨67, by decide⟩, ⟨69, by decide⟩, 3867511295719049538, 2305842972914292950), (⟨1, by decide⟩, ⟨16, by decide⟩, 649610135918902976, 2194693928517568), (⟨40, by decide⟩, ⟨43, by decide⟩, 3061557783188620253, 483197918259771821), (⟨104, by decide⟩, ⟨123, by decide⟩, 15128566616820521158, 16271125105280879), (⟨54, by decide⟩, ⟨64, by decide⟩, 1117771217412030463, 142001965384009406), (⟨52, by decide⟩, ⟨64, by decide⟩, 414869642628376906, 142001960946754262), (⟨32, by decide⟩, ⟨36, by decide⟩, 18446525271760437347, 1317343129078763519), (⟨41, by decide⟩, ⟨46, by decide⟩, 8357556082201099495, 578661907002619904), (⟨52, by decide⟩, ⟨63, by decide⟩, 694178297699617362, 2143510904254170342), (⟨60, by decide⟩, ⟨64, by decide⟩, 16656860586322504010, 743821683039539868), (⟨119, by decide⟩, ⟨122, by decide⟩, 10376248322231561565, 9806207311354368), (⟨27, by decide⟩, ⟨40, by decide⟩, 10095738677767695855, 1884391462150407681), (⟨33, by decide⟩, ⟨46, by decide⟩, 17241210560473453435, 412442549478816687), (⟨33, by decide⟩, ⟨41, by decide⟩, 7153581702265196643, 1297428531139050560), (⟨4, by decide⟩, ⟨15, by decide⟩, 15381467725908425152, 578710935477564395), (⟨13, by decide⟩, ⟨17, by decide⟩, 6419423893038039667, 1369137413092428928)]
+  | _ => [(⟨10, by decide⟩, ⟨12, by decide⟩, 18373860504757693215, 2166953737532259311), (⟨52, by decide⟩, ⟨63, by decide⟩, 694178297699617362, 2143510904254170342), (⟨52, by decide⟩, ⟨64, by decide⟩, 414869642628376906, 142001960946754262), (⟨1, by decide⟩, ⟨10, by decide⟩, 10296353553023634304, 1685748662979624497), (⟨63, by decide⟩, ⟨64, by decide⟩, 8330569942883704039, 268182119709350086), (⟨35, by decide⟩, ⟨36, by decide⟩, 10122857099940593663, 604344961006077489), (⟨3, by decide⟩, ⟨20, by decide⟩, 15669562037490113216, 484572780004606831), (⟨83, by decide⟩, ⟨94, by decide⟩, 17153618521238641467, 150802364124642301), (⟨30, by decide⟩, ⟨41, by decide⟩, 17869018746567294216, 1989245139961574926), (⟨32, by decide⟩, ⟨41, by decide⟩, 9547390177325084143, 2213234000010514368), (⟨56, by decide⟩, ⟨106, by decide⟩, 153394085887999, 68719474688), (⟨103, by decide⟩, ⟨108, by decide⟩, 17293836828394552320, 2299017303102064633), (⟨85, by decide⟩, ⟨87, by decide⟩, 2917579213725714967, 762992853975103653), (⟨28, by decide⟩, ⟨44, by decide⟩, 8340913049073360136, 401183239709643200), (⟨58, by decide⟩, ⟨73, by decide⟩, 17328735362860121119, 20268329526687771), (⟨0, by decide⟩, ⟨3, by decide⟩, 2902745354098166422, 502301338701265087)]
+
+
+theorem perm120_inv_left : ∀ k : Fin 120, ∀ x : Fin 5, perm120 (invPerm120 k) (perm120 k x) = x := by decide
+theorem perm120_inv_right : ∀ k : Fin 120, ∀ x : Fin 5, perm120 k (perm120 (invPerm120 k) x) = x := by decide
+
+theorem perm120_inj (k : Fin 120) {x y : Fin 5} (h : perm120 k x = perm120 k y) : x = y := by
+  have := congrArg (perm120 (invPerm120 k)) h
+  rwa [perm120_inv_left, perm120_inv_left] at this
+
+theorem hanoiAdj_perm53 (k : Fin 120) {u v : State 5 3} (h : HanoiAdj u v) :
+    HanoiAdj (permState53 k u) (permState53 k v) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨d, fun e => hne (perm120_inj k e), fun i hi => congrArg (perm120 k) (hsame i hi),
+    fun j hj => ⟨fun e => (htop j hj).1 (perm120_inj k e), fun e => (htop j hj).2 (perm120_inj k e)⟩⟩
+
+theorem walk_perm53 (k : Fin 120) : ∀ {u v : State 5 3} {m : Nat},
+    Walk (HanoiAdj (p := 5) (n := 3)) u v m →
+    Walk (HanoiAdj (p := 5) (n := 3)) (permState53 k u) (permState53 k v) m
+  | _, _, 0, Walk.nil _ => Walk.nil _
+  | _, _, _ + 1, Walk.cons hadj hrest => Walk.cons (hanoiAdj_perm53 k hadj) (walk_perm53 k hrest)
+
+theorem hasDist_perm53 (k : Fin 120) {u v : State 5 3} {d : Nat}
+    (hd : HasDist (HanoiAdj (p := 5) (n := 3)) u v d) :
+    HasDist (HanoiAdj (p := 5) (n := 3)) (permState53 k u) (permState53 k v) d := by
+  refine ⟨walk_perm53 k hd.1, fun m hm => ?_⟩
+  have hm' := walk_perm53 (invPerm120 k) hm
+  have hu : permState53 (invPerm120 k) (permState53 k u) = u := by funext i; exact perm120_inv_left k (u i)
+  have hv : permState53 (invPerm120 k) (permState53 k v) = v := by funext i; exact perm120_inv_left k (v i)
+  rw [hu, hv] at hm'
+  exact hd.2 m hm'
+
+def dist53_o (o : Fin 5) (u : Fin 125) : Nat :=
+  match o.val with
+  | 0 => dist53_0 u | 1 => dist53_1 u | 2 => dist53_2 u | 3 => dist53_3 u | _ => dist53_4 u
+
+def prev53_o (o : Fin 5) (u : Fin 125) : Fin 125 :=
+  match o.val with
+  | 0 => prev53_0 u | 1 => prev53_1 u | 2 => prev53_2 u | 3 => prev53_3 u | _ => prev53_4 u
+
+def dist53 (u v : Fin 125) : Nat :=
+  dist53_o (norm53 u).1 (permCode53 (norm53 u).2 v)
+
+theorem norm53_spec : ∀ c : Fin 125, permCode53 (norm53 c).2 c = rep53 (norm53 c).1 := by decide
+theorem dist53_zero : ∀ o : Fin 5, dist53_o o (rep53 o) = 0 := by decide
+theorem dist53_pos : ∀ o : Fin 5, ∀ u : Fin 125, u ≠ rep53 o → 0 < dist53_o o u := by decide
+theorem dist53_prev : ∀ o : Fin 5, ∀ u : Fin 125,
+    0 < dist53_o o u → (nbrs53 (prev53_o o u)).contains u = true ∧ dist53_o o (prev53_o o u) + 1 = dist53_o o u := by decide
+theorem dist53_lip : ∀ o : Fin 5, ∀ u : Fin 125,
+    (nbrs53 u).all (fun v => decide (dist53_o o v ≤ dist53_o o u + 1)) = true := by decide
+
+theorem hasDist_orbit53 (o : Fin 5) : ∀ (d : Nat) (v : Fin 125), dist53_o o v = d →
+    Walk (HanoiAdj (p := 5) (n := 3)) (decode53 (rep53 o)) (decode53 v) d
+  | 0, v, hv => by
+      by_cases hvr : v = rep53 o
+      · subst hvr; exact Walk.nil _
+      · exfalso; have := dist53_pos o v hvr; omega
+  | d + 1, v, hv => by
+      have hspec := dist53_prev o v (by omega)
+      have ih := hasDist_orbit53 o d (prev53_o o v) (by omega)
+      have hmem : v ∈ nbrs53 (prev53_o o v) := List.contains_iff_mem.mp hspec.1
+      exact Walk.trans ih (Walk.single (mem_nbrs53_hanoiAdj _ _ hmem))
+
+theorem dist53_walk_lower (o : Fin 5) : ∀ {u v : State 5 3} {k : Nat},
+    Walk (HanoiAdj (p := 5) (n := 3)) u v k → dist53_o o (code53 v) ≤ dist53_o o (code53 u) + k
+  | _, _, 0, Walk.nil _ => by omega
+  | u, v, k + 1, Walk.cons (w := w) hadj hrest => by
+      have hu : HanoiAdj (decode53 (code53 u)) (decode53 (code53 w)) := by
+        rwa [decode53_code53, decode53_code53]
+      have hmem := hanoiAdj_mem_nbrs53 (code53 u) (code53 w) hu
+      have hlip := of_decide_eq_true (List.all_eq_true.mp (dist53_lip o (code53 u)) (code53 w) hmem)
+      have ih := dist53_walk_lower o hrest
+      omega
+
+/-- Exact shortest-path distance between EVERY pair of vertices in `H_5^3` (`125 × 125`). -/
+theorem hanoi_5_3_dist_exact (u v : State 5 3) :
+    HasDist (HanoiAdj (p := 5) (n := 3)) u v (dist53 (code53 u) (code53 v)) := by
+  let cu := code53 u
+  let cv := code53 v
+  let o := (norm53 cu).1
+  let pi := (norm53 cu).2
+  have hwalk0 := hasDist_orbit53 o (dist53_o o (permCode53 pi cv)) (permCode53 pi cv) rfl
+  have hrep : decode53 (rep53 o) = permState53 pi u := by
+    rw [← norm53_spec cu, permCode53_eq]
+    dsimp only [cu]; rw [decode53_code53, decode53_code53]
+  have hv0 : decode53 (permCode53 pi cv) = permState53 pi v := by
+    rw [permCode53_eq]; dsimp only [cv]; rw [decode53_code53, decode53_code53]
+  rw [hrep, hv0] at hwalk0
+  have hwalk := walk_perm53 (invPerm120 pi) hwalk0
+  have hu_inv : permState53 (invPerm120 pi) (permState53 pi u) = u := by funext i; exact perm120_inv_left pi (u i)
+  have hv_inv : permState53 (invPerm120 pi) (permState53 pi v) = v := by funext i; exact perm120_inv_left pi (v i)
+  rw [hu_inv, hv_inv] at hwalk
+  refine ⟨hwalk, fun k hk => ?_⟩
+  have hk_p := walk_perm53 pi hk
+  have hlow := dist53_walk_lower o hk_p
+  have hcu_code : code53 (permState53 pi u) = rep53 o := by
+    have : code53 (permState53 pi u) = permCode53 pi cu := by
+      rw [permCode53_eq]; dsimp only [cu]; rw [decode53_code53]
+    rw [this]; exact norm53_spec cu
+  have hcv_code : code53 (permState53 pi v) = permCode53 pi cv := by
+    rw [permCode53_eq]; dsimp only [cv]; rw [decode53_code53]
+  rw [hcu_code, dist53_zero o, Nat.zero_add, hcv_code] at hlow
+  exact hlow
+
+def R53_list : List (State 5 3) :=
+  [decode53 ⟨50, by decide⟩, decode53 ⟨106, by decide⟩, decode53 ⟨68, by decide⟩,
+   decode53 ⟨74, by decide⟩, decode53 ⟨12, by decide⟩, decode53 ⟨81, by decide⟩]
+
+def sig53 (u : Fin 125) : Nat :=
+  dist53_3 (permCode53 ⟨30, by decide⟩ u)
+  + 8 * dist53_3 (permCode53 ⟨57, by decide⟩ u)
+  + 64 * dist53_3 (permCode53 ⟨60, by decide⟩ u)
+  + 512 * dist53_3 (permCode53 ⟨61, by decide⟩ u)
+  + 4096 * dist53_3 (permCode53 ⟨6, by decide⟩ u)
+  + 32768 * dist53_3 (permCode53 ⟨56, by decide⟩ u)
+
+theorem sorted53_rank53 : ∀ u : Fin 125, sorted53 (rank53 u) = u := by decide
+theorem sig53_step_lt : ∀ i : Fin 124,
+    sig53 (sorted53 ⟨i.val, by have := i.isLt; omega⟩) <
+    sig53 (sorted53 ⟨i.val + 1, by have := i.isLt; omega⟩) := by decide
+
+theorem sig53_strict_mono : ∀ (i j : Fin 125), i.val < j.val → sig53 (sorted53 i) < sig53 (sorted53 j) := by
+  intro i j hij
+  obtain ⟨k, hk⟩ : ∃ k, j.val = i.val + 1 + k := ⟨j.val - i.val - 1, by omega⟩
+  induction k generalizing j with
+  | zero =>
+      have hj : j = ⟨i.val + 1, by have := j.isLt; omega⟩ := Fin.ext (by omega)
+      rw [hj]
+      exact sig53_step_lt ⟨i.val, by have := j.isLt; omega⟩
+  | succ k ih =>
+      let m : Fin 125 := ⟨i.val + 1 + k, by have := j.isLt; omega⟩
+      have h1 := ih m (by dsimp only [m]; omega) rfl
+      have h2 := sig53_step_lt ⟨m.val, by have := j.isLt; dsimp only [m]; omega⟩
+      have hj : j = ⟨m.val + 1, by have := j.isLt; dsimp only [m]; omega⟩ := Fin.ext (by dsimp only [m]; omega)
+      rw [hj]
+      exact Nat.lt_trans h1 h2
+
+theorem sig53_inj {u v : Fin 125} (huv : u ≠ v) : sig53 u ≠ sig53 v := by
+  have hrne : rank53 u ≠ rank53 v := fun e => huv (by
+    have := congrArg sorted53 e; rwa [sorted53_rank53, sorted53_rank53] at this)
+  have hlt_or : (rank53 u).val < (rank53 v).val ∨ (rank53 v).val < (rank53 u).val := by
+    have : (rank53 u).val ≠ (rank53 v).val := fun e => hrne (Fin.ext e)
+    omega
+  rcases hlt_or with h | h
+  · have := sig53_strict_mono (rank53 u) (rank53 v) h
+    rw [sorted53_rank53, sorted53_rank53] at this; omega
+  · have := sig53_strict_mono (rank53 v) (rank53 u) h
+    rw [sorted53_rank53, sorted53_rank53] at this; omega
+
+theorem R53_norm_check :
+    norm53 ⟨50, by decide⟩ = (⟨3, by decide⟩, ⟨30, by decide⟩) ∧
+    norm53 ⟨106, by decide⟩ = (⟨3, by decide⟩, ⟨57, by decide⟩) ∧
+    norm53 ⟨68, by decide⟩ = (⟨3, by decide⟩, ⟨60, by decide⟩) ∧
+    norm53 ⟨74, by decide⟩ = (⟨3, by decide⟩, ⟨61, by decide⟩) ∧
+    norm53 ⟨12, by decide⟩ = (⟨3, by decide⟩, ⟨6, by decide⟩) ∧
+    norm53 ⟨81, by decide⟩ = (⟨3, by decide⟩, ⟨56, by decide⟩) := by decide
+
+def testBit125 (lo hi : Nat) (b : Nat) : Bool :=
+  if b < 64 then lo.testBit b else hi.testBit (b - 64)
+
+theorem hitPairs53_valid_0 : (hitPairs53 ⟨0, by decide⟩).all (fun e =>
+    !(e.1 == e.2.1) && (dist53_0 e.1 == dist53_0 e.2.1) &&
+    (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))) = true := by decide
+theorem hitPairs53_valid_1 : (hitPairs53 ⟨1, by decide⟩).all (fun e =>
+    !(e.1 == e.2.1) && (dist53_1 e.1 == dist53_1 e.2.1) &&
+    (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))) = true := by decide
+theorem hitPairs53_valid_2 : (hitPairs53 ⟨2, by decide⟩).all (fun e =>
+    !(e.1 == e.2.1) && (dist53_2 e.1 == dist53_2 e.2.1) &&
+    (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))) = true := by decide
+theorem hitPairs53_valid_3 : (hitPairs53 ⟨3, by decide⟩).all (fun e =>
+    !(e.1 == e.2.1) && (dist53_3 e.1 == dist53_3 e.2.1) &&
+    (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))) = true := by decide
+theorem hitPairs53_valid_4 : (hitPairs53 ⟨4, by decide⟩).all (fun e =>
+    !(e.1 == e.2.1) && (dist53_4 e.1 == dist53_4 e.2.1) &&
+    (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))) = true := by decide
+
+theorem hitPairs53_valid : ∀ o : Fin 5,
+    (hitPairs53 o).all (fun e =>
+      !(e.1 == e.2.1) && (dist53_o o e.1 == dist53_o o e.2.1) &&
+      (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))) = true
+  | ⟨0, _⟩ => hitPairs53_valid_0 | ⟨1, _⟩ => hitPairs53_valid_1 | ⟨2, _⟩ => hitPairs53_valid_2
+  | ⟨3, _⟩ => hitPairs53_valid_3 | ⟨4, _⟩ => hitPairs53_valid_4
+
+theorem hitPairs53_covers_0 : ∀ b : Fin 125,
+    let flt := (hitPairs53 ⟨0, by decide⟩).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b.val)
+    flt.foldl (fun acc e => acc ||| e.2.2.1) 0 = 18446744073709551615 ∧
+    flt.foldl (fun acc e => acc ||| e.2.2.2) 0 = 2305843009213693951 := by decide
+theorem hitPairs53_covers_1 : ∀ b : Fin 125,
+    let flt := (hitPairs53 ⟨1, by decide⟩).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b.val)
+    flt.foldl (fun acc e => acc ||| e.2.2.1) 0 = 18446744073709551615 ∧
+    flt.foldl (fun acc e => acc ||| e.2.2.2) 0 = 2305843009213693951 := by decide
+theorem hitPairs53_covers_2 : ∀ b : Fin 125,
+    let flt := (hitPairs53 ⟨2, by decide⟩).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b.val)
+    flt.foldl (fun acc e => acc ||| e.2.2.1) 0 = 18446744073709551615 ∧
+    flt.foldl (fun acc e => acc ||| e.2.2.2) 0 = 2305843009213693951 := by decide
+theorem hitPairs53_covers_3 : ∀ b : Fin 125,
+    let flt := (hitPairs53 ⟨3, by decide⟩).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b.val)
+    flt.foldl (fun acc e => acc ||| e.2.2.1) 0 = 18446744073709551615 ∧
+    flt.foldl (fun acc e => acc ||| e.2.2.2) 0 = 2305843009213693951 := by decide
+theorem hitPairs53_covers_4 : ∀ b : Fin 125,
+    let flt := (hitPairs53 ⟨4, by decide⟩).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b.val)
+    flt.foldl (fun acc e => acc ||| e.2.2.1) 0 = 18446744073709551615 ∧
+    flt.foldl (fun acc e => acc ||| e.2.2.2) 0 = 2305843009213693951 := by decide
+
+theorem hitPairs53_covers : ∀ o : Fin 5, ∀ b : Fin 125,
+    let flt := (hitPairs53 o).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b.val)
+    flt.foldl (fun acc e => acc ||| e.2.2.1) 0 = 18446744073709551615 ∧
+    flt.foldl (fun acc e => acc ||| e.2.2.2) 0 = 2305843009213693951
+  | ⟨0, _⟩ => hitPairs53_covers_0 | ⟨1, _⟩ => hitPairs53_covers_1 | ⟨2, _⟩ => hitPairs53_covers_2
+  | ⟨3, _⟩ => hitPairs53_covers_3 | ⟨4, _⟩ => hitPairs53_covers_4
+
+theorem full_mask125_testBit : ∀ c : Fin 125, testBit125 18446744073709551615 2305843009213693951 c.val = true := by decide
+
+/-- Tight machine-checked metric dimension bounds on `H_5^3`: `4 ≤ dim(H_5^3) ≤ 6`. -/
+theorem hanoi_5_3_metric_dim_bounds :
+    (∃ R : List (State 5 3), R.length = 6 ∧ IsResolvingList (HanoiAdj (p := 5) (n := 3)) R) ∧
+    (∀ R : List (State 5 3), IsResolvingList (HanoiAdj (p := 5) (n := 3)) R → 4 ≤ R.length) := by
+  constructor
+  · refine ⟨R53_list, rfl, fun u v huv => ?_⟩
+    have hne : code53 u ≠ code53 v := fun e => huv (by
+      have := congrArg decode53 e; rwa [decode53_code53, decode53_code53] at this)
+    have hsig := sig53_inj hne
+    have hdiff :
+        dist53 ⟨50, by decide⟩ (code53 u) ≠ dist53 ⟨50, by decide⟩ (code53 v) ∨
+        dist53 ⟨106, by decide⟩ (code53 u) ≠ dist53 ⟨106, by decide⟩ (code53 v) ∨
+        dist53 ⟨68, by decide⟩ (code53 u) ≠ dist53 ⟨68, by decide⟩ (code53 v) ∨
+        dist53 ⟨74, by decide⟩ (code53 u) ≠ dist53 ⟨74, by decide⟩ (code53 v) ∨
+        dist53 ⟨12, by decide⟩ (code53 u) ≠ dist53 ⟨12, by decide⟩ (code53 v) ∨
+        dist53 ⟨81, by decide⟩ (code53 u) ≠ dist53 ⟨81, by decide⟩ (code53 v) := by
+      apply Classical.byContradiction; intro h
+      have h1 : dist53 ⟨50, by decide⟩ (code53 u) = dist53 ⟨50, by decide⟩ (code53 v) :=
+        Classical.byContradiction fun hne' => h (Or.inl hne')
+      have h2 : dist53 ⟨106, by decide⟩ (code53 u) = dist53 ⟨106, by decide⟩ (code53 v) :=
+        Classical.byContradiction fun hne' => h (Or.inr (Or.inl hne'))
+      have h3 : dist53 ⟨68, by decide⟩ (code53 u) = dist53 ⟨68, by decide⟩ (code53 v) :=
+        Classical.byContradiction fun hne' => h (Or.inr (Or.inr (Or.inl hne')))
+      have h4 : dist53 ⟨74, by decide⟩ (code53 u) = dist53 ⟨74, by decide⟩ (code53 v) :=
+        Classical.byContradiction fun hne' => h (Or.inr (Or.inr (Or.inr (Or.inl hne'))))
+      have h5 : dist53 ⟨12, by decide⟩ (code53 u) = dist53 ⟨12, by decide⟩ (code53 v) :=
+        Classical.byContradiction fun hne' => h (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hne')))))
+      have h6 : dist53 ⟨81, by decide⟩ (code53 u) = dist53 ⟨81, by decide⟩ (code53 v) :=
+        Classical.byContradiction fun hne' => h (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hne')))))
+      obtain ⟨hn1, hn2, hn3, hn4, hn5, hn6⟩ := R53_norm_check
+      unfold dist53 at h1 h2 h3 h4 h5 h6
+      rw [hn1] at h1; rw [hn2] at h2; rw [hn3] at h3; rw [hn4] at h4; rw [hn5] at h5; rw [hn6] at h6
+      change dist53_3 (permCode53 ⟨30, by decide⟩ (code53 u)) = dist53_3 (permCode53 ⟨30, by decide⟩ (code53 v)) at h1
+      change dist53_3 (permCode53 ⟨57, by decide⟩ (code53 u)) = dist53_3 (permCode53 ⟨57, by decide⟩ (code53 v)) at h2
+      change dist53_3 (permCode53 ⟨60, by decide⟩ (code53 u)) = dist53_3 (permCode53 ⟨60, by decide⟩ (code53 v)) at h3
+      change dist53_3 (permCode53 ⟨61, by decide⟩ (code53 u)) = dist53_3 (permCode53 ⟨61, by decide⟩ (code53 v)) at h4
+      change dist53_3 (permCode53 ⟨6, by decide⟩ (code53 u)) = dist53_3 (permCode53 ⟨6, by decide⟩ (code53 v)) at h5
+      change dist53_3 (permCode53 ⟨56, by decide⟩ (code53 u)) = dist53_3 (permCode53 ⟨56, by decide⟩ (code53 v)) at h6
+      exact hsig (by unfold sig53; rw [h1, h2, h3, h4, h5, h6])
+    have hasDist_symm53 : ∀ {x y : State 5 3} {d : Nat},
+        HasDist (HanoiAdj (p := 5) (n := 3)) x y d →
+        HasDist (HanoiAdj (p := 5) (n := 3)) y x d := fun h =>
+      ⟨Walk.symm (fun ha => hanoiAdj_symm ha) h.1, fun m hm => h.2 m (Walk.symm (fun ha => hanoiAdj_symm ha) hm)⟩
+    have mk_res : ∀ r : Fin 125, decode53 r ∈ R53_list →
+        dist53 r (code53 u) ≠ dist53 r (code53 v) →
+        ∃ w ∈ R53_list, ∃ d₁ d₂ : Nat,
+          HasDist (HanoiAdj (p := 5) (n := 3)) u w d₁ ∧
+          HasDist (HanoiAdj (p := 5) (n := 3)) v w d₂ ∧ d₁ ≠ d₂ := by
+      intro r hr hdne
+      refine ⟨decode53 r, hr, dist53 r (code53 u), dist53 r (code53 v), ?_, ?_, hdne⟩
+      · have h := hanoi_5_3_dist_exact (decode53 r) u; rw [code53_decode53] at h; exact hasDist_symm53 h
+      · have h := hanoi_5_3_dist_exact (decode53 r) v; rw [code53_decode53] at h; exact hasDist_symm53 h
+    rcases hdiff with h | h | h | h | h | h
+    · exact mk_res ⟨50, by decide⟩ (by simp [R53_list]) h
+    · exact mk_res ⟨106, by decide⟩ (by simp [R53_list]) h
+    · exact mk_res ⟨68, by decide⟩ (by simp [R53_list]) h
+    · exact mk_res ⟨74, by decide⟩ (by simp [R53_list]) h
+    · exact mk_res ⟨12, by decide⟩ (by simp [R53_list]) h
+    · exact mk_res ⟨81, by decide⟩ (by simp [R53_list]) h
+  · intro R hR
+    apply Classical.byContradiction
+    intro hlt
+    have hR_le3 : R.length ≤ 3 := by omega
+    have hasDist_symm53 : ∀ {x y : State 5 3} {d : Nat},
+        HasDist (HanoiAdj (p := 5) (n := 3)) x y d →
+        HasDist (HanoiAdj (p := 5) (n := 3)) y x d := fun h =>
+      ⟨Walk.symm (fun ha => hanoiAdj_symm ha) h.1, fun m hm => h.2 m (Walk.symm (fun ha => hanoiAdj_symm ha) hm)⟩
+    have hno3 : ∀ a b c : State 5 3, ¬ IsResolvingList (HanoiAdj (p := 5) (n := 3)) [a, b, c] := by
+      intro a b c hres
+      let ca := code53 a
+      let o := (norm53 ca).1
+      let pi := (norm53 ca).2
+      let b' := permCode53 pi (code53 b)
+      let c' := permCode53 pi (code53 c)
+      have hcov := hitPairs53_covers o b'
+      have hex_e : ∃ e ∈ (hitPairs53 o).filter (fun e => testBit125 e.2.2.1 e.2.2.2 b'.val),
+          testBit125 e.2.2.1 e.2.2.2 c'.val = true := by
+        have htb := full_mask125_testBit c'
+        unfold testBit125 at htb
+        by_cases hc64 : c'.val < 64
+        · rw [ite_eq_left hc64] at htb
+          rw [← hcov.1] at htb
+          rcases foldl_or_testBit (fun e : Fin 125 × Fin 125 × Nat × Nat => e.2.2.1) c'.val _ 0 htb with h0 | ⟨e, he, hbit⟩
+          · simp at h0
+          · exact ⟨e, he, by unfold testBit125; rw [ite_eq_left hc64]; exact hbit⟩
+        · rw [ite_eq_right hc64] at htb
+          rw [← hcov.2] at htb
+          rcases foldl_or_testBit (fun e : Fin 125 × Fin 125 × Nat × Nat => e.2.2.2) (c'.val - 64) _ 0 htb with h0 | ⟨e, he, hbit⟩
+          · simp at h0
+          · exact ⟨e, he, by unfold testBit125; rw [ite_eq_right hc64]; exact hbit⟩
+      obtain ⟨e, he_flt, hc_bit⟩ := hex_e
+      have he_mem : e ∈ hitPairs53 o := (List.mem_filter.mp he_flt).1
+      have hb_bit : testBit125 e.2.2.1 e.2.2.2 b'.val = true := (List.mem_filter.mp he_flt).2
+      have hval := List.all_eq_true.mp (hitPairs53_valid o) e he_mem
+      simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, beq_iff_eq, List.all_eq_true,
+        List.mem_finRange, true_implies, Bool.or_eq_true] at hval
+      obtain ⟨⟨hne_uv, hd_o⟩, hall_b⟩ := hval
+      have hd_b : dist53 b' e.1 = dist53 b' e.2.1 := by
+        rcases hall_b b' with hf | heq
+        · rw [hb_bit] at hf; cases hf
+        · exact heq
+      have hd_c : dist53 c' e.1 = dist53 c' e.2.1 := by
+        rcases hall_b c' with hf | heq
+        · rw [hc_bit] at hf; cases hf
+        · exact heq
+      let u0 := permState53 (invPerm120 pi) (decode53 e.1)
+      let v0 := permState53 (invPerm120 pi) (decode53 e.2.1)
+      have huv0 : u0 ≠ v0 := fun heq => hne_uv (by
+        have h1 := congrArg (permState53 pi) heq
+        have hu1 : permState53 pi u0 = decode53 e.1 := by funext i; exact perm120_inv_right pi _
+        have hv1 : permState53 pi v0 = decode53 e.2.1 := by funext i; exact perm120_inv_right pi _
+        rw [hu1, hv1] at h1
+        have h2 := congrArg code53 h1
+        rwa [code53_decode53, code53_decode53] at h2)
+      obtain ⟨w, hw_mem, d₁, d₂, hdu0, hdv0, hdne⟩ := hres u0 v0 huv0
+      have h_same_dist : ∀ x : State 5 3,
+          dist53 (permCode53 pi (code53 x)) e.1 = dist53 (permCode53 pi (code53 x)) e.2.1 →
+          ∀ d, HasDist (HanoiAdj (p := 5) (n := 3)) u0 x d →
+               HasDist (HanoiAdj (p := 5) (n := 3)) v0 x d := by
+        intro x hdeq d hdu
+        have hx1 : HasDist (HanoiAdj (p := 5) (n := 3)) u0 x (dist53 (permCode53 pi (code53 x)) e.1) := by
+          have h := hanoi_5_3_dist_exact (permState53 pi x) (decode53 e.1)
+          have hc1 : code53 (permState53 pi x) = permCode53 pi (code53 x) := by
+            rw [permCode53_eq, decode53_code53]
+          rw [hc1, code53_decode53] at h
+          have h' := hasDist_perm53 (invPerm120 pi) h
+          have hxi : permState53 (invPerm120 pi) (permState53 pi x) = x := by funext i; exact perm120_inv_left pi _
+          rw [hxi] at h'
+          exact hasDist_symm53 h'
+        have hx2 : HasDist (HanoiAdj (p := 5) (n := 3)) v0 x (dist53 (permCode53 pi (code53 x)) e.2.1) := by
+          have h := hanoi_5_3_dist_exact (permState53 pi x) (decode53 e.2.1)
+          have hc1 : code53 (permState53 pi x) = permCode53 pi (code53 x) := by
+            rw [permCode53_eq, decode53_code53]
+          rw [hc1, code53_decode53] at h
+          have h' := hasDist_perm53 (invPerm120 pi) h
+          have hxi : permState53 (invPerm120 pi) (permState53 pi x) = x := by funext i; exact perm120_inv_left pi _
+          rw [hxi] at h'
+          exact hasDist_symm53 h'
+        rw [hdeq] at hx1
+        rw [hasDist_unique_s27 hdu hx1]; exact hx2
+      have hd_a : dist53 (permCode53 pi (code53 a)) e.1 = dist53 (permCode53 pi (code53 a)) e.2.1 := by
+        have hpa : permCode53 pi (code53 a) = rep53 o := norm53_spec ca
+        rw [hpa]
+        have h1 := hanoi_5_3_dist_exact (decode53 (rep53 o)) (decode53 e.1)
+        have h2 := hanoi_5_3_dist_exact (decode53 (rep53 o)) (decode53 e.2.1)
+        rw [code53_decode53, code53_decode53] at h1 h2
+        have ho1 : HasDist (HanoiAdj (p := 5) (n := 3)) (decode53 (rep53 o)) (decode53 e.1) (dist53_o o e.1) := by
+          refine ⟨hasDist_orbit53 o (dist53_o o e.1) e.1 rfl, fun m hm => ?_⟩
+          have hl := dist53_walk_lower o hm
+          rw [code53_decode53, code53_decode53, dist53_zero o, Nat.zero_add] at hl; exact hl
+        have ho2 : HasDist (HanoiAdj (p := 5) (n := 3)) (decode53 (rep53 o)) (decode53 e.2.1) (dist53_o o e.2.1) := by
+          refine ⟨hasDist_orbit53 o (dist53_o o e.2.1) e.2.1 rfl, fun m hm => ?_⟩
+          have hl := dist53_walk_lower o hm
+          rw [code53_decode53, code53_decode53, dist53_zero o, Nat.zero_add] at hl; exact hl
+        rw [hasDist_unique_s27 h1 ho1, hasDist_unique_s27 h2 ho2]; exact hd_o
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw_mem
+      rcases hw_mem with rfl | rfl | rfl
+      · exact hdne (hasDist_unique_s27 (h_same_dist w hd_a d₁ hdu0) hdv0)
+      · exact hdne (hasDist_unique_s27 (h_same_dist w hd_b d₁ hdu0) hdv0)
+      · exact hdne (hasDist_unique_s27 (h_same_dist w hd_c d₁ hdu0) hdv0)
+    have hsub_res : ∀ L₁ L₂ : List (State 5 3), (∀ x ∈ L₁, x ∈ L₂) →
+        IsResolvingList (HanoiAdj (p := 5) (n := 3)) L₁ →
+        IsResolvingList (HanoiAdj (p := 5) (n := 3)) L₂ := fun L₁ L₂ hsub h1 u v huv => by
+      obtain ⟨w, hw, hne⟩ := h1 u v huv; exact ⟨w, hsub w hw, hne⟩
+    let z0 : State 5 3 := extState ⟨0, by decide⟩
+    match R, hR, hR_le3 with
+    | [], hR, _ => exact hno3 z0 z0 z0 (hsub_res [] [z0, z0, z0] (fun _ h => by cases h) hR)
+    | [a], hR, _ => exact hno3 a z0 z0 (hsub_res [a] [a, z0, z0] (fun x hx => by simp_all) hR)
+    | [a, b], hR, _ => exact hno3 a b z0 (hsub_res [a, b] [a, b, z0] (fun x hx => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+        rcases hx with rfl | rfl
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl rfl)) hR)
+    | [a, b, c], hR, _ => exact hno3 a b c hR
+
+/-! ## Section 1.28: Super-Diagonal Diameter (`n > p`) and Exact Extreme Eccentricity `ε_{H_p^{p+1}}(ext_a) = 2p + 5` (`p ≥ 4`) -/
+
+theorem appendBottomState_dropBottomState_s28 {p n : Nat} (u : State p (n + 1)) :
+    appendBottomState (u ⟨n, by omega⟩) (dropBottomState u) = u := by
+  funext i
+  unfold appendBottomState dropBottomState
+  by_cases hi : i.val < n
+  · rw [dite_eq_left hi]
+  · rw [dite_eq_right hi]
+    have hieq : i = ⟨n, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+    rw [hieq]
+
+theorem hanoi_walk_succ_of_bound_s28 {p m D : Nat} (hp : 3 ≤ p)
+    (hD : ∀ u v : State p m, ∃ L, L ≤ D ∧ Walk (HanoiAdj (p := p) (n := m)) u v L)
+    (u v : State p (m + 1)) :
+    ∃ L, L ≤ 2 * D + 1 ∧ Walk (HanoiAdj (p := p) (n := m + 1)) u v L := by
+  by_cases hbot : u ⟨m, by omega⟩ = v ⟨m, by omega⟩
+  · obtain ⟨L, hL, hw⟩ := hD (dropBottomState u) (dropBottomState v)
+    refine ⟨L, by omega, ?_⟩
+    have hw' := appendBottomState_walk (u ⟨m, by omega⟩) hw
+    rw [appendBottomState_dropBottomState_s28 u] at hw'
+    rw [hbot, appendBottomState_dropBottomState_s28 v] at hw'
+    exact hw'
+  · have hflt_len := filter_ne2_finRange_length_s26 (a := u ⟨m, by omega⟩) (b := v ⟨m, by omega⟩) hbot
+    have hflt_pos : 0 < ((List.finRange p).filter (fun c => (c != u ⟨m, by omega⟩) && (c != v ⟨m, by omega⟩))).length := by omega
+    cases hf : (List.finRange p).filter (fun c => (c != u ⟨m, by omega⟩) && (c != v ⟨m, by omega⟩)) with
+    | nil => rw [hf] at hflt_pos; simp at hflt_pos
+    | cons c _ =>
+        have hc_mem : c ∈ (List.finRange p).filter (fun x => (x != u ⟨m, by omega⟩) && (x != v ⟨m, by omega⟩)) := by
+          rw [hf]; exact List.mem_cons_self ..
+        have hcf := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc_mem).2
+        have hcu : c ≠ u ⟨m, by omega⟩ := bne_iff_ne.mp hcf.1
+        have hcv : c ≠ v ⟨m, by omega⟩ := bne_iff_ne.mp hcf.2
+        obtain ⟨L₁, hL1, hw1⟩ := hD (dropBottomState u) (extState c)
+        obtain ⟨L₂, hL2, hw2⟩ := hD (extState c) (dropBottomState v)
+        have h1 := appendBottomState_walk (u ⟨m, by omega⟩) hw1
+        rw [appendBottomState_dropBottomState_s28 u] at h1
+        have h3 := appendBottomState_walk (v ⟨m, by omega⟩) hw2
+        rw [appendBottomState_dropBottomState_s28 v] at h3
+        have hm_not_lt : ¬ (⟨m, by omega⟩ : Fin (m + 1)).val < m := by dsimp only; omega
+        have hmid : HanoiAdj (p := p) (n := m + 1)
+            (appendBottomState (u ⟨m, by omega⟩) (extState c))
+            (appendBottomState (v ⟨m, by omega⟩) (extState c)) := by
+          refine ⟨⟨m, by omega⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+          · unfold appendBottomState
+            rw [dite_eq_right hm_not_lt, dite_eq_right hm_not_lt]
+            exact hbot
+          · have hilt : i.val < m := by
+              have := i.isLt; have : i.val ≠ m := fun e => hi (Fin.ext e); omega
+            unfold appendBottomState
+            rw [dite_eq_left hilt, dite_eq_left hilt]
+          · have hjlt : j.val < m := hj
+            unfold appendBottomState
+            rw [dite_eq_left hjlt, dite_eq_right hm_not_lt, dite_eq_right hm_not_lt]
+            exact ⟨hcu, hcv⟩
+        exact ⟨L₁ + 1 + L₂, by omega, Walk.trans (Walk.trans h1 (Walk.single hmid)) h3⟩
+
+/-- Universal super-diagonal walk upper bound for ALL `3 ≤ p` and `k ≥ 0`:
+    `diam(H_p^{p + k}) ≤ 2 ^ k * (2 * p + 2) - 1`. -/
+theorem hanoi_walk_superdiag_le {p : Nat} (hp : 3 ≤ p) :
+    ∀ (k : Nat) (u v : State p (p + k)),
+      ∃ L, L ≤ 2 ^ k * (2 * p + 2) - 1 ∧ Walk (HanoiAdj (p := p) (n := p + k)) u v L
+  | 0, u, v => by
+      obtain ⟨L, hL, hw⟩ := hanoi_walk_le_of_eq_p p hp u v
+      exact ⟨L, by simp only [Nat.pow_zero, Nat.one_mul]; omega, hw⟩
+  | k + 1, u, v => by
+      obtain ⟨L, hL, hw⟩ := hanoi_walk_succ_of_bound_s28 hp (hanoi_walk_superdiag_le hp k) u v
+      have hpow : 2 ^ (k + 1) * (2 * p + 2) = 2 * (2 ^ k * (2 * p + 2)) := by
+        rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mul_assoc]
+      have hpos : 1 ≤ 2 ^ k * (2 * p + 2) := by
+        have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+        have h2 : 1 ≤ 2 * p + 2 := by omega
+        exact Nat.le_trans h1 (Nat.le_mul_of_pos_right _ (by omega))
+      exact ⟨L, by omega, hw⟩
+
+/-- Super-diagonal diameter bounds for `H_p^{p + 1}` (`4 ≤ p`):
+    `2 * p + 5 ≤ diam(H_p^{p + 1}) ≤ 4 * p + 3`. -/
+theorem hanoi_diameter_p_succ_bounds {p : Nat} (hp : 4 ≤ p) :
+    (∀ u v : State p (p + 1), ∃ d, HasDist (HanoiAdj (p := p) (n := p + 1)) u v d ∧ d ≤ 4 * p + 3) ∧
+    (∃ u v : State p (p + 1), HasDist (HanoiAdj (p := p) (n := p + 1)) u v (2 * p + 5)) := by
+  constructor
+  · intro u v
+    obtain ⟨L, hL, hw⟩ := hanoi_walk_superdiag_le (by omega : 3 ≤ p) 1 u v
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+    simp only [Nat.pow_one] at hL
+    exact ⟨d, hd, by omega⟩
+  · have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by
+      have := congrArg Fin.val e; dsimp only at this; omega
+    have hquad : p + 1 ≤ p * (p - 1) / 2 := by
+      have hmul : 2 * (p + 1) ≤ p * (p - 1) := by
+        obtain ⟨q, rfl⟩ : ∃ q, p = q + 4 := ⟨p - 4, by omega⟩
+        have h1 : (q + 4) * (q + 3) = q * q + 7 * q + 12 := by
+          simp only [Nat.add_mul, Nat.mul_add]; omega
+        show 2 * (q + 4 + 1) ≤ (q + 4) * (q + 4 - 1)
+        have hsub : q + 4 - 1 = q + 3 := by omega
+        rw [hsub, h1]; omega
+      omega
+    have he := hanoi_ext_dist_exact_quadratic (p := p) (n := p + 1) (by omega) (by omega) hquad
+      ⟨0, by omega⟩ ⟨1, by omega⟩ h01
+    have hval : 4 * (p + 1) - 2 * p + 1 = 2 * p + 5 := by omega
+    rw [hval] at he
+    exact ⟨extState ⟨0, by omega⟩, extState ⟨1, by omega⟩, he⟩
+
+/-- Combine a 2-disc top state with a `p + 1`-disc state's bottom discs (`i ≥ 2`). -/
+def replaceTop2_s28 {p n : Nat} (t : State p 2) (u : State p n) : State p n :=
+  fun i => if h : i.val < 2 then t ⟨i.val, h⟩ else u i
+
+theorem replaceTop2_hanoiAdj_s28 {p n : Nat} (hn : 2 ≤ n) (u : State p n) {t₁ t₂ : State p 2}
+    (hadj : HanoiAdj (p := p) (n := 2) t₁ t₂) :
+    HanoiAdj (p := p) (n := n) (replaceTop2_s28 t₁ u) (replaceTop2_s28 t₂ u) := by
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  refine ⟨⟨d.val, by have := d.isLt; omega⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+  · unfold replaceTop2_s28
+    rw [dite_eq_left d.isLt, dite_eq_left d.isLt]
+    exact hne
+  · unfold replaceTop2_s28
+    by_cases hilt : i.val < 2
+    · rw [dite_eq_left hilt, dite_eq_left hilt]
+      exact hsame ⟨i.val, hilt⟩ (fun e => hi (Fin.ext (by have := congrArg Fin.val e; dsimp only at this ⊢; exact this)))
+    · rw [dite_eq_right hilt, dite_eq_right hilt]
+  · have hjlt : j.val < 2 := by have := d.isLt; have hj' : j.val < d.val := hj; omega
+    unfold replaceTop2_s28
+    rw [dite_eq_left hjlt, dite_eq_left d.isLt, dite_eq_left d.isLt]
+    exact htop ⟨j.val, hjlt⟩ hj
+
+theorem replaceTop2_walk_s28 {p n : Nat} (hn : 2 ≤ n) (u : State p n) {t₁ t₂ : State p 2} {L : Nat}
+    (hw : Walk (HanoiAdj (p := p) (n := 2)) t₁ t₂ L) :
+    Walk (HanoiAdj (p := p) (n := n)) (replaceTop2_s28 t₁ u) (replaceTop2_s28 t₂ u) L :=
+  Walk.map (fun t => replaceTop2_s28 t u) (fun _ _ h => replaceTop2_hanoiAdj_s28 hn u h) hw
+
+theorem nodup_and_subset_of_length_le_s28 {α : Type} [DecidableEq α] {xs ys : List α}
+    (hnd : xs.Nodup) (hsub : ∀ x ∈ xs, x ∈ ys) (hlen : ys.length ≤ xs.length) :
+    ys.Nodup ∧ (∀ y ∈ ys, y ∈ xs) := by
+  have hys_nd : ys.Nodup := by
+    apply Classical.byContradiction
+    intro hnot
+    have hlt : (dedupList ys).length < ys.length := by
+      clear hnd hsub hlen
+      induction ys with
+      | nil => exact absurd List.nodup_nil hnot
+      | cons a as ih =>
+          unfold dedupList
+          by_cases ha : a ∈ dedupList as
+          · rw [ite_eq_left ha]
+            have := dedupList_length_le as
+            simp only [List.length_cons]; omega
+          · rw [ite_eq_right ha]
+            have ha_as : a ∉ as := fun h => ha ((mem_dedupList as a).mpr h)
+            have has_not : ¬ as.Nodup := fun hnd' => hnot (List.nodup_cons.mpr ⟨ha_as, hnd'⟩)
+            have := ih has_not
+            simp only [List.length_cons]; omega
+    have hsub' : ∀ x ∈ xs, x ∈ dedupList ys := fun x hx => (mem_dedupList ys x).mpr (hsub x hx)
+    have hle := nodup_length_le_of_subset xs (dedupList ys) hnd hsub'
+    omega
+  refine ⟨hys_nd, fun y hy => ?_⟩
+  apply Classical.byContradiction
+  intro hynot
+  have hlt := nodup_length_lt_of_strict_subset hnd hsub hy hynot
+  omega
+
+theorem freeList_ge2_length_s28 (m : Nat) :
+    (freeList (n := m + 2) (fun i => decide (2 ≤ i.val))).length = m := by
+  unfold freeList
+  have hcompl := filter_compl_length_s26 (fun i : Fin (m + 2) => decide (2 ≤ i.val)) (List.finRange (m + 2))
+  rw [List.length_finRange] at hcompl
+  let low := (List.finRange (m + 2)).filter (fun i => !decide (2 ≤ i.val))
+  have hlow_nd : low.Nodup := nodup_filter_fin _ _ (List.nodup_finRange (m + 2))
+  let two : List (Fin (m + 2)) := [⟨0, by omega⟩, ⟨1, by omega⟩]
+  have htwo_nd : two.Nodup := by
+    refine List.nodup_cons.mpr ⟨fun h => ?_, List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩⟩
+    have heq := List.mem_singleton.mp h
+    have hv := congrArg Fin.val heq; dsimp only at hv; omega
+  have hle1 : low.length ≤ two.length := nodup_length_le_of_subset low two hlow_nd (fun i hi => by
+    have hlt : i.val < 2 := by
+      have hf := (List.mem_filter.mp hi).2
+      simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hf; omega
+    have h01 : i.val = 0 ∨ i.val = 1 := by omega
+    rcases h01 with h0 | h1
+    · exact List.mem_cons_self .. |> fun h => (Fin.ext h0 : i = ⟨0, by omega⟩) ▸ h
+    · exact List.mem_cons_of_mem _ (List.mem_singleton.mpr (Fin.ext h1)))
+  have hle2 : two.length ≤ low.length := nodup_length_le_of_subset two low htwo_nd (fun i hi => by
+    rcases List.mem_cons.mp hi with rfl | hi'
+    · exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩
+    · rw [List.mem_singleton.mp hi']
+      exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+  have htwo_len : two.length = 2 := rfl
+  have hcompl' : ((List.finRange (m + 2)).filter (fun i => decide (2 ≤ i.val))).length + low.length = m + 2 := hcompl
+  omega
+
+theorem walk_cast_n_s28 {p n₁ n₂ B : Nat} (h : n₁ = n₂) (u v : State p n₁)
+    (hw : ∃ L, L ≤ B ∧ Walk (HanoiAdj (p := p) (n := n₂)) (fun i => u ⟨i.val, h ▸ i.isLt⟩) (fun i => v ⟨i.val, h ▸ i.isLt⟩) L) :
+    ∃ L, L ≤ B ∧ Walk (HanoiAdj (p := p) (n := n₁)) u v L := by
+  subst h; exact hw
+
+/-- Exact Korf extreme eccentricity in `H_p^{p + 1}` for ALL `4 ≤ p`:
+    every state `u ∈ H_p^{p + 1}` reaches `extState a` in at most `2 * p + 5` moves,
+    and `extState b` (`b ≠ a`) lies at exact distance `2 * p + 5 = Φ(p, p + 1)`. -/
+theorem hanoi_ext_eccentricity_p_succ_exact {p : Nat} (hp : 4 ≤ p) (a : Fin p) :
+    (∀ u : State p (p + 1), ∃ d, HasDist (HanoiAdj (p := p) (n := p + 1)) u (extState a) d ∧ d ≤ 2 * p + 5) ∧
+    (∃ v : State p (p + 1), HasDist (HanoiAdj (p := p) (n := p + 1)) v (extState a) (2 * p + 5)) := by
+  constructor
+  · intro u
+    suffices hwalk : ∃ L, L ≤ 2 * p + 5 ∧ Walk (HanoiAdj (p := p) (n := p + 1)) u (extState a) L by
+      obtain ⟨L, hL, hw⟩ := hwalk
+      obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+      exact ⟨d, hd, Nat.le_trans hdle hL⟩
+    by_cases hbot : u ⟨p, by omega⟩ = a
+    · obtain ⟨L, hL, hw⟩ := hanoi_walk_le_of_eq_p p (by omega) (dropBottomState u) (extState a)
+      have hw' := appendBottomState_walk a hw
+      have hu_eq : appendBottomState a (dropBottomState u) = u := by
+        rw [← hbot, appendBottomState_dropBottomState_s28 u]
+      have ha_eq : appendBottomState a (extState (n := p) a) = extState a := by
+        funext i; unfold appendBottomState extState; split <;> rfl
+      rw [hu_eq, ha_eq] at hw'
+      exact ⟨L, by omega, hw'⟩
+    · by_cases hex_c : ∃ c : Fin p, c ≠ a ∧ ∀ i : Fin (p + 1), 2 ≤ i.val → u i ≠ c
+      · obtain ⟨c, hca, hc_av⟩ := hex_c
+        -- Step 1: Move top 2 discs of u onto peg c (≤ 3 moves)
+        let t_u : State p 2 := fun j => u ⟨j.val, by have := j.isLt; omega⟩
+        obtain ⟨L₁, hL1, hw1_top⟩ := hanoi_walk_le_of_lt_p 2 p (by decide) (by omega) t_u (extState c)
+        have hw1 := replaceTop2_walk_s28 (by omega : 2 ≤ p + 1) u hw1_top
+        have hu1_eq : replaceTop2_s28 t_u u = u := by
+          funext i; unfold replaceTop2_s28 t_u
+          by_cases hi : i.val < 2
+          · rw [dite_eq_left hi]
+          · rw [dite_eq_right hi]
+        rw [hu1_eq] at hw1
+        let u₁ := replaceTop2_s28 (extState c) u
+        -- Step 2: Freeze top 2 discs on peg c and route bottom p - 1 discs to peg a in H_{p-1}^{p-1} (≤ 2p - 1 moves)
+        obtain ⟨p', rfl⟩ : ∃ p', p = p' + 1 := ⟨p - 1, by omega⟩
+        have hp'3 : 3 ≤ p' := by omega
+        let P : Fin (p' + 2) → Bool := fun i => decide (2 ≤ i.val)
+        have hfl_len : (freeList P).length = p' := freeList_ge2_length_s28 p'
+        have hu1_iff : ∀ i : Fin (p' + 2), P i = true ↔ u₁ i ≠ c := fun i => by
+          dsimp only [P, u₁, replaceTop2_s28, extState]
+          by_cases hi : i.val < 2
+          · rw [dite_eq_left hi]; simp [show ¬ (2 ≤ i.val) by omega]
+          · rw [dite_eq_right hi]
+            have hge2 : 2 ≤ i.val := by omega
+            simp only [decide_eq_true hge2, true_iff]
+            exact hc_av i hge2
+        let u₂ : State (p' + 1) (p' + 2) := replaceTop2_s28 (extState c) (extState a)
+        have hu2_iff : ∀ i : Fin (p' + 2), P i = true ↔ u₂ i ≠ c := fun i => by
+          dsimp only [P, u₂, replaceTop2_s28, extState]
+          by_cases hi : i.val < 2
+          · rw [dite_eq_left hi]; simp [show ¬ (2 ≤ i.val) by omega]
+          · rw [dite_eq_right hi]
+            have hge2 : 2 ≤ i.val := by omega
+            simp only [decide_eq_true hge2, true_iff]
+            exact hca.symm
+        let s₁ : State p' (freeList P).length := projFrozen c P u₁ (fun i hi => (hu1_iff i).mp hi)
+        let s₂ : State p' (freeList P).length := projFrozen c P u₂ (fun i hi => (hu2_iff i).mp hi)
+        have hwalk_mid : ∃ L₂, L₂ ≤ 2 * p' + 1 ∧ Walk (HanoiAdj (p := p') (n := (freeList P).length)) s₁ s₂ L₂ :=
+          walk_cast_n_s28 hfl_len s₁ s₂ (hanoi_walk_le_of_eq_p p' hp'3 _ _)
+        obtain ⟨L₂, hL2, hw2_sub⟩ := hwalk_mid
+        have hw2 := insertFrozen_walk c P hw2_sub
+        rw [insertFrozen_projFrozen c P u₁ hu1_iff, insertFrozen_projFrozen c P u₂ hu2_iff] at hw2
+        -- Step 3: Move top 2 discs from c to a fixing bottom p - 1 discs on a (≤ 3 moves)
+        obtain ⟨L₃, hL3, hw3_top⟩ := hanoi_walk_le_of_lt_p 2 (p' + 1) (by decide) (by omega) (extState c) (extState a)
+        have hw3 := replaceTop2_walk_s28 (by omega : 2 ≤ p' + 2) (extState a) hw3_top
+        have hu3_eq : replaceTop2_s28 (extState a) (extState a) = extState (n := p' + 2) a := by
+          funext i; unfold replaceTop2_s28 extState; split <;> rfl
+        rw [hu3_eq] at hw3
+        exact ⟨L₁ + L₂ + L₃, by omega, Walk.trans (Walk.trans hw1 hw2) hw3⟩
+      · -- Case 3: every peg c ≠ a holds at least one disc from {2..p} -> bijection of size p - 1!
+        have hall_c : ∀ c : Fin p, c ≠ a → ∃ i : Fin (p + 1), 2 ≤ i.val ∧ u i = c := fun c hca =>
+          Classical.byContradiction fun hno => hex_c ⟨c, hca, fun i hi heq => hno ⟨i, hi, heq⟩⟩
+        let B_idx : List (Fin (p + 1)) := (List.finRange (p + 1)).filter (fun i => decide (2 ≤ i.val))
+        have hB_len : B_idx.length = p - 1 := by
+          obtain ⟨p', rfl⟩ : ∃ p', p = p' + 1 := ⟨p - 1, by omega⟩
+          exact freeList_ge2_length_s28 p'
+        let P_ne : List (Fin p) := (List.finRange p).filter (fun c => c != a)
+        have hP_nd : P_ne.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+        have hP_len : P_ne.length = p - 1 := filter_ne_finRange_length_s26 a
+        have hsub_P : ∀ c ∈ P_ne, c ∈ B_idx.map u := fun c hc => by
+          have hca : c ≠ a := bne_iff_ne.mp (List.mem_filter.mp hc).2
+          obtain ⟨i, hi2, hui⟩ := hall_c c hca
+          exact List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hi2⟩, hui⟩
+        obtain ⟨hmap_nd, hmap_sub⟩ :=
+          nodup_and_subset_of_length_le_s28 hP_nd hsub_P (by rw [List.length_map, hB_len, hP_len]; exact Nat.le_refl _)
+        -- Hence no disc i ≥ 2 sits on a, and no disc 2 ≤ i < p sits on b = u ⟨p, _⟩
+        let b : Fin p := u ⟨p, by omega⟩
+        have hne_a : ∀ i : Fin (p + 1), 2 ≤ i.val → u i ≠ a := fun i hi2 => by
+          have hmem : u i ∈ B_idx.map u :=
+            List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hi2⟩, rfl⟩
+          exact bne_iff_ne.mp (List.mem_filter.mp (hmap_sub (u i) hmem)).2
+        have hne_b : ∀ i : Fin (p + 1), 2 ≤ i.val → i.val < p → u i ≠ b := fun i hi2 hip heq => by
+          -- Both i and ⟨p, _⟩ are distinct elements of B_idx with the same image under u, contradicting (B_idx.map u).Nodup
+          have hinj : ∀ l : List (Fin (p + 1)), l.Nodup → (l.map u).Nodup →
+              ∀ x ∈ l, ∀ y ∈ l, u x = u y → x = y := by
+            intro l hlnd hmnd
+            induction l with
+            | nil => intro x hx; cases hx
+            | cons z zs ih =>
+                have hlnd' := List.nodup_cons.mp hlnd
+                have hmnd' := List.nodup_cons.mp hmnd
+                intro x hx y hy huxy
+                rcases List.mem_cons.mp hx with rfl | hxz
+                · rcases List.mem_cons.mp hy with rfl | hyz
+                  · rfl
+                  · exfalso; exact hmnd'.1 (List.mem_map.mpr ⟨y, hyz, huxy.symm⟩)
+                · rcases List.mem_cons.mp hy with rfl | hyz
+                  · exfalso; exact hmnd'.1 (List.mem_map.mpr ⟨x, hxz, huxy⟩)
+                  · exact ih hlnd'.2 hmnd'.2 x hxz y hyz huxy
+          have hB_nd : B_idx.Nodup := nodup_filter_fin _ _ (List.nodup_finRange (p + 1))
+          have hi_in : i ∈ B_idx := List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hi2⟩
+          have hp_in : (⟨p, by omega⟩ : Fin (p + 1)) ∈ B_idx :=
+            List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true (show 2 ≤ (⟨p, by omega⟩ : Fin (p + 1)).val by dsimp only; omega)⟩
+          have heq_idx := hinj B_idx hB_nd hmap_nd i hi_in ⟨p, by omega⟩ hp_in heq
+          have hv := congrArg Fin.val heq_idx; dsimp only at hv; omega
+        -- Pick two distinct pegs c₁ ≠ c₂ outside {a, b} (exists since 4 ≤ p)
+        let freeP := (List.finRange p).filter (fun c => (c != a) && (c != b))
+        have hfreeP_nd : freeP.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+        have hfreeP_len : freeP.length = p - 2 := filter_ne2_finRange_length_s26 (Ne.symm hbot)
+        cases hf : freeP with
+        | nil => rw [hf] at hfreeP_len; simp at hfreeP_len; omega
+        | cons c₁ rest =>
+            cases hr : rest with
+            | nil => rw [hf, hr] at hfreeP_len; simp at hfreeP_len; omega
+            | cons c₂ _ =>
+                have hc12 : c₁ ≠ c₂ := by
+                  rw [hf, hr] at hfreeP_nd
+                  have h1 := (List.nodup_cons.mp hfreeP_nd).1
+                  intro e; subst e; exact h1 (List.mem_cons_self ..)
+                have hc1_mem : c₁ ∈ freeP := by rw [hf]; exact List.mem_cons_self ..
+                have hc2_mem : c₂ ∈ freeP := by rw [hf, hr]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+                have hc1_ne : c₁ ≠ a ∧ c₁ ≠ b := by
+                  have h := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc1_mem).2
+                  exact ⟨bne_iff_ne.mp h.1, bne_iff_ne.mp h.2⟩
+                have hc2_ne : c₂ ≠ a ∧ c₂ ≠ b := by
+                  have h := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc2_mem).2
+                  exact ⟨bne_iff_ne.mp h.1, bne_iff_ne.mp h.2⟩
+                -- Step 3a (≤ 1 move): clear disc 0 off {a, b} onto c₁
+                have hstep0 : ∃ (u' : State p (p + 1)) (L₀ : Nat), L₀ ≤ 1 ∧
+                    Walk (HanoiAdj (p := p) (n := p + 1)) u u' L₀ ∧
+                    u' ⟨0, by omega⟩ ≠ a ∧ u' ⟨0, by omega⟩ ≠ b ∧
+                    (∀ i : Fin (p + 1), 1 ≤ i.val → u' i = u i) := by
+                  by_cases h0ab : u ⟨0, by omega⟩ = a ∨ u ⟨0, by omega⟩ = b
+                  · refine ⟨setDisc u ⟨0, by omega⟩ c₁, 1, Nat.le_refl 1,
+                      Walk.single ⟨⟨0, by omega⟩, ?_, fun i hi => (setDisc_ne u hi c₁).symm,
+                        fun j hj => by have hj' : j.val < 0 := hj; omega⟩,
+                      by rw [setDisc_self]; exact hc1_ne.1, by rw [setDisc_self]; exact hc1_ne.2,
+                      fun i hi => setDisc_ne u (fun e => by have := congrArg Fin.val e; dsimp only at this; omega) c₁⟩
+                    rw [setDisc_self]
+                    rcases h0ab with h | h <;> rw [h]
+                    · exact hc1_ne.1.symm
+                    · exact hc1_ne.2.symm
+                  · refine ⟨u, 0, by omega, Walk.nil u, fun h => h0ab (Or.inl h), fun h => h0ab (Or.inr h),
+                      fun _ _ => rfl⟩
+                obtain ⟨u', L₀, hL0, hw0, hu'0a, hu'0b, hu'_rest⟩ := hstep0
+                -- Step 3b (≤ 1 move): clear disc 1 off {a, b} onto t₁ ∈ {c₁, c₂} \ {u' 0}
+                have hstep1 : ∃ (u'' : State p (p + 1)) (L₁ : Nat), L₁ ≤ 1 ∧
+                    Walk (HanoiAdj (p := p) (n := p + 1)) u' u'' L₁ ∧
+                    (∀ j : Fin (p + 1), j.val < p → u'' j ≠ a ∧ u'' j ≠ b) ∧
+                    u'' ⟨p, by omega⟩ = b := by
+                  by_cases h1ab : u' ⟨1, by omega⟩ = a ∨ u' ⟨1, by omega⟩ = b
+                  · let t₁ : Fin p := if u' ⟨0, by omega⟩ = c₁ then c₂ else c₁
+                    have ht1_ne0 : u' ⟨0, by omega⟩ ≠ t₁ := by
+                      dsimp only [t₁]
+                      by_cases h : u' ⟨0, by omega⟩ = c₁
+                      · rw [ite_eq_left h, h]; exact hc12
+                      · rw [ite_eq_right h]; exact h
+                    have ht1_ab : t₁ ≠ a ∧ t₁ ≠ b := by
+                      dsimp only [t₁]
+                      by_cases h : u' ⟨0, by omega⟩ = c₁
+                      · rw [ite_eq_left h]; exact hc2_ne
+                      · rw [ite_eq_right h]; exact hc1_ne
+                    have hu'01 : u' ⟨0, by omega⟩ ≠ u' ⟨1, by omega⟩ := by
+                      rcases h1ab with h | h <;> rw [h] <;> assumption
+                    have h1ne_t1 : u' ⟨1, by omega⟩ ≠ t₁ := by
+                      rcases h1ab with h | h <;> rw [h]
+                      · exact ht1_ab.1.symm
+                      · exact ht1_ab.2.symm
+                    refine ⟨setDisc u' ⟨1, by omega⟩ t₁, 1, Nat.le_refl 1,
+                      Walk.single ⟨⟨1, by omega⟩, by rw [setDisc_self]; exact h1ne_t1,
+                        fun i hi => (setDisc_ne u' hi t₁).symm,
+                        fun j hj => by
+                          have hj' : j.val < 1 := hj
+                          have hj0 : j = ⟨0, by omega⟩ := Fin.ext (by dsimp only; omega)
+                          rw [hj0, setDisc_self]; exact ⟨hu'01, ht1_ne0⟩⟩,
+                      fun j hj => ?_, ?_⟩
+                    · by_cases hj0 : j.val = 0
+                      · have hj' : j = ⟨0, by omega⟩ := Fin.ext hj0
+                        rw [hj', setDisc_ne u' (fun e => by have := congrArg Fin.val e; dsimp only at this; omega) t₁]
+                        exact ⟨hu'0a, hu'0b⟩
+                      · by_cases hj1 : j.val = 1
+                        · have hj' : j = ⟨1, by omega⟩ := Fin.ext hj1
+                          rw [hj', setDisc_self]; exact ht1_ab
+                        · have hjne1 : j ≠ ⟨1, by omega⟩ := fun e => hj1 (congrArg Fin.val e)
+                          rw [setDisc_ne u' hjne1 t₁, hu'_rest j (by omega)]
+                          exact ⟨hne_a j (by omega), hne_b j (by omega) hj⟩
+                    · rw [setDisc_ne u' (fun e => by have := congrArg Fin.val e; dsimp only at this; omega) t₁]
+                      exact hu'_rest ⟨p, by omega⟩ (show 1 ≤ (⟨p, by omega⟩ : Fin (p + 1)).val by dsimp only; omega)
+                  · refine ⟨u', 0, by omega, Walk.nil u', fun j hj => ?_,
+                      hu'_rest ⟨p, by omega⟩ (show 1 ≤ (⟨p, by omega⟩ : Fin (p + 1)).val by dsimp only; omega)⟩
+                    by_cases hj0 : j.val = 0
+                    · have hj' : j = ⟨0, by omega⟩ := Fin.ext hj0; rw [hj']; exact ⟨hu'0a, hu'0b⟩
+                    · by_cases hj1 : j.val = 1
+                      · have hj' : j = ⟨1, by omega⟩ := Fin.ext hj1
+                        rw [hj']; exact ⟨fun h => h1ab (Or.inl h), fun h => h1ab (Or.inr h)⟩
+                      · rw [hu'_rest j (by omega)]; exact ⟨hne_a j (by omega), hne_b j (by omega) hj⟩
+                obtain ⟨u'', L₁, hL1, hw1, hall_ab, hu''p⟩ := hstep1
+                -- Step 3c (1 move): move largest disc p from b to a
+                let u''' := setDisc u'' ⟨p, by omega⟩ a
+                have hmv_p : HanoiAdj (p := p) (n := p + 1) u'' u''' := by
+                  refine ⟨⟨p, by omega⟩, ?_, fun i hi => (setDisc_ne u'' hi a).symm, fun j hj => ?_⟩
+                  · dsimp only [u''']; rw [hu''p, setDisc_self]; exact hbot
+                  · dsimp only [u''']; rw [hu''p, setDisc_self]; exact ⟨(hall_ab j hj).2, (hall_ab j hj).1⟩
+                -- Step 3d (≤ 2p + 1 moves): drop largest disc p (now on a) and use H_p^p
+                obtain ⟨L₂, hL2, hw2_sub⟩ := hanoi_walk_le_of_eq_p p (by omega) (dropBottomState u''') (extState a)
+                have hw2 := appendBottomState_walk a hw2_sub
+                have hu3_eq : appendBottomState a (dropBottomState u''') = u''' := by
+                  have hp_a : u''' ⟨p, by omega⟩ = a := setDisc_self u'' ⟨p, by omega⟩ a
+                  rw [← hp_a, appendBottomState_dropBottomState_s28 u''']
+                have ha_eq : appendBottomState a (extState (n := p) a) = extState a := by
+                  funext i; unfold appendBottomState extState; split <;> rfl
+                rw [hu3_eq, ha_eq] at hw2
+                exact ⟨L₀ + L₁ + 1 + L₂, by omega,
+                  Walk.trans (Walk.trans (Walk.trans hw0 hw1) (Walk.single hmv_p)) hw2⟩
+  · -- Lower bound: extState b (b ≠ a) lies at exact distance 2 * p + 5 from extState a
+    let b : Fin p := if a.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+    have hba : b ≠ a := by
+      dsimp only [b]
+      by_cases h0 : a.val = 0
+      · rw [ite_eq_left h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+      · rw [ite_eq_right h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+    have hquad : p + 1 ≤ p * (p - 1) / 2 := by
+      have hmul : 2 * (p + 1) ≤ p * (p - 1) := by
+        obtain ⟨q, rfl⟩ : ∃ q, p = q + 4 := ⟨p - 4, by omega⟩
+        have h1 : (q + 4) * (q + 3) = q * q + 7 * q + 12 := by
+          simp only [Nat.add_mul, Nat.mul_add]; omega
+        show 2 * (q + 4 + 1) ≤ (q + 4) * (q + 4 - 1)
+        have hsub : q + 4 - 1 = q + 3 := by omega
+        rw [hsub, h1]; omega
+      omega
+    have he := hanoi_ext_dist_exact_quadratic (p := p) (n := p + 1) (by omega) (by omega) hquad b a hba
+    have hval : 4 * (p + 1) - 2 * p + 1 = 2 * p + 5 := by omega
+    rw [hval] at he
+    exact ⟨extState b, he⟩
+
+/-- Concrete corollary: exact extreme eccentricity of `H_4^5` is `13`. -/
+theorem hanoi_4_5_ext_eccentricity_exact (a : Fin 4) :
+    (∀ u : State 4 5, ∃ d, HasDist (HanoiAdj (p := 4) (n := 5)) u (extState a) d ∧ d ≤ 13) ∧
+    (∃ v : State 4 5, HasDist (HanoiAdj (p := 4) (n := 5)) v (extState a) 13) :=
+  hanoi_ext_eccentricity_p_succ_exact (p := 4) (by decide) a
+
+/-- Concrete corollary: exact extreme eccentricity of `H_5^6` is `15`. -/
+theorem hanoi_5_6_ext_eccentricity_exact (a : Fin 5) :
+    (∀ u : State 5 6, ∃ d, HasDist (HanoiAdj (p := 5) (n := 6)) u (extState a) d ∧ d ≤ 15) ∧
+    (∃ v : State 5 6, HasDist (HanoiAdj (p := 5) (n := 6)) v (extState a) 15) :=
+  hanoi_ext_eccentricity_p_succ_exact (p := 5) (by decide) a
+
+/-! ## Section 1.29: Explicit `χ_d(H_p^3)` Lower Bound (`21 ≤ χ_d(H_5^3) ≤ 24`), Sharpened Odd-`p` Two-Block Dominating Set (`2k² + 10k + 2`), and Exact `χ_d(H_p^3) = γ(H_p^3) + p` for ALL `p ≥ 66` -/
+
+/-- Unconditional explicit dominator chromatic dichotomy for `H_p^3` (`3 ≤ p`):
+    every `k`-dominator coloring of `H_p^3` satisfies `p ≤ k` and EITHER admits a dominating
+    list `L` with `L.length + p ≤ k` (when `p ≤ |U|`) OR satisfies the triple-bound inequality
+    `5 * p ^ 3 + 16 * (k + 1 - p) ≤ 9 * p * (k + 1 - p) + 6 * p ^ 2` (when `|U| ≤ p - 1`). -/
+theorem dominator_chromatic_hanoi_n3_explicit_lower {p k : Nat} (hp : 3 ≤ p)
+    (c : State p 3 → Fin k) (hc : IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c) :
+    p ≤ k ∧
+    ((∃ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L ∧ L.length + p ≤ k) ∨
+     5 * p ^ 3 + 16 * (k + 1 - p) ≤ 9 * p * (k + 1 - p) + 6 * p ^ 2) := by
+  have hp_le_k : p ≤ k :=
+    (chromatic_hanoi_exact (p := p) (n := 3) (by omega) (by decide)).2 k c hc.1
+  refine ⟨hp_le_k, ?_⟩
+  let B := k + 1 - p
+  have hp1 : 1 ≤ p := by omega
+  have hc_proper : IsProperColoring (HanoiAdj (p := p) (n := 3)) k c := hc.1
+  let V := allStates p 3
+  have hV_nd : V.Nodup := allStates_nodup 3
+  have hV_len : V.length = p ^ 3 := allStates_length 3
+  let domOfV : State p 3 → Fin k := fun v => Classical.choose (hc.2 v)
+  let isDomCol : Fin k → Bool := fun j => V.any (fun v => decide (domOfV v = j))
+  let D := (List.finRange k).filter isDomCol
+  let U := (List.finRange k).filter (fun j => !isDomCol j)
+  have hD_nd : D.Nodup := nodup_filter_fin _ _ (List.nodup_finRange k)
+  have hDU_len : D.length + U.length = k := by
+    have := filter_add_not_len (List.finRange k) isDomCol
+    simpa [List.length_finRange] using this
+  by_cases hU_ge : p ≤ U.length
+  · left
+    let repList : List (State p 3) := D.filterMap (fun j => V.find? (fun u => c u == j))
+    have hrep_len : repList.length ≤ D.length := List.length_filterMap_le _ _
+    have hrep_dom : IsDomList (HanoiAdj (p := p) (n := 3)) repList := by
+      intro v
+      let j := domOfV v
+      have hj_in : j ∈ D :=
+        List.mem_filter.mpr ⟨List.mem_finRange j, List.any_eq_true.mpr ⟨v, allStates_complete 3 v, decide_eq_true rfl⟩⟩
+      obtain ⟨u₀, hu₀⟩ := (Classical.choose_spec (hc.2 v)).1
+      have hne : V.find? (fun u => c u == j) ≠ none := fun hnone => by
+        have hfalse := List.find?_eq_none.mp hnone u₀ (allStates_complete 3 u₀)
+        exact absurd (beq_iff_eq.mpr hu₀) hfalse
+      cases hf : V.find? (fun u => c u == j) with
+      | none => exact absurd hf hne
+      | some w =>
+          have hcw : c w = j := beq_iff_eq.mp (List.find?_some (p := fun u => c u == j) hf)
+          exact ⟨w, List.mem_filterMap.mpr ⟨j, hj_in, hf⟩,
+            closedNb_symm hanoiAdj_symm ((Classical.choose_spec (hc.2 v)).2 w hcw)⟩
+    exact ⟨repList, hrep_dom, by omega⟩
+  · right
+    have hU_le : U.length ≤ p - 1 := by omega
+    let classLen : Fin k → Nat := fun j => (V.filter (fun u => c u == j)).length
+    have hD_pos : ∀ j ∈ D, 1 ≤ classLen j := fun j hj => by
+      obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hj).2
+      obtain ⟨u₀, hu₀⟩ := (Classical.choose_spec (hc.2 v₀)).1
+      have hu_in : u₀ ∈ V.filter (fun u => c u == j) :=
+        List.mem_filter.mpr ⟨allStates_complete 3 u₀, beq_iff_eq.mpr (hu₀.trans (of_decide_eq_true hv0))⟩
+      cases hf : V.filter (fun u => c u == j) with
+      | nil => rw [hf] at hu_in; cases hu_in
+      | cons _ _ => dsimp only [classLen]; rw [hf]; simp
+    let D1 := D.filter (fun j => classLen j == 1)
+    let D2 := D.filter (fun j => classLen j == 2)
+    let D3 := D.filter (fun j => decide (3 ≤ classLen j))
+    have hD_split : ∀ (l : List (Fin k)) (g : Fin k → Nat), (∀ j ∈ l, 1 ≤ classLen j) →
+        (l.map g).sum =
+          ((l.filter (fun j => classLen j == 1)).map g).sum +
+          ((l.filter (fun j => classLen j == 2)).map g).sum +
+          ((l.filter (fun j => decide (3 ≤ classLen j))).map g).sum := by
+      intro l g hpos
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          have ha_pos := hpos a (List.mem_cons_self ..)
+          have iha := ih (fun x hx => hpos x (List.mem_cons_of_mem _ hx))
+          simp only [List.map_cons, List.sum_cons, List.filter_cons]
+          by_cases h1 : classLen a = 1
+          · simp [h1, iha]; omega
+          · by_cases h2 : classLen a = 2
+            · simp [h2, iha]; omega
+            · have h3 : 3 ≤ classLen a := by omega
+              simp [h1, h2, h3, iha]; omega
+    have hD_len_split : D.length = D1.length + D2.length + D3.length := by
+      have h := hD_split D (fun _ => 1) hD_pos
+      have hones : ∀ l : List (Fin k), (l.map (fun _ => (1 : Nat))).sum = l.length := fun l => by
+        induction l with | nil => rfl | cons _ _ ih => simp [ih]; omega
+      rw [hones D, hones D1, hones D2, hones D3] at h
+      exact h
+    -- Bound 1: p ^ 3 ≤ (3 * p - 5) * D1.length + 2 * D2.length + D3.length
+    have hcov_V : ∀ v ∈ V, domOfV v ∈ D := fun v hv =>
+      List.mem_filter.mpr ⟨List.mem_finRange _, List.any_eq_true.mpr ⟨v, hv, decide_eq_true rfl⟩⟩
+    have hpart_V := sum_filter_eq_length V D domOfV hD_nd hcov_V
+    rw [hV_len] at hpart_V
+    have hB1_split := hD_split D (fun j => (V.filter (fun v => decide (domOfV v = j))).length) hD_pos
+    have hD1_dom_le : ∀ j ∈ D1, (V.filter (fun v => decide (domOfV v = j))).length ≤ 3 * p - 5 := fun j hj => by
+      have hj_in_D := (List.mem_filter.mp hj).1
+      obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hj_in_D).2
+      obtain ⟨u₀, hu₀⟩ := (Classical.choose_spec (hc.2 v₀)).1
+      have hcu0 : c u₀ = j := hu₀.trans (of_decide_eq_true hv0)
+      refine hanoi_n3_closedNb_card_le hp u₀ _ (nodup_filter_fin _ V hV_nd) (fun v hv => ?_)
+      have hvj : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+      exact closedNb_symm hanoiAdj_symm ((Classical.choose_spec (hc.2 v)).2 u₀ (hcu0.trans hvj.symm))
+    have hD2_dom_le : ∀ j ∈ D2, (V.filter (fun v => decide (domOfV v = j))).length ≤ 2 := fun j hj => by
+      have hlen2 : (V.filter (fun u => c u == j)).length = 2 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      have hfeq : ∃ a b, V.filter (fun u => c u == j) = [a, b] := by
+        cases h1 : V.filter (fun u => c u == j) with
+        | nil => simp [h1] at hlen2
+        | cons a r1 =>
+            cases h2 : r1 with
+            | nil => simp [h1, h2] at hlen2
+            | cons b r2 =>
+                cases h3 : r2 with
+                | nil => exact ⟨a, b, rfl⟩
+                | cons _ _ => simp [h1, h2, h3] at hlen2
+      obtain ⟨a, b, hab_eq⟩ := hfeq
+      have hnd2 : ([a, b] : List (State p 3)).Nodup := hab_eq ▸ nodup_filter_fin _ V hV_nd
+      have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd2).1 (e ▸ List.mem_cons_self ..)
+      have ha_f : a ∈ V.filter (fun u => c u == j) := by rw [hab_eq]; exact List.mem_cons_self ..
+      have hb_f : b ∈ V.filter (fun u => c u == j) := by rw [hab_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_f).2
+      have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_f).2
+      have hnab : ¬ HanoiAdj a b := fun hadj => hc_proper a b hadj (hca.trans hcb.symm)
+      refine hanoi_nonadj_common_nb_le_two hab hnab _ (nodup_filter_fin _ V hV_nd) (fun v hv => ?_)
+      have hvj : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+      have hva := (Classical.choose_spec (hc.2 v)).2 a (hca.trans hvj.symm)
+      have hvb := (Classical.choose_spec (hc.2 v)).2 b (hcb.trans hvj.symm)
+      have hva' : HanoiAdj a v := by
+        rcases hva with rfl | h
+        · rcases hvb with h' | h'
+          · exact absurd h' hab
+          · exact absurd h' hnab
+        · exact hanoiAdj_symm h
+      have hvb' : HanoiAdj b v := by
+        rcases hvb with rfl | h
+        · exact absurd hva' hnab
+        · exact hanoiAdj_symm h
+      exact ⟨hva', hvb'⟩
+    have hD3_dom_le : ∀ j ∈ D3, (V.filter (fun v => decide (domOfV v = j))).length ≤ 1 := fun j hj => by
+      have hge3 : 3 ≤ (V.filter (fun u => c u == j)).length := of_decide_eq_true (List.mem_filter.mp hj).2
+      have hex3 : ∃ a b d r, V.filter (fun u => c u == j) = a :: b :: d :: r := by
+        cases h1 : V.filter (fun u => c u == j) with
+        | nil => rw [h1] at hge3; simp at hge3
+        | cons a r1 =>
+            cases h2 : r1 with
+            | nil => rw [h1, h2] at hge3; simp at hge3
+            | cons b r2 =>
+                cases h3 : r2 with
+                | nil => rw [h1, h2, h3] at hge3; simp at hge3
+                | cons d r3 => exact ⟨a, b, d, r3, rfl⟩
+      obtain ⟨a, b, d, r, hlist⟩ := hex3
+      have hnd3 : (a :: b :: d :: r).Nodup := hlist ▸ nodup_filter_fin _ V hV_nd
+      have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd3).1 (e ▸ List.mem_cons_self ..)
+      have had : a ≠ d := fun e => (List.nodup_cons.mp hnd3).1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      have hbd : b ≠ d := fun e => (List.nodup_cons.mp (List.nodup_cons.mp hnd3).2).1 (e ▸ List.mem_cons_self ..)
+      have ha_f : a ∈ V.filter (fun u => c u == j) := by rw [hlist]; exact List.mem_cons_self ..
+      have hb_f : b ∈ V.filter (fun u => c u == j) := by rw [hlist]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      have hd_f : d ∈ V.filter (fun u => c u == j) := by rw [hlist]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_f).2
+      have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_f).2
+      have hcd : c d = j := beq_iff_eq.mp (List.mem_filter.mp hd_f).2
+      have hnab : ¬ HanoiAdj a b := fun h => hc_proper a b h (hca.trans hcb.symm)
+      have hnad : ¬ HanoiAdj a d := fun h => hc_proper a d h (hca.trans hcd.symm)
+      have hnbd : ¬ HanoiAdj b d := fun h => hc_proper b d h (hcb.trans hcd.symm)
+      cases hf : V.filter (fun v => decide (domOfV v = j)) with
+      | nil => simp
+      | cons w₁ rest =>
+          cases hr : rest with
+          | nil => simp
+          | cons w₂ _ =>
+              exfalso
+              have hndf : (w₁ :: w₂ :: _).Nodup := hr ▸ hf ▸ nodup_filter_fin _ V hV_nd
+              have hw12 : w₁ ≠ w₂ := fun e => (List.nodup_cons.mp hndf).1 (e ▸ List.mem_cons_self ..)
+              have hw1_f : w₁ ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hf]; exact List.mem_cons_self ..
+              have hw2_f : w₂ ∈ V.filter (fun v => decide (domOfV v = j)) := by
+                rw [hf, hr]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+              have hw1j : domOfV w₁ = j := of_decide_eq_true (List.mem_filter.mp hw1_f).2
+              have hw2j : domOfV w₂ = j := of_decide_eq_true (List.mem_filter.mp hw2_f).2
+              exact hw12 (hanoi_dom_class_ge_three_unique_dom hab had hbd hnab hnad hnbd
+                ((Classical.choose_spec (hc.2 w₁)).2 a (hca.trans hw1j.symm))
+                ((Classical.choose_spec (hc.2 w₁)).2 b (hcb.trans hw1j.symm))
+                ((Classical.choose_spec (hc.2 w₁)).2 d (hcd.trans hw1j.symm))
+                ((Classical.choose_spec (hc.2 w₂)).2 a (hca.trans hw2j.symm))
+                ((Classical.choose_spec (hc.2 w₂)).2 b (hcb.trans hw2j.symm))
+                ((Classical.choose_spec (hc.2 w₂)).2 d (hcd.trans hw2j.symm)))
+    have hB1_1 := sum_map_le_const_mul D1 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) (3 * p - 5) hD1_dom_le
+    have hB1_2 := sum_map_le_const_mul D2 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 2 hD2_dom_le
+    have hB1_3 := sum_map_le_const_mul D3 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 1 hD3_dom_le
+    have hBound1 : p ^ 3 ≤ (3 * p - 5) * D1.length + 2 * D2.length + D3.length := by
+      have hpart_split : p ^ 3 =
+          (D1.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum +
+          (D2.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum +
+          (D3.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum := by
+        rw [← hpart_V, hB1_split]
+      have h1 : (D1.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum ≤ (3 * p - 5) * D1.length := hB1_1
+      have h2 : (D2.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum ≤ 2 * D2.length := hB1_2
+      have h3 : (D3.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum ≤ 1 * D3.length := hB1_3
+      omega
+    -- Bound 2: (p - U.length) * p ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length
+    let cliOf (w : State p 2) : List (State p 3) :=
+      (List.finRange p).map (fun a => fun i : Fin 3 =>
+        if h : i.val = 0 then a else w ⟨i.val - 1, by have := i.isLt; omega⟩)
+    have hcli_len : ∀ w : State p 2, (cliOf w).length = p := fun w => by
+      dsimp only [cliOf]; rw [List.length_map, List.length_finRange]
+    have hcli_nd : ∀ w : State p 2, (cliOf w).Nodup := fun w =>
+      nodup_map_inj _ (fun a b hab => by
+        have h0 := congrFun hab ⟨0, by decide⟩; simpa using h0) (List.nodup_finRange p)
+    have hcli_dom_ge : ∀ w : State p 2, p - U.length ≤ ((cliOf w).filter (fun v => isDomCol (c v))).length := fun w => by
+      let cliU := (cliOf w).filter (fun v => !isDomCol (c v))
+      have hsplit : ((cliOf w).filter (fun v => isDomCol (c v))).length + cliU.length = p := by
+        have h := filter_add_not_len (cliOf w) (fun v => isDomCol (c v))
+        rwa [hcli_len w] at h
+      have hcliU_inj : ∀ u₁ ∈ cliU, ∀ u₂ ∈ cliU, c u₁ = c u₂ → u₁ = u₂ := fun u₁ h1 u₂ h2 heq => by
+        obtain ⟨a₁, _, rfl⟩ := List.mem_map.mp (List.mem_filter.mp h1).1
+        obtain ⟨a₂, _, rfl⟩ := List.mem_map.mp (List.mem_filter.mp h2).1
+        by_cases ha : a₁ = a₂
+        · subst ha; rfl
+        · exfalso
+          have hadj : HanoiAdj
+              (fun i : Fin 3 => if h : i.val = 0 then a₁ else w ⟨i.val - 1, by have := i.isLt; omega⟩)
+              (fun i : Fin 3 => if h : i.val = 0 then a₂ else w ⟨i.val - 1, by have := i.isLt; omega⟩) :=
+            ⟨⟨0, by decide⟩, by simpa using ha,
+              fun i hi => by
+                have hne0 : i.val ≠ 0 := fun e => hi (Fin.ext e)
+                simp [hne0],
+              fun j hj => by have hj' : j.val < 0 := hj; omega⟩
+          exact hc_proper _ _ hadj heq
+      have hmap_nd : (cliU.map c).Nodup := by
+        have hnd := nodup_filter_fin (fun v => !isDomCol (c v)) (cliOf w) (hcli_nd w)
+        have hgo : ∀ l : List (State p 3), l.Nodup → (∀ u₁ ∈ l, ∀ u₂ ∈ l, c u₁ = c u₂ → u₁ = u₂) →
+            (l.map c).Nodup := by
+          intro l hl hinj
+          induction l with
+          | nil => exact List.nodup_nil
+          | cons x xs ih =>
+              have hl' := List.nodup_cons.mp hl
+              refine List.nodup_cons.mpr ⟨fun hmem => ?_,
+                ih hl'.2 (fun u₁ h1 u₂ h2 => hinj u₁ (List.mem_cons_of_mem _ h1) u₂ (List.mem_cons_of_mem _ h2))⟩
+              obtain ⟨y, hy, hcy⟩ := List.mem_map.mp hmem
+              have heq := hinj y (List.mem_cons_of_mem _ hy) x (List.mem_cons_self ..) hcy
+              exact hl'.1 (heq ▸ hy)
+        exact hgo cliU hnd hcliU_inj
+      have hcliU_le_U : cliU.length ≤ U.length := by
+        have hsub : ∀ j ∈ cliU.map c, j ∈ U := fun j hj => by
+          obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hj
+          exact List.mem_filter.mpr ⟨List.mem_finRange _, (List.mem_filter.mp hu).2⟩
+        have hle := nodup_length_le_of_subset (cliU.map c) U hmap_nd hsub
+        rwa [List.length_map] at hle
+      omega
+    let allCli : List (State p 3) := (allStates p 2).flatMap cliOf
+    have hallCli_nd : allCli.Nodup := by
+      have hgo : ∀ ws : List (State p 2), ws.Nodup → (ws.flatMap cliOf).Nodup := by
+        intro ws hws
+        induction ws with
+        | nil => exact List.nodup_nil
+        | cons w rest ih =>
+            have hws' := List.nodup_cons.mp hws
+            rw [List.flatMap_cons]
+            refine List.nodup_append.mpr ⟨hcli_nd w, ih hws'.2, fun v₁ hv1 v₂ hv2 heq => ?_⟩
+            subst heq
+            obtain ⟨a₁, _, rfl⟩ := List.mem_map.mp hv1
+            obtain ⟨w₂, hw2, hv2'⟩ := List.mem_flatMap.mp hv2
+            obtain ⟨a₂, _, heq⟩ := List.mem_map.mp hv2'
+            have hweq : w = w₂ := by
+              funext j
+              have hj := congrFun heq ⟨j.val + 1, by have := j.isLt; omega⟩
+              simpa using hj.symm
+            exact hws'.1 (hweq ▸ hw2)
+      exact hgo (allStates p 2) (allStates_nodup 2)
+    have hallCli_dom_ge : (p - U.length) * p ^ 2 ≤ (allCli.filter (fun v => isDomCol (c v))).length := by
+      have hsum : ∀ ws : List (State p 2),
+          (p - U.length) * ws.length ≤ ((ws.flatMap cliOf).filter (fun v => isDomCol (c v))).length := by
+        intro ws
+        induction ws with
+        | nil => simp
+        | cons w rest ih =>
+            rw [List.flatMap_cons, List.filter_append, List.length_append, List.length_cons]
+            have hw := hcli_dom_ge w
+            have hmul : (p - U.length) * (rest.length + 1) = (p - U.length) * rest.length + (p - U.length) :=
+              Nat.mul_succ _ _
+            omega
+      have h := hsum (allStates p 2)
+      rwa [allStates_length 2] at h
+    have hallCli_le_V : (allCli.filter (fun v => isDomCol (c v))).length ≤ (V.filter (fun v => isDomCol (c v))).length :=
+      nodup_length_le_of_subset _ _ (nodup_filter_fin _ allCli hallCli_nd) (fun v hv =>
+        List.mem_filter.mpr ⟨allStates_complete 3 v, (List.mem_filter.mp hv).2⟩)
+    have hVD_sum : (V.filter (fun v => isDomCol (c v))).length =
+        (D1.map classLen).sum + (D2.map classLen).sum + (D3.map classLen).sum := by
+      let VD := V.filter (fun v => isDomCol (c v))
+      have hcov_VD : ∀ v ∈ VD, c v ∈ D := fun v hv =>
+        List.mem_filter.mpr ⟨List.mem_finRange _, (List.mem_filter.mp hv).2⟩
+      have hpart_VD := sum_filter_eq_length VD D c hD_nd hcov_VD
+      have hsame_D : D.map (fun j => (VD.filter (fun v => decide (c v = j))).length) = D.map classLen := by
+        apply List.map_congr_left
+        intro j hj
+        have hj_dom : isDomCol j = true := (List.mem_filter.mp hj).2
+        have hflt_eq : VD.filter (fun v => decide (c v = j)) = V.filter (fun v => c v == j) := by
+          dsimp only [VD]
+          rw [List.filter_filter]
+          apply List.filter_congr
+          intro v _
+          by_cases hcv : c v = j
+          · subst hcv; simp [hj_dom]
+          · simp [hcv]
+        simp only [classLen, hflt_eq]
+      change VD.length = _
+      rw [← hpart_VD, hsame_D]
+      exact hD_split D classLen hD_pos
+    have hD1_sz : (D1.map classLen).sum ≤ 1 * D1.length :=
+      sum_map_le_const_mul D1 classLen 1 (fun j hj => by have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+    have hD2_sz : (D2.map classLen).sum ≤ 2 * D2.length :=
+      sum_map_le_const_mul D2 classLen 2 (fun j hj => by have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+    have hD3_sz : (D3.map classLen).sum ≤ 3 * D3.length :=
+      sum_map_le_const_mul D3 classLen 3 (fun j hj => by
+        have hj_dom := (List.mem_filter.mp (List.mem_filter.mp hj).1).2
+        obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp hj_dom
+        have hv0_eq : domOfV v₀ = j := of_decide_eq_true hv0
+        exact hanoi_dom_class_card_le_n (by decide : 1 ≤ 3) c hc_proper j v₀
+          (fun u hu => (Classical.choose_spec (hc.2 v₀)).2 u (hu.trans hv0_eq.symm)))
+    have hBound2 : (p - U.length) * p ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length := by omega
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 3 := ⟨p - 3, by omega⟩
+    let s := (q + 2) - U.length
+    have hD_eq : D.length = B + s := by dsimp only [B, s]; omega
+    have hs_diff : 1 + s = (q + 3) - U.length := by dsimp only [s]; omega
+    have hB2s : (1 + s) * (q + 3) ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length := by
+      rw [hs_diff]; exact hBound2
+    have h3p5 : 3 * (q + 3) - 5 = 3 * q + 4 := by omega
+    rw [h3p5] at hBound1
+    have hm1 := Nat.mul_le_mul_left 2 hBound1
+    have hm2 := Nat.mul_le_mul_left (3 * q + 3) hB2s
+    have hrhs_le : 2 * ((3 * q + 4) * D1.length + 2 * D2.length + D3.length) +
+        (3 * q + 3) * (D1.length + 2 * D2.length + 3 * D3.length) ≤
+        (9 * q + 11) * (D1.length + D2.length + D3.length) := by
+      have e1 : 2 * ((3 * q + 4) * D1.length + 2 * D2.length + D3.length) =
+          (6 * q + 8) * D1.length + 4 * D2.length + 2 * D3.length := by
+        rw [Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc, ← Nat.mul_assoc]
+        have h1 : 2 * (3 * q + 4) = 6 * q + 8 := by omega
+        rw [h1]
+      have e2 : (3 * q + 3) * (D1.length + 2 * D2.length + 3 * D3.length) =
+          (3 * q + 3) * D1.length + (6 * q + 6) * D2.length + (9 * q + 9) * D3.length := by
+        rw [Nat.mul_add, Nat.mul_add]
+        have h2 : (3 * q + 3) * (2 * D2.length) = (6 * q + 6) * D2.length := by
+          rw [← Nat.mul_assoc]; congr 1; omega
+        have h3 : (3 * q + 3) * (3 * D3.length) = (9 * q + 9) * D3.length := by
+          rw [← Nat.mul_assoc]; congr 1; omega
+        rw [h2, h3]
+      have e3 : (9 * q + 11) * (D1.length + D2.length + D3.length) =
+          (9 * q + 11) * D1.length + (9 * q + 11) * D2.length + (9 * q + 11) * D3.length := by
+        rw [Nat.mul_add, Nat.mul_add]
+      have hD2_le : (6 * q + 10) * D2.length ≤ (9 * q + 11) * D2.length :=
+        Nat.mul_le_mul_right D2.length (by omega)
+      have hD1_eq : (6 * q + 8) * D1.length + (3 * q + 3) * D1.length = (9 * q + 11) * D1.length := by
+        rw [← Nat.add_mul]; congr 1; omega
+      have hD2_eq : 4 * D2.length + (6 * q + 6) * D2.length = (6 * q + 10) * D2.length := by
+        rw [← Nat.add_mul]; congr 1; omega
+      have hD3_eq : 2 * D3.length + (9 * q + 9) * D3.length = (9 * q + 11) * D3.length := by
+        rw [← Nat.add_mul]; congr 1; omega
+      omega
+    have hcomb : 2 * (q + 3) ^ 3 + (3 * q + 3) * ((1 + s) * (q + 3) ^ 2) ≤ (9 * q + 11) * (B + s) := by
+      rw [← hD_len_split, hD_eq] at hrhs_le; omega
+    have hs_cancel : (9 * q + 11) * s ≤ (3 * q + 3) * (s * (q + 3) ^ 2) := by
+      have hsq : 9 ≤ (q + 3) ^ 2 := by
+        have : (q + 3) ^ 2 = (q + 3) * (q + 3) := Nat.pow_two _
+        have h1 : 3 * 3 ≤ (q + 3) * (q + 3) := Nat.mul_le_mul (by omega) (by omega)
+        omega
+      have h1 : (9 * q + 11) ≤ (3 * q + 3) * 9 := by omega
+      have h2 : (3 * q + 3) * 9 ≤ (3 * q + 3) * (q + 3) ^ 2 := Nat.mul_le_mul_left (3 * q + 3) hsq
+      calc (9 * q + 11) * s ≤ ((3 * q + 3) * (q + 3) ^ 2) * s := Nat.mul_le_mul_right s (Nat.le_trans h1 h2)
+        _ = (3 * q + 3) * (s * (q + 3) ^ 2) := by rw [Nat.mul_assoc, Nat.mul_comm ((q + 3) ^ 2) s]
+    have hlhs_s : (3 * q + 3) * ((1 + s) * (q + 3) ^ 2) =
+        (3 * q + 3) * (q + 3) ^ 2 + (3 * q + 3) * (s * (q + 3) ^ 2) := by
+      rw [Nat.add_mul 1 s, Nat.one_mul, Nat.mul_add]
+    have hrhs_s : (9 * q + 11) * (B + s) = (9 * q + 11) * B + (9 * q + 11) * s := Nat.mul_add ..
+    have hmain : 2 * (q + 3) ^ 3 + (3 * q + 3) * (q + 3) ^ 2 ≤ (9 * q + 11) * B := by omega
+    have hpow3 : (q + 3) ^ 3 = (q + 3) * (q + 3) ^ 2 := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hLHS_id : 2 * (q + 3) ^ 3 + (3 * q + 3) * (q + 3) ^ 2 + 6 * (q + 3) ^ 2 = 5 * (q + 3) ^ 3 := by
+      rw [hpow3]
+      have h2 : 2 * ((q + 3) * (q + 3) ^ 2) = (2 * q + 6) * (q + 3) ^ 2 := by
+        rw [← Nat.mul_assoc]; exact congrArg (· * (q + 3) ^ 2) (by omega)
+      have h5 : 5 * ((q + 3) * (q + 3) ^ 2) = (5 * q + 15) * (q + 3) ^ 2 := by
+        rw [← Nat.mul_assoc]; exact congrArg (· * (q + 3) ^ 2) (by omega)
+      have hsum : (2 * q + 6) * (q + 3) ^ 2 + (3 * q + 3) * (q + 3) ^ 2 + 6 * (q + 3) ^ 2 =
+          (5 * q + 15) * (q + 3) ^ 2 := by
+        rw [← Nat.add_mul, ← Nat.add_mul]; exact congrArg (· * (q + 3) ^ 2) (by omega)
+      omega
+    have hRHS_id : (9 * q + 11) * B + 16 * B = 9 * (q + 3) * B := by
+      rw [← Nat.add_mul]; exact congrArg (· * B) (by omega)
+    change 5 * (q + 3) ^ 3 + 16 * B ≤ 9 * (q + 3) * B + 6 * (q + 3) ^ 2
+    omega
+
+/-- Machine-checked dominator chromatic bounds on `H_5^3`: `20 ≤ χ_d(H_5^3) ≤ 24`. -/
+theorem dominator_chromatic_H53_bounds :
+    (∃ c : State 5 3 → Fin 24, IsDominatorColoring (HanoiAdj (p := 5) (n := 3)) 24 c) ∧
+    (∀ k (c : State 5 3 → Fin k), IsDominatorColoring (HanoiAdj (p := 5) (n := 3)) k c → 20 ≤ k) := by
+  constructor
+  · obtain ⟨c, hc⟩ := (dominator_chromatic_hanoi_bounds (p := 5) (n := 3) (by decide) (by decide)).1
+      witL_5_3_19 witL_5_3_19_isDom
+    have hlen : 5 + witL_5_3_19.length = 24 := by rw [witL_5_3_19_length]
+    refine ⟨fun v => Fin.cast hlen (c v), ?_, ?_⟩
+    · intro u v hadj heq
+      exact hc.1 u v hadj (Fin.ext (by simpa using congrArg Fin.val heq))
+    · intro v
+      obtain ⟨j, ⟨u₀, hu₀⟩, hdom⟩ := hc.2 v
+      refine ⟨Fin.cast hlen j, ⟨u₀, by simp [hu₀]⟩, fun u hu => ?_⟩
+      exact hdom u (Fin.ext (by simpa using congrArg Fin.val hu))
+  · intro k c hc
+    obtain ⟨h5, hdom_or⟩ := dominator_chromatic_hanoi_n3_explicit_lower (by decide : 3 ≤ 5) c hc
+    rcases hdom_or with ⟨L, hL, hLle⟩ | hineq
+    · have h15 := domination_H53_bounds.2 L hL; omega
+    · omega
+
+/-! ### Sharpened Unbalanced `(k, k + 1)` Dominating Set for Odd `p = 2k + 1` and `χ_d(H_p^3) = γ(H_p^3) + p` for ALL `p ≥ 66` -/
+
+def soT1X (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range k).flatMap (fun i => (List.range k).map (fun j => (k + (i + j) % k, i, j)))
+def soT1Y (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (k + 1)).flatMap (fun i => (List.range (k + 1)).map (fun j => ((i + j) % k, k + i, k + j)))
+def soT2 (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (2 * k + 1)).map (fun x => (x, x, sv x))
+def soT3 (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (2 * k + 1)).map (fun x => (x, sv x, x))
+def soT4X (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range k).map (fun i => (k + (i + i) % k, i, sv i))
+def soT4Y (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (k - 1)).map (fun i => (((i + 1) + (i + 1)) % k, k + (i + 1), k + sv (i + 1)))
+def soE1 (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range k).map (fun x1 => (2 * k, x1, sv x1))
+def soE2 (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range k).map (fun x2 => (2 * k, sv x2, x2))
+
+def sharpOddTriples (k : Nat) : List (Nat × Nat × Nat) :=
+  soT1X k ++ soT1Y k ++ soT2 k ++ soT3 k ++ soT4X k ++ soT4Y k ++ soE1 k ++ soE2 k
+
+def sharpOddF (k : Nat) : Nat := 2 * (k * k) + 10 * k + 2
+
+theorem sharpOddTriples_length {k : Nat} (hk : 1 ≤ k) :
+    (sharpOddTriples k).length = sharpOddF k := by
+  unfold sharpOddTriples soT1X soT1Y soT2 soT3 soT4X soT4Y soE1 soE2 sharpOddF
+  simp only [List.length_append, List.length_map, List.length_range, tb_len_sq]
+  have hsq : (k + 1) * (k + 1) = k * k + 2 * k + 1 := by
+    simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+  omega
+
+theorem sharpOddF_lt_twoBlockF (k : Nat) :
+    sharpOddF k + (2 * k + 3) = twoBlockF (2 * k + 1) := by
+  unfold sharpOddF twoBlockF
+  have hd : (2 * k + 1) / 2 = k := by omega
+  have hr : 2 * k + 1 - 2 * k = 1 := by omega
+  rw [hd, hr, Nat.one_mul]; omega
+
+/-- The sharpened unbalanced `(k, k + 1)` list dominates `H_{2k+1}^3` for every `k ≥ 2` (all odd `p ≥ 5`). -/
+theorem hanoi_H3_sharp_odd_dom {k : Nat} (hk : 2 ≤ k) :
+    IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3))
+      ((sharpOddTriples k).map (mk3 (by omega : 0 < 2 * k + 1))) := by
+  let hp : 0 < 2 * k + 1 := by omega
+  intro v
+  suffices h : ∃ t ∈ sharpOddTriples k, ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp t) v by
+    obtain ⟨t, ht, hc⟩ := h
+    exact ⟨mk3 hp t, List.mem_map.mpr ⟨t, ht, rfl⟩, hc⟩
+  obtain ⟨x0, hx0⟩ : ∃ x, (v ⟨0, by decide⟩).val = x := ⟨_, rfl⟩
+  obtain ⟨x1, hx1⟩ : ∃ x, (v ⟨1, by decide⟩).val = x := ⟨_, rfl⟩
+  obtain ⟨x2, hx2⟩ : ∃ x, (v ⟨2, by decide⟩).val = x := ⟨_, rfl⟩
+  have h0p : x0 < 2 * k + 1 := by rw [← hx0]; exact (v ⟨0, by decide⟩).isLt
+  have h1p : x1 < 2 * k + 1 := by rw [← hx1]; exact (v ⟨1, by decide⟩).isLt
+  have h2p : x2 < 2 * k + 1 := by rw [← hx2]; exact (v ⟨2, by decide⟩).isLt
+  have D0 : ∀ a : Nat, ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp (a, x1, x2)) v := by
+    intro a; have h := mk3_cover_d0 hp a v; rw [hx1, hx2] at h; exact h
+  have D1 : ∀ b : Nat, b < 2 * k + 1 → x0 ≠ b → x0 ≠ x1 →
+      ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp (x0, b, x2)) v := by
+    intro b hb h0b h01
+    have h := mk3_cover_d1 hp b hb v (by rw [hx0]; exact h0b) (by rw [hx0, hx1]; exact h01)
+    rw [hx0, hx2] at h; exact h
+  have D2 : ∀ c : Nat, c < 2 * k + 1 → x0 ≠ c → x1 ≠ c → x0 ≠ x2 → x1 ≠ x2 →
+      ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp (x0, x1, c)) v := by
+    intro c hc h0c h1c h02 h12
+    have h := mk3_cover_d2 hp c hc v (by rw [hx0]; exact h0c) (by rw [hx1]; exact h1c)
+      (by rw [hx0, hx2]; exact h02) (by rw [hx1, hx2]; exact h12)
+    rw [hx0, hx1] at h; exact h
+  have addm_eq_mod : ∀ a b : Nat, a < k → b < k → addm k a b = (a + b) % k := fun a b ha hb => by
+    unfold addm
+    by_cases h : a + b < k
+    · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+    · rw [ite_eq_right h]
+      have h1 : a + b = (a + b - k) + k := by omega
+      have h2 : ((a + b - k) + k) % k = a + b - k := by
+        rw [Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      rw [h1, h2]; omega
+  have mem_T1X : ∀ i j, i < k → j < k → (k + (i + j) % k, i, j) ∈ sharpOddTriples k := fun i j hi hj => by
+    unfold sharpOddTriples
+    have hm : (k + (i + j) % k, i, j) ∈ soT1X k :=
+      List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩
+    simp [hm]
+  have mem_T1Y : ∀ i j, i < k + 1 → j < k + 1 → ((i + j) % k, k + i, k + j) ∈ sharpOddTriples k := fun i j hi hj => by
+    unfold sharpOddTriples
+    have hm : ((i + j) % k, k + i, k + j) ∈ soT1Y k :=
+      List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩
+    simp [hm]
+  have mem_T2 : ∀ x, x < 2 * k + 1 → (x, x, sv x) ∈ sharpOddTriples k := fun x hx => by
+    unfold sharpOddTriples
+    have hm : (x, x, sv x) ∈ soT2 k := List.mem_map.mpr ⟨x, List.mem_range.mpr hx, rfl⟩
+    simp [hm]
+  have mem_T3 : ∀ x, x < 2 * k + 1 → (x, sv x, x) ∈ sharpOddTriples k := fun x hx => by
+    unfold sharpOddTriples
+    have hm : (x, sv x, x) ∈ soT3 k := List.mem_map.mpr ⟨x, List.mem_range.mpr hx, rfl⟩
+    simp [hm]
+  have mem_T4X : ∀ i, i < k → (k + (i + i) % k, i, sv i) ∈ sharpOddTriples k := fun i hi => by
+    unfold sharpOddTriples
+    have hm : (k + (i + i) % k, i, sv i) ∈ soT4X k := List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
+    simp [hm]
+  have mem_T4Y : ∀ i, 1 ≤ i → i < k → ((i + i) % k, k + i, k + sv i) ∈ sharpOddTriples k := fun i h1 hi => by
+    unfold sharpOddTriples
+    have hm : ((i + i) % k, k + i, k + sv i) ∈ soT4Y k := by
+      refine List.mem_map.mpr ⟨i - 1, List.mem_range.mpr (by omega), ?_⟩
+      have he : i - 1 + 1 = i := by omega
+      rw [he]
+    simp [hm]
+  have mem_E1 : ∀ x, x < k → (2 * k, x, sv x) ∈ sharpOddTriples k := fun x hx => by
+    unfold sharpOddTriples
+    have hm : (2 * k, x, sv x) ∈ soE1 k := List.mem_map.mpr ⟨x, List.mem_range.mpr hx, rfl⟩
+    simp [hm]
+  have mem_E2 : ∀ x, x < k → (2 * k, sv x, x) ∈ sharpOddTriples k := fun x hx => by
+    unfold sharpOddTriples
+    have hm : (2 * k, sv x, x) ∈ soE2 k := List.mem_map.mpr ⟨x, List.mem_range.mpr hx, rfl⟩
+    simp [hm]
+  -- Case 1: same block X × X or Y × Y
+  by_cases cX : x1 < k ∧ x2 < k
+  · exact ⟨_, mem_T1X x1 x2 cX.1 cX.2, D0 _⟩
+  by_cases cY : k ≤ x1 ∧ k ≤ x2
+  · have hm := mem_T1Y (x1 - k) (x2 - k) (by omega) (by omega)
+    rw [show k + (x1 - k) = x1 by omega, show k + (x2 - k) = x2 by omega] at hm
+    exact ⟨_, hm, D0 _⟩
+  have h12 : x1 ≠ x2 := by omega
+  -- Case 2: x0 = x1 or x0 = x2
+  by_cases c01 : x0 = x1
+  · have s1 := sv_ne x0; have s2 := sv_le x0
+    refine ⟨(x0, x1, sv x0), ?_, D2 (sv x0) (by omega) (by omega) (by omega) (by omega) h12⟩
+    rw [← c01]; exact mem_T2 x0 h0p
+  by_cases c02 : x0 = x2
+  · have s1 := sv_ne x0; have s2 := sv_le x0
+    refine ⟨(x0, sv x0, x2), ?_, D1 (sv x0) (by omega) (by omega) c01⟩
+    rw [← c02]; exact mem_T3 x0 h0p
+  -- Case 3: cross-block x1 < k, k ≤ x2
+  by_cases cx1 : x1 < k
+  · have hx2Y : k ≤ x2 := by omega
+    by_cases cx0 : x0 < k
+    · by_cases hx2_top : x2 = 2 * k
+      · have hm := mem_T1Y x0 k (by omega) (by omega)
+        have hmod : (x0 + k) % k = x0 := by rw [Nat.add_mod_right, Nat.mod_eq_of_lt cx0]
+        rw [hmod, show k + k = x2 by omega] at hm
+        exact ⟨_, hm, D1 (k + x0) (by omega) (by omega) c01⟩
+      · obtain ⟨hilt, hieq⟩ := subm_spec (k := k) (t := x0) (i := x2 - k) cx0 (by omega)
+        have hm := mem_T1Y (subm k x0 (x2 - k)) (x2 - k) (by omega) (by omega)
+        have hmod : (subm k x0 (x2 - k) + (x2 - k)) % k = x0 := by
+          rw [← addm_eq_mod _ _ hilt (by omega), addm_comm, hieq]
+        rw [hmod, show k + (x2 - k) = x2 by omega] at hm
+        exact ⟨_, hm, D1 _ (by omega) (by omega) c01⟩
+    · by_cases hx0_top : x0 = 2 * k
+      · have s1 := sv_ne x1; have s2 := sv_le x1
+        have hm := mem_E1 x1 cx1
+        rw [← hx0_top] at hm
+        exact ⟨_, hm, D2 (sv x1) (by omega) (by omega) (by omega) c02 h12⟩
+      · have ht : x0 - k < k := by omega
+        obtain ⟨hclt, hceq⟩ := subm_spec (k := k) (t := x0 - k) (i := x1) ht cx1
+        by_cases hcx : subm k (x0 - k) x1 = x1
+        · have hm := mem_T4X x1 cx1
+          rw [hcx] at hceq
+          have hmod : (x1 + x1) % k = x0 - k := by rw [← addm_eq_mod x1 x1 cx1 cx1, hceq]
+          rw [hmod, show k + (x0 - k) = x0 by omega] at hm
+          have s1 := sv_ne x1; have s2 := sv_le x1
+          exact ⟨_, hm, D2 (sv x1) (by omega) (by omega) (by omega) c02 h12⟩
+        · have hm := mem_T1X x1 (subm k (x0 - k) x1) cx1 hclt
+          have hmod : (x1 + subm k (x0 - k) x1) % k = x0 - k := by
+            rw [← addm_eq_mod x1 _ cx1 hclt, hceq]
+          rw [hmod, show k + (x0 - k) = x0 by omega] at hm
+          exact ⟨_, hm, D2 _ (by omega) (by omega) (Ne.symm hcx) c02 h12⟩
+  -- Case 4: cross-block k ≤ x1, x2 < k
+  · have hx1Y : k ≤ x1 := by omega
+    have hx2X : x2 < k := by omega
+    by_cases hx0_top : x0 = 2 * k
+    · have s1 := sv_ne x2; have s2 := sv_le x2
+      have hm := mem_E2 x2 hx2X
+      rw [← hx0_top] at hm
+      exact ⟨_, hm, D1 (sv x2) (by omega) (by omega) c01⟩
+    · by_cases cx0 : k ≤ x0
+      · have ht : x0 - k < k := by omega
+        obtain ⟨hblt, hbeq⟩ := subm_spec (k := k) (t := x0 - k) (i := x2) ht hx2X
+        have hm := mem_T1X (subm k (x0 - k) x2) x2 hblt hx2X
+        have hmod : (subm k (x0 - k) x2 + x2) % k = x0 - k := by
+          rw [← addm_eq_mod _ _ hblt hx2X, addm_comm, hbeq]
+        rw [hmod, show k + (x0 - k) = x0 by omega] at hm
+        exact ⟨_, hm, D1 _ (by omega) (by omega) c01⟩
+      · have hx0X : x0 < k := by omega
+        by_cases hx1_top : x1 = 2 * k
+        · have hm := mem_T1Y k x0 (by omega) (by omega)
+          have hmod : (k + x0) % k = x0 := by rw [Nat.add_mod_left, Nat.mod_eq_of_lt hx0X]
+          rw [hmod, show k + k = x1 by omega] at hm
+          exact ⟨_, hm, D2 (k + x0) (by omega) (by omega) (by omega) c02 h12⟩
+        · by_cases hx1_k : x1 = k
+          · by_cases hx0_0 : x0 = 0
+            · have hm := mem_T1Y 0 k (by omega) (by omega)
+              have hm' : (x0, x1, k + k) ∈ sharpOddTriples k := by
+                have hmod : (0 + k) % k = 0 := by simp
+                simpa [hmod, hx0_0, hx1_k] using hm
+              exact ⟨_, hm', D2 (k + k) (by omega) (by omega) (by omega) c02 h12⟩
+            · have hm := mem_T1Y 0 x0 (by omega) (by omega)
+              have hm' : (x0, x1, k + x0) ∈ sharpOddTriples k := by
+                simpa [Nat.zero_add, Nat.mod_eq_of_lt hx0X, hx1_k] using hm
+              exact ⟨_, hm', D2 (k + x0) (by omega) (by omega) (by omega) c02 h12⟩
+          · have h1lt : 1 ≤ x1 - k ∧ x1 - k < k := by omega
+            obtain ⟨hclt, hceq⟩ := subm_spec (k := k) (t := x0) (i := x1 - k) hx0X h1lt.2
+            by_cases hcx : subm k x0 (x1 - k) = x1 - k
+            · have hm := mem_T4Y (x1 - k) h1lt.1 h1lt.2
+              rw [hcx] at hceq
+              have hmod : ((x1 - k) + (x1 - k)) % k = x0 := by
+                rw [← addm_eq_mod _ _ h1lt.2 h1lt.2, hceq]
+              rw [hmod, show k + (x1 - k) = x1 by omega] at hm
+              have s1 := sv_ne (x1 - k); have s2 := sv_le (x1 - k)
+              exact ⟨_, hm, D2 (k + sv (x1 - k)) (by omega) (by omega) (by omega) c02 h12⟩
+            · have hm := mem_T1Y (x1 - k) (subm k x0 (x1 - k)) (by omega) (by omega)
+              have hmod : ((x1 - k) + subm k x0 (x1 - k)) % k = x0 := by
+                rw [← addm_eq_mod _ _ h1lt.2 hclt, hceq]
+              rw [hmod, show k + (x1 - k) = x1 by omega] at hm
+              exact ⟨_, hm, D2 (k + subm k x0 (x1 - k)) (by omega) (by omega) (by omega) c02 h12⟩
+
+theorem sharpOdd_chi_d_ineq {k : Nat} (hk : 33 ≤ k) :
+    9 * (2 * k + 1) * sharpOddF k + 6 * (2 * k + 1) ^ 2 <
+      5 * (2 * k + 1) ^ 3 + 16 * sharpOddF k := by
+  unfold sharpOddF
+  have hp2 : (2 * k + 1) ^ 2 = 4 * (k * k) + 4 * k + 1 := by
+    rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one,
+      Nat.mul_assoc, Nat.mul_left_comm k 2]; omega
+  have hp3 : (2 * k + 1) ^ 3 = 8 * (k * (k * k)) + 12 * (k * k) + 6 * k + 1 := by
+    rw [Nat.pow_succ, hp2]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one, Nat.mul_assoc,
+      Nat.mul_left_comm k 2, Nat.mul_left_comm (k * k) 2]
+    omega
+  rw [hp2, hp3]
+  have hL : 9 * (2 * k + 1) * (2 * (k * k) + 10 * k + 2) =
+      36 * (k * (k * k)) + 198 * (k * k) + 126 * k + 18 := by
+    simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_assoc,
+      Nat.mul_left_comm k 2, Nat.mul_left_comm k 10]
+    omega
+  rw [hL]
+  have hcube : 33 * (k * k) ≤ k * (k * k) := Nat.mul_le_mul_right (k * k) hk
+  have hsq : 33 * k ≤ k * k := Nat.mul_le_mul_right k hk
+  omega
+
+/-- Exact dominator chromatic identity `χ_d(H_{2k+1}^3) = γ(H_{2k+1}^3) + (2k+1)` for ALL odd `p = 2k + 1 ≥ 67`. -/
+theorem dominator_chromatic_hanoi_n3_exact_odd_ge_67 {k : Nat} (hk : 33 ≤ k) :
+    ∃ γ : Nat,
+      ((∃ L : List (State (2 * k + 1) 3), L.length = γ ∧ IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3)) L) ∧
+       (∀ L : List (State (2 * k + 1) 3), IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State (2 * k + 1) 3 → Fin (γ + (2 * k + 1)),
+        IsDominatorColoring (HanoiAdj (p := 2 * k + 1) (n := 3)) (γ + (2 * k + 1)) c) ∧
+      (∀ m (c : State (2 * k + 1) 3 → Fin m),
+        IsDominatorColoring (HanoiAdj (p := 2 * k + 1) (n := 3)) m c → γ + (2 * k + 1) ≤ m) := by
+  let hp : 0 < 2 * k + 1 := by omega
+  have hdom := hanoi_H3_sharp_odd_dom (k := k) (by omega)
+  have hlen : ((sharpOddTriples k).map (mk3 hp)).length ≤ sharpOddF k := by
+    rw [List.length_map, sharpOddTriples_length (by omega)]; exact Nat.le_refl _
+  exact dominator_chromatic_hanoi_n3_exact_of_ub (by omega) ⟨_, hdom, hlen⟩ (sharpOdd_chi_d_ineq hk)
+
+/-- Exact dominator chromatic identity `χ_d(H_p^3) = γ(H_p^3) + p` for ALL `p ≥ 66`
+    (closing all 9 additional odd values `67, 69, ..., 83` below the `v8.0.0` threshold `85`). -/
+theorem dominator_chromatic_hanoi_n3_exact_ge_66 {p : Nat} (hp : 66 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p),
+        IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ m (c : State p 3 → Fin m),
+        IsDominatorColoring (HanoiAdj (p := p) (n := 3)) m c → γ + p ≤ m) := by
+  obtain ⟨k, rfl | rfl⟩ : ∃ k, p = 2 * k ∨ p = 2 * k + 1 := ⟨p / 2, by omega⟩
+  · exact dominator_chromatic_hanoi_n3_exact_even_ge_50 (by omega)
+  · exact dominator_chromatic_hanoi_n3_exact_odd_ge_67 (by omega)
+
+/-! ## Section 1.30: Exact Closed-Form Frame–Stewart in Quadratic Regime and Constructive Cubic-Regime Sandwich (`p(p-1)/2 ≤ n ≤ (p+1)p(p-1)/6`) -/
+
+/-- Exact closed-form evaluation of `frameStewart p n` across the ENTIRE quadratic regime
+    `p ≤ n ≤ p * (p - 1) / 2` (`3 ≤ p`): `frameStewart p n = 4 * n - 2 * p + 1`. -/
+theorem frameStewart_eq_quadratic {p n : Nat} (hp : 3 ≤ p) (hn1 : p ≤ n)
+    (hn2 : n ≤ p * (p - 1) / 2) :
+    frameStewart p n = 4 * n - 2 * p + 1 := by
+  have hub := frameStewart_le_quadratic hp hn1 hn2
+  have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by
+    have := congrArg Fin.val e; dsimp only at this; omega
+  have hw := hanoi_frame_stewart_upper (n := n) hp ⟨0, by omega⟩ ⟨1, by omega⟩ h01
+  have hlb := hanoi_ext_dist_lower_ge_p hp hn1 ⟨0, by omega⟩ ⟨1, by omega⟩ h01 hw
+  omega
+
+theorem two_mul_tri2_s30 (p : Nat) : 2 * (p * (p - 1) / 2) = p * (p - 1) := by
+  obtain ⟨k, rfl | rfl⟩ : ∃ k, p = 2 * k ∨ p = 2 * k + 1 := ⟨p / 2, by omega⟩
+  · by_cases hk : k = 0
+    · subst hk; rfl
+    · have h1 : 2 * k * (2 * k - 1) = 2 * (k * (2 * k - 1)) := by rw [Nat.mul_assoc]
+      rw [h1, Nat.mul_div_right _ (by decide)]
+  · have h1 : (2 * k + 1) * (2 * k + 1 - 1) = 2 * ((2 * k + 1) * k) := by
+      have hs : 2 * k + 1 - 1 = 2 * k := by omega
+      rw [hs, Nat.mul_comm (2 * k + 1) (2 * k), Nat.mul_assoc, Nat.mul_comm k (2 * k + 1)]
+    rw [h1, Nat.mul_div_right _ (by decide)]
+
+theorem six_dvd_three_consec_s30 : ∀ q : Nat, ∃ m, (q + 2) * (q + 1) * q = 6 * m
+  | 0 => ⟨0, rfl⟩
+  | q + 1 => by
+      obtain ⟨m₁, hm1⟩ := six_dvd_three_consec_s30 q
+      have h2 := two_mul_tri2_s30 (q + 2)
+      have hs : q + 2 - 1 = q + 1 := by omega
+      rw [hs] at h2
+      refine ⟨m₁ + (q + 2) * (q + 1) / 2, ?_⟩
+      have hstep : (q + 1 + 2) * (q + 1 + 1) * (q + 1) =
+          (q + 2) * (q + 1) * q + 3 * ((q + 2) * (q + 1)) := by
+        have h1 : (q + 1 + 2) * (q + 1 + 1) = (q + 2) * (q + 1) + 2 * (q + 2) := by
+          simp only [Nat.add_mul, Nat.mul_add]; omega
+        have h2' : ((q + 2) * (q + 1) + 2 * (q + 2)) * (q + 1) =
+            (q + 2) * (q + 1) * q + (q + 2) * (q + 1) + 2 * ((q + 2) * (q + 1)) := by
+          rw [Nat.add_mul, Nat.mul_succ, Nat.mul_assoc, Nat.mul_assoc]
+        rw [h1, h2']; omega
+      rw [hstep, hm1, ← h2]
+      omega
+
+theorem six_mul_tri3_s30 (p : Nat) : 6 * ((p + 1) * p * (p - 1) / 6) = (p + 1) * p * (p - 1) := by
+  by_cases hp0 : p = 0
+  · subst hp0; rfl
+  · obtain ⟨q, rfl⟩ : ∃ q, p = q + 1 := ⟨p - 1, by omega⟩
+    have hsub : q + 1 - 1 = q := by omega
+    rw [hsub]
+    obtain ⟨m, hm⟩ := six_dvd_three_consec_s30 q
+    rw [hm, Nat.mul_div_right m (by decide)]
+
+theorem tri3_succ_eq_s30 (p : Nat) (hp : 1 ≤ p) :
+    (p + 2) * (p + 1) * p / 6 = (p + 1) * p * (p - 1) / 6 + (p + 1) * p / 2 := by
+  have h1 := six_mul_tri3_s30 (p + 1)
+  have h2 := six_mul_tri3_s30 p
+  have h3 := two_mul_tri2_s30 (p + 1)
+  have hs1 : p + 1 - 1 = p := by omega
+  rw [hs1] at h1 h3
+  have halg : (p + 2) * (p + 1) * p = (p + 1) * p * (p - 1) + 3 * ((p + 1) * p) := by
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 1 := ⟨p - 1, by omega⟩
+    have hq : q + 1 - 1 = q := by omega
+    rw [hq]
+    have h1' : (q + 1 + 2) * (q + 1 + 1) = (q + 2) * (q + 1) + 2 * (q + 2) := by
+      simp only [Nat.add_mul, Nat.mul_add]; omega
+    have h2' : ((q + 2) * (q + 1) + 2 * (q + 2)) * (q + 1) =
+        (q + 2) * (q + 1) * q + (q + 2) * (q + 1) + 2 * ((q + 2) * (q + 1)) := by
+      rw [Nat.add_mul, Nat.mul_succ, Nat.mul_assoc, Nat.mul_assoc]
+    have hq2 : q + 1 + 1 = q + 2 := rfl
+    rw [h1', h2', hq2]; omega
+  omega
+
+theorem tri2_succ_eq_s30 (p : Nat) (hp : 1 ≤ p) :
+    (p + 1) * p / 2 = p * (p - 1) / 2 + p := by
+  have h1 := two_mul_tri2_s30 (p + 1)
+  have h2 := two_mul_tri2_s30 p
+  have hs : p + 1 - 1 = p := by omega
+  rw [hs] at h1
+  have halg : (p + 1) * p = p * (p - 1) + 2 * p := by
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 1 := ⟨p - 1, by omega⟩
+    have hq : q + 1 - 1 = q := by omega
+    rw [hq]
+    simp only [Nat.add_mul, Nat.mul_add]
+    omega
+  omega
+
+/-- Constructive cubic Frame–Stewart upper bound across the ENTIRE cubic regime
+    `p * (p - 1) / 2 ≤ n ≤ (p + 1) * p * (p - 1) / 6` (`p = e + 3`):
+    `fsRow e n ≤ 8 * n - 2 * (e + 3) ^ 2 + 1`. -/
+theorem fsRow_cubic_le : ∀ (e n : Nat),
+    (e + 3) * (e + 2) / 2 ≤ n →
+    n ≤ (e + 4) * (e + 3) * (e + 2) / 6 →
+    fsRow e n ≤ 8 * n - 2 * (e + 3) ^ 2 + 1
+  | 0, n, h1, h2 => by
+      have hn : n = 3 ∨ n = 4 := by
+        have ht2 : (0 + 3) * (0 + 2) / 2 = 3 := by decide
+        have ht3 : (0 + 4) * (0 + 3) * (0 + 2) / 6 = 4 := by decide
+        omega
+      rcases hn with rfl | rfl <;> decide
+  | e + 1, n, h1, h2 => by
+      let p := e + 3
+      let p' := e + 4
+      let t2 := p * (p - 1) / 2
+      let t2' := p' * (p' - 1) / 2
+      let t3 := (p + 1) * p * (p - 1) / 6
+      let t3' := (p' + 1) * p' * (p' - 1) / 6
+      have ht2_step : t2' = t2 + p := by
+        dsimp only [t2', t2, p', p]
+        have h := tri2_succ_eq_s30 (e + 3) (by omega)
+        have hs1 : e + 4 - 1 = e + 3 := by omega
+        have hs2 : e + 3 - 1 = e + 2 := by omega
+        rw [hs1, hs2]; exact h
+      have ht3_step : t3' = t3 + t2' := by
+        dsimp only [t3', t3, t2', p', p]
+        have h := tri3_succ_eq_s30 (e + 3) (by omega)
+        have hs1 : e + 4 - 1 = e + 3 := by omega
+        have hs2 : e + 3 - 1 = e + 2 := by omega
+        rw [hs1, hs2]; exact h
+      have ht2_ge3 : 3 ≤ t2 := by
+        have h := two_mul_tri2_s30 p
+        have hmul : 6 ≤ p * (p - 1) :=
+          Nat.mul_le_mul (show 3 ≤ p by dsimp only [p]; omega) (show 2 ≤ p - 1 by dsimp only [p]; omega)
+        dsimp only [t2]; omega
+      have hn_ge : t2' ≤ n := by
+        change (e + 4) * (e + 4 - 1) / 2 ≤ n
+        have hs : e + 4 - 1 = e + 3 := by omega
+        rw [hs]; exact h1
+      have hn_le : n ≤ t3' := by
+        change n ≤ (e + 4 + 1) * (e + 4) * (e + 4 - 1) / 6
+        have hs : e + 4 - 1 = e + 3 := by omega
+        rw [hs]; exact h2
+      have hn_pos : 1 ≤ n := by omega
+      obtain ⟨m', rfl⟩ : ∃ m', n = m' + 1 := ⟨n - 1, by omega⟩
+      let k := if t2' ≤ (m' + 1) - t2 then t2' else (m' + 1) - t2
+      have hk_ge : p ≤ k := by
+        dsimp only [k]; by_cases h : t2' ≤ (m' + 1) - t2
+        · rw [ite_eq_left h]; omega
+        · rw [ite_eq_right h]; omega
+      have hk_le_t2' : k ≤ t2' := by
+        dsimp only [k]; by_cases h : t2' ≤ (m' + 1) - t2
+        · rw [ite_eq_left h]; exact Nat.le_refl _
+        · rw [ite_eq_right h]; omega
+      have hk_le_m' : k ≤ m' := by
+        dsimp only [k]; by_cases h : t2' ≤ (m' + 1) - t2
+        · rw [ite_eq_left h]; omega
+        · rw [ite_eq_right h]; omega
+      have hnk_ge : t2 ≤ m' + 1 - k := by
+        dsimp only [k]; by_cases h : t2' ≤ (m' + 1) - t2
+        · rw [ite_eq_left h]; omega
+        · rw [ite_eq_right h]; omega
+      have ht2_le_t3 : t2 ≤ t3 := by
+        have h6 := six_mul_tri3_s30 p
+        have h2 := two_mul_tri2_s30 p
+        have hp3 : 3 ≤ p + 1 := by dsimp only [p]; omega
+        have h3 : 3 * (p * (p - 1)) ≤ (p + 1) * p * (p - 1) := by
+          rw [Nat.mul_assoc]; exact Nat.mul_le_mul_right (p * (p - 1)) hp3
+        dsimp only [t2, t3]; omega
+      have hnk_le : m' + 1 - k ≤ t3 := by
+        dsimp only [k]; by_cases h : t2' ≤ (m' + 1) - t2
+        · rw [ite_eq_left h]; omega
+        · rw [ite_eq_right h]
+          have : m' + 1 - (m' + 1 - t2) = t2 := by omega
+          rw [this]; exact ht2_le_t3
+      have hstep := fsRow_succ_succ_le e m' k hk_le_m'
+      have hl : fsRow (e + 1) k ≤ 4 * k - 2 * p' + 1 := by
+        by_cases hkeq : k = p
+        · rw [hkeq]
+          have hlin := fsRow_linear_lt_p (e + 1) p (by dsimp only [p]; omega)
+          dsimp only [p, p'] at *; omega
+        · have hk_ge_p' : p' ≤ k := by dsimp only [p, p'] at *; omega
+          have hq := fsRow_quadratic_le (e + 1) k (by dsimp only [p'] at hk_ge_p'; omega) (by
+            have hs : e + 4 - 1 = e + 3 := by omega
+            have ht2'_eq : t2' = (e + 4) * (e + 3) / 2 := by dsimp only [t2', p']; rw [hs]
+            rw [ht2'_eq] at hk_le_t2'; exact hk_le_t2')
+          dsimp only [p']; exact hq
+      have hr : fsRow e (m' + 1 - k) ≤ 8 * (m' + 1 - k) - 2 * p ^ 2 + 1 := by
+        apply fsRow_cubic_le e (m' + 1 - k)
+        · have hs : e + 3 - 1 = e + 2 := by omega
+          have ht2_eq : t2 = (e + 3) * (e + 2) / 2 := by dsimp only [t2, p]; rw [hs]
+          rw [ht2_eq] at hnk_ge; exact hnk_ge
+        · have hs : e + 3 - 1 = e + 2 := by omega
+          have ht3_eq : t3 = (e + 4) * (e + 3) * (e + 2) / 6 := by dsimp only [t3, p]; rw [hs]
+          rw [ht3_eq] at hnk_le; exact hnk_le
+      have hsq_diff : p' ^ 2 = p ^ 2 + 2 * p + 1 := by
+        dsimp only [p', p]
+        rw [Nat.pow_two, Nat.pow_two]
+        simp only [Nat.add_mul, Nat.mul_add]
+        omega
+      have h8n_ge : 2 * p ^ 2 ≤ 8 * (m' + 1 - k) := by
+        have h2t2 := two_mul_tri2_s30 p
+        have hmul : 2 * p ^ 2 ≤ 8 * t2 := by
+          have : p * p ≤ 4 * t2 := by
+            have h1 : p * p ≤ 2 * (p * (p - 1)) := by
+              dsimp only [p]
+              have hs : e + 3 - 1 = e + 2 := by omega
+              rw [hs]; simp only [Nat.add_mul, Nat.mul_add]; omega
+            omega
+          rw [Nat.pow_two]; omega
+        omega
+      have h4k_ge : 2 * p' ≤ 4 * k := by dsimp only [p, p'] at *; omega
+      change fsRow (e + 1) (m' + 1) ≤ 8 * (m' + 1) - 2 * p' ^ 2 + 1
+      omega
+
+/-- Constructive cubic-regime Frame–Stewart upper bound for ALL `3 ≤ p` and
+    `p * (p - 1) / 2 ≤ n ≤ (p + 1) * p * (p - 1) / 6`:
+    `frameStewart p n ≤ 8 * n - 2 * p ^ 2 + 1`. -/
+theorem frameStewart_le_cubic {p n : Nat} (hp : 3 ≤ p)
+    (hn1 : p * (p - 1) / 2 ≤ n) (hn2 : n ≤ (p + 1) * p * (p - 1) / 6) :
+    frameStewart p n ≤ 8 * n - 2 * p ^ 2 + 1 := by
+  have he : (p - 3) + 3 = p := by omega
+  have he2 : (p - 3) + 2 = p - 1 := by omega
+  have he4 : (p - 3) + 4 = p + 1 := by omega
+  have h1 : ((p - 3) + 3) * ((p - 3) + 2) / 2 ≤ n := by simpa [he, he2] using hn1
+  have h2 : n ≤ ((p - 3) + 4) * ((p - 3) + 3) * ((p - 3) + 2) / 6 := by simpa [he, he2, he4] using hn2
+  have h := fsRow_cubic_le (p - 3) n h1 h2
+  dsimp [frameStewart]
+  rwa [he] at h
+
+/-- Constructive cubic-regime extreme-state distance sandwich for ALL `3 ≤ p` and
+    `p * (p - 1) / 2 ≤ n ≤ (p + 1) * p * (p - 1) / 6`:
+    matching slope `8 * n` from both above (`≤ 8 * n - 2 * p ^ 2 + 1`) and below
+    (`8 * n + 10 * p ≤ d + 4 * p ^ 2 + 11`). -/
+theorem hanoi_ext_dist_cubic_sandwich {p n : Nat} (hp : 3 ≤ p)
+    (hn1 : p * (p - 1) / 2 ≤ n) (hn2 : n ≤ (p + 1) * p * (p - 1) / 6)
+    (a b : Fin p) (hab : a ≠ b) :
+    ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) (extState b) d ∧
+      8 * n + 10 * p ≤ d + 4 * p ^ 2 + 11 ∧ d ≤ 8 * n - 2 * p ^ 2 + 1 := by
+  have hn_pos : 1 ≤ n := by
+    have h2 := two_mul_tri2_s30 p
+    have hmul : 6 ≤ p * (p - 1) := Nat.mul_le_mul hp (show 2 ≤ p - 1 by omega)
+    omega
+  have hw := hanoi_frame_stewart_upper (n := n) hp a b hab
+  obtain ⟨d, hd, hd_le⟩ := exists_hasDist_of_walk (frameStewart p n) hw
+  have hub := Nat.le_trans hd_le (frameStewart_le_cubic hp hn1 hn2)
+  have hlb_raw := hanoi_ext_dist_lower_iterated hp hn_pos 2 a b hab hd.1
+  have hsc2 : stackConst p 2 = (p - 2) * (2 * p - 1) := by
+    simp only [stackConst, Nat.pow_succ, Nat.pow_zero]
+    congr 1; omega
+  rw [hsc2] at hlb_raw
+  have halg : 2 * ((p - 2) * (2 * p - 1)) + 10 * p = 4 * p ^ 2 + 4 := by
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 3 := ⟨p - 3, by omega⟩
+    have hs1 : q + 3 - 2 = q + 1 := by omega
+    have hs2 : 2 * (q + 3) - 1 = 2 * q + 5 := by omega
+    rw [hs1, hs2, Nat.pow_two]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_left_comm q 2]
+    omega
+  refine ⟨d, hd, ?_, hub⟩
+  have h23 : 2 ^ (2 + 1) = 8 := by decide
+  rw [h23] at hlb_raw
+  omega
+
+/-- Concrete corollary at the first classic open 5-peg Frame–Stewart case `(p, n) = (5, 11)`:
+    `27 ≤ d_{H_5^{11}}(ext_a, ext_b) ≤ 39`. -/
+theorem hanoi_5_11_ext_dist_bounds (a b : Fin 5) (hab : a ≠ b) :
+    ∃ d, HasDist (HanoiAdj (p := 5) (n := 11)) (extState a) (extState b) d ∧ 27 ≤ d ∧ d ≤ 39 := by
+  obtain ⟨d, hd, hlb, hub⟩ := hanoi_ext_dist_cubic_sandwich (p := 5) (n := 11)
+    (by decide) (by decide) (by decide) a b hab
+  exact ⟨d, hd, by omega, by omega⟩
+
+/-! ## Section 1.31: Small-Layer Inactivity, Layer-Capacity Conservation `17 ≤ γ(H_5^3) ≤ 19`, and `21 ≤ χ_d(H_5^3) ≤ 24` -/
+
+theorem nodup_le_one_eq_s31 {α : Type} {l : List α} (_hnd : l.Nodup) (hle : l.length ≤ 1)
+    {x y : α} (hx : x ∈ l) (hy : y ∈ l) : x = y := by
+  cases l with
+  | nil => cases hx
+  | cons a as =>
+      have has : as = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hle; omega)
+      subst has
+      exact (List.mem_singleton.mp hx).trans (List.mem_singleton.mp hy).symm
+
+/-- Universal small-layer inactivity theorem for `H_p^3` (`3 ≤ p`):
+    in any `Nodup` dominating set `D`, every layer `c` with `|D_c| ≤ p - 1` contains at least
+    two inactive vertices (`u 0 = c ∨ u 1 = c`, contributing zero cross-layer coverage). -/
+theorem hanoi_H3_small_layer_inactive_ge_two {p : Nat} (hp : 3 ≤ p)
+    {D : List (State p 3)} (hnd : D.Nodup)
+    (hD : ∀ v : State p 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := p) (n := 3)) u v)
+    (c : Fin p)
+    (hle : (D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length ≤ p - 1) :
+    2 ≤ ((D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).filter
+      (fun u => decide (u ⟨0, by decide⟩ = c ∨ u ⟨1, by decide⟩ = c))).length := by
+  let Dc := D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  let A := Dc.filter (fun u => decide (u ⟨0, by decide⟩ = c ∨ u ⟨1, by decide⟩ = c))
+  have hA_nd : A.Nodup := nodup_filter_fin _ _ (nodup_filter_fin _ _ hnd)
+  obtain ⟨u0, hu0D, hcl0⟩ := hD (st3 c c c c)
+  have h0 := closedNb_diag_ccc_s26 hcl0
+  have hu0_Dc : u0 ∈ Dc := List.mem_filter.mpr ⟨hu0D, decide_eq_true h0.2⟩
+  have hu0_A : u0 ∈ A := List.mem_filter.mpr ⟨hu0_Dc, decide_eq_true (Or.inr h0.1)⟩
+  apply Classical.byContradiction
+  intro hlt
+  have hAle1 : A.length ≤ 1 := by change ¬ 2 ≤ A.length at hlt; omega
+  have hcov_all : ∀ y ∈ List.finRange p, y ∈ Dc.map (fun u => u ⟨1, by decide⟩) := fun y _ => by
+    by_cases hyc : y = c
+    · subst hyc; exact List.mem_map.mpr ⟨u0, hu0_Dc, h0.1⟩
+    · obtain ⟨uy, huyD, hcly⟩ := hD (st3 c y c c)
+      have hy := closedNb_off_cc'c_s26 (Ne.symm hyc) hcly
+      have huy_Dc : uy ∈ Dc := List.mem_filter.mpr ⟨huyD, decide_eq_true hy.1⟩
+      rcases hy.2 with h1 | ⟨h0y, h1ne⟩
+      · exact List.mem_map.mpr ⟨uy, huy_Dc, h1⟩
+      · exfalso
+        have huy_A : uy ∈ A := List.mem_filter.mpr ⟨huy_Dc, decide_eq_true (Or.inl h0y)⟩
+        have heq := nodup_le_one_eq_s31 hA_nd hAle1 huy_A hu0_A
+        rw [heq] at h1ne
+        exact h1ne h0.1
+  have hle_p := nodup_length_le_of_subset (List.finRange p) (Dc.map (fun u => u ⟨1, by decide⟩))
+    (List.nodup_finRange p) hcov_all
+  rw [List.length_finRange, List.length_map] at hle_p
+  have hle' : Dc.length ≤ p - 1 := hle
+  omega
+
+def outTargets53 (c : Fin 5) (u : State 5 3) : List (Fin 5) :=
+  (List.finRange 5).filter (fun c' => (c != c') && extAct_s26 c c' u)
+
+def inCovList53 (c : Fin 5) (Dc : List (State 5 3)) : List (State 5 3) :=
+  dedupList (Dc.flatMap (inLayerBall_s26 c))
+
+def layerContrib53 (D : List (State 5 3)) (c : Fin 5) : Nat :=
+  let Dc := D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  (inCovList53 c Dc).length + (Dc.map (fun u => (outTargets53 c u).length)).sum
+
+theorem sum_map_add_s31 {α : Type} (l : List α) (f g : α → Nat) :
+    (l.map (fun x => f x + g x)).sum = (l.map f).sum + (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih => simp only [List.map_cons, List.sum_cons, ih]; omega
+
+theorem sum_double_swap_s31 {α β : Type} (xs : List α) (ys : List β) (f : α → β → Nat) :
+    (xs.map (fun x => (ys.map (fun y => f x y)).sum)).sum =
+      (ys.map (fun y => (xs.map (fun x => f x y)).sum)).sum := by
+  induction xs with
+  | nil =>
+      simp only [List.map_nil, List.sum_nil]
+      induction ys with
+      | nil => rfl
+      | cons b bs ihb => simp only [List.map_cons, List.sum_cons, ← ihb, Nat.zero_add]
+  | cons a as ih =>
+      simp only [List.map_cons, List.sum_cons, sum_map_add_s31, ih]
+
+theorem sum_filter_eq_sum_ite_s31 {α : Type} (l : List α) (p : α → Bool) :
+    (l.filter p).length = (l.map (fun x => if p x then 1 else 0)).sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.filter_cons, List.map_cons, List.sum_cons]
+      cases h : p a with
+      | true => simp [ih]; omega
+      | false => simp [ih]
+
+theorem sum_layerContrib53_ge_125 {D : List (State 5 3)}
+    (hD : ∀ v : State 5 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := 5) (n := 3)) u v) :
+    125 ≤ ((List.finRange 5).map (layerContrib53 D)).sum := by
+  let Dc : Fin 5 → List (State 5 3) := fun c => D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  have hlayer : ∀ c' : Fin 5,
+      25 ≤ (inCovList53 c' (Dc c')).length +
+        ((List.finRange 5).map (fun c => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum := by
+    intro c'
+    let others := (List.finRange 5).filter (fun c => c != c')
+    have hcov : ∀ w ∈ layerStates_s26 c',
+        w ∈ inCovList53 c' (Dc c') ++
+            others.flatMap (fun c => ((Dc c).filter (extAct_s26 c c')).map (fun u => setDisc u ⟨2, by decide⟩ c')) := by
+      intro w hw
+      obtain ⟨x, _, hw'⟩ := List.mem_flatMap.mp hw
+      obtain ⟨y, _, rfl⟩ := List.mem_map.mp hw'
+      have hw2 : (st3 (n := 3) x y c' c') ⟨2, by decide⟩ = c' :=
+        st3_at_2 (i := ⟨2, by decide⟩) rfl x y c' c'
+      obtain ⟨u, huD, hcl⟩ := hD (st3 x y c' c')
+      by_cases hu2 : u ⟨2, by decide⟩ = c'
+      · apply List.mem_append_left
+        exact (mem_dedupList _ _).mpr (List.mem_flatMap.mpr
+          ⟨u, List.mem_filter.mpr ⟨huD, decide_eq_true hu2⟩, closedNb_in_layer_mem_s26 hu2 hw2 hcl⟩)
+      · apply List.mem_append_right
+        obtain ⟨hact, hweq⟩ := closedNb_cross_layer_s26 hu2 rfl hw2 hcl
+        exact List.mem_flatMap.mpr ⟨u ⟨2, by decide⟩,
+          List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hu2⟩,
+          List.mem_map.mpr ⟨u, List.mem_filter.mpr ⟨List.mem_filter.mpr ⟨huD, decide_eq_true rfl⟩, hact⟩,
+            hweq.symm⟩⟩
+    have hcard := nodup_length_le_of_subset (layerStates_s26 c') _ (layerStates_s26_nodup c') hcov
+    rw [layerStates_s26_length, List.length_append] at hcard
+    have hout_eq : (others.flatMap (fun c => ((Dc c).filter (extAct_s26 c c')).map (fun u => setDisc u ⟨2, by decide⟩ c'))).length =
+        ((List.finRange 5).map (fun c => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum := by
+      have hgen : ∀ l : List (Fin 5),
+          ((l.filter (fun c => c != c')).flatMap (fun c => ((Dc c).filter (extAct_s26 c c')).map (fun u => setDisc u ⟨2, by decide⟩ c'))).length =
+          (l.map (fun c => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum := by
+        intro l
+        induction l with
+        | nil => rfl
+        | cons a as ih =>
+            simp only [List.filter_cons, List.map_cons, List.sum_cons]
+            by_cases hac : a = c'
+            · subst hac
+              have hb1 : (a != a) = false := bne_self_eq_false a
+              have hb2 : (a == a) = true := beq_self_eq_true a
+              rw [hb1, hb2, ite_eq_left rfl, Nat.zero_add]
+              exact ih
+            · have hb1 : (a != c') = true := bne_iff_ne.mpr hac
+              have hb2 : (a == c') = false := beq_eq_false_iff_ne.mpr hac
+              rw [hb1, hb2, ite_eq_left rfl, ite_eq_right (by decide)]
+              simp only [List.flatMap_cons, List.length_append, List.length_map, ih]
+      exact hgen (List.finRange 5)
+    omega
+  have hsum25 : 125 ≤ ((List.finRange 5).map (fun c' => (inCovList53 c' (Dc c')).length)).sum +
+      ((List.finRange 5).map (fun c' =>
+        ((List.finRange 5).map (fun c => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum)).sum := by
+    have h1 := sum_map_ge_const_mul_s26 (List.finRange 5)
+      (fun c' => (inCovList53 c' (Dc c')).length +
+        ((List.finRange 5).map (fun c => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum)
+      25 (fun c' _ => hlayer c')
+    rw [List.length_finRange, sum_map_add_s31] at h1
+    omega
+  have hswap := sum_double_swap_s31 (List.finRange 5) (List.finRange 5)
+    (fun c' c => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)
+  have hcol : ∀ c : Fin 5,
+      ((List.finRange 5).map (fun c' => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum =
+      ((Dc c).map (fun u => (outTargets53 c u).length)).sum := fun c => by
+    have hstep : ∀ c' : Fin 5,
+        (if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length) =
+        ((Dc c).map (fun u => if (c != c') && extAct_s26 c c' u then 1 else 0)).sum := fun c' => by
+      by_cases hcc : c = c'
+      · subst hcc
+        simp only [beq_self_eq_true, ↓reduceIte, bne_self_eq_false, Bool.false_and, Bool.false_eq_true]
+        have hzero_list : ∀ L : List (State 5 3), (L.map (fun _ => (0 : Nat))).sum = 0 := fun L => by
+          induction L with | nil => rfl | cons _ _ ih => simp [ih]
+        exact (hzero_list (Dc c)).symm
+      · have hb : (c == c') = false := beq_eq_false_iff_ne.mpr hcc
+        have hnb : (c != c') = true := bne_iff_ne.mpr hcc
+        simp only [hb, hnb, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
+        exact sum_filter_eq_sum_ite_s31 (Dc c) (extAct_s26 c c')
+    have hcongr : (List.finRange 5).map (fun c' => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length) =
+        (List.finRange 5).map (fun c' => ((Dc c).map (fun u => if (c != c') && extAct_s26 c c' u then 1 else 0)).sum) :=
+      List.map_congr_left (fun c' _ => hstep c')
+    rw [hcongr, sum_double_swap_s31]
+    apply congrArg List.sum
+    apply List.map_congr_left
+    intro u _
+    exact (sum_filter_eq_sum_ite_s31 (List.finRange 5) (fun c' => (c != c') && extAct_s26 c c' u)).symm
+  have hcongr2 : (List.finRange 5).map (fun c =>
+        ((List.finRange 5).map (fun c' => if c == c' then 0 else ((Dc c).filter (extAct_s26 c c')).length)).sum) =
+      (List.finRange 5).map (fun c => ((Dc c).map (fun u => (outTargets53 c u).length)).sum) :=
+    List.map_congr_left (fun c _ => hcol c)
+  have htotal : ((List.finRange 5).map (layerContrib53 D)).sum =
+      ((List.finRange 5).map (fun c => (inCovList53 c (Dc c)).length)).sum +
+      ((List.finRange 5).map (fun c => ((Dc c).map (fun u => (outTargets53 c u).length)).sum)).sum := by
+    exact sum_map_add_s31 (List.finRange 5) (fun c => (inCovList53 c (Dc c)).length)
+      (fun c => ((Dc c).map (fun u => (outTargets53 c u).length)).sum)
+  rw [hswap, hcongr2] at hsum25
+  omega
+
+def toPt25 (c : Fin 5) (u : State 5 3) : Fin 25 :=
+  ⟨5 * (swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).val +
+       (swapPeg27 c ⟨0, by decide⟩ (u ⟨1, by decide⟩)).val,
+   by have h0 := (swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).isLt
+      have h1 := (swapPeg27 c ⟨0, by decide⟩ (u ⟨1, by decide⟩)).isLt
+      omega⟩
+
+theorem toPt25_inj_on_layer (c : Fin 5) {u v : State 5 3}
+    (hu : u ⟨2, by decide⟩ = c) (hv : v ⟨2, by decide⟩ = c)
+    (heq : toPt25 c u = toPt25 c v) : u = v := by
+  have hval := congrArg Fin.val heq
+  dsimp only [toPt25] at hval
+  have h0u := (swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).isLt
+  have h1u := (swapPeg27 c ⟨0, by decide⟩ (u ⟨1, by decide⟩)).isLt
+  have h0v := (swapPeg27 c ⟨0, by decide⟩ (v ⟨0, by decide⟩)).isLt
+  have h1v := (swapPeg27 c ⟨0, by decide⟩ (v ⟨1, by decide⟩)).isLt
+  have h0 : u ⟨0, by decide⟩ = v ⟨0, by decide⟩ := swapPeg27_inj c ⟨0, by decide⟩ (Fin.ext (by omega))
+  have h1 : u ⟨1, by decide⟩ = v ⟨1, by decide⟩ := swapPeg27_inj c ⟨0, by decide⟩ (Fin.ext (by omega))
+  funext i
+  have hi : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 := by have := i.isLt; omega
+  rcases hi with h | h | h
+  · exact (Fin.ext h : i = ⟨0, by decide⟩) ▸ h0
+  · exact (Fin.ext h : i = ⟨1, by decide⟩) ▸ h1
+  · exact (Fin.ext h : i = ⟨2, by decide⟩) ▸ (hu.trans hv.symm)
+
+def inMask25 (p : Fin 25) : Nat :=
+  match p.val / 5 with
+  | 0 => match p.val % 5 with | 0 => 1082401 | 1 => 2164830 | 2 => 4329630 | 3 => 8659230 | _ => 17318430
+  | 1 => match p.val % 5 with | 0 => 1083297 | 1 => 2164802 | 2 => 4330404 | 3 => 8659880 | _ => 17318832
+  | 2 => match p.val % 5 with | 0 => 1109025 | 1 => 2190402 | 2 => 4329604 | 3 => 8678664 | _ => 17329680
+  | 3 => match p.val % 5 with | 0 => 1803297 | 1 => 2852930 | 2 => 4952196 | 3 => 8659208 | _ => 17547792
+  | _ => match p.val % 5 with | 0 => 15762465 | 1 => 15796290 | 2 => 15863940 | 3 => 15999240 | _ => 17318416
+
+def outDeg25 (p : Fin 25) : Nat :=
+  if p.val / 5 == 0 || p.val % 5 == 0 then 0
+  else if p.val / 5 == p.val % 5 then 3 else 2
+
+def must9Mask25 : Nat := 1082431
+
+def pop5 (x : Nat) : Nat :=
+  match x / 8 with
+  | 0 => match x % 8 with | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 2 | 4 => 1 | 5 => 2 | 6 => 2 | _ => 3
+  | 1 => match x % 8 with | 0 => 1 | 1 => 2 | 2 => 2 | 3 => 3 | 4 => 2 | 5 => 3 | 6 => 3 | _ => 4
+  | 2 => match x % 8 with | 0 => 1 | 1 => 2 | 2 => 2 | 3 => 3 | 4 => 2 | 5 => 3 | 6 => 3 | _ => 4
+  | _ => match x % 8 with | 0 => 2 | 1 => 3 | 2 => 3 | 3 => 4 | 4 => 3 | 5 => 4 | 6 => 4 | _ => 5
+
+def popcount25Fast (m : Nat) : Nat :=
+  pop5 (m % 32) + pop5 ((m >>> 5) % 32) + pop5 ((m >>> 10) % 32) +
+  pop5 ((m >>> 15) % 32) + pop5 ((m >>> 20) % 32)
+
+def popcount25 (m : Nat) : Nat :=
+  ((List.finRange 25).filter (fun q => m.testBit q.val)).length
+
+theorem pop5_spec : ∀ x : Fin 32,
+    ((List.finRange 5).filter (fun j => x.val.testBit j.val)).length = pop5 x.val := by
+  decide
+
+theorem popcount25_eq_fast (m : Nat) : popcount25 m = popcount25Fast m := by
+  have hblk : ∀ (k : Nat),
+      ((List.finRange 5).filter (fun j => m.testBit (5 * k + j.val))).length =
+        pop5 ((m >>> (5 * k)) % 32) := fun k => by
+    have hlt : (m >>> (5 * k)) % 32 < 32 := Nat.mod_lt _ (by decide)
+    have hsp := pop5_spec ⟨(m >>> (5 * k)) % 32, hlt⟩
+    rw [← hsp]
+    congr 1
+    apply List.filter_congr
+    intro j _
+    change m.testBit (5 * k + j.val) = ((m >>> (5 * k)) % 2 ^ 5).testBit j.val
+    rw [Nat.testBit_mod_two_pow, decide_eq_true j.isLt, Bool.true_and, Nat.testBit_shiftRight]
+  have hsplit : (List.finRange 25) =
+      (List.finRange 5).map (fun j => (⟨j.val, by have := j.isLt; omega⟩ : Fin 25)) ++
+      (List.finRange 5).map (fun j => (⟨5 + j.val, by have := j.isLt; omega⟩ : Fin 25)) ++
+      (List.finRange 5).map (fun j => (⟨10 + j.val, by have := j.isLt; omega⟩ : Fin 25)) ++
+      (List.finRange 5).map (fun j => (⟨15 + j.val, by have := j.isLt; omega⟩ : Fin 25)) ++
+      (List.finRange 5).map (fun j => (⟨20 + j.val, by have := j.isLt; omega⟩ : Fin 25)) := by
+    decide
+  have hmap_flt : ∀ (off : Nat) (hoff : off + 5 ≤ 25),
+      (((List.finRange 5).map (fun j => (⟨off + j.val, by have := j.isLt; omega⟩ : Fin 25))).filter
+        (fun q => m.testBit q.val)).length =
+      ((List.finRange 5).filter (fun j => m.testBit (off + j.val))).length := fun off hoff => by
+    rw [List.filter_map, List.length_map]; rfl
+  unfold popcount25 popcount25Fast
+  rw [hsplit]
+  simp only [List.filter_append, List.length_append]
+  have h0 : (((List.finRange 5).map (fun j => (⟨j.val, by have := j.isLt; omega⟩ : Fin 25))).filter
+      (fun q => m.testBit q.val)).length = pop5 (m % 32) := by
+    have h := hblk 0
+    simp only [Nat.mul_zero, Nat.zero_add, Nat.shiftRight_zero] at h
+    rw [List.filter_map, List.length_map]; exact h
+  have h1 := (hmap_flt 5 (by decide)).trans (hblk 1)
+  have h2 := (hmap_flt 10 (by decide)).trans (hblk 2)
+  have h3 := (hmap_flt 15 (by decide)).trans (hblk 3)
+  have h4 := (hmap_flt 20 (by decide)).trans (hblk 4)
+  rw [h0, h1, h2, h3, h4]
+
+theorem inMask25_bit : ∀ p q : Fin 25,
+    (inMask25 p).testBit q.val =
+      (q.val % 5 == p.val % 5 || (p.val / 5 != p.val % 5 && q.val / 5 == p.val / 5 && q.val % 5 != p.val / 5)) := by
+  decide
+
+theorem must9Mask25_bit : ∀ q : Fin 25,
+    must9Mask25.testBit q.val = (q.val / 5 == 0 || q.val % 5 == 0) := by
+  decide
+
+theorem outTargets53_eq_outDeg25_st3 : ∀ (c x y : Fin 5),
+    (outTargets53 c (st3 x y c c)).length = outDeg25 (toPt25 c (st3 x y c c)) := by
+  decide
+
+theorem outTargets53_eq_outDeg25 (c : Fin 5) {u : State 5 3} (hu : u ⟨2, by decide⟩ = c) :
+    (outTargets53 c u).length = outDeg25 (toPt25 c u) := by
+  have heq : u = st3 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) c c :=
+    st3_ext (n := 3) (by decide) rfl rfl hu (fun i hi => absurd i.isLt (by omega))
+  have h := outTargets53_eq_outDeg25_st3 c (u ⟨0, by decide⟩) (u ⟨1, by decide⟩)
+  rwa [← heq] at h
+
+theorem inLayerBall_mem_inMask25 (c : Fin 5) {u w : State 5 3}
+    (hw : w ∈ inLayerBall_s26 c u) :
+    w ⟨2, by decide⟩ = c ∧ (inMask25 (toPt25 c u)).testBit (toPt25 c w).val = true := by
+  unfold inLayerBall_s26 at hw
+  have hbit := inMask25_bit (toPt25 c u) (toPt25 c w)
+  have hdiv_mod : ∀ (s : State 5 3),
+      (toPt25 c s).val / 5 = (swapPeg27 c ⟨0, by decide⟩ (s ⟨0, by decide⟩)).val ∧
+      (toPt25 c s).val % 5 = (swapPeg27 c ⟨0, by decide⟩ (s ⟨1, by decide⟩)).val := fun s => by
+    dsimp only [toPt25]
+    have h1 := (swapPeg27 c ⟨0, by decide⟩ (s ⟨1, by decide⟩)).isLt
+    omega
+  rcases List.mem_append.mp hw with hw1 | hw2
+  · obtain ⟨x, _, rfl⟩ := List.mem_map.mp hw1
+    refine ⟨st3_at_2 (i := ⟨2, by decide⟩) rfl x (u ⟨1, by decide⟩) c c, ?_⟩
+    rw [hbit, (hdiv_mod (st3 x (u ⟨1, by decide⟩) c c)).2, (hdiv_mod u).2,
+        st3_at_1 (i := ⟨1, by decide⟩) rfl x (u ⟨1, by decide⟩) c c]
+    simp
+  · by_cases h01 : u ⟨0, by decide⟩ = u ⟨1, by decide⟩
+    · have hb : (u ⟨0, by decide⟩ == u ⟨1, by decide⟩) = true := beq_iff_eq.mpr h01
+      rw [hb, ite_eq_left rfl] at hw2; cases hw2
+    · have hb : (u ⟨0, by decide⟩ == u ⟨1, by decide⟩) = false := beq_eq_false_iff_ne.mpr h01
+      rw [hb, ite_eq_right (by decide)] at hw2
+      obtain ⟨y, hyf, rfl⟩ := List.mem_map.mp hw2
+      have hyne : y ≠ u ⟨0, by decide⟩ ∧ y ≠ u ⟨1, by decide⟩ := by
+        have h := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hyf).2
+        exact ⟨bne_iff_ne.mp h.1, bne_iff_ne.mp h.2⟩
+      refine ⟨st3_at_2 (i := ⟨2, by decide⟩) rfl (u ⟨0, by decide⟩) y c c, ?_⟩
+      have hne1 : (swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).val ≠
+          (swapPeg27 c ⟨0, by decide⟩ (u ⟨1, by decide⟩)).val := fun e =>
+        h01 (swapPeg27_inj c ⟨0, by decide⟩ (Fin.ext e))
+      have hne2 : (swapPeg27 c ⟨0, by decide⟩ y).val ≠
+          (swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).val := fun e =>
+        hyne.1 (swapPeg27_inj c ⟨0, by decide⟩ (Fin.ext e))
+      rw [hbit]
+      simp only [hdiv_mod, st3_at_0, st3_at_1]
+      have hb1 : ((swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).val !=
+          (swapPeg27 c ⟨0, by decide⟩ (u ⟨1, by decide⟩)).val) = true := bne_iff_ne.mpr hne1
+      have hb2 : ((swapPeg27 c ⟨0, by decide⟩ y).val !=
+          (swapPeg27 c ⟨0, by decide⟩ (u ⟨0, by decide⟩)).val) = true := bne_iff_ne.mpr hne2
+      rw [hb1, hb2]
+      simp
+
+theorem triple_cap25_500 : ∀ (i : Fin 5) (j : Fin 4) (d : Fin 25),
+    let a : Fin 25 := ⟨5 * i.val, by have := i.isLt; omega⟩
+    let b : Fin 25 := ⟨j.val + 1, by have := j.isLt; omega⟩
+    let m := inMask25 a ||| inMask25 b ||| inMask25 d
+    (m &&& must9Mask25) = must9Mask25 →
+    popcount25Fast m + outDeg25 a + outDeg25 b + outDeg25 d ≤ 23 := by
+  decide
+
+theorem inMask25_bit0 (p : Fin 25) : (inMask25 p).testBit 0 = (p.val % 5 == 0) := by
+  revert p; decide
+
+theorem inMask25_row0_count (p : Fin 25) (hp : p.val / 5 ≠ 0) :
+    ((List.finRange 4).filter (fun j => (inMask25 p).testBit (j.val + 1))).length ≤ 1 := by
+  revert p hp; decide
+
+theorem triple_cap25_any {a b d : Fin 25} (_hab : a ≠ b) (_had : a ≠ d) (_hbd : b ≠ d)
+    (hmust : ∀ q : Fin 25, must9Mask25.testBit q.val = true →
+      (inMask25 a ||| inMask25 b ||| inMask25 d).testBit q.val = true) :
+    popcount25 (inMask25 a ||| inMask25 b ||| inMask25 d) + outDeg25 a + outDeg25 b + outDeg25 d ≤ 23 := by
+  have hmask_eq : ((inMask25 a ||| inMask25 b ||| inMask25 d) &&& must9Mask25) = must9Mask25 := by
+    apply Nat.eq_of_testBit_eq; intro i; rw [Nat.testBit_and]
+    by_cases hi : i < 25
+    · cases hm : must9Mask25.testBit i with
+      | false => simp
+      | true => simp [hmust ⟨i, hi⟩ hm]
+    · have hzero : must9Mask25 < 2 ^ 25 := by decide
+      have htb : must9Mask25.testBit i = false :=
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hzero (Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [htb]
+  have hcheck_perm : ∀ x y z : Fin 25,
+      x.val % 5 = 0 → y.val / 5 = 0 → y.val % 5 ≠ 0 →
+      ((inMask25 x ||| inMask25 y ||| inMask25 z) &&& must9Mask25) = must9Mask25 →
+      popcount25 (inMask25 x ||| inMask25 y ||| inMask25 z) + outDeg25 x + outDeg25 y + outDeg25 z ≤ 23 := by
+    intro x y z hx hy0 hy1 hm
+    rw [popcount25_eq_fast]
+    have hxi : x.val / 5 < 5 := by have := x.isLt; omega
+    have hyj : y.val - 1 < 4 := by have := y.isLt; omega
+    have hxeq : (⟨5 * (⟨x.val / 5, hxi⟩ : Fin 5).val, by omega⟩ : Fin 25) = x := Fin.ext (by dsimp only; omega)
+    have hyeq : (⟨(⟨y.val - 1, hyj⟩ : Fin 4).val + 1, by omega⟩ : Fin 25) = y := Fin.ext (by dsimp only; omega)
+    have hres := triple_cap25_500 ⟨x.val / 5, hxi⟩ ⟨y.val - 1, hyj⟩ z
+    dsimp only at hres
+    rw [hxeq, hyeq] at hres
+    exact hres hm
+  -- Bit 0 forces one of {a, b, d} to have val % 5 = 0
+  have hb0 : (inMask25 a ||| inMask25 b ||| inMask25 d).testBit 0 = true :=
+    hmust ⟨0, by decide⟩ (by decide)
+  rw [Nat.testBit_or, Nat.testBit_or, inMask25_bit0, inMask25_bit0, inMask25_bit0] at hb0
+  have hex_mod0 : a.val % 5 = 0 ∨ b.val % 5 = 0 ∨ d.val % 5 = 0 := by
+    rcases Bool.or_eq_true _ _ |>.mp hb0 with h1 | h3
+    · rcases Bool.or_eq_true _ _ |>.mp h1 with ha | hb
+      · exact Or.inl (beq_iff_eq.mp ha)
+      · exact Or.inr (Or.inl (beq_iff_eq.mp hb))
+    · exact Or.inr (Or.inr (beq_iff_eq.mp h3))
+  -- Bits 1..4 force one of {a, b, d} to have val / 5 = 0 ∧ val % 5 ≠ 0
+  have hex_row0 : (a.val / 5 = 0 ∧ a.val % 5 ≠ 0) ∨ (b.val / 5 = 0 ∧ b.val % 5 ≠ 0) ∨ (d.val / 5 = 0 ∧ d.val % 5 ≠ 0) := by
+    apply Classical.byContradiction; intro hno
+    have hle1 : ∀ p : Fin 25, ¬ (p.val / 5 = 0 ∧ p.val % 5 ≠ 0) →
+        ((List.finRange 4).filter (fun j => (inMask25 p).testBit (j.val + 1))).length ≤ 1 := fun p hp => by
+      by_cases h0 : p.val / 5 = 0
+      · have hp0 : p = ⟨0, by decide⟩ := Fin.ext (by
+          have hm : p.val % 5 = 0 := Classical.byContradiction (fun hn => hp ⟨h0, hn⟩)
+          dsimp only; omega)
+        subst hp0; decide
+      · exact inMask25_row0_count p h0
+    have ha1 := hle1 a (fun h => hno (Or.inl h))
+    have hb1 := hle1 b (fun h => hno (Or.inr (Or.inl h)))
+    have hd1 := hle1 d (fun h => hno (Or.inr (Or.inr h)))
+    have hcov4 : ∀ j ∈ List.finRange 4,
+        j ∈ ((List.finRange 4).filter (fun j => (inMask25 a).testBit (j.val + 1))) ++
+            ((List.finRange 4).filter (fun j => (inMask25 b).testBit (j.val + 1))) ++
+            ((List.finRange 4).filter (fun j => (inMask25 d).testBit (j.val + 1))) := fun j _ => by
+      have hm := hmust ⟨j.val + 1, by have := j.isLt; omega⟩ (by
+        rw [must9Mask25_bit]; dsimp only; have := j.isLt
+        have : (j.val + 1) / 5 = 0 := by omega
+        simp [this])
+      rw [Nat.testBit_or, Nat.testBit_or] at hm
+      rcases Bool.or_eq_true _ _ |>.mp hm with h1 | h3
+      · rcases Bool.or_eq_true _ _ |>.mp h1 with ha | hb
+        · exact List.mem_append_left _ (List.mem_append_left _ (List.mem_filter.mpr ⟨List.mem_finRange j, ha⟩))
+        · exact List.mem_append_left _ (List.mem_append_right _ (List.mem_filter.mpr ⟨List.mem_finRange j, hb⟩))
+      · exact List.mem_append_right _ (List.mem_filter.mpr ⟨List.mem_finRange j, h3⟩)
+    have h4 := nodup_length_le_of_subset (List.finRange 4) _ (List.nodup_finRange 4) hcov4
+    rw [List.length_finRange, List.length_append, List.length_append] at h4
+    omega
+  -- Dispatch the 6 distinct ordered pairs (x, y) from {a, b, d} (note x % 5 = 0 and y % 5 ≠ 0 forces x ≠ y!)
+  have hor_comm3 : ∀ u v w : Nat,
+      (u ||| v ||| w = u ||| w ||| v) ∧
+      (u ||| v ||| w = v ||| u ||| w) ∧
+      (u ||| v ||| w = v ||| w ||| u) ∧
+      (u ||| v ||| w = w ||| u ||| v) ∧
+      (u ||| v ||| w = w ||| v ||| u) := fun u v w =>
+    ⟨by rw [Nat.or_assoc, Nat.or_comm v w, ← Nat.or_assoc],
+     by rw [Nat.or_comm u v],
+     by rw [Nat.or_comm u v, Nat.or_assoc, Nat.or_comm u w, ← Nat.or_assoc],
+     by rw [Nat.or_comm (u ||| v) w, ← Nat.or_assoc],
+     by rw [Nat.or_comm u v, Nat.or_comm (v ||| u) w, ← Nat.or_assoc]⟩
+  obtain ⟨hc1, hc2, hc3, hc4, hc5⟩ := hor_comm3 (inMask25 a) (inMask25 b) (inMask25 d)
+  rcases hex_mod0 with ha0 | hb0' | hd0 <;> rcases hex_row0 with ⟨ha1, ha2⟩ | ⟨hb1, hb2⟩ | ⟨hd1, hd2⟩
+  · exact absurd ha0 ha2
+  · exact hcheck_perm a b d ha0 hb1 hb2 hmask_eq
+  · have h := hcheck_perm a d b ha0 hd1 hd2 (hc1 ▸ hmask_eq); rw [hc1]; omega
+  · have h := hcheck_perm b a d hb0' ha1 ha2 (hc2 ▸ hmask_eq); rw [hc2]; omega
+  · exact absurd hb0' hb2
+  · have h := hcheck_perm b d a hb0' hd1 hd2 (hc3 ▸ hmask_eq); rw [hc3]; omega
+  · have h := hcheck_perm d a b hd0 ha1 ha2 (hc4 ▸ hmask_eq); rw [hc4]; omega
+  · have h := hcheck_perm d b a hd0 hb1 hb2 (hc5 ▸ hmask_eq); rw [hc5]; omega
+  · exact absurd hd0 hd2
+
+theorem layerContrib53_le_23_of_eq_3 {D : List (State 5 3)} (hnd : D.Nodup)
+    (hD : ∀ v : State 5 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := 5) (n := 3)) u v)
+    (c : Fin 5) (h3 : (D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length = 3) :
+    layerContrib53 D c ≤ 23 := by
+  let Dc := D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  have hDc_len : Dc.length = 3 := h3
+  have hDc_nd : Dc.Nodup := nodup_filter_fin _ _ hnd
+  have hex3 : ∃ u1 u2 u3, Dc = [u1, u2, u3] := by
+    cases h1 : Dc with
+    | nil => rw [h1] at hDc_len; simp at hDc_len
+    | cons u1 r1 =>
+        cases h2 : r1 with
+        | nil => rw [h1, h2] at hDc_len; simp at hDc_len
+        | cons u2 r2 =>
+            cases h3' : r2 with
+            | nil => rw [h1, h2, h3'] at hDc_len; simp at hDc_len
+            | cons u3 r3 =>
+                cases h4 : r3 with
+                | nil => exact ⟨u1, u2, u3, rfl⟩
+                | cons _ _ => rw [h1, h2, h3', h4] at hDc_len; simp at hDc_len
+  obtain ⟨u1, u2, u3, hDc_eq⟩ := hex3
+  have hu1_2 : u1 ⟨2, by decide⟩ = c := of_decide_eq_true (List.mem_filter.mp (by rw [hDc_eq]; exact List.mem_cons_self .. : u1 ∈ Dc)).2
+  have hu2_2 : u2 ⟨2, by decide⟩ = c := of_decide_eq_true (List.mem_filter.mp (by rw [hDc_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..) : u2 ∈ Dc)).2
+  have hu3_2 : u3 ⟨2, by decide⟩ = c := of_decide_eq_true (List.mem_filter.mp (by rw [hDc_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) : u3 ∈ Dc)).2
+  have hnd3 : ([u1, u2, u3] : List (State 5 3)).Nodup := hDc_eq ▸ hDc_nd
+  have h12 : u1 ≠ u2 := fun e => (List.nodup_cons.mp hnd3).1 (e ▸ List.mem_cons_self ..)
+  have h13 : u1 ≠ u3 := fun e => (List.nodup_cons.mp hnd3).1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  have h23 : u2 ≠ u3 := fun e => (List.nodup_cons.mp (List.nodup_cons.mp hnd3).2).1 (e ▸ List.mem_cons_self ..)
+  let p1 := toPt25 c u1; let p2 := toPt25 c u2; let p3 := toPt25 c u3
+  have hp12 : p1 ≠ p2 := fun e => h12 (toPt25_inj_on_layer c hu1_2 hu2_2 e)
+  have hp13 : p1 ≠ p3 := fun e => h13 (toPt25_inj_on_layer c hu1_2 hu3_2 e)
+  have hp23 : p2 ≠ p3 := fun e => h23 (toPt25_inj_on_layer c hu2_2 hu3_2 e)
+  let m := inMask25 p1 ||| inMask25 p2 ||| inMask25 p3
+  have hmust : ∀ q : Fin 25, must9Mask25.testBit q.val = true → m.testBit q.val = true := fun q hq => by
+    rw [must9Mask25_bit] at hq
+    let x0 : Fin 5 := ⟨q.val / 5, by have := q.isLt; omega⟩
+    let y0 : Fin 5 := ⟨q.val % 5, Nat.mod_lt _ (by decide)⟩
+    let x : Fin 5 := swapPeg27 c ⟨0, by decide⟩ x0
+    let y : Fin 5 := swapPeg27 c ⟨0, by decide⟩ y0
+    have hxy_c : x = c ∨ y = c := by
+      rcases Bool.or_eq_true _ _ |>.mp hq with hx | hy
+      · left; have : x0 = ⟨0, by decide⟩ := Fin.ext (beq_iff_eq.mp hx)
+        dsimp only [x]; rw [this]; unfold swapPeg27
+        by_cases hc0 : (⟨0, by decide⟩ : Fin 5) = c
+        · rw [ite_eq_left hc0]; exact hc0
+        · rw [ite_eq_right hc0, ite_eq_left rfl]
+      · right; have : y0 = ⟨0, by decide⟩ := Fin.ext (beq_iff_eq.mp hy)
+        dsimp only [y]; rw [this]; unfold swapPeg27
+        by_cases hc0 : (⟨0, by decide⟩ : Fin 5) = c
+        · rw [ite_eq_left hc0]; exact hc0
+        · rw [ite_eq_right hc0, ite_eq_left rfl]
+    let w : State 5 3 := st3 x y c c
+    have hw2 : w ⟨2, by decide⟩ = c := st3_at_2 (i := ⟨2, by decide⟩) rfl x y c c
+    obtain ⟨u, huD, hcl⟩ := hD w
+    have hu2_eq : u ⟨2, by decide⟩ = c := by
+      apply Classical.byContradiction; intro hne
+      obtain ⟨hact, hweq⟩ := closedNb_cross_layer_s26 hne rfl hw2 hcl
+      have h0 : u ⟨0, by decide⟩ ≠ c := bne_iff_ne.mp ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp hact).1).2
+      have h1 : u ⟨1, by decide⟩ ≠ c := bne_iff_ne.mp ((Bool.and_eq_true _ _).mp hact).2
+      have hw0 : w ⟨0, by decide⟩ = u ⟨0, by decide⟩ := by rw [hweq, setDisc_ne u (by decide) c]
+      have hw1 : w ⟨1, by decide⟩ = u ⟨1, by decide⟩ := by rw [hweq, setDisc_ne u (by decide) c]
+      have hx_eq : w ⟨0, by decide⟩ = x := st3_at_0 (i := ⟨0, by decide⟩) rfl x y c c
+      have hy_eq : w ⟨1, by decide⟩ = y := st3_at_1 (i := ⟨1, by decide⟩) rfl x y c c
+      rcases hxy_c with hxc | hyc
+      · exact h0 (hw0.symm.trans (hx_eq.trans hxc))
+      · exact h1 (hw1.symm.trans (hy_eq.trans hyc))
+    have hu_in_Dc : u ∈ Dc := List.mem_filter.mpr ⟨huD, decide_eq_true hu2_eq⟩
+    have hball := closedNb_in_layer_mem_s26 hu2_eq hw2 hcl
+    have htb := (inLayerBall_mem_inMask25 c hball).2
+    have hpt_w : toPt25 c w = q := by
+      apply Fin.ext; dsimp only [toPt25, w]
+      rw [st3_at_0 (i := ⟨0, by decide⟩) rfl x y c c, st3_at_1 (i := ⟨1, by decide⟩) rfl x y c c]
+      dsimp only [x, y]; rw [swapPeg27_invol, swapPeg27_invol]
+      dsimp only [x0, y0]; omega
+    rw [hpt_w] at htb
+    rw [hDc_eq] at hu_in_Dc
+    dsimp only [m]
+    rw [Nat.testBit_or, Nat.testBit_or]
+    rcases List.mem_cons.mp hu_in_Dc with rfl | hu_r1
+    · simp [p1, htb]
+    · rcases List.mem_cons.mp hu_r1 with rfl | hu_r2
+      · simp [p2, htb]
+      · have hu3 := List.mem_singleton.mp hu_r2; subst hu3; simp [p3, htb]
+  have hin_le : (inCovList53 c Dc).length ≤ popcount25 m := by
+    have hnd_cov : (inCovList53 c Dc).Nodup := dedupList_nodup _
+    have hall_c : ∀ w ∈ inCovList53 c Dc, w ⟨2, by decide⟩ = c ∧ m.testBit (toPt25 c w).val = true := fun w hw => by
+      have hm_flat := (mem_dedupList _ w).mp hw
+      obtain ⟨u, huDc, hball⟩ := List.mem_flatMap.mp hm_flat
+      have hres := inLayerBall_mem_inMask25 c hball
+      refine ⟨hres.1, ?_⟩
+      rw [hDc_eq] at huDc
+      dsimp only [m]; rw [Nat.testBit_or, Nat.testBit_or]
+      rcases List.mem_cons.mp huDc with rfl | hr1
+      · simp [p1, hres.2]
+      · rcases List.mem_cons.mp hr1 with rfl | hr2
+        · simp [p2, hres.2]
+        · have hu3 := List.mem_singleton.mp hr2; subst hu3; simp [p3, hres.2]
+    have hmap_nd : ((inCovList53 c Dc).map (toPt25 c)).Nodup := by
+      have hgo : ∀ l : List (State 5 3), l.Nodup → (∀ w ∈ l, w ⟨2, by decide⟩ = c) → (l.map (toPt25 c)).Nodup := by
+        intro l hl hlc
+        induction l with
+        | nil => exact List.nodup_nil
+        | cons a as ih =>
+            have hl' := List.nodup_cons.mp hl
+            refine List.nodup_cons.mpr ⟨fun hmem => ?_, ih hl'.2 (fun w hw => hlc w (List.mem_cons_of_mem _ hw))⟩
+            obtain ⟨b, hb, hbeq⟩ := List.mem_map.mp hmem
+            have heq := toPt25_inj_on_layer c (hlc b (List.mem_cons_of_mem _ hb)) (hlc a (List.mem_cons_self ..)) hbeq
+            exact hl'.1 (heq ▸ hb)
+      exact hgo _ hnd_cov (fun w hw => (hall_c w hw).1)
+    have hsub : ∀ q ∈ (inCovList53 c Dc).map (toPt25 c), q ∈ (List.finRange 25).filter (fun q => m.testBit q.val) := fun q hq => by
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp hq
+      exact List.mem_filter.mpr ⟨List.mem_finRange _, (hall_c w hw).2⟩
+    have hle := nodup_length_le_of_subset _ _ hmap_nd hsub
+    rw [List.length_map] at hle
+    exact hle
+  have hout_eq : (Dc.map (fun u => (outTargets53 c u).length)).sum = outDeg25 p1 + outDeg25 p2 + outDeg25 p3 := by
+    rw [hDc_eq]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+    rw [outTargets53_eq_outDeg25 c hu1_2, outTargets53_eq_outDeg25 c hu2_2, outTargets53_eq_outDeg25 c hu3_2]
+    dsimp only [p1, p2, p3]; omega
+  have hcap := triple_cap25_any hp12 hp13 hp23 hmust
+  change (inCovList53 c Dc).length + (Dc.map (fun u => (outTargets53 c u).length)).sum ≤ 23
+  dsimp only [m] at hin_le
+  omega
+
+theorem layerContrib53_le_31_of_eq_4 {D : List (State 5 3)} (hnd : D.Nodup)
+    (hD : ∀ v : State 5 3, ∃ u ∈ D, ClosedNb (HanoiAdj (p := 5) (n := 3)) u v)
+    (c : Fin 5) (h4 : (D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length = 4) :
+    layerContrib53 D c ≤ 31 := by
+  let Dc := D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  have hDc_len : Dc.length = 4 := h4
+  have hin_le : (inCovList53 c Dc).length ≤ 25 := by
+    have hsub : ∀ w ∈ inCovList53 c Dc, w ∈ layerStates_s26 c := fun w hw => by
+      obtain ⟨u, _, hball⟩ := List.mem_flatMap.mp ((mem_dedupList _ w).mp hw)
+      have hw2 := (inLayerBall_mem_inMask25 c hball).1
+      unfold layerStates_s26
+      refine List.mem_flatMap.mpr ⟨w ⟨0, by decide⟩, List.mem_finRange _,
+        List.mem_map.mpr ⟨w ⟨1, by decide⟩, List.mem_finRange _, ?_⟩⟩
+      exact (st3_ext (n := 3) (by decide) rfl rfl hw2 (fun i hi => absurd i.isLt (by omega))).symm
+    have hle := nodup_length_le_of_subset _ _ (dedupList_nodup _) hsub
+    rwa [layerStates_s26_length] at hle
+  let inact : State 5 3 → Bool := fun u => decide (u ⟨0, by decide⟩ = c ∨ u ⟨1, by decide⟩ = c)
+  have hge2 : 2 ≤ (Dc.filter inact).length :=
+    hanoi_H3_small_layer_inactive_ge_two (by decide) hnd hD c (by change Dc.length ≤ 4; omega)
+  have hsplit := sum_map_filter_compl_s26 inact (fun u => (outTargets53 c u).length) Dc
+  have hzero : ((Dc.filter inact).map (fun u => (outTargets53 c u).length)).sum = 0 := by
+    have hle0 := sum_map_le_const_mul (Dc.filter inact) (fun u => (outTargets53 c u).length) 0 (fun u hu => by
+      have hin := of_decide_eq_true (List.mem_filter.mp hu).2
+      have hempty : outTargets53 c u = [] := by
+        unfold outTargets53
+        apply List.eq_nil_iff_forall_not_mem.mpr
+        intro c' hc'
+        have hact := ((Bool.and_eq_true _ _).mp (List.mem_filter.mp hc').2).2
+        unfold extAct_s26 at hact
+        simp only [Bool.and_eq_true, bne_iff_ne] at hact
+        rcases hin with h0 | h1
+        · exact hact.1.1.1 h0
+        · exact hact.1.1.2 h1
+      rw [hempty]; exact Nat.le_refl 0)
+    omega
+  have hact_le3 : ∀ u ∈ Dc.filter (fun u => !inact u), (outTargets53 c u).length ≤ 3 := fun u hu => by
+    have hnot : ¬ (u ⟨0, by decide⟩ = c ∨ u ⟨1, by decide⟩ = c) := by
+      have h := (List.mem_filter.mp hu).2
+      simp only [inact, Bool.not_eq_true', decide_eq_false_iff_not] at h
+      exact h
+    have h0ne : u ⟨0, by decide⟩ ≠ c := fun e => hnot (Or.inl e)
+    have hsub : ∀ c' ∈ outTargets53 c u, c' ∈ (List.finRange 5).filter (fun c' => (c' != c) && (c' != u ⟨0, by decide⟩)) := fun c' hc' => by
+      have hf := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc').2
+      have hne_c : c' ≠ c := (bne_iff_ne.mp hf.1).symm
+      have hact := hf.2
+      unfold extAct_s26 at hact
+      simp only [Bool.and_eq_true, bne_iff_ne] at hact
+      exact List.mem_filter.mpr ⟨List.mem_finRange c', (Bool.and_eq_true _ _).mpr
+        ⟨bne_iff_ne.mpr hne_c, bne_iff_ne.mpr (Ne.symm hact.1.2)⟩⟩
+    have hle := nodup_length_le_of_subset (outTargets53 c u) _ (nodup_filter_fin _ _ (List.nodup_finRange 5)) hsub
+    have hlen3 := filter_ne2_finRange_length_s26 (Ne.symm h0ne)
+    omega
+  have hact_sum := sum_map_le_const_mul (Dc.filter (fun u => !inact u)) (fun u => (outTargets53 c u).length) 3 hact_le3
+  have hcompl := filter_compl_length_s26 inact Dc
+  change (inCovList53 c Dc).length + (Dc.map (fun u => (outTargets53 c u).length)).sum ≤ 31
+  omega
+
+/-- Improved domination lower bound on `H_5^3`: `17 ≤ γ(H_5^3)`. -/
+theorem domination_H53_ge_17 (L : List (State 5 3))
+    (hL : IsDomList (HanoiAdj (p := 5) (n := 3)) L) : 17 ≤ L.length := by
+  let D := dedupList L
+  have hD_nd : D.Nodup := dedupList_nodup L
+  have hD_le : D.length ≤ L.length := dedupList_length_le L
+  have hD_dom : IsDomList (HanoiAdj (p := 5) (n := 3)) D := fun v => by
+    obtain ⟨u, huL, hcl⟩ := hL v
+    exact ⟨u, (mem_dedupList L u).mpr huL, hcl⟩
+  apply Classical.byContradiction
+  intro hlt
+  have hD_le16 : D.length ≤ 16 := by omega
+  let Dc : Fin 5 → List (State 5 3) := fun c => D.filter (fun u => decide (u ⟨2, by decide⟩ = c))
+  have hall3 : ∀ c : Fin 5, 3 ≤ (Dc c).length :=
+    domination_H53_le18_every_layer_ge_three hD_nd hD_dom (by omega)
+  have hsum_Dc : ((List.finRange 5).map (fun c => (Dc c).length)).sum = D.length :=
+    sum_sliceCount_s26 D ⟨2, by decide⟩
+  have hle4 : ∀ c : Fin 5, (Dc c).length ≤ 4 := fun c => by
+    let others := (List.finRange 5).filter (fun c' => c' != c)
+    have hpart := sum_map_filter_compl_s26 (fun c' : Fin 5 => decide (c' = c)) (fun c' => (Dc c').length) (List.finRange 5)
+    have hge12 := sum_map_ge_const_mul_s26 ((List.finRange 5).filter (fun c' => !decide (c' = c)))
+      (fun c' => (Dc c').length) 3 (fun c' _ => hall3 c')
+    have hlen_o : ((List.finRange 5).filter (fun c' => !decide (c' = c))).length = 4 := by
+      have hfeq : (List.finRange 5).filter (fun c' => !decide (c' = c)) = others := by
+        dsimp only [others]; apply List.filter_congr; intro x _; by_cases h : x = c <;> simp [h]
+      rw [hfeq]; exact filter_ne_finRange_length_s26 c
+    have hsing : (((List.finRange 5).filter (fun c' => decide (c' = c))).map (fun c' => (Dc c').length)).sum = (Dc c).length := by
+      have hlen1 := filter_eq_nodup_length_s26 c (List.finRange 5) (List.nodup_finRange 5) (List.mem_finRange c)
+      have hmem1 : c ∈ (List.finRange 5).filter (fun c' => decide (c' = c)) :=
+        List.mem_filter.mpr ⟨List.mem_finRange c, decide_eq_true rfl⟩
+      cases hf : (List.finRange 5).filter (fun c' => decide (c' = c)) with
+      | nil => rw [hf] at hmem1; cases hmem1
+      | cons x xs =>
+          rw [hf] at hlen1 hmem1
+          have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hlen1; omega)
+          subst hxs
+          have hx : x = c := (List.mem_singleton.mp hmem1).symm
+          subst hx; simp
+    rw [hsum_Dc, hsing] at hpart
+    rw [hlen_o] at hge12
+    omega
+  have hpt : ∀ c ∈ List.finRange 5, layerContrib53 D c ≤ 23 + 8 * ((Dc c).length - 3) := fun c _ => by
+    have h3 := hall3 c; have h4 := hle4 c
+    have hcases : (Dc c).length = 3 ∨ (Dc c).length = 4 := by omega
+    rcases hcases with hc3 | hc4
+    · have h23 := layerContrib53_le_23_of_eq_3 hD_nd hD_dom c hc3
+      rw [hc3]; omega
+    · have h31 := layerContrib53_le_31_of_eq_4 hD_nd hD_dom c hc4
+      rw [hc4]; omega
+  have hsum_le := sum_map_le_sum_map (List.finRange 5) (layerContrib53 D)
+    (fun c => 23 + 8 * ((Dc c).length - 3)) hpt
+  have hrhs : ((List.finRange 5).map (fun c => 23 + 8 * ((Dc c).length - 3))).sum + 120 =
+      115 + 8 * ((List.finRange 5).map (fun c => (Dc c).length)).sum := by
+    have hgo : ∀ l : List (Fin 5), (∀ c ∈ l, 3 ≤ (Dc c).length) →
+        (l.map (fun c => 23 + 8 * ((Dc c).length - 3))).sum + 24 * l.length =
+        23 * l.length + 8 * (l.map (fun c => (Dc c).length)).sum := by
+      intro l hl
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          have ha := hl a (List.mem_cons_self ..)
+          have iha := ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+          simp only [List.map_cons, List.sum_cons, List.length_cons]
+          omega
+    have h := hgo (List.finRange 5) (fun c _ => hall3 c)
+    rw [List.length_finRange] at h
+    omega
+  have hcons := sum_layerContrib53_ge_125 hD_dom
+  omega
+
+/-- Tightened domination bounds on `H_5^3`: `17 ≤ γ(H_5^3) ≤ 19`. -/
+theorem domination_H53_tight_bounds :
+    (∃ L : List (State 5 3), L.length = 19 ∧ IsDomList (HanoiAdj (p := 5) (n := 3)) L) ∧
+    (∀ L : List (State 5 3), IsDomList (HanoiAdj (p := 5) (n := 3)) L → 17 ≤ L.length) :=
+  ⟨domination_H53_le_19, domination_H53_ge_17⟩
+
+/-- Tightened dominator chromatic bounds on `H_5^3`: `21 ≤ χ_d(H_5^3) ≤ 24`. -/
+theorem dominator_chromatic_H53_tight_bounds :
+    (∃ c : State 5 3 → Fin 24, IsDominatorColoring (HanoiAdj (p := 5) (n := 3)) 24 c) ∧
+    (∀ k (c : State 5 3 → Fin k), IsDominatorColoring (HanoiAdj (p := 5) (n := 3)) k c → 21 ≤ k) := by
+  refine ⟨dominator_chromatic_H53_bounds.1, fun k c hc => ?_⟩
+  obtain ⟨h5, hdom_or⟩ := dominator_chromatic_hanoi_n3_explicit_lower (by decide : 3 ≤ 5) c hc
+  rcases hdom_or with ⟨L, hL, hLle⟩ | hineq
+  · have h17 := domination_H53_ge_17 L hL; omega
+  · omega
+
+/-! ## Section 1.32: Closed-Form Near-Extreme Distances on `H_p^3`, Constructive `dim(H_p^3) ≤ 2p` (`Θ(p)`), and Tightened `5 ≤ dim(H_5^3) ≤ 6` -/
+
+/-! ### Part 1: Exact Closed-Form Distance `distBAA` and Constructive `2p`-Vertex Resolving Set for `H_p^3` -/
+
+/-- Pure coordinate formula for the shortest-path distance from `(x0, x1, x2)` to `(b, a, a)` in `H_p^3` (`4 ≤ p`, `a ≠ b`). -/
+def distBAA_raw {p : Nat} (a b x0 x1 x2 : Fin p) : Nat :=
+  if x2 = a then
+    if x1 = a then (if x0 = b then 0 else 1)
+    else if x1 = b then (if x0 = a ∨ x0 = b then 3 else 2)
+    else (if x0 = b then 1 else 2)
+  else if x2 = b then
+    if x1 = a ∨ x1 = b then (if x0 = a ∨ x0 = b then 5 else 4)
+    else (if x0 = a ∨ x0 = b then 4 else 3)
+  else
+    if x1 = a ∨ x1 = x2 then (if x0 = b then 3 else 4)
+    else if x1 = b then (if x0 = a ∨ x0 = b ∨ x0 = x2 then 4 else 3)
+    else (if x0 = b then 2 else 3)
+
+/-- Exact shortest-path distance from any state `u ∈ H_p^3` (`4 ≤ p`) to the near-extreme state `(b, a, a)` (`a ≠ b`). -/
+def distBAA {p : Nat} (a b : Fin p) (u : State p 3) : Nat :=
+  distBAA_raw a b (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩)
+
+theorem pickFourthPeg_s32 {p : Nat} (hp : 4 ≤ p) (x y z : Fin p) :
+    ∃ c : Fin p, c ≠ x ∧ c ≠ y ∧ c ≠ z := by
+  let flt := (List.finRange p).filter (fun c => (c != x) && (c != y) && (c != z))
+  have hsub : ∀ c ∈ List.finRange p, c ∈ [x, y, z] ++ flt := fun c hc => by
+    by_cases h1 : c = x
+    · subst h1; exact List.mem_append_left _ (List.mem_cons_self ..)
+    · by_cases h2 : c = y
+      · subst h2; exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      · by_cases h3 : c = z
+        · subst h3; exact List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+        · exact List.mem_append_right _ (List.mem_filter.mpr ⟨hc, by simp [h1, h2, h3]⟩)
+  have hle := nodup_length_le_of_subset (List.finRange p) ([x, y, z] ++ flt) (List.nodup_finRange p) hsub
+  rw [List.length_finRange, List.length_append] at hle
+  have hlen3 : ([x, y, z] : List (Fin p)).length = 3 := rfl
+  cases hf : flt with
+  | nil => rw [hf] at hle; simp [hlen3] at hle; omega
+  | cons c _ =>
+      have hc : c ∈ flt := by rw [hf]; exact List.mem_cons_self ..
+      have hcf := (List.mem_filter.mp hc).2
+      simp only [Bool.and_eq_true, bne_iff_ne] at hcf
+      exact ⟨c, hcf.1.1, hcf.1.2, hcf.2⟩
+
+theorem distBAA_raw_eq_zero_iff {p : Nat} (a b x0 x1 x2 : Fin p) :
+    distBAA_raw a b x0 x1 x2 = 0 ↔ x0 = b ∧ x1 = a ∧ x2 = a := by
+  unfold distBAA_raw
+  by_cases h2a : x2 = a
+  · simp only [h2a, ↓reduceIte]
+    by_cases h1a : x1 = a
+    · simp only [h1a, ↓reduceIte]
+      by_cases h0b : x0 = b <;> simp [h0b]
+    · simp only [h1a, ↓reduceIte]
+      by_cases h1b : x1 = b
+      · simp only [h1b, ↓reduceIte]; split <;> simp
+      · simp only [h1b, ↓reduceIte]; split <;> simp
+  · simp only [h2a, ↓reduceIte]
+    by_cases h2b : x2 = b
+    · simp only [h2b, ↓reduceIte]
+      split <;> split <;> simp
+    · simp only [h2b, ↓reduceIte]
+      split
+      · split <;> simp
+      · split <;> split <;> simp
+
+theorem distBAA_eq_zero_iff {p : Nat} (a b : Fin p) (u : State p 3) :
+    distBAA a b u = 0 ↔ u = st3 b a a a := by
+  unfold distBAA
+  rw [distBAA_raw_eq_zero_iff]
+  constructor
+  · rintro ⟨h0, h1, h2⟩
+    exact st3_ext (n := 3) (by decide) h0 h1 h2 (fun i hi => absurd i.isLt (by omega))
+  · intro heq; subst heq
+    exact ⟨st3_at_0 (i := ⟨0, by decide⟩) rfl b a a a,
+           st3_at_1 (i := ⟨1, by decide⟩) rfl b a a a,
+           st3_at_2 (i := ⟨2, by decide⟩) rfl b a a a⟩
+
+theorem hanoiAdj_move0_s32 {p : Nat} (u : State p 3) (t : Fin p) (ht : u ⟨0, by decide⟩ ≠ t) :
+    HanoiAdj (p := p) (n := 3) u (setDisc u ⟨0, by decide⟩ t) :=
+  ⟨⟨0, by decide⟩, by rw [setDisc_self]; exact ht, fun i hi => (setDisc_ne u hi t).symm,
+   fun j hj => by have hj' : j.val < 0 := hj; omega⟩
+
+theorem hanoiAdj_move1_s32 {p : Nat} (u : State p 3) (t : Fin p)
+    (ht : u ⟨1, by decide⟩ ≠ t) (h01 : u ⟨0, by decide⟩ ≠ u ⟨1, by decide⟩)
+    (h0t : u ⟨0, by decide⟩ ≠ t) :
+    HanoiAdj (p := p) (n := 3) u (setDisc u ⟨1, by decide⟩ t) :=
+  ⟨⟨1, by decide⟩, by rw [setDisc_self]; exact ht, fun i hi => (setDisc_ne u hi t).symm,
+   fun j hj => by
+     have hj0 : j = ⟨0, by decide⟩ := Fin.ext (by have hj' : j.val < 1 := hj; dsimp only; omega)
+     subst hj0; rw [setDisc_self]; exact ⟨h01, h0t⟩⟩
+
+theorem hanoiAdj_move2_s32 {p : Nat} (u : State p 3) (t : Fin p)
+    (ht : u ⟨2, by decide⟩ ≠ t)
+    (h02 : u ⟨0, by decide⟩ ≠ u ⟨2, by decide⟩) (h0t : u ⟨0, by decide⟩ ≠ t)
+    (h12 : u ⟨1, by decide⟩ ≠ u ⟨2, by decide⟩) (h1t : u ⟨1, by decide⟩ ≠ t) :
+    HanoiAdj (p := p) (n := 3) u (setDisc u ⟨2, by decide⟩ t) :=
+  ⟨⟨2, by decide⟩, by rw [setDisc_self]; exact ht, fun i hi => (setDisc_ne u hi t).symm,
+   fun j hj => by
+     have hj' : j.val < 2 := hj
+     have hj01 : j.val = 0 ∨ j.val = 1 := by omega
+     rcases hj01 with h0 | h1
+     · have hj0 : j = ⟨0, by decide⟩ := Fin.ext h0; subst hj0; rw [setDisc_self]; exact ⟨h02, h0t⟩
+     · have hj1 : j = ⟨1, by decide⟩ := Fin.ext h1; subst hj1; rw [setDisc_self]; exact ⟨h12, h1t⟩⟩
+
+theorem distBAA_set0 {p : Nat} (a b : Fin p) (u : State p 3) (t : Fin p) :
+    distBAA a b (setDisc u ⟨0, by decide⟩ t) = distBAA_raw a b t (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) := by
+  unfold distBAA
+  rw [setDisc_self, setDisc_ne u (by decide) t, setDisc_ne u (by decide) t]
+
+theorem distBAA_set1 {p : Nat} (a b : Fin p) (u : State p 3) (t : Fin p) :
+    distBAA a b (setDisc u ⟨1, by decide⟩ t) = distBAA_raw a b (u ⟨0, by decide⟩) t (u ⟨2, by decide⟩) := by
+  unfold distBAA
+  rw [setDisc_ne u (by decide) t, setDisc_self, setDisc_ne u (by decide) t]
+
+theorem distBAA_set2 {p : Nat} (a b : Fin p) (u : State p 3) (t : Fin p) :
+    distBAA a b (setDisc u ⟨2, by decide⟩ t) = distBAA_raw a b (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) t := by
+  unfold distBAA
+  rw [setDisc_ne u (by decide) t, setDisc_ne u (by decide) t, setDisc_self]
+
+theorem distBAA_step {p : Nat} (hp : 4 ≤ p) {a b : Fin p} (hab : a ≠ b) (u : State p 3)
+    (hpos : 0 < distBAA a b u) :
+    ∃ u' : State p 3, HanoiAdj (p := p) (n := 3) u u' ∧ distBAA a b u' + 1 = distBAA a b u := by
+  have hba : b ≠ a := hab.symm
+  obtain ⟨x0, hx0⟩ : ∃ x, u ⟨0, by decide⟩ = x := ⟨_, rfl⟩
+  obtain ⟨x1, hx1⟩ : ∃ x, u ⟨1, by decide⟩ = x := ⟨_, rfl⟩
+  obtain ⟨x2, hx2⟩ : ∃ x, u ⟨2, by decide⟩ = x := ⟨_, rfl⟩
+  have hcur : distBAA a b u = distBAA_raw a b x0 x1 x2 := by unfold distBAA; rw [hx0, hx1, hx2]
+  have hs0 : ∀ t, distBAA a b (setDisc u ⟨0, by decide⟩ t) = distBAA_raw a b t x1 x2 := fun t => by
+    rw [distBAA_set0, hx1, hx2]
+  have hs1 : ∀ t, distBAA a b (setDisc u ⟨1, by decide⟩ t) = distBAA_raw a b x0 t x2 := fun t => by
+    rw [distBAA_set1, hx0, hx2]
+  have hs2 : ∀ t, distBAA a b (setDisc u ⟨2, by decide⟩ t) = distBAA_raw a b x0 x1 t := fun t => by
+    rw [distBAA_set2, hx0, hx1]
+  rw [hcur] at hpos
+  by_cases h2a : x2 = a
+  · by_cases h1a : x1 = a
+    · by_cases h0b : x0 = b
+      · exfalso; unfold distBAA_raw at hpos; simp [h2a, h1a, h0b] at hpos
+      · refine ⟨setDisc u ⟨0, by decide⟩ b, hanoiAdj_move0_s32 u b (hx0 ▸ h0b), ?_⟩
+        rw [hs0, hcur]; unfold distBAA_raw; simp [h2a, h1a, h0b]
+    · by_cases h1b : x1 = b
+      · by_cases h0ab : x0 = a ∨ x0 = b
+        · obtain ⟨c, hca, hcb, _⟩ := pickFourthPeg_s32 hp a b a
+          have h0c : x0 ≠ c := by rcases h0ab with h | h <;> rw [h]; exact hca.symm; exact hcb.symm
+          refine ⟨setDisc u ⟨0, by decide⟩ c, hanoiAdj_move0_s32 u c (hx0 ▸ h0c), ?_⟩
+          rw [hs0, hcur]; unfold distBAA_raw; simp [h2a, h1b, h0ab, hca, hcb, hba]
+        · have h0a : x0 ≠ a := fun h => h0ab (Or.inl h)
+          have h0b : x0 ≠ b := fun h => h0ab (Or.inr h)
+          refine ⟨setDisc u ⟨1, by decide⟩ a, hanoiAdj_move1_s32 u a (hx1 ▸ h1a) (by rw [hx0, hx1, h1b]; exact h0b) (hx0 ▸ h0a), ?_⟩
+          rw [hs1, hcur]; unfold distBAA_raw; simp [h2a, h1b, h0a, h0b, hba]
+      · by_cases h0b : x0 = b
+        · refine ⟨setDisc u ⟨1, by decide⟩ a, hanoiAdj_move1_s32 u a (hx1 ▸ h1a) (by rw [hx0, hx1, h0b]; exact Ne.symm h1b) (by rw [hx0, h0b]; exact hba), ?_⟩
+          rw [hs1, hcur]; unfold distBAA_raw; simp [h2a, h1a, h1b, h0b]
+        · refine ⟨setDisc u ⟨0, by decide⟩ b, hanoiAdj_move0_s32 u b (hx0 ▸ h0b), ?_⟩
+          rw [hs0, hcur]; unfold distBAA_raw; simp [h2a, h1a, h1b, h0b]
+  · by_cases h2b : x2 = b
+    · by_cases h1ab : x1 = a ∨ x1 = b
+      · by_cases h0ab : x0 = a ∨ x0 = b
+        · obtain ⟨c, hca, hcb, _⟩ := pickFourthPeg_s32 hp a b a
+          have h0c : x0 ≠ c := by rcases h0ab with h | h <;> rw [h]; exact hca.symm; exact hcb.symm
+          refine ⟨setDisc u ⟨0, by decide⟩ c, hanoiAdj_move0_s32 u c (hx0 ▸ h0c), ?_⟩
+          rw [hs0, hcur]; unfold distBAA_raw; simp [h2b, h1ab, h0ab, hca, hcb, hba]
+        · have h0a : x0 ≠ a := fun h => h0ab (Or.inl h)
+          have h0b : x0 ≠ b := fun h => h0ab (Or.inr h)
+          obtain ⟨c, hca, hcb, hc0⟩ := pickFourthPeg_s32 hp a b x0
+          have h1c : x1 ≠ c := by rcases h1ab with h | h <;> rw [h]; exact hca.symm; exact hcb.symm
+          have h01 : x0 ≠ x1 := by rcases h1ab with h | h <;> rw [h]; exact h0a; exact h0b
+          refine ⟨setDisc u ⟨1, by decide⟩ c, hanoiAdj_move1_s32 u c (hx1 ▸ h1c) (by rw [hx0, hx1]; exact h01) (hx0 ▸ hc0.symm), ?_⟩
+          rw [hs1, hcur]; unfold distBAA_raw; simp [h2b, h1ab, h0a, h0b, hca, hcb, hba]
+      · have h1a : x1 ≠ a := fun h => h1ab (Or.inl h)
+        have h1b : x1 ≠ b := fun h => h1ab (Or.inr h)
+        by_cases h0ab : x0 = a ∨ x0 = b
+        · obtain ⟨c, hca, hcb, _⟩ := pickFourthPeg_s32 hp a b a
+          have h0c : x0 ≠ c := by rcases h0ab with h | h <;> rw [h]; exact hca.symm; exact hcb.symm
+          refine ⟨setDisc u ⟨0, by decide⟩ c, hanoiAdj_move0_s32 u c (hx0 ▸ h0c), ?_⟩
+          rw [hs0, hcur]; unfold distBAA_raw; simp [h2b, h1a, h1b, h0ab, hca, hcb, hba]
+        · have h0a : x0 ≠ a := fun h => h0ab (Or.inl h)
+          have h0b : x0 ≠ b := fun h => h0ab (Or.inr h)
+          refine ⟨setDisc u ⟨2, by decide⟩ a,
+            hanoiAdj_move2_s32 u a (hx2 ▸ h2a) (by rw [hx0, hx2, h2b]; exact h0b) (hx0 ▸ h0a) (by rw [hx1, hx2, h2b]; exact h1b) (hx1 ▸ h1a), ?_⟩
+          rw [hs2, hcur]; unfold distBAA_raw; simp [h2b, h1a, h1b, h0a, h0b, hba]
+    · by_cases h1a2 : x1 = a ∨ x1 = x2
+      · by_cases h0b : x0 = b
+        · obtain ⟨c, hca, hcb, hc2⟩ := pickFourthPeg_s32 hp a b x2
+          have h1c : x1 ≠ c := by rcases h1a2 with h | h <;> rw [h]; exact hca.symm; exact hc2.symm
+          have h01 : x0 ≠ x1 := by
+            rw [h0b]; rcases h1a2 with h | h <;> rw [h]
+            · exact hba
+            · exact Ne.symm h2b
+          refine ⟨setDisc u ⟨1, by decide⟩ c, hanoiAdj_move1_s32 u c (hx1 ▸ h1c) (by rw [hx0, hx1]; exact h01) (by rw [hx0, h0b]; exact hcb.symm), ?_⟩
+          rw [hs1, hcur]; unfold distBAA_raw; simp [h2a, h2b, h1a2, h0b, hca, hcb, hc2]
+        · refine ⟨setDisc u ⟨0, by decide⟩ b, hanoiAdj_move0_s32 u b (hx0 ▸ h0b), ?_⟩
+          rw [hs0, hcur]; unfold distBAA_raw; simp [h2a, h2b, h1a2, h0b]
+      · have h1a : x1 ≠ a := fun h => h1a2 (Or.inl h)
+        have h12 : x1 ≠ x2 := fun h => h1a2 (Or.inr h)
+        by_cases h1b : x1 = b
+        · have hb2 : b ≠ x2 := Ne.symm h2b
+          by_cases h0ab2 : x0 = a ∨ x0 = b ∨ x0 = x2
+          · obtain ⟨c, hca, hcb, hc2⟩ := pickFourthPeg_s32 hp a b x2
+            have h0c : x0 ≠ c := by
+              rcases h0ab2 with h | h | h <;> rw [h]
+              · exact hca.symm
+              · exact hcb.symm
+              · exact hc2.symm
+            refine ⟨setDisc u ⟨0, by decide⟩ c, hanoiAdj_move0_s32 u c (hx0 ▸ h0c), ?_⟩
+            rw [hs0, hcur]; unfold distBAA_raw; simp [h2a, h2b, hb2, h1b, h0ab2, hca, hcb, hc2, hba]
+          · have h0a : x0 ≠ a := fun h => h0ab2 (Or.inl h)
+            have h0b : x0 ≠ b := fun h => h0ab2 (Or.inr (Or.inl h))
+            have h02 : x0 ≠ x2 := fun h => h0ab2 (Or.inr (Or.inr h))
+            refine ⟨setDisc u ⟨2, by decide⟩ a, hanoiAdj_move2_s32 u a (hx2 ▸ h2a) (by rw [hx0, hx2]; exact h02) (hx0 ▸ h0a) (by rw [hx1, hx2]; exact h12) (hx1 ▸ h1a), ?_⟩
+            rw [hs2, hcur]; unfold distBAA_raw; simp [h2a, h2b, hb2, h1b, h0a, h0b, h02, hba]
+        · by_cases h0b : x0 = b
+          · refine ⟨setDisc u ⟨2, by decide⟩ a,
+              hanoiAdj_move2_s32 u a (hx2 ▸ h2a) (by rw [hx0, hx2, h0b]; exact Ne.symm h2b) (by rw [hx0, h0b]; exact hba) (by rw [hx1, hx2]; exact h12) (hx1 ▸ h1a), ?_⟩
+            rw [hs2, hcur]; unfold distBAA_raw; simp [h2a, h2b, h1a, h12, h1b, h0b]
+          · refine ⟨setDisc u ⟨0, by decide⟩ b, hanoiAdj_move0_s32 u b (hx0 ▸ h0b), ?_⟩
+            rw [hs0, hcur]; unfold distBAA_raw; simp [h2a, h2b, h1a, h12, h1b, h0b]
+
+theorem distBAA_walk {p : Nat} (hp : 4 ≤ p) {a b : Fin p} (hab : a ≠ b) :
+    ∀ (d : Nat) (u : State p 3), distBAA a b u = d →
+      Walk (HanoiAdj (p := p) (n := 3)) u (st3 b a a a) d
+  | 0, u, hu => by
+      rw [(distBAA_eq_zero_iff a b u).mp hu]; exact Walk.nil _
+  | d + 1, u, hu => by
+      obtain ⟨u', hadj, hstep⟩ := distBAA_step hp hab u (by omega)
+      exact Walk.cons hadj (distBAA_walk hp hab d u' (by omega))
+
+theorem distBAA_raw_lip0 {p : Nat} (a b x0 y0 x1 x2 : Fin p) :
+    distBAA_raw a b x0 x1 x2 ≤ distBAA_raw a b y0 x1 x2 + 1 := by
+  unfold distBAA_raw
+  by_cases h2a : x2 = a
+  · simp only [h2a, ↓reduceIte]
+    by_cases h1a : x1 = a
+    · simp only [h1a, ↓reduceIte]; split <;> split <;> omega
+    · simp only [h1a, ↓reduceIte]
+      by_cases h1b : x1 = b
+      · simp only [h1b, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h1b, ↓reduceIte]; split <;> split <;> omega
+  · simp only [h2a, ↓reduceIte]
+    by_cases h2b : x2 = b
+    · simp only [h2b, ↓reduceIte]
+      by_cases h1ab : x1 = a ∨ x1 = b
+      · simp only [h1ab, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h1ab, ↓reduceIte]; split <;> split <;> omega
+    · simp only [h2b, ↓reduceIte]
+      by_cases h1a2 : x1 = a ∨ x1 = x2
+      · simp only [h1a2, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h1a2, ↓reduceIte]
+        by_cases h1b : x1 = b
+        · simp only [h1b, ↓reduceIte]; split <;> split <;> omega
+        · simp only [h1b, ↓reduceIte]; split <;> split <;> omega
+
+theorem distBAA_raw_lip1 {p : Nat} (a b x0 x1 y1 x2 : Fin p) (h01 : x0 ≠ x1) (h0y : x0 ≠ y1) :
+    distBAA_raw a b x0 x1 x2 ≤ distBAA_raw a b x0 y1 x2 + 1 := by
+  unfold distBAA_raw
+  by_cases h2a : x2 = a
+  · simp only [h2a, ↓reduceIte]
+    by_cases h0b : x0 = b
+    · have hx1b : x1 ≠ b := fun h => h01 (h0b.trans h.symm)
+      have hy1b : y1 ≠ b := fun h => h0y (h0b.trans h.symm)
+      simp only [h0b, hx1b, hy1b, ↓reduceIte]; split <;> split <;> omega
+    · simp only [h0b, ↓reduceIte]
+      by_cases h0a : x0 = a
+      · have hx1a : x1 ≠ a := fun h => h01 (h0a.trans h.symm)
+        have hy1a : y1 ≠ a := fun h => h0y (h0a.trans h.symm)
+        simp only [h0a, hx1a, hy1a, true_or, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h0a, false_or, ↓reduceIte]
+        split <;> split <;> (try split) <;> (try split) <;> omega
+  · simp only [h2a, ↓reduceIte]
+    by_cases h2b : x2 = b
+    · simp only [h2b, ↓reduceIte]
+      by_cases h0ab : x0 = a ∨ x0 = b
+      · simp only [h0ab, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h0ab, ↓reduceIte]; split <;> split <;> omega
+    · simp only [h2b, ↓reduceIte]
+      by_cases h0b : x0 = b
+      · have hx1b : x1 ≠ b := fun h => h01 (h0b.trans h.symm)
+        have hy1b : y1 ≠ b := fun h => h0y (h0b.trans h.symm)
+        simp only [h0b, hx1b, hy1b, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h0b, ↓reduceIte]
+        by_cases h0a : x0 = a
+        · simp only [h0a, true_or, ↓reduceIte]
+          (try split) <;> (try split) <;> (try split) <;> (try split) <;> omega
+        · by_cases h02 : x0 = x2
+          · simp only [h02, or_true, ↓reduceIte]
+            (try split) <;> (try split) <;> (try split) <;> (try split) <;> omega
+          · simp only [h0a, h02, or_self, ↓reduceIte]
+            (try split) <;> (try split) <;> (try split) <;> (try split) <;> omega
+
+theorem distBAA_raw_lip2 {p : Nat} (a b x0 x1 x2 y2 : Fin p)
+    (h02 : x0 ≠ x2) (h0y : x0 ≠ y2) (h12 : x1 ≠ x2) (h1y : x1 ≠ y2) :
+    distBAA_raw a b x0 x1 x2 ≤ distBAA_raw a b x0 x1 y2 + 1 := by
+  unfold distBAA_raw
+  by_cases h0b : x0 = b
+  · have hx2b : x2 ≠ b := fun h => h02 (h0b.trans h.symm)
+    have hy2b : y2 ≠ b := fun h => h0y (h0b.trans h.symm)
+    simp only [h0b, hx2b, hy2b, h12, h1y, or_false, ↓reduceIte]
+    by_cases h1a : x1 = a
+    · have hx2a : x2 ≠ a := fun h => h12 (h1a.trans h.symm)
+      have hy2a : y2 ≠ a := fun h => h1y (h1a.trans h.symm)
+      simp only [h1a, hx2a, hy2a, ↓reduceIte]; omega
+    · simp only [h1a, ↓reduceIte]
+      by_cases h1b : x1 = b
+      · simp only [h1b, or_true, true_or, ↓reduceIte]; (try split) <;> (try split) <;> omega
+      · simp only [h1b, ↓reduceIte]; split <;> split <;> omega
+  · simp only [h0b, h12, h1y, or_false, ↓reduceIte]
+    by_cases h0a : x0 = a
+    · have hx2a : x2 ≠ a := fun h => h02 (h0a.trans h.symm)
+      have hy2a : y2 ≠ a := fun h => h0y (h0a.trans h.symm)
+      simp only [h0a, hx2a, hy2a, true_or, ↓reduceIte]
+      by_cases h1b : x1 = b
+      · have hx2b : x2 ≠ b := fun h => h12 (h1b.trans h.symm)
+        have hy2b : y2 ≠ b := fun h => h1y (h1b.trans h.symm)
+        simp only [h1b, hx2b, hy2b, ↓reduceIte]; (try split) <;> (try split) <;> omega
+      · simp only [h1b, ↓reduceIte]
+        by_cases h1a : x1 = a
+        · simp only [h1a, true_or, ↓reduceIte]; split <;> split <;> omega
+        · simp only [h1a, false_or, ↓reduceIte]; split <;> split <;> omega
+    · simp only [h0a, false_or, ↓reduceIte]
+      by_cases h1a : x1 = a
+      · have hx2a : x2 ≠ a := fun h => h12 (h1a.trans h.symm)
+        have hy2a : y2 ≠ a := fun h => h1y (h1a.trans h.symm)
+        simp only [h1a, hx2a, hy2a, true_or, ↓reduceIte]; split <;> split <;> omega
+      · simp only [h1a, false_or, ↓reduceIte]
+        by_cases h1b : x1 = b
+        · have hx2b : x2 ≠ b := fun h => h12 (h1b.trans h.symm)
+          have hy2b : y2 ≠ b := fun h => h1y (h1b.trans h.symm)
+          simp only [h1b, hx2b, hy2b, h02, h0y, ↓reduceIte]; split <;> split <;> omega
+        · simp only [h1b, ↓reduceIte]
+          split <;> split <;> (try split) <;> (try split) <;> omega
+
+theorem distBAA_lip {p : Nat} (a b : Fin p) {u v : State p 3}
+    (hadj : HanoiAdj (p := p) (n := 3) u v) :
+    distBAA a b u ≤ distBAA a b v + 1 := by
+  obtain ⟨d, _, hsame, htop⟩ := hadj
+  have hd : d.val = 0 ∨ d.val = 1 ∨ d.val = 2 := by have := d.isLt; omega
+  unfold distBAA
+  rcases hd with h0 | h1 | h2
+  · have hd0 : d = ⟨0, by decide⟩ := Fin.ext h0; subst hd0
+    rw [hsame ⟨1, by decide⟩ (by decide), hsame ⟨2, by decide⟩ (by decide)]
+    exact distBAA_raw_lip0 a b _ _ _ _
+  · have hd1 : d = ⟨1, by decide⟩ := Fin.ext h1; subst hd1
+    have h01 := htop ⟨0, by decide⟩ (by decide)
+    rw [hsame ⟨0, by decide⟩ (by decide), hsame ⟨2, by decide⟩ (by decide)]
+    rw [hsame ⟨0, by decide⟩ (by decide)] at h01
+    exact distBAA_raw_lip1 a b _ _ _ _ h01.1 h01.2
+  · have hd2 : d = ⟨2, by decide⟩ := Fin.ext h2; subst hd2
+    have h02 := htop ⟨0, by decide⟩ (by decide)
+    have h12 := htop ⟨1, by decide⟩ (by decide)
+    rw [hsame ⟨0, by decide⟩ (by decide), hsame ⟨1, by decide⟩ (by decide)]
+    rw [hsame ⟨0, by decide⟩ (by decide)] at h02
+    rw [hsame ⟨1, by decide⟩ (by decide)] at h12
+    exact distBAA_raw_lip2 a b _ _ _ _ h02.1 h02.2 h12.1 h12.2
+
+theorem distBAA_walk_lower {p : Nat} (a b : Fin p) :
+    ∀ {u v : State p 3} {k : Nat},
+      Walk (HanoiAdj (p := p) (n := 3)) u v k → distBAA a b u ≤ distBAA a b v + k
+  | _, _, 0, Walk.nil _ => by omega
+  | _, _, _ + 1, Walk.cons hadj hrest => by
+      have h1 := distBAA_lip a b hadj
+      have h2 := distBAA_walk_lower a b hrest
+      omega
+
+/-- Exact closed-form shortest-path distance from ANY state `u ∈ H_p^3` (`4 ≤ p`)
+    to ANY near-extreme state `(b, a, a)` (`a ≠ b`). -/
+theorem hanoi_H3_near_ext_dist_exact {p : Nat} (hp : 4 ≤ p) {a b : Fin p} (hab : a ≠ b)
+    (u : State p 3) :
+    HasDist (HanoiAdj (p := p) (n := 3)) u (st3 b a a a) (distBAA a b u) := by
+  refine ⟨distBAA_walk hp hab (distBAA a b u) u rfl, fun k hk => ?_⟩
+  have hlow := distBAA_walk_lower a b hk
+  have h0 : distBAA a b (st3 b a a a) = 0 := (distBAA_eq_zero_iff a b (st3 b a a a)).mpr rfl
+  omega
+
+def shift1_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) : Fin p :=
+  ⟨(a.val + 1) % p, Nat.mod_lt _ (by omega)⟩
+
+def shift2_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) : Fin p :=
+  ⟨(a.val + 2) % p, Nat.mod_lt _ (by omega)⟩
+
+def prev1_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) : Fin p :=
+  ⟨(c.val + p - 1) % p, Nat.mod_lt _ (by omega)⟩
+
+def prev2_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) : Fin p :=
+  ⟨(c.val + p - 2) % p, Nat.mod_lt _ (by omega)⟩
+
+theorem shift1_val_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) :
+    (shift1_s32 hp a).val = if a.val + 1 < p then a.val + 1 else 0 := by
+  dsimp only [shift1_s32]; have ha := a.isLt
+  by_cases h : a.val + 1 < p
+  · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+  · rw [ite_eq_right h, show a.val + 1 = p by omega, Nat.mod_self]
+
+theorem shift2_val_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) :
+    (shift2_s32 hp a).val = if a.val + 2 < p then a.val + 2 else a.val + 2 - p := by
+  dsimp only [shift2_s32]; have ha := a.isLt
+  by_cases h : a.val + 2 < p
+  · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+  · have h1 : a.val + 2 = (a.val + 2 - p) + p := by omega
+    have hmod : (a.val + 2) % p = a.val + 2 - p := by
+      calc (a.val + 2) % p = ((a.val + 2 - p) + p) % p := congrArg (· % p) h1
+        _ = (a.val + 2 - p) % p := Nat.add_mod_right _ _
+        _ = a.val + 2 - p := Nat.mod_eq_of_lt (by omega)
+    rw [ite_eq_right h, hmod]
+
+theorem prev1_val_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) :
+    (prev1_s32 hp c).val = if 1 ≤ c.val then c.val - 1 else p - 1 := by
+  dsimp only [prev1_s32]; have hc := c.isLt
+  by_cases h : 1 ≤ c.val
+  · rw [ite_eq_left h, show c.val + p - 1 = (c.val - 1) + p by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  · rw [ite_eq_right h, show c.val + p - 1 = p - 1 by omega, Nat.mod_eq_of_lt (by omega)]
+
+theorem prev2_val_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) :
+    (prev2_s32 hp c).val = if 2 ≤ c.val then c.val - 2 else c.val + p - 2 := by
+  dsimp only [prev2_s32]; have hc := c.isLt
+  by_cases h : 2 ≤ c.val
+  · rw [ite_eq_left h, show c.val + p - 2 = (c.val - 2) + p by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+  · rw [ite_eq_right h, Nat.mod_eq_of_lt (by omega)]
+
+theorem shift1_ne_self_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) : a ≠ shift1_s32 hp a := by
+  intro e; have hv := congrArg Fin.val e; rw [shift1_val_s32] at hv; have := a.isLt; split at hv <;> omega
+
+theorem shift2_ne_self_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) : a ≠ shift2_s32 hp a := by
+  intro e; have hv := congrArg Fin.val e; rw [shift2_val_s32] at hv; have := a.isLt; split at hv <;> omega
+
+theorem shift1_ne_shift2_s32 {p : Nat} (hp : 4 ≤ p) (a : Fin p) : shift1_s32 hp a ≠ shift2_s32 hp a := by
+  intro e; have hv := congrArg Fin.val e; rw [shift1_val_s32, shift2_val_s32] at hv; have := a.isLt
+  split at hv <;> split at hv <;> omega
+
+theorem shift1_prev1_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) : shift1_s32 hp (prev1_s32 hp c) = c := by
+  apply Fin.ext; rw [shift1_val_s32, prev1_val_s32]; have := c.isLt
+  split <;> split <;> omega
+
+theorem prev1_shift1_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) : prev1_s32 hp (shift1_s32 hp c) = c := by
+  apply Fin.ext; rw [prev1_val_s32, shift1_val_s32]; have := c.isLt
+  split <;> split <;> omega
+
+theorem shift2_prev2_s32 {p : Nat} (hp : 4 ≤ p) (c : Fin p) : shift2_s32 hp (prev2_s32 hp c) = c := by
+  apply Fin.ext; rw [shift2_val_s32, prev2_val_s32]; have := c.isLt
+  split <;> split <;> omega
+
+def resolvingH3_2p {p : Nat} (hp : 4 ≤ p) : List (State p 3) :=
+  ((List.finRange p).map (fun a => st3 (shift1_s32 hp a) a a a)) ++
+  ((List.finRange p).map (fun a => st3 (shift2_s32 hp a) a a a))
+
+theorem resolvingH3_2p_length {p : Nat} (hp : 4 ≤ p) : (resolvingH3_2p hp).length = 2 * p := by
+  unfold resolvingH3_2p
+  simp only [List.length_append, List.length_map, List.length_finRange]; omega
+
+theorem distBAA_raw_layer_sum_le {p : Nat} {z b1 b2 x0 x1 : Fin p}
+    (hz1 : z ≠ b1) (hz2 : z ≠ b2) (h12 : b1 ≠ b2) :
+    distBAA_raw z b1 x0 x1 z + distBAA_raw z b2 x0 x1 z ≤ 4 ∨
+    (distBAA_raw z b1 x0 x1 z + distBAA_raw z b2 x0 x1 z = 5 ∧ (x0 = z ∨ x0 = x1)) := by
+  unfold distBAA_raw
+  simp only [↓reduceIte]
+  by_cases h1z : x1 = z
+  · simp only [h1z, ↓reduceIte]; left; split <;> split <;> omega
+  · simp only [h1z, ↓reduceIte]
+    by_cases h1b1 : x1 = b1
+    · simp only [h1b1, h12, ↓reduceIte]
+      by_cases h0 : x0 = z ∨ x0 = b1
+      · have h0nb2 : x0 ≠ b2 := by
+          rcases h0 with h0z | h0b1
+          · rw [h0z]; exact hz2
+          · rw [h0b1]; exact h12
+        rw [ite_eq_left h0, ite_eq_right h0nb2]
+        right; exact ⟨rfl, h0⟩
+      · rw [ite_eq_right h0]; left; split <;> omega
+    · simp only [h1b1, ↓reduceIte]
+      by_cases h1b2 : x1 = b2
+      · rw [ite_eq_left h1b2]
+        by_cases h0 : x0 = z ∨ x0 = b2
+        · have h0nb1 : x0 ≠ b1 := by
+            rcases h0 with h0z | h0b2
+            · rw [h0z]; exact hz1
+            · rw [h0b2]; exact h12.symm
+          rw [ite_eq_left h0, ite_eq_right h0nb1]
+          right; exact ⟨rfl, by rcases h0 with h | h; exact Or.inl h; exact Or.inr (h.trans h1b2.symm)⟩
+        · rw [ite_eq_right h0]; left; split <;> omega
+      · simp only [h1b2, ↓reduceIte]; left; split <;> split <;> omega
+
+theorem distBAA_raw_cross_ge_two {p : Nat} {a b x0 x1 z : Fin p} (haz : z ≠ a) :
+    2 ≤ distBAA_raw a b x0 x1 z ∧
+    (distBAA_raw a b x0 x1 z = 2 → x0 = b ∧ x0 ≠ x1 ∧ x0 ≠ z) := by
+  unfold distBAA_raw
+  simp only [haz, ↓reduceIte]
+  by_cases hzb : z = b
+  · simp only [hzb, ↓reduceIte]; split <;> split <;> exact ⟨by omega, fun h => by omega⟩
+  · simp only [hzb, ↓reduceIte]
+    by_cases h1 : x1 = a ∨ x1 = z
+    · simp only [h1, ↓reduceIte]; split <;> exact ⟨by omega, fun h => by omega⟩
+    · simp only [h1, ↓reduceIte]
+      by_cases h1b : x1 = b
+      · simp only [h1b, ↓reduceIte]; split <;> exact ⟨by omega, fun h => by omega⟩
+      · simp only [h1b, ↓reduceIte]
+        by_cases h0b : x0 = b
+        · rw [ite_eq_left h0b]
+          exact ⟨by omega, fun _ => ⟨h0b, fun e => h1b (e.symm.trans h0b), fun e => hzb (e.symm.trans h0b)⟩⟩
+        · rw [ite_eq_right h0b]; exact ⟨by omega, fun h => by omega⟩
+
+theorem distBAA_raw_cross_sum_ge {p : Nat} {a b1 b2 x0 x1 z : Fin p} (haz : z ≠ a) (h12 : b1 ≠ b2) :
+    6 ≤ distBAA_raw a b1 x0 x1 z + distBAA_raw a b2 x0 x1 z ∨
+    (distBAA_raw a b1 x0 x1 z + distBAA_raw a b2 x0 x1 z = 5 ∧ x0 ≠ z ∧ x0 ≠ x1) := by
+  have g1 := distBAA_raw_cross_ge_two (b := b1) (x0 := x0) (x1 := x1) haz
+  have g2 := distBAA_raw_cross_ge_two (b := b2) (x0 := x0) (x1 := x1) haz
+  by_cases h1 : distBAA_raw a b1 x0 x1 z = 2
+  · obtain ⟨hx0, hx1, hxz⟩ := g1.2 h1
+    have h2ne : distBAA_raw a b2 x0 x1 z ≠ 2 := fun h2 => h12 (hx0.symm.trans (g2.2 h2).1)
+    by_cases h3 : distBAA_raw a b2 x0 x1 z = 3
+    · right; exact ⟨by omega, hxz, hx1⟩
+    · left; omega
+  · by_cases h2 : distBAA_raw a b2 x0 x1 z = 2
+    · obtain ⟨hx0, hx1, hxz⟩ := g2.2 h2
+      by_cases h3 : distBAA_raw a b1 x0 x1 z = 3
+      · right; exact ⟨by omega, hxz, hx1⟩
+      · left; omega
+    · left; omega
+
+theorem distBAA_sum_strict_min {p : Nat} (hp : 4 ≤ p) (s : State p 3) (a : Fin p)
+    (ha : a ≠ s ⟨2, by decide⟩) :
+    distBAA (s ⟨2, by decide⟩) (shift1_s32 hp (s ⟨2, by decide⟩)) s +
+      distBAA (s ⟨2, by decide⟩) (shift2_s32 hp (s ⟨2, by decide⟩)) s <
+    distBAA a (shift1_s32 hp a) s + distBAA a (shift2_s32 hp a) s := by
+  unfold distBAA
+  have hL := distBAA_raw_layer_sum_le
+    (z := s ⟨2, by decide⟩) (b1 := shift1_s32 hp (s ⟨2, by decide⟩)) (b2 := shift2_s32 hp (s ⟨2, by decide⟩))
+    (x0 := s ⟨0, by decide⟩) (x1 := s ⟨1, by decide⟩)
+    (shift1_ne_self_s32 hp _) (shift2_ne_self_s32 hp _) (shift1_ne_shift2_s32 hp _)
+  have hR := distBAA_raw_cross_sum_ge
+    (a := a) (b1 := shift1_s32 hp a) (b2 := shift2_s32 hp a)
+    (x0 := s ⟨0, by decide⟩) (x1 := s ⟨1, by decide⟩) (z := s ⟨2, by decide⟩)
+    (Ne.symm ha) (shift1_ne_shift2_s32 hp a)
+  rcases hL with hL4 | ⟨hL5, h0⟩ <;> rcases hR with hR6 | ⟨hR5, hxz, hx1⟩
+  · omega
+  · omega
+  · omega
+  · rcases h0 with h | h
+    · exact absurd h hxz
+    · exact absurd h hx1
+
+theorem distBAA_raw_at_a_ge {p : Nat} {a b x0 z : Fin p} (hza : z ≠ a) :
+    (z = b → 4 ≤ distBAA_raw a b x0 a z ∧ (distBAA_raw a b x0 a z = 4 ↔ x0 ≠ a ∧ x0 ≠ b)) ∧
+    (z ≠ b → 3 ≤ distBAA_raw a b x0 a z ∧ (distBAA_raw a b x0 a z = 3 ↔ x0 = b) ∧ (distBAA_raw a b x0 a z = 4 ↔ x0 ≠ b)) := by
+  unfold distBAA_raw
+  simp only [hza, true_or, ↓reduceIte]
+  constructor
+  · intro hzb; simp only [hzb, ↓reduceIte]
+    by_cases h0 : x0 = a ∨ x0 = b
+    · simp only [h0, ↓reduceIte]; exact ⟨by omega, by constructor <;> intro h; omega; rcases h0 with e | e; exact absurd e h.1; exact absurd e h.2⟩
+    · simp only [h0, ↓reduceIte]; exact ⟨by omega, by constructor <;> intro _; exact ⟨fun e => h0 (Or.inl e), fun e => h0 (Or.inr e)⟩; trivial⟩
+  · intro hzb; simp only [hzb, ↓reduceIte]
+    by_cases h0 : x0 = b <;> simp [h0]
+
+theorem distBAA_raw_other_at_a {p : Nat} {a b y0 y1 z : Fin p} (hza : z ≠ a) (hy1a : y1 ≠ a) (hy1z : y1 ≠ z) :
+    (z = b → distBAA_raw a b y0 y1 z ≤ 4 ∧ (distBAA_raw a b y0 y1 z = 4 ↔ y0 = a ∨ y0 = z)) ∧
+    (z ≠ b → distBAA_raw a b y0 y1 z ≤ 4 ∧ (distBAA_raw a b y0 y1 z = 4 ↔ y1 = b ∧ (y0 = a ∨ y0 = b ∨ y0 = z))) := by
+  unfold distBAA_raw
+  simp only [hza, hy1a, hy1z, or_self, ↓reduceIte]
+  constructor
+  · intro hzb; subst hzb
+    simp only [hy1z, or_self, ↓reduceIte]
+    by_cases h0 : y0 = a ∨ y0 = z <;> simp [h0]
+  · intro hzb
+    simp only [hzb, ↓reduceIte]
+    by_cases h1b : y1 = b
+    · simp only [h1b, ↓reduceIte]
+      by_cases h0 : y0 = a ∨ y0 = b ∨ y0 = z <;> simp [h0]
+    · simp only [h1b, ↓reduceIte]
+      by_cases h0 : y0 = b <;> simp [h0]
+
+theorem distBAA_raw_x1_eq_half {p : Nat} {x0 y0 x1 y1 z b1 b2 : Fin p}
+    (hzx : z ≠ x1) (hxy : y1 ≠ x1) (hyz : y1 ≠ z) (h12 : b1 ≠ b2)
+    (he1 : distBAA_raw x1 b1 x0 x1 z = distBAA_raw x1 b1 y0 y1 z)
+    (he2 : distBAA_raw x1 b2 x0 x1 z = distBAA_raw x1 b2 y0 y1 z) :
+    (z = b1 ∧ (y0 = x1 ∨ y0 = z) ∧ (x0 = b2 ∨ y1 = b2)) ∨
+    (z = b2 ∧ (y0 = x1 ∨ y0 = z) ∧ (x0 = b1 ∨ y1 = b1)) ∨
+    (z ≠ b1 ∧ z ≠ b2 ∧ ((y1 = b1 ∧ x0 = b2 ∧ (y0 = x1 ∨ y0 = b1 ∨ y0 = z)) ∨
+                        (y1 = b2 ∧ x0 = b1 ∧ (y0 = x1 ∨ y0 = b2 ∨ y0 = z)))) := by
+  have ga1 := distBAA_raw_at_a_ge (b := b1) (x0 := x0) hzx
+  have ga2 := distBAA_raw_at_a_ge (b := b2) (x0 := x0) hzx
+  have go1 := distBAA_raw_other_at_a (b := b1) (y0 := y0) hzx hxy hyz
+  have go2 := distBAA_raw_other_at_a (b := b2) (y0 := y0) hzx hxy hyz
+  by_cases hzb1 : z = b1
+  · have hzb2 : z ≠ b2 := fun h => h12 (hzb1.symm.trans h)
+    have h4a := (ga1.1 hzb1).1
+    have h4o := (go1.1 hzb1).1
+    have heq4 : distBAA_raw x1 b1 y0 y1 z = 4 := by omega
+    have hy0 := (go1.1 hzb1).2.mp heq4
+    left; refine ⟨hzb1, hy0, ?_⟩
+    by_cases hx0 : x0 = b2
+    · exact Or.inl hx0
+    · right
+      have h42 := (ga2.2 hzb2).2.2.mpr hx0
+      rw [h42] at he2
+      exact ((go2.2 hzb2).2.mp he2.symm).1
+  · by_cases hzb2 : z = b2
+    · have h4a := (ga2.1 hzb2).1
+      have h4o := (go2.1 hzb2).1
+      have heq4 : distBAA_raw x1 b2 y0 y1 z = 4 := by omega
+      have hy0 := (go2.1 hzb2).2.mp heq4
+      right; left; refine ⟨hzb2, hy0, ?_⟩
+      by_cases hx0 : x0 = b1
+      · exact Or.inl hx0
+      · right
+        have h41 := (ga1.2 hzb1).2.2.mpr hx0
+        rw [h41] at he1
+        exact ((go1.2 hzb1).2.mp he1.symm).1
+    · right; right; refine ⟨hzb1, hzb2, ?_⟩
+      by_cases hx0b2 : x0 = b2
+      · have hx0nb1 : x0 ≠ b1 := fun h => h12 (h.symm.trans hx0b2)
+        have h41 := (ga1.2 hzb1).2.2.mpr hx0nb1
+        rw [h41] at he1
+        obtain ⟨hy1b1, hy0⟩ := (go1.2 hzb1).2.mp he1.symm
+        exact Or.inl ⟨hy1b1, hx0b2, hy0⟩
+      · have h42 := (ga2.2 hzb2).2.2.mpr hx0b2
+        rw [h42] at he2
+        obtain ⟨hy1b2, hy0⟩ := (go2.2 hzb2).2.mp he2.symm
+        by_cases hx0b1 : x0 = b1
+        · exact Or.inr ⟨hy1b2, hx0b1, hy0⟩
+        · exfalso
+          have h41 := (ga1.2 hzb1).2.2.mpr hx0b1
+          rw [h41] at he1
+          obtain ⟨hy1b1, _⟩ := (go1.2 hzb1).2.mp he1.symm
+          exact h12 (hy1b1.symm.trans hy1b2)
+
+theorem distBAA_raw_x1_eq {p : Nat} (hp : 4 ≤ p) {x0 y0 x1 y1 z : Fin p}
+    (hzx : z ≠ x1) (hzy : z ≠ y1) (hxy : x1 ≠ y1)
+    (hx1 : distBAA_raw x1 (shift1_s32 hp x1) x0 x1 z = distBAA_raw x1 (shift1_s32 hp x1) y0 y1 z)
+    (hx2 : distBAA_raw x1 (shift2_s32 hp x1) x0 x1 z = distBAA_raw x1 (shift2_s32 hp x1) y0 y1 z)
+    (hy1 : distBAA_raw y1 (shift1_s32 hp y1) x0 x1 z = distBAA_raw y1 (shift1_s32 hp y1) y0 y1 z)
+    (hy2 : distBAA_raw y1 (shift2_s32 hp y1) x0 x1 z = distBAA_raw y1 (shift2_s32 hp y1) y0 y1 z) : False := by
+  have hA := distBAA_raw_x1_eq_half hzx hxy.symm hzy.symm (shift1_ne_shift2_s32 hp x1) hx1 hx2
+  have hB := distBAA_raw_x1_eq_half hzy hxy hzx.symm (shift1_ne_shift2_s32 hp y1) hy1.symm hy2.symm
+  -- Helper: two distinct shifts from x1, y1: use Fin arithmetic on shift1/shift2!
+  have hs1_inj : ∀ a b : Fin p, shift1_s32 hp a = shift1_s32 hp b → a = b := fun a b e => by
+    have := congrArg (prev1_s32 hp) e; rwa [prev1_shift1_s32, prev1_shift1_s32] at this
+  have hs2_inj : ∀ a b : Fin p, shift2_s32 hp a = shift2_s32 hp b → a = b := fun a b e => by
+    apply Fin.ext; have hv := congrArg Fin.val e; rw [shift2_val_s32, shift2_val_s32] at hv
+    have ha := a.isLt; have hb := b.isLt; split at hv <;> split at hv <;> omega
+  have hs1_ne_s2_pair : ∀ a b : Fin p, a ≠ b → shift1_s32 hp a = b → shift1_s32 hp b ≠ a := fun a b _ h1 h2 => by
+    have hv1 := congrArg Fin.val h1; have hv2 := congrArg Fin.val h2
+    rw [shift1_val_s32] at hv1 hv2; have ha := a.isLt; have hb := b.isLt
+    split at hv1 <;> split at hv2 <;> omega
+  have hs12_pair : ∀ a b : Fin p, shift1_s32 hp a = b → shift2_s32 hp b ≠ a := fun a b h1 h2 => by
+    have hv1 := congrArg Fin.val h1; have hv2 := congrArg Fin.val h2
+    rw [shift1_val_s32] at hv1; rw [shift2_val_s32] at hv2; have ha := a.isLt; have hb := b.isLt
+    split at hv1 <;> split at hv2 <;> omega
+  have hs12_same : ∀ a b : Fin p, shift1_s32 hp a = shift2_s32 hp b → shift1_s32 hp b = a := fun a b h => by
+    apply Fin.ext; have hv := congrArg Fin.val h
+    rw [shift1_val_s32, shift2_val_s32] at hv; rw [shift1_val_s32]; have ha := a.isLt; have hb := b.isLt
+    split at hv <;> split at hv <;> split <;> omega
+  have hs1_s1_eq_s2 : ∀ a b c : Fin p, shift1_s32 hp a = b → shift1_s32 hp b = c → shift2_s32 hp a = c := fun a b c h1 h2 => by
+    apply Fin.ext; have hv1 := congrArg Fin.val h1; have hv2 := congrArg Fin.val h2
+    rw [shift1_val_s32] at hv1 hv2; rw [shift2_val_s32]; have ha := a.isLt; have hb := b.isLt
+    split at hv1 <;> split at hv2 <;> split <;> omega
+  rcases hA with ⟨hz1x, hy0x, hA3⟩ | ⟨hz2x, hy0x, hA3⟩ | ⟨hz1x, hz2x, hA3⟩
+  · -- z = shift1 x1
+    have hzx_y : z ≠ shift1_s32 hp y1 := fun h => hxy (hs1_inj x1 y1 (hz1x.symm.trans h))
+    rcases hB with ⟨hz1y, _, _⟩ | ⟨hz2y, hx0y, hB3⟩ | ⟨hz1y, hz2y, hB3⟩
+    · exact hzx_y hz1y
+    · -- z = shift1 x1 = shift2 y1 => shift1 y1 = x1!
+      have hs1y : shift1_s32 hp y1 = x1 := hs12_same x1 y1 (hz1x.symm.trans hz2y)
+      have hs2x_ne_y : shift2_s32 hp x1 ≠ y1 := fun h => hs12_pair y1 x1 hs1y h
+      have hx0_eq : x0 = shift2_s32 hp x1 := by rcases hA3 with h | h; exact h; exact absurd h.symm hs2x_ne_y
+      rcases hx0y with hx0y1 | hx0z
+      · exact hs2x_ne_y (hx0_eq.symm.trans hx0y1)
+      · exact shift1_ne_shift2_s32 hp x1 (hz1x.symm.trans (hx0z.symm.trans hx0_eq))
+    · -- z = shift1 x1, z ∉ {shift1 y1, shift2 y1}
+      rcases hB3 with ⟨hx1s1, hy0s2, _⟩ | ⟨hx1s2, hy0s1, _⟩
+      · -- x1 = shift1 y1, z = shift1 x1 => z = shift2 y1, contradicting hz2y!
+        exact hz2y (hs1_s1_eq_s2 y1 x1 z hx1s1.symm hz1x.symm).symm
+      · -- x1 = shift2 y1, y0 = shift1 y1, while hy0x : y0 = x1 ∨ y0 = z
+        rcases hy0x with hy0x1 | hy0z
+        · exact shift1_ne_shift2_s32 hp y1 (hy0s1.symm.trans (hy0x1.trans hx1s2))
+        · exact hz1y (hy0z.symm.trans hy0s1)
+  · -- z = shift2 x1
+    have hzx_y : z ≠ shift2_s32 hp y1 := fun h => hxy (hs2_inj x1 y1 (hz2x.symm.trans h))
+    rcases hB with ⟨hz1y, hx0y, _⟩ | ⟨hz2y, _, _⟩ | ⟨hz1y, hz2y, hB3⟩
+    · -- z = shift2 x1 = shift1 y1 => shift1 x1 = y1!
+      have hs1x : shift1_s32 hp x1 = y1 := hs12_same y1 x1 (hz1y.symm.trans hz2x)
+      have hs2y_ne_x : shift2_s32 hp y1 ≠ x1 := fun h => hs12_pair x1 y1 hs1x h
+      rcases hx0y with hx0y1 | hx0z
+      · -- x0 = y1 = shift1 x1; check hy2!
+        have hga2 := (distBAA_raw_at_a_ge (b := shift2_s32 hp y1) (x0 := y0) hzy).2 (Ne.symm (by intro h; exact shift1_ne_shift2_s32 hp y1 (hz1y.symm.trans h.symm)))
+        -- Actually at a = x1, b = shift2 x1 = z: x0 = y1 ≠ x1, x0 = y1 ≠ z (since hzy), so distBAA_raw x1 z x0 x1 z = 4;
+        -- Wait: we ALSO have hA3 : x0 = shift1 x1 ∨ y1 = shift1 x1 (already true!), check y0 from hy0x: y0 = x1 ∨ y0 = z.
+        -- Look at hy2 (a = y1, b = shift2 y1 ≠ z): since x1 ≠ shift2 y1 (hs2y_ne_x), x0 = y1 ≠ shift2 y1, distBAA_raw y1 (s2 y1) y1 x1 z = 3 (since x1 ∉ {y1, s2 y1, z}, x0 = y1 ≠ s2 y1)!
+        -- While distBAA_raw y1 (s2 y1) y0 y1 z = 4 (since y0 ∈ {x1, z} and x1 ≠ s2 y1 and z ≠ s2 y1)! CONTRADICTION!
+        have hy0nb : y0 ≠ shift2_s32 hp y1 := by
+          rcases hy0x with h | h
+          · rw [h]; exact Ne.symm hs2y_ne_x
+          · rw [h]; exact fun e => shift1_ne_shift2_s32 hp y1 (hz1y.symm.trans e)
+        have h4 := hga2.2.2.mpr hy0nb
+        rw [h4] at hy2
+        have hgo2 := (distBAA_raw_other_at_a (b := shift2_s32 hp y1) (y0 := x0) hzy hxy hzx.symm).2
+          (fun h => shift1_ne_shift2_s32 hp y1 (hz1y.symm.trans h))
+        exact hs2y_ne_x (hgo2.2.mp hy2).1.symm
+      · -- x0 = z = shift2 x1: at a = x1, b = shift2 x1 = z: distBAA_raw x1 z z x1 z = 5, while distBAA_raw x1 z y0 y1 z ≤ 4!
+        have h5 : distBAA_raw x1 (shift2_s32 hp x1) x0 x1 z = 5 := by
+          unfold distBAA_raw; simp [hz2x, hx0z, (shift2_ne_self_s32 hp x1).symm]
+        have hle4 := (distBAA_raw_other_at_a (b := shift2_s32 hp x1) (y0 := y0) hzx hxy.symm hzy.symm).1 hz2x
+        omega
+    · exact hzx_y hz2y
+    · -- z = shift2 x1, z ∉ {shift1 y1, shift2 y1}
+      rcases hB3 with ⟨hx1s1, hy0s2, _⟩ | ⟨hx1s2, hy0s1, _⟩
+      · -- x1 = shift1 y1, y0 = shift2 y1, while hy0x : y0 = x1 ∨ y0 = z
+        rcases hy0x with hy0x1 | hy0z
+        · exact shift1_ne_shift2_s32 hp y1 (hx1s1.symm.trans (hy0x1.symm.trans hy0s2))
+        · exact hz2y (hy0z.symm.trans hy0s2)
+      · -- x1 = shift2 y1, y0 = shift1 y1, while hy0x : y0 = x1 ∨ y0 = z
+        rcases hy0x with hy0x1 | hy0z
+        · exact shift1_ne_shift2_s32 hp y1 (hy0s1.symm.trans (hy0x1.trans hx1s2))
+        · exact hz1y (hy0z.symm.trans hy0s1)
+  · -- z ∉ {shift1 x1, shift2 x1}
+    rcases hB with ⟨hz1y, hx0y, _⟩ | ⟨hz2y, hx0y, _⟩ | ⟨hz1y, hz2y, hB3⟩
+    · -- z = shift1 y1, symmetric to case 1.3
+      rcases hA3 with ⟨hy1s1, hx0s2, _⟩ | ⟨hy1s2, hx0s1, _⟩
+      · exact hz2x (hs1_s1_eq_s2 x1 y1 z hy1s1.symm hz1y.symm).symm
+      · rcases hx0y with hx0y1 | hx0z
+        · exact shift1_ne_shift2_s32 hp x1 (hx0s1.symm.trans (hx0y1.trans hy1s2))
+        · exact hz1x (hx0z.symm.trans hx0s1)
+    · -- z = shift2 y1, symmetric to case 2.3
+      rcases hA3 with ⟨hy1s1, hx0s2, _⟩ | ⟨hy1s2, hx0s1, _⟩
+      · rcases hx0y with hx0y1 | hx0z
+        · exact shift1_ne_shift2_s32 hp x1 (hy1s1.symm.trans (hx0y1.symm.trans hx0s2))
+        · exact hz2x (hx0z.symm.trans hx0s2)
+      · rcases hx0y with hx0y1 | hx0z
+        · exact shift1_ne_shift2_s32 hp x1 (hx0s1.symm.trans (hx0y1.trans hy1s2))
+        · exact hz1x (hx0z.symm.trans hx0s1)
+    · -- z ∉ {shift1 x1, shift2 x1, shift1 y1, shift2 y1}
+      rcases hA3 with ⟨hy1s1, hx0s2, hy0_in⟩ | ⟨hy1s2, hx0s1, hy0_in⟩ <;>
+      rcases hB3 with ⟨hx1s1, hy0s2, hx0_in⟩ | ⟨hx1s2, hy0s1, hx0_in⟩
+      · exact hs1_ne_s2_pair x1 y1 hxy hy1s1.symm hx1s1.symm
+      · exact hs12_pair x1 y1 hy1s1.symm hx1s2.symm
+      · exact hs12_pair y1 x1 hx1s1.symm hy1s2.symm
+      · -- y1 = shift2 x1, x1 = shift2 y1, x0 = shift1 x1, y0 = shift1 y1, hx0_in : x0 = y1 ∨ x0 = shift2 y1 ∨ x0 = z
+        -- Wait: shift2 y1 = x1! So x0 = shift1 x1 ∈ {y1, x1, z} -> impossible since shift1 x1 ≠ x1, ≠ y1 (= shift2 x1), ≠ z (hz1x)!
+        rcases hx0_in with h1 | h2 | h3
+        · exact shift1_ne_shift2_s32 hp x1 (hx0s1.symm.trans (h1.trans hy1s2))
+        · exact shift1_ne_self_s32 hp x1 (hx1s2.trans (h2.symm.trans hx0s1))
+        · exact hz1x (h3.symm.trans hx0s1)
+
+theorem resolvingH3_2p_isResolving {p : Nat} (hp : 4 ≤ p) :
+    IsResolvingList (HanoiAdj (p := p) (n := 3)) (resolvingH3_2p hp) := by
+  intro u v huv
+  apply Classical.byContradiction
+  intro hno
+  have heq_f : ∀ a : Fin p,
+      distBAA a (shift1_s32 hp a) u = distBAA a (shift1_s32 hp a) v ∧
+      distBAA a (shift2_s32 hp a) u = distBAA a (shift2_s32 hp a) v := fun a => by
+    constructor
+    · apply Classical.byContradiction; intro hne
+      apply hno
+      refine ⟨st3 (shift1_s32 hp a) a a a,
+        List.mem_append_left _ (List.mem_map.mpr ⟨a, List.mem_finRange a, rfl⟩),
+        distBAA a (shift1_s32 hp a) u, distBAA a (shift1_s32 hp a) v,
+        hanoi_H3_near_ext_dist_exact hp (shift1_ne_self_s32 hp a) u,
+        hanoi_H3_near_ext_dist_exact hp (shift1_ne_self_s32 hp a) v, hne⟩
+    · apply Classical.byContradiction; intro hne
+      apply hno
+      refine ⟨st3 (shift2_s32 hp a) a a a,
+        List.mem_append_right _ (List.mem_map.mpr ⟨a, List.mem_finRange a, rfl⟩),
+        distBAA a (shift2_s32 hp a) u, distBAA a (shift2_s32 hp a) v,
+        hanoi_H3_near_ext_dist_exact hp (shift2_ne_self_s32 hp a) u,
+        hanoi_H3_near_ext_dist_exact hp (shift2_ne_self_s32 hp a) v, hne⟩
+  -- Step A: u 2 = v 2
+  have h2eq : u ⟨2, by decide⟩ = v ⟨2, by decide⟩ := by
+    apply Classical.byContradiction; intro hne2
+    have hlt1 := distBAA_sum_strict_min hp u (v ⟨2, by decide⟩) (Ne.symm hne2)
+    have hlt2 := distBAA_sum_strict_min hp v (u ⟨2, by decide⟩) hne2
+    have he1 := heq_f (u ⟨2, by decide⟩)
+    have he2 := heq_f (v ⟨2, by decide⟩)
+    omega
+  -- Step B: u 1 = v 1
+  let z := u ⟨2, by decide⟩
+  have hv2 : v ⟨2, by decide⟩ = z := h2eq.symm
+  have h1z_iff : ∀ x0 x1 : Fin p,
+      x1 = z ↔ distBAA_raw z (shift1_s32 hp z) x0 x1 z + distBAA_raw z (shift2_s32 hp z) x0 x1 z ≤ 2 := fun x0 x1 => by
+    have h12 := shift1_ne_shift2_s32 hp z
+    constructor
+    · intro h1; subst h1; unfold distBAA_raw; simp only [↓reduceIte]; split <;> split <;> omega
+    · intro h; apply Classical.byContradiction; intro h1
+      unfold distBAA_raw at h; simp only [↓reduceIte, h1] at h
+      by_cases hb1 : x1 = shift1_s32 hp z
+      · simp only [hb1, h12, ↓reduceIte] at h; split at h <;> split at h <;> omega
+      · simp only [hb1, ↓reduceIte] at h
+        by_cases hb2 : x1 = shift2_s32 hp z
+        · simp only [hb2, ↓reduceIte] at h; split at h <;> split at h <;> omega
+        · simp only [hb2, ↓reduceIte] at h
+          by_cases h01 : x0 = shift1_s32 hp z
+          · simp only [h01, h12, ↓reduceIte] at h; omega
+          · simp only [h01, ↓reduceIte] at h; split at h <;> omega
+  have h1eq : u ⟨1, by decide⟩ = v ⟨1, by decide⟩ := by
+    obtain ⟨hez1, hez2⟩ := heq_f z
+    unfold distBAA at hez1 hez2
+    have huz : u ⟨2, by decide⟩ = z := rfl
+    rw [huz, hv2] at hez1 hez2
+    by_cases hu1z : u ⟨1, by decide⟩ = z
+    · have hle := (h1z_iff (u ⟨0, by decide⟩) (u ⟨1, by decide⟩)).mp hu1z
+      rw [hez1, hez2] at hle
+      exact hu1z.trans ((h1z_iff (v ⟨0, by decide⟩) (v ⟨1, by decide⟩)).mpr hle).symm
+    · have hv1z : v ⟨1, by decide⟩ ≠ z := fun hv1 => by
+        have hle := (h1z_iff (v ⟨0, by decide⟩) (v ⟨1, by decide⟩)).mp hv1
+        rw [← hez1, ← hez2] at hle
+        exact hu1z ((h1z_iff (u ⟨0, by decide⟩) (u ⟨1, by decide⟩)).mpr hle)
+      apply Classical.byContradiction; intro h1ne
+      obtain ⟨hx1, hx2⟩ := heq_f (u ⟨1, by decide⟩)
+      obtain ⟨hy1, hy2⟩ := heq_f (v ⟨1, by decide⟩)
+      unfold distBAA at hx1 hx2 hy1 hy2; rw [huz, hv2] at hx1 hx2 hy1 hy2
+      exact distBAA_raw_x1_eq hp (Ne.symm hu1z) (Ne.symm hv1z) h1ne hx1 hx2 hy1 hy2
+  -- Step C: u 0 = v 0
+  have h0eq : u ⟨0, by decide⟩ = v ⟨0, by decide⟩ := by
+    apply Classical.byContradiction; intro h0ne
+    let x0 := u ⟨0, by decide⟩
+    let y0 := v ⟨0, by decide⟩
+    let w1 := u ⟨1, by decide⟩
+    have hv1 : v ⟨1, by decide⟩ = w1 := h1eq.symm
+    have hprobe : ∀ a : Fin p,
+        distBAA_raw a (shift1_s32 hp a) x0 w1 z = distBAA_raw a (shift1_s32 hp a) y0 w1 z ∧
+        distBAA_raw a (shift2_s32 hp a) x0 w1 z = distBAA_raw a (shift2_s32 hp a) y0 w1 z := fun a => by
+      have h := heq_f a; unfold distBAA at h; rw [hv1, hv2] at h; exact h
+    -- Helper: if c ≠ z, prev1 c ≠ z, and w1 ≠ c, then distBAA_raw (prev1 c) c x0 w1 z distinguishes x0 = c vs x0 ≠ c!
+    have hsep_c : ∀ c : Fin p, c ≠ z → prev1_s32 hp c ≠ z → w1 ≠ c →
+        (x0 = c → y0 ≠ c → False) := fun c hcz hpz hw1c hx hy => by
+      have h := (hprobe (prev1_s32 hp c)).1
+      rw [shift1_prev1_s32] at h
+      unfold distBAA_raw at h
+      simp only [hpz.symm, hcz.symm, hw1c, ↓reduceIte] at h
+      by_cases hw1 : w1 = prev1_s32 hp c ∨ w1 = z
+      · simp only [hw1, hx, hy, ↓reduceIte] at h; omega
+      · simp only [hw1, hx, hy, ↓reduceIte] at h; omega
+    -- Symmetric helper for y0 = c:
+    have hsep_y : ∀ c : Fin p, c ≠ z → prev1_s32 hp c ≠ z → w1 ≠ c →
+        (y0 = c → x0 ≠ c → False) := fun c hcz hpz hw1c hy hx => by
+      have h := (hprobe (prev1_s32 hp c)).1
+      rw [shift1_prev1_s32] at h
+      unfold distBAA_raw at h
+      simp only [hpz.symm, hcz.symm, hw1c, ↓reduceIte] at h
+      by_cases hw1 : w1 = prev1_s32 hp c ∨ w1 = z
+      · simp only [hw1, hx, hy, ↓reduceIte] at h; omega
+      · simp only [hw1, hx, hy, ↓reduceIte] at h; omega
+    -- Helper for c = shift1 z when w1 ≠ shift1 z: probe z directly!
+    have hsep_s1 : w1 ≠ shift1_s32 hp z → (x0 = shift1_s32 hp z → y0 ≠ shift1_s32 hp z → False) ∧
+        (y0 = shift1_s32 hp z → x0 ≠ shift1_s32 hp z → False) := fun hw1s => by
+      have h := (hprobe z).1
+      unfold distBAA_raw at h
+      simp only [↓reduceIte, hw1s] at h
+      constructor
+      · intro hx hy; by_cases hw1z : w1 = z <;> simp only [hw1z, hx, hy, ↓reduceIte] at h <;> omega
+      · intro hy hx; by_cases hw1z : w1 = z <;> simp only [hw1z, hx, hy, ↓reduceIte] at h <;> omega
+    -- Helper when w1 = c ≠ z and x0 = c, y0 = z (or vice versa): probe prev1 z or prev2 z!
+    have hsep_w1_z : w1 ≠ z → (x0 = w1 ∧ y0 = z ∨ y0 = w1 ∧ x0 = z) → False := fun hw1z hcase => by
+      have h := (hprobe (prev1_s32 hp z)).1
+      rw [shift1_prev1_s32] at h
+      have hpz : prev1_s32 hp z ≠ z := fun e => shift1_ne_self_s32 hp z (by
+        have h1 := congrArg (shift1_s32 hp) e
+        rw [shift1_prev1_s32] at h1; exact h1)
+      unfold distBAA_raw at h
+      simp only [hpz.symm, ↓reduceIte] at h
+      have hp2_s2 : shift2_s32 hp (prev2_s32 hp z) = z := shift2_prev2_s32 hp z
+      have hp2_ne_z : prev2_s32 hp z ≠ z := fun e => shift2_ne_self_s32 hp (prev2_s32 hp z) (e.trans hp2_s2.symm)
+      have hp2_ne_p1 : prev2_s32 hp z ≠ prev1_s32 hp z := fun e => by
+        have hv := congrArg Fin.val e; rw [prev2_val_s32, prev1_val_s32] at hv; have := z.isLt
+        split at hv <;> split at hv <;> omega
+      rcases hcase with ⟨hx, hy⟩ | ⟨hy, hx⟩
+      · by_cases hw1p : w1 = prev1_s32 hp z
+        · have hp2_eq := (hprobe (prev2_s32 hp z)).2
+          rw [hp2_s2] at hp2_eq
+          unfold distBAA_raw at hp2_eq
+          simp only [hp2_ne_z.symm, hw1p, hp2_ne_p1.symm, hpz, hx, hy, or_self, or_true, ↓reduceIte] at hp2_eq
+          omega
+        · simp only [hw1p, hw1z, or_self, hx, hy, or_true, ↓reduceIte] at h; omega
+      · by_cases hw1p : w1 = prev1_s32 hp z
+        · have hp2_eq := (hprobe (prev2_s32 hp z)).2
+          rw [hp2_s2] at hp2_eq
+          unfold distBAA_raw at hp2_eq
+          simp only [hp2_ne_z.symm, hw1p, hp2_ne_p1.symm, hpz, hx, hy, or_self, or_true, ↓reduceIte] at hp2_eq
+          omega
+        · simp only [hw1p, hw1z, or_self, hx, hy, or_true, ↓reduceIte] at h; omega
+    -- Now dispatch on x0, y0!
+    by_cases hx0z : x0 = z
+    · have hy0z : y0 ≠ z := by rw [← hx0z]; exact Ne.symm h0ne
+      by_cases hw1y : w1 = y0
+      · exact hsep_w1_z (hw1y ▸ hy0z) (Or.inr ⟨hw1y.symm, hx0z⟩)
+      · by_cases hpy : prev1_s32 hp y0 = z
+        · have hy_s1 : y0 = shift1_s32 hp z := by rw [← hpy, shift1_prev1_s32]
+          exact (hsep_s1 (hy_s1 ▸ hw1y)).2 hy_s1 (by rw [hx0z]; exact shift1_ne_self_s32 hp z)
+        · exact hsep_y y0 hy0z hpy hw1y rfl h0ne
+    · by_cases hy0z : y0 = z
+      · by_cases hw1x : w1 = x0
+        · exact hsep_w1_z (hw1x ▸ hx0z) (Or.inl ⟨hw1x.symm, hy0z⟩)
+        · by_cases hpx : prev1_s32 hp x0 = z
+          · have hx_s1 : x0 = shift1_s32 hp z := by rw [← hpx, shift1_prev1_s32]
+            exact (hsep_s1 (hx_s1 ▸ hw1x)).1 hx_s1 (by rw [hy0z]; exact shift1_ne_self_s32 hp z)
+          · exact hsep_c x0 hx0z hpx hw1x rfl (Ne.symm h0ne)
+      · -- Both x0 ≠ z and y0 ≠ z! At least one of x0, y0 is ≠ w1!
+        by_cases hw1x : w1 = x0
+        · have hw1y : w1 ≠ y0 := fun e => h0ne (hw1x.symm.trans e)
+          by_cases hpy : prev1_s32 hp y0 = z
+          · have hy_s1 : y0 = shift1_s32 hp z := by rw [← hpy, shift1_prev1_s32]
+            exact (hsep_s1 (hy_s1 ▸ hw1y)).2 hy_s1 (hy_s1 ▸ h0ne)
+          · exact hsep_y y0 hy0z hpy hw1y rfl h0ne
+        · by_cases hpx : prev1_s32 hp x0 = z
+          · have hx_s1 : x0 = shift1_s32 hp z := by rw [← hpx, shift1_prev1_s32]
+            exact (hsep_s1 (hx_s1 ▸ hw1x)).1 hx_s1 (hx_s1 ▸ Ne.symm h0ne)
+          · exact hsep_c x0 hx0z hpx hw1x rfl (Ne.symm h0ne)
+  apply huv
+  funext i
+  have hi : i.val = 0 ∨ i.val = 1 ∨ i.val = 2 := by have := i.isLt; omega
+  rcases hi with h | h | h
+  · exact (Fin.ext h : i = ⟨0, by decide⟩) ▸ h0eq
+  · exact (Fin.ext h : i = ⟨1, by decide⟩) ▸ h1eq
+  · exact (Fin.ext h : i = ⟨2, by decide⟩) ▸ h2eq
+
+/-- Constructive linear-in-`p` upper bound on the metric dimension of `H_p^3` for ALL `p ≥ 3`:
+    `dim(H_p^3) ≤ 2 * p`. -/
+theorem hanoi_H3_metric_dim_upper_2p {p : Nat} (hp : 3 ≤ p) :
+    ∃ R : List (State p 3), R.length = 2 * p ∧ IsResolvingList (HanoiAdj (p := p) (n := 3)) R := by
+  by_cases hp3 : p = 3
+  · subst hp3
+    obtain ⟨R, hRlen, hRres⟩ := (hanoi3_metric_dim_exact (n := 3) (by decide)).1
+    cases hR : R with
+    | nil => rw [hR] at hRlen; simp at hRlen
+    | cons r0 rs =>
+        refine ⟨r0 :: r0 :: r0 :: r0 :: r0 :: rs, by rw [hR] at hRlen; simp only [List.length_cons] at hRlen ⊢; omega, ?_⟩
+        intro u v huv
+        obtain ⟨w, hw, d1, d2, h1, h2, hne⟩ := hRres u v huv
+        rw [hR] at hw
+        refine ⟨w, ?_, d1, d2, h1, h2, hne⟩
+        rcases List.mem_cons.mp hw with rfl | hrs
+        · exact List.mem_cons_self ..
+        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hrs))))
+  · exact ⟨resolvingH3_2p (by omega), resolvingH3_2p_length (by omega), resolvingH3_2p_isResolving (by omega)⟩
+
+/-- Exact asymptotic order `dim(H_p^3) = Θ(p)` for ALL `p ≥ 3`:
+    `dim(H_p^3) ≤ 2 * p` and `p - 1 ≤ 3 * dim(H_p^3)`. -/
+theorem hanoi_H3_metric_dim_theta_p {p : Nat} (hp : 3 ≤ p) :
+    (∃ R : List (State p 3), R.length = 2 * p ∧ IsResolvingList (HanoiAdj (p := p) (n := 3)) R) ∧
+    (∀ R : List (State p 3), IsResolvingList (HanoiAdj (p := p) (n := 3)) R → p - 1 ≤ 3 * R.length) :=
+  ⟨hanoi_H3_metric_dim_upper_2p hp, fun R hR => hanoi_metric_dim_peg_swap_lower (by omega) (by decide) R hR⟩
+
+def repPair53 (o : Fin 111) : Fin 125 × Fin 125 :=
+  if o.val ≤ 55 then
+    if o.val ≤ 27 then
+      if o.val ≤ 13 then
+        if o.val ≤ 6 then
+          if o.val ≤ 3 then
+            if o.val ≤ 1 then
+              if o.val ≤ 0 then
+                (⟨0, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨5, by decide⟩)
+            else
+              if o.val ≤ 2 then
+                (⟨0, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨7, by decide⟩)
+          else
+            if o.val ≤ 5 then
+              if o.val ≤ 4 then
+                (⟨0, by decide⟩, ⟨25, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨26, by decide⟩)
+            else
+              (⟨0, by decide⟩, ⟨27, by decide⟩)
+        else
+          if o.val ≤ 10 then
+            if o.val ≤ 8 then
+              if o.val ≤ 7 then
+                (⟨0, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨31, by decide⟩)
+            else
+              if o.val ≤ 9 then
+                (⟨0, by decide⟩, ⟨32, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨35, by decide⟩)
+          else
+            if o.val ≤ 12 then
+              if o.val ≤ 11 then
+                (⟨0, by decide⟩, ⟨36, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨37, by decide⟩)
+            else
+              (⟨0, by decide⟩, ⟨38, by decide⟩)
+      else
+        if o.val ≤ 20 then
+          if o.val ≤ 17 then
+            if o.val ≤ 15 then
+              if o.val ≤ 14 then
+                (⟨1, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨5, by decide⟩)
+            else
+              if o.val ≤ 16 then
+                (⟨1, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨7, by decide⟩)
+          else
+            if o.val ≤ 19 then
+              if o.val ≤ 18 then
+                (⟨1, by decide⟩, ⟨10, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨11, by decide⟩)
+            else
+              (⟨1, by decide⟩, ⟨12, by decide⟩)
+        else
+          if o.val ≤ 24 then
+            if o.val ≤ 22 then
+              if o.val ≤ 21 then
+                (⟨1, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨25, by decide⟩)
+            else
+              if o.val ≤ 23 then
+                (⟨1, by decide⟩, ⟨26, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨27, by decide⟩)
+          else
+            if o.val ≤ 26 then
+              if o.val ≤ 25 then
+                (⟨1, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨32, by decide⟩)
+            else
+              (⟨1, by decide⟩, ⟨35, by decide⟩)
+    else
+      if o.val ≤ 41 then
+        if o.val ≤ 34 then
+          if o.val ≤ 31 then
+            if o.val ≤ 29 then
+              if o.val ≤ 28 then
+                (⟨1, by decide⟩, ⟨36, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨37, by decide⟩)
+            else
+              if o.val ≤ 30 then
+                (⟨1, by decide⟩, ⟨38, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨50, by decide⟩)
+          else
+            if o.val ≤ 33 then
+              if o.val ≤ 32 then
+                (⟨1, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨52, by decide⟩)
+            else
+              (⟨1, by decide⟩, ⟨53, by decide⟩)
+        else
+          if o.val ≤ 38 then
+            if o.val ≤ 36 then
+              if o.val ≤ 35 then
+                (⟨1, by decide⟩, ⟨55, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨56, by decide⟩)
+            else
+              if o.val ≤ 37 then
+                (⟨1, by decide⟩, ⟨57, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨58, by decide⟩)
+          else
+            if o.val ≤ 40 then
+              if o.val ≤ 39 then
+                (⟨1, by decide⟩, ⟨61, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨63, by decide⟩)
+            else
+              (⟨1, by decide⟩, ⟨65, by decide⟩)
+      else
+        if o.val ≤ 48 then
+          if o.val ≤ 45 then
+            if o.val ≤ 43 then
+              if o.val ≤ 42 then
+                (⟨1, by decide⟩, ⟨66, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨67, by decide⟩)
+            else
+              if o.val ≤ 44 then
+                (⟨1, by decide⟩, ⟨68, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨69, by decide⟩)
+          else
+            if o.val ≤ 47 then
+              if o.val ≤ 46 then
+                (⟨5, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨7, by decide⟩)
+            else
+              (⟨5, by decide⟩, ⟨10, by decide⟩)
+        else
+          if o.val ≤ 52 then
+            if o.val ≤ 50 then
+              if o.val ≤ 49 then
+                (⟨5, by decide⟩, ⟨11, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨12, by decide⟩)
+            else
+              if o.val ≤ 51 then
+                (⟨5, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨25, by decide⟩)
+          else
+            if o.val ≤ 54 then
+              if o.val ≤ 53 then
+                (⟨5, by decide⟩, ⟨26, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨27, by decide⟩)
+            else
+              (⟨5, by decide⟩, ⟨35, by decide⟩)
+  else
+    if o.val ≤ 83 then
+      if o.val ≤ 69 then
+        if o.val ≤ 62 then
+          if o.val ≤ 59 then
+            if o.val ≤ 57 then
+              if o.val ≤ 56 then
+                (⟨5, by decide⟩, ⟨36, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨37, by decide⟩)
+            else
+              if o.val ≤ 58 then
+                (⟨5, by decide⟩, ⟨38, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨50, by decide⟩)
+          else
+            if o.val ≤ 61 then
+              if o.val ≤ 60 then
+                (⟨5, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨53, by decide⟩)
+            else
+              (⟨5, by decide⟩, ⟨55, by decide⟩)
+        else
+          if o.val ≤ 66 then
+            if o.val ≤ 64 then
+              if o.val ≤ 63 then
+                (⟨5, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨57, by decide⟩)
+            else
+              if o.val ≤ 65 then
+                (⟨5, by decide⟩, ⟨58, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨65, by decide⟩)
+          else
+            if o.val ≤ 68 then
+              if o.val ≤ 67 then
+                (⟨5, by decide⟩, ⟨66, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨67, by decide⟩)
+            else
+              (⟨5, by decide⟩, ⟨68, by decide⟩)
+      else
+        if o.val ≤ 76 then
+          if o.val ≤ 73 then
+            if o.val ≤ 71 then
+              if o.val ≤ 70 then
+                (⟨5, by decide⟩, ⟨69, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨7, by decide⟩)
+            else
+              if o.val ≤ 72 then
+                (⟨6, by decide⟩, ⟨11, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨12, by decide⟩)
+          else
+            if o.val ≤ 75 then
+              if o.val ≤ 74 then
+                (⟨6, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨25, by decide⟩)
+            else
+              (⟨6, by decide⟩, ⟨27, by decide⟩)
+        else
+          if o.val ≤ 80 then
+            if o.val ≤ 78 then
+              if o.val ≤ 77 then
+                (⟨6, by decide⟩, ⟨35, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨37, by decide⟩)
+            else
+              if o.val ≤ 79 then
+                (⟨6, by decide⟩, ⟨38, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨51, by decide⟩)
+          else
+            if o.val ≤ 82 then
+              if o.val ≤ 81 then
+                (⟨6, by decide⟩, ⟨53, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨55, by decide⟩)
+            else
+              (⟨6, by decide⟩, ⟨56, by decide⟩)
+    else
+      if o.val ≤ 97 then
+        if o.val ≤ 90 then
+          if o.val ≤ 87 then
+            if o.val ≤ 85 then
+              if o.val ≤ 84 then
+                (⟨6, by decide⟩, ⟨58, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨65, by decide⟩)
+            else
+              if o.val ≤ 86 then
+                (⟨6, by decide⟩, ⟨66, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨68, by decide⟩)
+          else
+            if o.val ≤ 89 then
+              if o.val ≤ 88 then
+                (⟨6, by decide⟩, ⟨69, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨8, by decide⟩)
+            else
+              (⟨7, by decide⟩, ⟨11, by decide⟩)
+        else
+          if o.val ≤ 94 then
+            if o.val ≤ 92 then
+              if o.val ≤ 91 then
+                (⟨7, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨17, by decide⟩)
+            else
+              if o.val ≤ 93 then
+                (⟨7, by decide⟩, ⟨19, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨27, by decide⟩)
+          else
+            if o.val ≤ 96 then
+              if o.val ≤ 95 then
+                (⟨7, by decide⟩, ⟨28, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨35, by decide⟩)
+            else
+              (⟨7, by decide⟩, ⟨38, by decide⟩)
+      else
+        if o.val ≤ 104 then
+          if o.val ≤ 101 then
+            if o.val ≤ 99 then
+              if o.val ≤ 98 then
+                (⟨7, by decide⟩, ⟨40, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨42, by decide⟩)
+            else
+              if o.val ≤ 100 then
+                (⟨7, by decide⟩, ⟨44, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨55, by decide⟩)
+          else
+            if o.val ≤ 103 then
+              if o.val ≤ 102 then
+                (⟨7, by decide⟩, ⟨58, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨65, by decide⟩)
+            else
+              (⟨7, by decide⟩, ⟨66, by decide⟩)
+        else
+          if o.val ≤ 107 then
+            if o.val ≤ 106 then
+              if o.val ≤ 105 then
+                (⟨7, by decide⟩, ⟨69, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨82, by decide⟩)
+            else
+              (⟨7, by decide⟩, ⟨84, by decide⟩)
+          else
+            if o.val ≤ 109 then
+              if o.val ≤ 108 then
+                (⟨7, by decide⟩, ⟨86, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨89, by decide⟩)
+            else
+              (⟨7, by decide⟩, ⟨97, by decide⟩)
+
+def norm2_53_0 (w : Fin 125) : Fin 111 × Fin 120 :=
+  if w.val ≤ 62 then
+    if w.val ≤ 31 then
+      if w.val ≤ 15 then
+        if w.val ≤ 7 then
+          if w.val ≤ 3 then
+            if w.val ≤ 1 then
+              if w.val ≤ 0 then
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 2 then
+                (⟨0, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨8, by decide⟩)
+          else
+            if w.val ≤ 5 then
+              if w.val ≤ 4 then
+                (⟨0, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 6 then
+                (⟨2, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 11 then
+            if w.val ≤ 9 then
+              if w.val ≤ 8 then
+                (⟨3, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 10 then
+                (⟨1, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 13 then
+              if w.val ≤ 12 then
+                (⟨2, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨12, by decide⟩)
+            else
+              if w.val ≤ 14 then
+                (⟨3, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨1, by decide⟩, ⟨8, by decide⟩)
+      else
+        if w.val ≤ 23 then
+          if w.val ≤ 19 then
+            if w.val ≤ 17 then
+              if w.val ≤ 16 then
+                (⟨3, by decide⟩, ⟨8, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨14, by decide⟩)
+            else
+              if w.val ≤ 18 then
+                (⟨2, by decide⟩, ⟨8, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨16, by decide⟩)
+          else
+            if w.val ≤ 21 then
+              if w.val ≤ 20 then
+                (⟨1, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨9, by decide⟩)
+            else
+              if w.val ≤ 22 then
+                (⟨3, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨3, by decide⟩, ⟨17, by decide⟩)
+        else
+          if w.val ≤ 27 then
+            if w.val ≤ 25 then
+              if w.val ≤ 24 then
+                (⟨2, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨4, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 26 then
+                (⟨5, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 29 then
+              if w.val ≤ 28 then
+                (⟨6, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 30 then
+                (⟨7, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨8, by decide⟩, ⟨0, by decide⟩)
+    else
+      if w.val ≤ 47 then
+        if w.val ≤ 39 then
+          if w.val ≤ 35 then
+            if w.val ≤ 33 then
+              if w.val ≤ 32 then
+                (⟨9, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨9, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 34 then
+                (⟨9, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 37 then
+              if w.val ≤ 36 then
+                (⟨11, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨12, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 38 then
+                (⟨13, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 43 then
+            if w.val ≤ 41 then
+              if w.val ≤ 40 then
+                (⟨10, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨11, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 42 then
+                (⟨13, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨12, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 45 then
+              if w.val ≤ 44 then
+                (⟨13, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 46 then
+                (⟨11, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨3, by decide⟩)
+      else
+        if w.val ≤ 55 then
+          if w.val ≤ 51 then
+            if w.val ≤ 49 then
+              if w.val ≤ 48 then
+                (⟨13, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨12, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 50 then
+                (⟨4, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 53 then
+              if w.val ≤ 52 then
+                (⟨5, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨12, by decide⟩)
+            else
+              if w.val ≤ 54 then
+                (⟨6, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨6, by decide⟩)
+        else
+          if w.val ≤ 59 then
+            if w.val ≤ 57 then
+              if w.val ≤ 56 then
+                (⟨12, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨11, by decide⟩, ⟨6, by decide⟩)
+            else
+              if w.val ≤ 58 then
+                (⟨13, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨7, by decide⟩)
+          else
+            if w.val ≤ 61 then
+              if w.val ≤ 60 then
+                (⟨7, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨9, by decide⟩, ⟨6, by decide⟩)
+            else
+              (⟨8, by decide⟩, ⟨6, by decide⟩)
+  else
+    if w.val ≤ 93 then
+      if w.val ≤ 78 then
+        if w.val ≤ 70 then
+          if w.val ≤ 66 then
+            if w.val ≤ 64 then
+              if w.val ≤ 63 then
+                (⟨9, by decide⟩, ⟨12, by decide⟩)
+              else
+                (⟨9, by decide⟩, ⟨13, by decide⟩)
+            else
+              if w.val ≤ 65 then
+                (⟨10, by decide⟩, ⟨12, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨12, by decide⟩)
+          else
+            if w.val ≤ 68 then
+              if w.val ≤ 67 then
+                (⟨11, by decide⟩, ⟨12, by decide⟩)
+              else
+                (⟨12, by decide⟩, ⟨12, by decide⟩)
+            else
+              if w.val ≤ 69 then
+                (⟨13, by decide⟩, ⟨18, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨13, by decide⟩)
+        else
+          if w.val ≤ 74 then
+            if w.val ≤ 72 then
+              if w.val ≤ 71 then
+                (⟨13, by decide⟩, ⟨13, by decide⟩)
+              else
+                (⟨11, by decide⟩, ⟨13, by decide⟩)
+            else
+              if w.val ≤ 73 then
+                (⟨13, by decide⟩, ⟨19, by decide⟩)
+              else
+                (⟨12, by decide⟩, ⟨13, by decide⟩)
+          else
+            if w.val ≤ 76 then
+              if w.val ≤ 75 then
+                (⟨4, by decide⟩, ⟨8, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨8, by decide⟩)
+            else
+              if w.val ≤ 77 then
+                (⟨6, by decide⟩, ⟨14, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨8, by decide⟩)
+      else
+        if w.val ≤ 86 then
+          if w.val ≤ 82 then
+            if w.val ≤ 80 then
+              if w.val ≤ 79 then
+                (⟨6, by decide⟩, ⟨16, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨8, by decide⟩)
+            else
+              if w.val ≤ 81 then
+                (⟨12, by decide⟩, ⟨8, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨8, by decide⟩)
+          else
+            if w.val ≤ 84 then
+              if w.val ≤ 83 then
+                (⟨11, by decide⟩, ⟨8, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨10, by decide⟩)
+            else
+              if w.val ≤ 85 then
+                (⟨10, by decide⟩, ⟨14, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨14, by decide⟩)
+        else
+          if w.val ≤ 90 then
+            if w.val ≤ 88 then
+              if w.val ≤ 87 then
+                (⟨12, by decide⟩, ⟨14, by decide⟩)
+              else
+                (⟨11, by decide⟩, ⟨14, by decide⟩)
+            else
+              if w.val ≤ 89 then
+                (⟨13, by decide⟩, ⟨20, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨8, by decide⟩)
+          else
+            if w.val ≤ 92 then
+              if w.val ≤ 91 then
+                (⟨9, by decide⟩, ⟨8, by decide⟩)
+              else
+                (⟨9, by decide⟩, ⟨14, by decide⟩)
+            else
+              (⟨8, by decide⟩, ⟨8, by decide⟩)
+    else
+      if w.val ≤ 109 then
+        if w.val ≤ 101 then
+          if w.val ≤ 97 then
+            if w.val ≤ 95 then
+              if w.val ≤ 94 then
+                (⟨9, by decide⟩, ⟨16, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨16, by decide⟩)
+            else
+              if w.val ≤ 96 then
+                (⟨13, by decide⟩, ⟨16, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨22, by decide⟩)
+          else
+            if w.val ≤ 99 then
+              if w.val ≤ 98 then
+                (⟨11, by decide⟩, ⟨16, by decide⟩)
+              else
+                (⟨12, by decide⟩, ⟨16, by decide⟩)
+            else
+              if w.val ≤ 100 then
+                (⟨4, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨9, by decide⟩)
+        else
+          if w.val ≤ 105 then
+            if w.val ≤ 103 then
+              if w.val ≤ 102 then
+                (⟨6, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨6, by decide⟩, ⟨17, by decide⟩)
+            else
+              if w.val ≤ 104 then
+                (⟨5, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨9, by decide⟩)
+          else
+            if w.val ≤ 107 then
+              if w.val ≤ 106 then
+                (⟨12, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨9, by decide⟩)
+            else
+              if w.val ≤ 108 then
+                (⟨13, by decide⟩, ⟨11, by decide⟩)
+              else
+                (⟨11, by decide⟩, ⟨9, by decide⟩)
+      else
+        if w.val ≤ 117 then
+          if w.val ≤ 113 then
+            if w.val ≤ 111 then
+              if w.val ≤ 110 then
+                (⟨10, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨15, by decide⟩)
+            else
+              if w.val ≤ 112 then
+                (⟨12, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨21, by decide⟩)
+          else
+            if w.val ≤ 115 then
+              if w.val ≤ 114 then
+                (⟨11, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨17, by decide⟩)
+            else
+              if w.val ≤ 116 then
+                (⟨13, by decide⟩, ⟨17, by decide⟩)
+              else
+                (⟨13, by decide⟩, ⟨23, by decide⟩)
+        else
+          if w.val ≤ 121 then
+            if w.val ≤ 119 then
+              if w.val ≤ 118 then
+                (⟨12, by decide⟩, ⟨17, by decide⟩)
+              else
+                (⟨11, by decide⟩, ⟨17, by decide⟩)
+            else
+              if w.val ≤ 120 then
+                (⟨7, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨9, by decide⟩, ⟨9, by decide⟩)
+          else
+            if w.val ≤ 123 then
+              if w.val ≤ 122 then
+                (⟨9, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨9, by decide⟩, ⟨17, by decide⟩)
+            else
+              (⟨8, by decide⟩, ⟨9, by decide⟩)
+
+def norm2_53_1 (w : Fin 125) : Fin 111 × Fin 120 :=
+  if w.val ≤ 62 then
+    if w.val ≤ 31 then
+      if w.val ≤ 15 then
+        if w.val ≤ 7 then
+          if w.val ≤ 3 then
+            if w.val ≤ 1 then
+              if w.val ≤ 0 then
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 2 then
+                (⟨14, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨14, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 5 then
+              if w.val ≤ 4 then
+                (⟨14, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨15, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 6 then
+                (⟨16, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨17, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 11 then
+            if w.val ≤ 9 then
+              if w.val ≤ 8 then
+                (⟨17, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨17, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 10 then
+                (⟨18, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨19, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 13 then
+              if w.val ≤ 12 then
+                (⟨20, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨21, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 14 then
+                (⟨21, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨18, by decide⟩, ⟨2, by decide⟩)
+      else
+        if w.val ≤ 23 then
+          if w.val ≤ 19 then
+            if w.val ≤ 17 then
+              if w.val ≤ 16 then
+                (⟨19, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨21, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 18 then
+                (⟨20, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨21, by decide⟩, ⟨4, by decide⟩)
+          else
+            if w.val ≤ 21 then
+              if w.val ≤ 20 then
+                (⟨18, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨19, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 22 then
+                (⟨21, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨21, by decide⟩, ⟨5, by decide⟩)
+        else
+          if w.val ≤ 27 then
+            if w.val ≤ 25 then
+              if w.val ≤ 24 then
+                (⟨20, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨22, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 26 then
+                (⟨23, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨24, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 29 then
+              if w.val ≤ 28 then
+                (⟨24, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨24, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 30 then
+                (⟨25, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨7, by decide⟩, ⟨24, by decide⟩)
+    else
+      if w.val ≤ 47 then
+        if w.val ≤ 39 then
+          if w.val ≤ 35 then
+            if w.val ≤ 33 then
+              if w.val ≤ 32 then
+                (⟨26, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨26, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 34 then
+                (⟨26, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨27, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 37 then
+              if w.val ≤ 36 then
+                (⟨28, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨29, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 38 then
+                (⟨30, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨30, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 43 then
+            if w.val ≤ 41 then
+              if w.val ≤ 40 then
+                (⟨27, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨28, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 42 then
+                (⟨30, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨29, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 45 then
+              if w.val ≤ 44 then
+                (⟨30, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨27, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 46 then
+                (⟨28, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨30, by decide⟩, ⟨3, by decide⟩)
+      else
+        if w.val ≤ 55 then
+          if w.val ≤ 51 then
+            if w.val ≤ 49 then
+              if w.val ≤ 48 then
+                (⟨30, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨29, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 50 then
+                (⟨31, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨32, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 53 then
+              if w.val ≤ 52 then
+                (⟨33, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨34, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 54 then
+                (⟨34, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨35, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 59 then
+            if w.val ≤ 57 then
+              if w.val ≤ 56 then
+                (⟨36, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨37, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 58 then
+                (⟨38, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨38, by decide⟩, ⟨1, by decide⟩)
+          else
+            if w.val ≤ 61 then
+              if w.val ≤ 60 then
+                (⟨26, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨39, by decide⟩, ⟨0, by decide⟩)
+            else
+              (⟨9, by decide⟩, ⟨30, by decide⟩)
+  else
+    if w.val ≤ 93 then
+      if w.val ≤ 78 then
+        if w.val ≤ 70 then
+          if w.val ≤ 66 then
+            if w.val ≤ 64 then
+              if w.val ≤ 63 then
+                (⟨40, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨40, by decide⟩, ⟨1, by decide⟩)
+            else
+              if w.val ≤ 65 then
+                (⟨41, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨42, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 68 then
+              if w.val ≤ 67 then
+                (⟨43, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨44, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 69 then
+                (⟨45, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨41, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 74 then
+            if w.val ≤ 72 then
+              if w.val ≤ 71 then
+                (⟨42, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨43, by decide⟩, ⟨1, by decide⟩)
+            else
+              if w.val ≤ 73 then
+                (⟨45, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨44, by decide⟩, ⟨1, by decide⟩)
+          else
+            if w.val ≤ 76 then
+              if w.val ≤ 75 then
+                (⟨31, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨32, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 77 then
+                (⟨34, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨33, by decide⟩, ⟨2, by decide⟩)
+      else
+        if w.val ≤ 86 then
+          if w.val ≤ 82 then
+            if w.val ≤ 80 then
+              if w.val ≤ 79 then
+                (⟨34, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨35, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 81 then
+                (⟨36, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨38, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 84 then
+              if w.val ≤ 83 then
+                (⟨37, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨38, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 85 then
+                (⟨41, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨42, by decide⟩, ⟨2, by decide⟩)
+        else
+          if w.val ≤ 90 then
+            if w.val ≤ 88 then
+              if w.val ≤ 87 then
+                (⟨44, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨43, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 89 then
+                (⟨45, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨26, by decide⟩, ⟨32, by decide⟩)
+          else
+            if w.val ≤ 92 then
+              if w.val ≤ 91 then
+                (⟨39, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨40, by decide⟩, ⟨2, by decide⟩)
+            else
+              (⟨9, by decide⟩, ⟨32, by decide⟩)
+    else
+      if w.val ≤ 109 then
+        if w.val ≤ 101 then
+          if w.val ≤ 97 then
+            if w.val ≤ 95 then
+              if w.val ≤ 94 then
+                (⟨40, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨41, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 96 then
+                (⟨42, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨45, by decide⟩, ⟨4, by decide⟩)
+          else
+            if w.val ≤ 99 then
+              if w.val ≤ 98 then
+                (⟨43, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨44, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 100 then
+                (⟨31, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨32, by decide⟩, ⟨3, by decide⟩)
+        else
+          if w.val ≤ 105 then
+            if w.val ≤ 103 then
+              if w.val ≤ 102 then
+                (⟨34, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨34, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 104 then
+                (⟨33, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨35, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 107 then
+              if w.val ≤ 106 then
+                (⟨36, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨38, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 108 then
+                (⟨38, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨37, by decide⟩, ⟨3, by decide⟩)
+      else
+        if w.val ≤ 117 then
+          if w.val ≤ 113 then
+            if w.val ≤ 111 then
+              if w.val ≤ 110 then
+                (⟨41, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨42, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 112 then
+                (⟨44, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨45, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 115 then
+              if w.val ≤ 114 then
+                (⟨43, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨41, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 116 then
+                (⟨42, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨45, by decide⟩, ⟨5, by decide⟩)
+        else
+          if w.val ≤ 121 then
+            if w.val ≤ 119 then
+              if w.val ≤ 118 then
+                (⟨44, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨43, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 120 then
+                (⟨26, by decide⟩, ⟨33, by decide⟩)
+              else
+                (⟨39, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 123 then
+              if w.val ≤ 122 then
+                (⟨40, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨40, by decide⟩, ⟨5, by decide⟩)
+            else
+              (⟨9, by decide⟩, ⟨33, by decide⟩)
+
+def norm2_53_2 (w : Fin 125) : Fin 111 × Fin 120 :=
+  if w.val ≤ 62 then
+    if w.val ≤ 31 then
+      if w.val ≤ 15 then
+        if w.val ≤ 7 then
+          if w.val ≤ 3 then
+            if w.val ≤ 1 then
+              if w.val ≤ 0 then
+                (⟨1, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨15, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 2 then
+                (⟨18, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨18, by decide⟩, ⟨8, by decide⟩)
+          else
+            if w.val ≤ 5 then
+              if w.val ≤ 4 then
+                (⟨18, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 6 then
+                (⟨46, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨47, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 11 then
+            if w.val ≤ 9 then
+              if w.val ≤ 8 then
+                (⟨47, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨47, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 10 then
+                (⟨48, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨49, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 13 then
+              if w.val ≤ 12 then
+                (⟨50, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨51, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 14 then
+                (⟨51, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨48, by decide⟩, ⟨2, by decide⟩)
+      else
+        if w.val ≤ 23 then
+          if w.val ≤ 19 then
+            if w.val ≤ 17 then
+              if w.val ≤ 16 then
+                (⟨49, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨51, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 18 then
+                (⟨50, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨51, by decide⟩, ⟨4, by decide⟩)
+          else
+            if w.val ≤ 21 then
+              if w.val ≤ 20 then
+                (⟨48, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨49, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 22 then
+                (⟨51, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨51, by decide⟩, ⟨5, by decide⟩)
+        else
+          if w.val ≤ 27 then
+            if w.val ≤ 25 then
+              if w.val ≤ 24 then
+                (⟨50, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨52, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 26 then
+                (⟨53, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨54, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 29 then
+              if w.val ≤ 28 then
+                (⟨54, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨54, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 30 then
+                (⟨23, by decide⟩, ⟨24, by decide⟩)
+              else
+                (⟨5, by decide⟩, ⟨24, by decide⟩)
+    else
+      if w.val ≤ 47 then
+        if w.val ≤ 39 then
+          if w.val ≤ 35 then
+            if w.val ≤ 33 then
+              if w.val ≤ 32 then
+                (⟨33, by decide⟩, ⟨48, by decide⟩)
+              else
+                (⟨33, by decide⟩, ⟨50, by decide⟩)
+            else
+              if w.val ≤ 34 then
+                (⟨33, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨55, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 37 then
+              if w.val ≤ 36 then
+                (⟨56, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨57, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 38 then
+                (⟨58, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨58, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 43 then
+            if w.val ≤ 41 then
+              if w.val ≤ 40 then
+                (⟨55, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨56, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 42 then
+                (⟨58, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨57, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 45 then
+              if w.val ≤ 44 then
+                (⟨58, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨55, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 46 then
+                (⟨56, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨58, by decide⟩, ⟨3, by decide⟩)
+      else
+        if w.val ≤ 55 then
+          if w.val ≤ 51 then
+            if w.val ≤ 49 then
+              if w.val ≤ 48 then
+                (⟨58, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨57, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 50 then
+                (⟨59, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨60, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 53 then
+              if w.val ≤ 52 then
+                (⟨56, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨61, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 54 then
+                (⟨61, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨62, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 59 then
+            if w.val ≤ 57 then
+              if w.val ≤ 56 then
+                (⟨63, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨64, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 58 then
+                (⟨65, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨65, by decide⟩, ⟨1, by decide⟩)
+          else
+            if w.val ≤ 61 then
+              if w.val ≤ 60 then
+                (⟨28, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨37, by decide⟩, ⟨54, by decide⟩)
+            else
+              (⟨11, by decide⟩, ⟨30, by decide⟩)
+  else
+    if w.val ≤ 93 then
+      if w.val ≤ 78 then
+        if w.val ≤ 70 then
+          if w.val ≤ 66 then
+            if w.val ≤ 64 then
+              if w.val ≤ 63 then
+                (⟨43, by decide⟩, ⟨60, by decide⟩)
+              else
+                (⟨43, by decide⟩, ⟨61, by decide⟩)
+            else
+              if w.val ≤ 65 then
+                (⟨66, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨67, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 68 then
+              if w.val ≤ 67 then
+                (⟨68, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨69, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 69 then
+                (⟨70, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨66, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 74 then
+            if w.val ≤ 72 then
+              if w.val ≤ 71 then
+                (⟨67, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨68, by decide⟩, ⟨1, by decide⟩)
+            else
+              if w.val ≤ 73 then
+                (⟨70, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨69, by decide⟩, ⟨1, by decide⟩)
+          else
+            if w.val ≤ 76 then
+              if w.val ≤ 75 then
+                (⟨59, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨60, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 77 then
+                (⟨61, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨56, by decide⟩, ⟨32, by decide⟩)
+      else
+        if w.val ≤ 86 then
+          if w.val ≤ 82 then
+            if w.val ≤ 80 then
+              if w.val ≤ 79 then
+                (⟨61, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨62, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 81 then
+                (⟨63, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨65, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 84 then
+              if w.val ≤ 83 then
+                (⟨64, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨65, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 85 then
+                (⟨66, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨67, by decide⟩, ⟨2, by decide⟩)
+        else
+          if w.val ≤ 90 then
+            if w.val ≤ 88 then
+              if w.val ≤ 87 then
+                (⟨69, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨68, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 89 then
+                (⟨70, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨28, by decide⟩, ⟨32, by decide⟩)
+          else
+            if w.val ≤ 92 then
+              if w.val ≤ 91 then
+                (⟨37, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨43, by decide⟩, ⟨62, by decide⟩)
+            else
+              (⟨11, by decide⟩, ⟨32, by decide⟩)
+    else
+      if w.val ≤ 109 then
+        if w.val ≤ 101 then
+          if w.val ≤ 97 then
+            if w.val ≤ 95 then
+              if w.val ≤ 94 then
+                (⟨43, by decide⟩, ⟨64, by decide⟩)
+              else
+                (⟨66, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 96 then
+                (⟨67, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨70, by decide⟩, ⟨4, by decide⟩)
+          else
+            if w.val ≤ 99 then
+              if w.val ≤ 98 then
+                (⟨68, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨69, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 100 then
+                (⟨59, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨60, by decide⟩, ⟨3, by decide⟩)
+        else
+          if w.val ≤ 105 then
+            if w.val ≤ 103 then
+              if w.val ≤ 102 then
+                (⟨61, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨61, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 104 then
+                (⟨56, by decide⟩, ⟨33, by decide⟩)
+              else
+                (⟨62, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 107 then
+              if w.val ≤ 106 then
+                (⟨63, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨65, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 108 then
+                (⟨65, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨64, by decide⟩, ⟨3, by decide⟩)
+      else
+        if w.val ≤ 117 then
+          if w.val ≤ 113 then
+            if w.val ≤ 111 then
+              if w.val ≤ 110 then
+                (⟨66, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨67, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 112 then
+                (⟨69, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨70, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 115 then
+              if w.val ≤ 114 then
+                (⟨68, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨66, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 116 then
+                (⟨67, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨70, by decide⟩, ⟨5, by decide⟩)
+        else
+          if w.val ≤ 121 then
+            if w.val ≤ 119 then
+              if w.val ≤ 118 then
+                (⟨69, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨68, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 120 then
+                (⟨28, by decide⟩, ⟨33, by decide⟩)
+              else
+                (⟨37, by decide⟩, ⟨57, by decide⟩)
+          else
+            if w.val ≤ 123 then
+              if w.val ≤ 122 then
+                (⟨43, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨43, by decide⟩, ⟨65, by decide⟩)
+            else
+              (⟨11, by decide⟩, ⟨33, by decide⟩)
+
+def norm2_53_3 (w : Fin 125) : Fin 111 × Fin 120 :=
+  if w.val ≤ 62 then
+    if w.val ≤ 31 then
+      if w.val ≤ 15 then
+        if w.val ≤ 7 then
+          if w.val ≤ 3 then
+            if w.val ≤ 1 then
+              if w.val ≤ 0 then
+                (⟨2, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨16, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 2 then
+                (⟨20, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨20, by decide⟩, ⟨8, by decide⟩)
+          else
+            if w.val ≤ 5 then
+              if w.val ≤ 4 then
+                (⟨20, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨46, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 6 then
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨71, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 11 then
+            if w.val ≤ 9 then
+              if w.val ≤ 8 then
+                (⟨71, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨71, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 10 then
+                (⟨50, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨72, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 13 then
+              if w.val ≤ 12 then
+                (⟨73, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨74, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 14 then
+                (⟨74, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨50, by decide⟩, ⟨8, by decide⟩)
+      else
+        if w.val ≤ 23 then
+          if w.val ≤ 19 then
+            if w.val ≤ 17 then
+              if w.val ≤ 16 then
+                (⟨72, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨74, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 18 then
+                (⟨73, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨74, by decide⟩, ⟨4, by decide⟩)
+          else
+            if w.val ≤ 21 then
+              if w.val ≤ 20 then
+                (⟨50, by decide⟩, ⟨9, by decide⟩)
+              else
+                (⟨72, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 22 then
+                (⟨74, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨74, by decide⟩, ⟨5, by decide⟩)
+        else
+          if w.val ≤ 27 then
+            if w.val ≤ 25 then
+              if w.val ≤ 24 then
+                (⟨73, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨75, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 26 then
+                (⟨52, by decide⟩, ⟨24, by decide⟩)
+              else
+                (⟨76, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 29 then
+              if w.val ≤ 28 then
+                (⟨76, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨76, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 30 then
+                (⟨22, by decide⟩, ⟨24, by decide⟩)
+              else
+                (⟨4, by decide⟩, ⟨24, by decide⟩)
+    else
+      if w.val ≤ 47 then
+        if w.val ≤ 39 then
+          if w.val ≤ 35 then
+            if w.val ≤ 33 then
+              if w.val ≤ 32 then
+                (⟨31, by decide⟩, ⟨48, by decide⟩)
+              else
+                (⟨31, by decide⟩, ⟨50, by decide⟩)
+            else
+              if w.val ≤ 34 then
+                (⟨31, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨77, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 37 then
+              if w.val ≤ 36 then
+                (⟨59, by decide⟩, ⟨48, by decide⟩)
+              else
+                (⟨78, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 38 then
+                (⟨79, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨79, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 43 then
+            if w.val ≤ 41 then
+              if w.val ≤ 40 then
+                (⟨77, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨59, by decide⟩, ⟨50, by decide⟩)
+            else
+              if w.val ≤ 42 then
+                (⟨79, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨78, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 45 then
+              if w.val ≤ 44 then
+                (⟨79, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨77, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 46 then
+                (⟨59, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨79, by decide⟩, ⟨3, by decide⟩)
+      else
+        if w.val ≤ 55 then
+          if w.val ≤ 51 then
+            if w.val ≤ 49 then
+              if w.val ≤ 48 then
+                (⟨79, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨78, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 50 then
+                (⟨78, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨80, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 53 then
+              if w.val ≤ 52 then
+                (⟨57, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨81, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 54 then
+                (⟨81, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨82, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 59 then
+            if w.val ≤ 57 then
+              if w.val ≤ 56 then
+                (⟨83, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨63, by decide⟩, ⟨54, by decide⟩)
+            else
+              if w.val ≤ 58 then
+                (⟨84, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨84, by decide⟩, ⟨1, by decide⟩)
+          else
+            if w.val ≤ 61 then
+              if w.val ≤ 60 then
+                (⟨29, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨36, by decide⟩, ⟨54, by decide⟩)
+            else
+              (⟨12, by decide⟩, ⟨30, by decide⟩)
+  else
+    if w.val ≤ 93 then
+      if w.val ≤ 78 then
+        if w.val ≤ 70 then
+          if w.val ≤ 66 then
+            if w.val ≤ 64 then
+              if w.val ≤ 63 then
+                (⟨44, by decide⟩, ⟨60, by decide⟩)
+              else
+                (⟨44, by decide⟩, ⟨61, by decide⟩)
+            else
+              if w.val ≤ 65 then
+                (⟨85, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨86, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 68 then
+              if w.val ≤ 67 then
+                (⟨69, by decide⟩, ⟨60, by decide⟩)
+              else
+                (⟨87, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 69 then
+                (⟨88, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨85, by decide⟩, ⟨1, by decide⟩)
+        else
+          if w.val ≤ 74 then
+            if w.val ≤ 72 then
+              if w.val ≤ 71 then
+                (⟨86, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨69, by decide⟩, ⟨61, by decide⟩)
+            else
+              if w.val ≤ 73 then
+                (⟨88, by decide⟩, ⟨1, by decide⟩)
+              else
+                (⟨87, by decide⟩, ⟨1, by decide⟩)
+          else
+            if w.val ≤ 76 then
+              if w.val ≤ 75 then
+                (⟨78, by decide⟩, ⟨32, by decide⟩)
+              else
+                (⟨80, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 77 then
+                (⟨81, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨57, by decide⟩, ⟨32, by decide⟩)
+      else
+        if w.val ≤ 86 then
+          if w.val ≤ 82 then
+            if w.val ≤ 80 then
+              if w.val ≤ 79 then
+                (⟨81, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨82, by decide⟩, ⟨2, by decide⟩)
+            else
+              if w.val ≤ 81 then
+                (⟨83, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨84, by decide⟩, ⟨2, by decide⟩)
+          else
+            if w.val ≤ 84 then
+              if w.val ≤ 83 then
+                (⟨63, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨84, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 85 then
+                (⟨85, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨86, by decide⟩, ⟨2, by decide⟩)
+        else
+          if w.val ≤ 90 then
+            if w.val ≤ 88 then
+              if w.val ≤ 87 then
+                (⟨87, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨69, by decide⟩, ⟨62, by decide⟩)
+            else
+              if w.val ≤ 89 then
+                (⟨88, by decide⟩, ⟨2, by decide⟩)
+              else
+                (⟨29, by decide⟩, ⟨32, by decide⟩)
+          else
+            if w.val ≤ 92 then
+              if w.val ≤ 91 then
+                (⟨36, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨44, by decide⟩, ⟨62, by decide⟩)
+            else
+              (⟨12, by decide⟩, ⟨32, by decide⟩)
+    else
+      if w.val ≤ 109 then
+        if w.val ≤ 101 then
+          if w.val ≤ 97 then
+            if w.val ≤ 95 then
+              if w.val ≤ 94 then
+                (⟨44, by decide⟩, ⟨64, by decide⟩)
+              else
+                (⟨85, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 96 then
+                (⟨86, by decide⟩, ⟨4, by decide⟩)
+              else
+                (⟨88, by decide⟩, ⟨4, by decide⟩)
+          else
+            if w.val ≤ 99 then
+              if w.val ≤ 98 then
+                (⟨69, by decide⟩, ⟨64, by decide⟩)
+              else
+                (⟨87, by decide⟩, ⟨4, by decide⟩)
+            else
+              if w.val ≤ 100 then
+                (⟨78, by decide⟩, ⟨33, by decide⟩)
+              else
+                (⟨80, by decide⟩, ⟨3, by decide⟩)
+        else
+          if w.val ≤ 105 then
+            if w.val ≤ 103 then
+              if w.val ≤ 102 then
+                (⟨81, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨81, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 104 then
+                (⟨57, by decide⟩, ⟨33, by decide⟩)
+              else
+                (⟨82, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 107 then
+              if w.val ≤ 106 then
+                (⟨83, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨84, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 108 then
+                (⟨84, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨63, by decide⟩, ⟨57, by decide⟩)
+      else
+        if w.val ≤ 117 then
+          if w.val ≤ 113 then
+            if w.val ≤ 111 then
+              if w.val ≤ 110 then
+                (⟨85, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨86, by decide⟩, ⟨3, by decide⟩)
+            else
+              if w.val ≤ 112 then
+                (⟨87, by decide⟩, ⟨3, by decide⟩)
+              else
+                (⟨88, by decide⟩, ⟨3, by decide⟩)
+          else
+            if w.val ≤ 115 then
+              if w.val ≤ 114 then
+                (⟨69, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨85, by decide⟩, ⟨5, by decide⟩)
+            else
+              if w.val ≤ 116 then
+                (⟨86, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨88, by decide⟩, ⟨5, by decide⟩)
+        else
+          if w.val ≤ 121 then
+            if w.val ≤ 119 then
+              if w.val ≤ 118 then
+                (⟨87, by decide⟩, ⟨5, by decide⟩)
+              else
+                (⟨69, by decide⟩, ⟨65, by decide⟩)
+            else
+              if w.val ≤ 120 then
+                (⟨29, by decide⟩, ⟨33, by decide⟩)
+              else
+                (⟨36, by decide⟩, ⟨57, by decide⟩)
+          else
+            if w.val ≤ 123 then
+              if w.val ≤ 122 then
+                (⟨44, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨44, by decide⟩, ⟨65, by decide⟩)
+            else
+              (⟨12, by decide⟩, ⟨33, by decide⟩)
+
+def norm2_53_4 (w : Fin 125) : Fin 111 × Fin 120 :=
+  if w.val ≤ 62 then
+    if w.val ≤ 31 then
+      if w.val ≤ 15 then
+        if w.val ≤ 7 then
+          if w.val ≤ 3 then
+            if w.val ≤ 1 then
+              if w.val ≤ 0 then
+                (⟨3, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨19, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 2 then
+                (⟨17, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨21, by decide⟩, ⟨14, by decide⟩)
+          else
+            if w.val ≤ 5 then
+              if w.val ≤ 4 then
+                (⟨21, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨49, by decide⟩, ⟨0, by decide⟩)
+            else
+              if w.val ≤ 6 then
+                (⟨72, by decide⟩, ⟨0, by decide⟩)
+              else
+                (⟨90, by decide⟩, ⟨0, by decide⟩)
+        else
+          if w.val ≤ 11 then
+            if w.val ≤ 9 then
+              if w.val ≤ 8 then
+                (⟨91, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨91, by decide⟩, ⟨7, by decide⟩)
+            else
+              if w.val ≤ 10 then
+                (⟨47, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨0, by decide⟩, ⟨0, by decide⟩)
+          else
+            if w.val ≤ 13 then
+              if w.val ≤ 12 then
+                (⟨71, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨89, by decide⟩, ⟨6, by decide⟩)
+            else
+              if w.val ≤ 14 then
+                (⟨89, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨51, by decide⟩, ⟨14, by decide⟩)
+      else
+        if w.val ≤ 23 then
+          if w.val ≤ 19 then
+            if w.val ≤ 17 then
+              if w.val ≤ 16 then
+                (⟨92, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨91, by decide⟩, ⟨14, by decide⟩)
+            else
+              if w.val ≤ 18 then
+                (⟨74, by decide⟩, ⟨14, by decide⟩)
+              else
+                (⟨93, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 21 then
+              if w.val ≤ 20 then
+                (⟨51, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨92, by decide⟩, ⟨7, by decide⟩)
+            else
+              if w.val ≤ 22 then
+                (⟨91, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨93, by decide⟩, ⟨7, by decide⟩)
+        else
+          if w.val ≤ 27 then
+            if w.val ≤ 25 then
+              if w.val ≤ 24 then
+                (⟨74, by decide⟩, ⟨15, by decide⟩)
+              else
+                (⟨77, by decide⟩, ⟨24, by decide⟩)
+            else
+              if w.val ≤ 26 then
+                (⟨55, by decide⟩, ⟨24, by decide⟩)
+              else
+                (⟨96, by decide⟩, ⟨24, by decide⟩)
+          else
+            if w.val ≤ 29 then
+              if w.val ≤ 28 then
+                (⟨98, by decide⟩, ⟨26, by decide⟩)
+              else
+                (⟨98, by decide⟩, ⟨27, by decide⟩)
+            else
+              if w.val ≤ 30 then
+                (⟨27, by decide⟩, ⟨24, by decide⟩)
+              else
+                (⟨10, by decide⟩, ⟨24, by decide⟩)
+    else
+      if w.val ≤ 47 then
+        if w.val ≤ 39 then
+          if w.val ≤ 35 then
+            if w.val ≤ 33 then
+              if w.val ≤ 32 then
+                (⟨35, by decide⟩, ⟨48, by decide⟩)
+              else
+                (⟨41, by decide⟩, ⟨50, by decide⟩)
+            else
+              if w.val ≤ 34 then
+                (⟨41, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨101, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 37 then
+              if w.val ≤ 36 then
+                (⟨62, by decide⟩, ⟨48, by decide⟩)
+              else
+                (⟨82, by decide⟩, ⟨48, by decide⟩)
+            else
+              if w.val ≤ 38 then
+                (⟨102, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨102, by decide⟩, ⟨7, by decide⟩)
+        else
+          if w.val ≤ 43 then
+            if w.val ≤ 41 then
+              if w.val ≤ 40 then
+                (⟨103, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨66, by decide⟩, ⟨50, by decide⟩)
+            else
+              if w.val ≤ 42 then
+                (⟨104, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨85, by decide⟩, ⟨50, by decide⟩)
+          else
+            if w.val ≤ 45 then
+              if w.val ≤ 44 then
+                (⟨105, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨103, by decide⟩, ⟨7, by decide⟩)
+            else
+              if w.val ≤ 46 then
+                (⟨66, by decide⟩, ⟨51, by decide⟩)
+              else
+                (⟨104, by decide⟩, ⟨7, by decide⟩)
+      else
+        if w.val ≤ 55 then
+          if w.val ≤ 51 then
+            if w.val ≤ 49 then
+              if w.val ≤ 48 then
+                (⟨105, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨85, by decide⟩, ⟨51, by decide⟩)
+            else
+              if w.val ≤ 50 then
+                (⟨76, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨94, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 53 then
+              if w.val ≤ 52 then
+                (⟨54, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨95, by decide⟩, ⟨6, by decide⟩)
+            else
+              if w.val ≤ 54 then
+                (⟨95, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨96, by decide⟩, ⟨6, by decide⟩)
+        else
+          if w.val ≤ 59 then
+            if w.val ≤ 57 then
+              if w.val ≤ 56 then
+                (⟨80, by decide⟩, ⟨54, by decide⟩)
+              else
+                (⟨60, by decide⟩, ⟨54, by decide⟩)
+            else
+              if w.val ≤ 58 then
+                (⟨97, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨97, by decide⟩, ⟨7, by decide⟩)
+          else
+            if w.val ≤ 61 then
+              if w.val ≤ 60 then
+                (⟨24, by decide⟩, ⟨30, by decide⟩)
+              else
+                (⟨32, by decide⟩, ⟨54, by decide⟩)
+            else
+              (⟨6, by decide⟩, ⟨30, by decide⟩)
+  else
+    if w.val ≤ 93 then
+      if w.val ≤ 78 then
+        if w.val ≤ 70 then
+          if w.val ≤ 66 then
+            if w.val ≤ 64 then
+              if w.val ≤ 63 then
+                (⟨34, by decide⟩, ⟨60, by decide⟩)
+              else
+                (⟨34, by decide⟩, ⟨61, by decide⟩)
+            else
+              if w.val ≤ 65 then
+                (⟨98, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨99, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 68 then
+              if w.val ≤ 67 then
+                (⟨61, by decide⟩, ⟨60, by decide⟩)
+              else
+                (⟨81, by decide⟩, ⟨60, by decide⟩)
+            else
+              if w.val ≤ 69 then
+                (⟨100, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨98, by decide⟩, ⟨7, by decide⟩)
+        else
+          if w.val ≤ 74 then
+            if w.val ≤ 72 then
+              if w.val ≤ 71 then
+                (⟨99, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨61, by decide⟩, ⟨61, by decide⟩)
+            else
+              if w.val ≤ 73 then
+                (⟨100, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨81, by decide⟩, ⟨61, by decide⟩)
+          else
+            if w.val ≤ 76 then
+              if w.val ≤ 75 then
+                (⟨79, by decide⟩, ⟨38, by decide⟩)
+              else
+                (⟨99, by decide⟩, ⟨32, by decide⟩)
+            else
+              if w.val ≤ 77 then
+                (⟨97, by decide⟩, ⟨38, by decide⟩)
+              else
+                (⟨58, by decide⟩, ⟨38, by decide⟩)
+      else
+        if w.val ≤ 86 then
+          if w.val ≤ 82 then
+            if w.val ≤ 80 then
+              if w.val ≤ 79 then
+                (⟨100, by decide⟩, ⟨46, by decide⟩)
+              else
+                (⟨104, by decide⟩, ⟨56, by decide⟩)
+            else
+              if w.val ≤ 81 then
+                (⟨86, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨108, by decide⟩, ⟨6, by decide⟩)
+          else
+            if w.val ≤ 84 then
+              if w.val ≤ 83 then
+                (⟨67, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨109, by decide⟩, ⟨6, by decide⟩)
+            else
+              if w.val ≤ 85 then
+                (⟨102, by decide⟩, ⟨62, by decide⟩)
+              else
+                (⟨106, by decide⟩, ⟨6, by decide⟩)
+        else
+          if w.val ≤ 90 then
+            if w.val ≤ 88 then
+              if w.val ≤ 87 then
+                (⟨84, by decide⟩, ⟨62, by decide⟩)
+              else
+                (⟨65, by decide⟩, ⟨62, by decide⟩)
+            else
+              if w.val ≤ 89 then
+                (⟨107, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨30, by decide⟩, ⟨38, by decide⟩)
+          else
+            if w.val ≤ 92 then
+              if w.val ≤ 91 then
+                (⟨42, by decide⟩, ⟨56, by decide⟩)
+              else
+                (⟨38, by decide⟩, ⟨62, by decide⟩)
+            else
+              (⟨13, by decide⟩, ⟨38, by decide⟩)
+    else
+      if w.val ≤ 109 then
+        if w.val ≤ 101 then
+          if w.val ≤ 97 then
+            if w.val ≤ 95 then
+              if w.val ≤ 94 then
+                (⟨45, by decide⟩, ⟨70, by decide⟩)
+              else
+                (⟨105, by decide⟩, ⟨70, by decide⟩)
+            else
+              if w.val ≤ 96 then
+                (⟨110, by decide⟩, ⟨6, by decide⟩)
+              else
+                (⟨109, by decide⟩, ⟨94, by decide⟩)
+          else
+            if w.val ≤ 99 then
+              if w.val ≤ 98 then
+                (⟨70, by decide⟩, ⟨70, by decide⟩)
+              else
+                (⟨88, by decide⟩, ⟨70, by decide⟩)
+            else
+              if w.val ≤ 100 then
+                (⟨79, by decide⟩, ⟨39, by decide⟩)
+              else
+                (⟨99, by decide⟩, ⟨33, by decide⟩)
+        else
+          if w.val ≤ 105 then
+            if w.val ≤ 103 then
+              if w.val ≤ 102 then
+                (⟨97, by decide⟩, ⟨39, by decide⟩)
+              else
+                (⟨100, by decide⟩, ⟨47, by decide⟩)
+            else
+              if w.val ≤ 104 then
+                (⟨58, by decide⟩, ⟨39, by decide⟩)
+              else
+                (⟨104, by decide⟩, ⟨57, by decide⟩)
+          else
+            if w.val ≤ 107 then
+              if w.val ≤ 106 then
+                (⟨86, by decide⟩, ⟨57, by decide⟩)
+              else
+                (⟨108, by decide⟩, ⟨7, by decide⟩)
+            else
+              if w.val ≤ 108 then
+                (⟨109, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨67, by decide⟩, ⟨57, by decide⟩)
+      else
+        if w.val ≤ 117 then
+          if w.val ≤ 113 then
+            if w.val ≤ 111 then
+              if w.val ≤ 110 then
+                (⟨102, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨106, by decide⟩, ⟨7, by decide⟩)
+            else
+              if w.val ≤ 112 then
+                (⟨84, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨107, by decide⟩, ⟨7, by decide⟩)
+          else
+            if w.val ≤ 115 then
+              if w.val ≤ 114 then
+                (⟨65, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨105, by decide⟩, ⟨71, by decide⟩)
+            else
+              if w.val ≤ 116 then
+                (⟨110, by decide⟩, ⟨7, by decide⟩)
+              else
+                (⟨109, by decide⟩, ⟨95, by decide⟩)
+        else
+          if w.val ≤ 121 then
+            if w.val ≤ 119 then
+              if w.val ≤ 118 then
+                (⟨88, by decide⟩, ⟨71, by decide⟩)
+              else
+                (⟨70, by decide⟩, ⟨71, by decide⟩)
+            else
+              if w.val ≤ 120 then
+                (⟨30, by decide⟩, ⟨39, by decide⟩)
+              else
+                (⟨42, by decide⟩, ⟨57, by decide⟩)
+          else
+            if w.val ≤ 123 then
+              if w.val ≤ 122 then
+                (⟨38, by decide⟩, ⟨63, by decide⟩)
+              else
+                (⟨45, by decide⟩, ⟨71, by decide⟩)
+            else
+              (⟨13, by decide⟩, ⟨39, by decide⟩)
+
+def norm2_53 (o : Fin 5) (w : Fin 125) : Fin 111 × Fin 120 :=
+  match o.val with
+  | 0 => norm2_53_0 w | 1 => norm2_53_1 w | 2 => norm2_53_2 w | 3 => norm2_53_3 w | _ => norm2_53_4 w
+
+def failPool53 (idx : Fin 390) : Fin 125 × Fin 125 × Nat × Nat :=
+  if idx.val ≤ 194 then
+    if idx.val ≤ 97 then
+      if idx.val ≤ 48 then
+        if idx.val ≤ 24 then
+          if idx.val ≤ 12 then
+            if idx.val ≤ 6 then
+              if idx.val ≤ 3 then
+                if idx.val ≤ 1 then
+                  if idx.val ≤ 0 then
+                    (⟨118, by decide⟩, ⟨119, by decide⟩, 17333129060915808399, 2249770596248188614)
+                  else
+                    (⟨91, by decide⟩, ⟨98, by decide⟩, 17204895152032568251, 371962932591176637)
+                else
+                  if idx.val ≤ 2 then
+                    (⟨32, by decide⟩, ⟨46, by decide⟩, 611532734535069431, 670704942578567231)
+                  else
+                    (⟨50, by decide⟩, ⟨75, by decide⟩, 1125899893351027, 2305842940494217216)
+              else
+                if idx.val ≤ 5 then
+                  if idx.val ≤ 4 then
+                    (⟨51, by decide⟩, ⟨61, by decide⟩, 937873558355312639, 69827851029972990)
+                  else
+                    (⟨67, by decide⟩, ⟨72, by decide⟩, 9222246386022490087, 577094003390937088)
+                else
+                  (⟨56, by decide⟩, ⟨57, by decide⟩, 18222118246143261467, 1948882714974323299)
+            else
+              if idx.val ≤ 9 then
+                if idx.val ≤ 8 then
+                  if idx.val ≤ 7 then
+                    (⟨115, by decide⟩, ⟨118, by decide⟩, 3061557783215409295, 483197921584806317)
+                  else
+                    (⟨33, by decide⟩, ⟨41, by decide⟩, 7153581702265196643, 1297428531139050560)
+                else
+                  (⟨2, by decide⟩, ⟨4, by decide⟩, 11901055872000174443, 745016577074355156)
+              else
+                if idx.val ≤ 11 then
+                  if idx.val ≤ 10 then
+                    (⟨49, by decide⟩, ⟨99, by decide⟩, 18445618173836263423, 1519209853346646015)
+                  else
+                    (⟨49, by decide⟩, ⟨74, by decide⟩, 33554431, 1857886166578100224)
+                else
+                  (⟨112, by decide⟩, ⟨114, by decide⟩, 18373456451803883791, 2241335399611963375)
+          else
+            if idx.val ≤ 18 then
+              if idx.val ≤ 15 then
+                if idx.val ≤ 14 then
+                  if idx.val ≤ 13 then
+                    (⟨50, by decide⟩, ⟨100, by decide⟩, 1125899877859691, 68719474688)
+                  else
+                    (⟨72, by decide⟩, ⟨74, by decide⟩, 17629659525904693531, 2287824083521442503)
+                else
+                  (⟨75, by decide⟩, ⟨100, by decide⟩, 18446744073684917479, 2047)
+              else
+                if idx.val ≤ 17 then
+                  if idx.val ≤ 16 then
+                    (⟨87, by decide⟩, ⟨88, by decide⟩, 18372502359418817047, 1691315111336186879)
+                  else
+                    (⟨32, by decide⟩, ⟨41, by decide⟩, 9547390177325084143, 2213234000010514368)
+                else
+                  (⟨85, by decide⟩, ⟨88, by decide⟩, 2988860337333207039, 149054380246996133)
+            else
+              if idx.val ≤ 21 then
+                if idx.val ≤ 20 then
+                  if idx.val ≤ 19 then
+                    (⟨25, by decide⟩, ⟨26, by decide⟩, 15988223738738634751, 2099274196861821473)
+                  else
+                    (⟨100, by decide⟩, ⟨104, by decide⟩, 17594336980579905471, 2248027302254622404)
+                else
+                  (⟨33, by decide⟩, ⟨46, by decide⟩, 17241210560473453435, 412442549478816687)
+              else
+                if idx.val ≤ 23 then
+                  if idx.val ≤ 22 then
+                    (⟨32, by decide⟩, ⟨33, by decide⟩, 1785239152287564403, 1371459580096253039)
+                  else
+                    (⟨103, by decide⟩, ⟨123, by decide⟩, 1116906966912860159, 33774800463659028)
+                else
+                  (⟨64, by decide⟩, ⟨74, by decide⟩, 484144796580155809, 2287824075764887566)
+        else
+          if idx.val ≤ 36 then
+            if idx.val ≤ 30 then
+              if idx.val ≤ 27 then
+                if idx.val ≤ 26 then
+                  if idx.val ≤ 25 then
+                    (⟨34, by decide⟩, ⟨36, by decide⟩, 10711158054490361591, 358047131054779346)
+                  else
+                    (⟨65, by decide⟩, ⟨67, by decide⟩, 3263729310745231359, 166796091274229429)
+                else
+                  (⟨41, by decide⟩, ⟨46, by decide⟩, 8357556082201099495, 578661907002619904)
+              else
+                if idx.val ≤ 29 then
+                  if idx.val ≤ 28 then
+                    (⟨75, by decide⟩, ⟨78, by decide⟩, 8667350681339817919, 1691251620980240567)
+                  else
+                    (⟨46, by decide⟩, ⟨49, by decide⟩, 15970227515990090717, 2287547010975736387)
+                else
+                  (⟨28, by decide⟩, ⟨33, by decide⟩, 1122567045775359, 29203095537911792)
+            else
+              if idx.val ≤ 33 then
+                if idx.val ≤ 32 then
+                  if idx.val ≤ 31 then
+                    (⟨2, by decide⟩, ⟨3, by decide⟩, 2975314219948919411, 1373781750868776111)
+                  else
+                    (⟨45, by decide⟩, ⟨49, by decide⟩, 11996963043222365149, 874289826735389580)
+                else
+                  (⟨94, by decide⟩, ⟨98, by decide⟩, 13946533323880044745, 2305842940509370392)
+              else
+                if idx.val ≤ 35 then
+                  if idx.val ≤ 34 then
+                    (⟨63, by decide⟩, ⟨67, by decide⟩, 706537589106021957, 1442566127589784768)
+                  else
+                    (⟨114, by decide⟩, ⟨122, by decide⟩, 18446261407752454481, 24794796271017983)
+                else
+                  (⟨33, by decide⟩, ⟨36, by decide⟩, 1785313589507894767, 2215415185337023599)
+          else
+            if idx.val ≤ 42 then
+              if idx.val ≤ 39 then
+                if idx.val ≤ 38 then
+                  if idx.val ≤ 37 then
+                    (⟨63, by decide⟩, ⟨64, by decide⟩, 8330569942883704039, 268182119709350086)
+                  else
+                    (⟨15, by decide⟩, ⟨20, by decide⟩, 9195225612086706151, 578710903990484992)
+                else
+                  (⟨36, by decide⟩, ⟨46, by decide⟩, 611397747128369515, 358047097511737407)
+              else
+                if idx.val ≤ 41 then
+                  if idx.val ≤ 40 then
+                    (⟨10, by decide⟩, ⟨15, by decide⟩, 10350362680303289331, 1369163828954081216)
+                  else
+                    (⟨34, by decide⟩, ⟨41, by decide⟩, 17232373510378730363, 578661938421378029)
+                else
+                  (⟨88, by decide⟩, ⟨94, by decide⟩, 3570790281278055645, 297307890497567686)
+            else
+              if idx.val ≤ 45 then
+                if idx.val ≤ 44 then
+                  if idx.val ≤ 43 then
+                    (⟨61, by decide⟩, ⟨67, by decide⟩, 929958423213359023, 2213442907199606340)
+                  else
+                    (⟨101, by decide⟩, ⟨121, by decide⟩, 360358305681375231, 72018011684732990)
+                else
+                  (⟨26, by decide⟩, ⟨30, by decide⟩, 7134718720605159423, 1324942341459019312)
+              else
+                if idx.val ≤ 47 then
+                  if idx.val ≤ 46 then
+                    (⟨36, by decide⟩, ⟨37, by decide⟩, 18444828518036038621, 2092588884846674927)
+                  else
+                    (⟨1, by decide⟩, ⟨4, by decide⟩, 15291388020167980429, 892621756947524122)
+                else
+                  (⟨119, by decide⟩, ⟨123, by decide⟩, 4723783619214055633, 508524127845633)
+      else
+        if idx.val ≤ 73 then
+          if idx.val ≤ 61 then
+            if idx.val ≤ 55 then
+              if idx.val ≤ 52 then
+                if idx.val ≤ 50 then
+                  if idx.val ≤ 49 then
+                    (⟨98, by decide⟩, ⟨99, by decide⟩, 8108938995975522455, 2305557015870910711)
+                  else
+                    (⟨106, by decide⟩, ⟨109, by decide⟩, 17628205907867476367, 2245707195279025858)
+                else
+                  if idx.val ≤ 51 then
+                    (⟨35, by decide⟩, ⟨37, by decide⟩, 10123338617524347869, 762992853975104033)
+                  else
+                    (⟨1, by decide⟩, ⟨3, by decide⟩, 6365441858953959061, 1523704701216728417)
+              else
+                if idx.val ≤ 54 then
+                  if idx.val ≤ 53 then
+                    (⟨114, by decide⟩, ⟨121, by decide⟩, 11431436581881663415, 29443682215995986)
+                  else
+                    (⟨20, by decide⟩, ⟨24, by decide⟩, 16459957656722024863, 2287542683864185477)
+                else
+                  (⟨119, by decide⟩, ⟨121, by decide⟩, 17196151826995065787, 5447885042560941)
+            else
+              if idx.val ≤ 58 then
+                if idx.val ≤ 57 then
+                  if idx.val ≤ 56 then
+                    (⟨57, by decide⟩, ⟨63, by decide⟩, 310246500433903023, 2215692124697984230)
+                  else
+                    (⟨92, by decide⟩, ⟨98, by decide⟩, 1152322131768307293, 224834949506897953)
+                else
+                  (⟨57, by decide⟩, ⟨72, by decide⟩, 15022917109838492685, 214063850991974462)
+              else
+                if idx.val ≤ 60 then
+                  if idx.val ≤ 59 then
+                    (⟨121, by decide⟩, ⟨122, by decide⟩, 11431589246832255257, 1858389729551174226)
+                  else
+                    (⟨121, by decide⟩, ⟨123, by decide⟩, 5824481606082122901, 1525958666803293507)
+                else
+                  (⟨64, by decide⟩, ⟨72, by decide⟩, 408711774691726661, 2305842941324892182)
+          else
+            if idx.val ≤ 67 then
+              if idx.val ≤ 64 then
+                if idx.val ≤ 63 then
+                  if idx.val ≤ 62 then
+                    (⟨80, by decide⟩, ⟨81, by decide⟩, 10267244550494831255, 911479704708250409)
+                  else
+                    (⟨5, by decide⟩, ⟨6, by decide⟩, 17036545506836898719, 2171325400055331361)
+                else
+                  (⟨90, by decide⟩, ⟨93, by decide⟩, 2917369958637760447, 446008041395255461)
+              else
+                if idx.val ≤ 66 then
+                  if idx.val ≤ 65 then
+                    (⟨10, by decide⟩, ⟨20, by decide⟩, 1134941203139101675, 358104615715035199)
+                  else
+                    (⟨83, by decide⟩, ⟨91, by decide⟩, 13855324253593063433, 1783777684898229336)
+                else
+                  (⟨109, by decide⟩, ⟨119, by decide⟩, 5799792969927130133, 1515393040664034625)
+            else
+              if idx.val ≤ 70 then
+                if idx.val ≤ 69 then
+                  if idx.val ≤ 68 then
+                    (⟨109, by decide⟩, ⟨114, by decide⟩, 2340920734037016601, 1871247830841096382)
+                  else
+                    (⟨61, by decide⟩, ⟨72, by decide⟩, 928902075989647287, 669482285654706354)
+                else
+                  (⟨57, by decide⟩, ⟨61, by decide⟩, 29273397570311173, 1462826109778300530)
+              else
+                if idx.val ≤ 72 then
+                  if idx.val ≤ 71 then
+                    (⟨82, by decide⟩, ⟨89, by decide⟩, 17153476511562826251, 224617261935123453)
+                  else
+                    (⟨105, by decide⟩, ⟨106, by decide⟩, 10267508149844058511, 911479704708250409)
+                else
+                  (⟨57, by decide⟩, ⟨67, by decide⟩, 5800601420221666325, 1514689415438467009)
+        else
+          if idx.val ≤ 85 then
+            if idx.val ≤ 79 then
+              if idx.val ≤ 76 then
+                if idx.val ≤ 75 then
+                  if idx.val ≤ 74 then
+                    (⟨83, by decide⟩, ⟨98, by decide⟩, 15022901132559580173, 150802350014003226)
+                  else
+                    (⟨83, by decide⟩, ⟨88, by decide⟩, 2341841025275559961, 1857737044843888580)
+                else
+                  (⟨105, by decide⟩, ⟨109, by decide⟩, 9593103039145705471, 897233108095869460)
+              else
+                if idx.val ≤ 78 then
+                  if idx.val ≤ 77 then
+                    (⟨5, by decide⟩, ⟨10, by decide⟩, 2309219613885300761, 1871247431409127422)
+                  else
+                    (⟨94, by decide⟩, ⟨99, by decide⟩, 5095832155037380001, 2305556998775468048)
+                else
+                  (⟨33, by decide⟩, ⟨43, by decide⟩, 4708760354601061441, 1154264454972568000)
+            else
+              if idx.val ≤ 82 then
+                if idx.val ≤ 81 then
+                  if idx.val ≤ 80 then
+                    (⟨55, by decide⟩, ⟨57, by decide⟩, 10188014021764972543, 599564280145282741)
+                  else
+                    (⟨114, by decide⟩, ⟨123, by decide⟩, 3571310350292477149, 16341431708809454)
+                else
+                  (⟨7, by decide⟩, ⟨14, by decide⟩, 8853350094665515531, 744290918723509205)
+              else
+                if idx.val ≤ 84 then
+                  if idx.val ≤ 83 then
+                    (⟨111, by decide⟩, ⟨113, by decide⟩, 5824316675043415605, 1553006643986378051)
+                  else
+                    (⟨7, by decide⟩, ⟨13, by decide⟩, 17779774827192221971, 1411897420918330542)
+                else
+                  (⟨83, by decide⟩, ⟨92, by decide⟩, 2341363678905363887, 2231243591293116356)
+          else
+            if idx.val ≤ 91 then
+              if idx.val ≤ 88 then
+                if idx.val ≤ 87 then
+                  if idx.val ≤ 86 then
+                    (⟨88, by decide⟩, ⟨98, by decide⟩, 1151807712179618795, 297307876171446305)
+                  else
+                    (⟨83, by decide⟩, ⟨94, by decide⟩, 17153618521238641467, 150802364124642301)
+                else
+                  (⟨109, by decide⟩, ⟨122, by decide⟩, 2341073398982340279, 25553472639998142)
+              else
+                if idx.val ≤ 90 then
+                  if idx.val ≤ 89 then
+                    (⟨81, by decide⟩, ⟨91, by decide⟩, 4643774028280259585, 1172697073835893584)
+                  else
+                    (⟨109, by decide⟩, ⟨121, by decide⟩, 4622945017480491025, 30189137766133011)
+                else
+                  (⟨96, by decide⟩, ⟨97, by decide⟩, 1208689869910222137, 1857809187429010498)
+            else
+              if idx.val ≤ 94 then
+                if idx.val ≤ 93 then
+                  if idx.val ≤ 92 then
+                    (⟨3, by decide⟩, ⟨4, by decide⟩, 8330678794539179239, 484572811491684484)
+                  else
+                    (⟨91, by decide⟩, ⟨94, by decide⟩, 15039178496176206989, 371962939888199770)
+                else
+                  (⟨42, by decide⟩, ⟨48, by decide⟩, 1784692763711786611, 577816688435562509)
+              else
+                if idx.val ≤ 96 then
+                  if idx.val ≤ 95 then
+                    (⟨50, by decide⟩, ⟨52, by decide⟩, 18188087188543766463, 1951132455351128741)
+                  else
+                    (⟨100, by decide⟩, ⟨120, by decide⟩, 5621080369701580735, 51430790853821484)
+                else
+                  (⟨112, by decide⟩, ⟨122, by decide⟩, 18373018523569586977, 42840993646106607)
+    else
+      if idx.val ≤ 146 then
+        if idx.val ≤ 122 then
+          if idx.val ≤ 110 then
+            if idx.val ≤ 104 then
+              if idx.val ≤ 101 then
+                if idx.val ≤ 99 then
+                  if idx.val ≤ 98 then
+                    (⟨39, by decide⟩, ⟨48, by decide⟩, 584350030861934823, 2215415140306987023)
+                  else
+                    (⟨81, by decide⟩, ⟨83, by decide⟩, 8701517292532351639, 1691183311670845559)
+                else
+                  if idx.val ≤ 100 then
+                    (⟨39, by decide⟩, ⟨42, by decide⟩, 17232302706697699691, 649805417312181229)
+                  else
+                    (⟨10, by decide⟩, ⟨12, by decide⟩, 18373860504757693215, 2166953737532259311)
+              else
+                if idx.val ≤ 103 then
+                  if idx.val ≤ 102 then
+                    (⟨45, by decide⟩, ⟨46, by decide⟩, 9521626536399077375, 892585644273182256)
+                  else
+                    (⟨65, by decide⟩, ⟨68, by decide⟩, 3061557783186471451, 483197913834518957)
+                else
+                  (⟨101, by decide⟩, ⟨103, by decide⟩, 6508972673275679893, 1559768647141174633)
+            else
+              if idx.val ≤ 107 then
+                if idx.val ≤ 106 then
+                  if idx.val ≤ 105 then
+                    (⟨88, by decide⟩, ⟨91, by decide⟩, 2217992035511021487, 2231175563271580771)
+                  else
+                    (⟨109, by decide⟩, ⟨123, by decide⟩, 17153286468739504955, 16273257621684143)
+                else
+                  (⟨41, by decide⟩, ⟨43, by decide⟩, 15978971107592651741, 2101032889490600035)
+              else
+                if idx.val ≤ 109 then
+                  if idx.val ≤ 108 then
+                    (⟨57, by decide⟩, ⟨64, by decide⟩, 589383631684066999, 214063884382509782)
+                  else
+                    (⟨11, by decide⟩, ⟨22, by decide⟩, 9141207861591573305, 344580627927517681)
+                else
+                  (⟨118, by decide⟩, ⟨123, by decide⟩, 5393624159467097761, 1384766167184384)
+          else
+            if idx.val ≤ 116 then
+              if idx.val ≤ 113 then
+                if idx.val ≤ 112 then
+                  if idx.val ≤ 111 then
+                    (⟨19, by decide⟩, ⟨22, by decide⟩, 11900766803510570347, 2138881963475042624)
+                  else
+                    (⟨104, by decide⟩, ⟨124, by decide⟩, 2197818020116295615, 16565244457189486)
+                else
+                  (⟨61, by decide⟩, ⟨63, by decide⟩, 6401364996455421461, 1516942698055830883)
+              else
+                if idx.val ≤ 115 then
+                  if idx.val ≤ 114 then
+                    (⟨110, by decide⟩, ⟨112, by decide⟩, 11852720874457213199, 762992853975104132)
+                  else
+                    (⟨91, by decide⟩, ⟨92, by decide⟩, 2217514689160331801, 1857809187446312035)
+                else
+                  (⟨40, by decide⟩, ⟨43, by decide⟩, 3061557783188620253, 483197918259771821)
+            else
+              if idx.val ≤ 119 then
+                if idx.val ≤ 118 then
+                  if idx.val ≤ 117 then
+                    (⟨25, by decide⟩, ⟨30, by decide⟩, 4684261276300079103, 1204295116559352748)
+                  else
+                    (⟨5, by decide⟩, ⟨20, by decide⟩, 15002651426408102925, 216102551746013246)
+                else
+                  (⟨119, by decide⟩, ⟨122, by decide⟩, 10376248322231561565, 9806207311354368)
+              else
+                if idx.val ≤ 121 then
+                  if idx.val ≤ 120 then
+                    (⟨95, by decide⟩, ⟨99, by decide⟩, 11996963043216918679, 446008057484082060)
+                  else
+                    (⟨63, by decide⟩, ⟨72, by decide⟩, 706458175156254301, 268182088398666278)
+                else
+                  (⟨63, by decide⟩, ⟨68, by decide⟩, 781620966285382305, 1153250705260016064)
+        else
+          if idx.val ≤ 134 then
+            if idx.val ≤ 128 then
+              if idx.val ≤ 125 then
+                if idx.val ≤ 124 then
+                  if idx.val ≤ 123 then
+                    (⟨35, by decide⟩, ⟨36, by decide⟩, 10122857099940593663, 604344961006077489)
+                  else
+                    (⟨67, by decide⟩, ⟨68, by decide⟩, 17926633218781051419, 1953368340449587431)
+                else
+                  (⟨53, by decide⟩, ⟨54, by decide⟩, 8330751362302287079, 148766332853361036)
+              else
+                if idx.val ≤ 127 then
+                  if idx.val ≤ 126 then
+                    (⟨27, by decide⟩, ⟨32, by decide⟩, 1190076064127254527, 70650285768312830)
+                  else
+                    (⟨11, by decide⟩, ⟨14, by decide⟩, 15291141725131027757, 604344937167284762)
+                else
+                  (⟨54, by decide⟩, ⟨65, by decide⟩, 16645814892241810781, 721303022578041760)
+            else
+              if idx.val ≤ 131 then
+                if idx.val ≤ 130 then
+                  if idx.val ≤ 129 then
+                    (⟨53, by decide⟩, ⟨70, by decide⟩, 7710469005841790557, 121715938441716269)
+                  else
+                    (⟨64, by decide⟩, ⟨67, by decide⟩, 409254684343858525, 577094034701621984)
+                else
+                  (⟨103, by decide⟩, ⟨110, by decide⟩, 1946353582997234909, 1635418006488531052)
+              else
+                if idx.val ≤ 133 then
+                  if idx.val ≤ 132 then
+                    (⟨77, by decide⟩, ⟨95, by decide⟩, 2968042400512929373, 76196166195871781)
+                  else
+                    (⟨78, by decide⟩, ⟨94, by decide⟩, 15128148802410846406, 76559009689601019)
+                else
+                  (⟨95, by decide⟩, ⟨98, by decide⟩, 2957321932514525183, 446293878993466500)
+          else
+            if idx.val ≤ 140 then
+              if idx.val ≤ 137 then
+                if idx.val ≤ 136 then
+                  if idx.val ≤ 135 then
+                    (⟨100, by decide⟩, ⟨103, by decide⟩, 3051434579332139142, 503463538543833535)
+                  else
+                    (⟨68, by decide⟩, ⟨118, by decide⟩, 1125899906842623, 9362429952)
+                else
+                  (⟨29, by decide⟩, ⟨34, by decide⟩, 1020312464392191, 144047061369620030)
+              else
+                if idx.val ≤ 139 then
+                  if idx.val ≤ 138 then
+                    (⟨78, by decide⟩, ⟨90, by decide⟩, 14484291782147309567, 1783860906335536280)
+                  else
+                    (⟨33, by decide⟩, ⟨34, by decide⟩, 8330715078420733159, 412442580897572930)
+                else
+                  (⟨84, by decide⟩, ⟨95, by decide⟩, 16192710551092271110, 2006832884593291292)
+            else
+              if idx.val ≤ 143 then
+                if idx.val ≤ 142 then
+                  if idx.val ≤ 141 then
+                    (⟨37, by decide⟩, ⟨38, by decide⟩, 1783565762112245298, 287354206954160255)
+                  else
+                    (⟨32, by decide⟩, ⟨36, by decide⟩, 18446525271760437347, 1317343129078763519)
+                else
+                  (⟨43, by decide⟩, ⟨68, by decide⟩, 33554431, 2305842995863537664)
+              else
+                if idx.val ≤ 145 then
+                  if idx.val ≤ 144 then
+                    (⟨113, by decide⟩, ⟨114, by decide⟩, 3570265061524052162, 223436705682684142)
+                  else
+                    (⟨36, by decide⟩, ⟨41, by decide⟩, 9547596047127151219, 1369138265307021248)
+                else
+                  (⟨102, by decide⟩, ⟨104, by decide⟩, 18445909828164742474, 746074375375233023)
+      else
+        if idx.val ≤ 170 then
+          if idx.val ≤ 158 then
+            if idx.val ≤ 152 then
+              if idx.val ≤ 149 then
+                if idx.val ≤ 148 then
+                  if idx.val ≤ 147 then
+                    (⟨52, by decide⟩, ⟨63, by decide⟩, 694178297699617362, 2143510904254170342)
+                  else
+                    (⟨120, by decide⟩, ⟨123, by decide⟩, 7713193595782273222, 1600374784217511301)
+                else
+                  (⟨52, by decide⟩, ⟨64, by decide⟩, 414869642628376906, 142001960946754262)
+              else
+                if idx.val ≤ 151 then
+                  if idx.val ≤ 150 then
+                    (⟨104, by decide⟩, ⟨123, by decide⟩, 15128566616820521158, 16271125105280879)
+                  else
+                    (⟨34, by decide⟩, ⟨46, by decide⟩, 7143849649680822371, 2305842941176457234)
+                else
+                  (⟨90, by decide⟩, ⟨92, by decide⟩, 2989082311966420562, 1932242347292791973)
+            else
+              if idx.val ≤ 155 then
+                if idx.val ≤ 154 then
+                  if idx.val ≤ 153 then
+                    (⟨102, by decide⟩, ⟨122, by decide⟩, 2269848709405605887, 70859126378266750)
+                  else
+                    (⟨56, by decide⟩, ⟨106, by decide⟩, 153394085887999, 68719474688)
+                else
+                  (⟨38, by decide⟩, ⟨47, by decide⟩, 17241207660226380403, 331024675537783727)
+              else
+                if idx.val ≤ 157 then
+                  if idx.val ≤ 156 then
+                    (⟨104, by decide⟩, ⟨122, by decide⟩, 2270634301515459914, 25568382550270078)
+                  else
+                    (⟨69, by decide⟩, ⟨70, by decide⟩, 16661068417512515914, 2139022769693552642)
+                else
+                  (⟨30, by decide⟩, ⟨31, by decide⟩, 10123411120874844159, 874289806213184033)
+          else
+            if idx.val ≤ 164 then
+              if idx.val ≤ 161 then
+                if idx.val ≤ 160 then
+                  if idx.val ≤ 159 then
+                    (⟨10, by decide⟩, ⟨14, by decide⟩, 11901057105628969418, 2305842944936383444)
+                  else
+                    (⟨74, by decide⟩, ⟨99, by decide⟩, 1125899906842623, 1378707523040706560)
+                else
+                  (⟨10, by decide⟩, ⟨13, by decide⟩, 2975349538441222866, 149054400466255023)
+              else
+                if idx.val ≤ 163 then
+                  if idx.val ≤ 162 then
+                    (⟨75, by decide⟩, ⟨79, by decide⟩, 11978420878581106822, 1691251672972294092)
+                  else
+                    (⟨48, by decide⟩, ⟨49, by decide⟩, 3645944382479109286, 430175415839433214)
+                else
+                  (⟨70, by decide⟩, ⟨72, by decide⟩, 12478093864608989183, 743821716569069236)
+            else
+              if idx.val ≤ 167 then
+                if idx.val ≤ 166 then
+                  if idx.val ≤ 165 then
+                    (⟨0, by decide⟩, ⟨3, by decide⟩, 2902745354098166422, 502301338701265087)
+                  else
+                    (⟨42, by decide⟩, ⟨43, by decide⟩, 15978899005760994866, 261177033343729763)
+                else
+                  (⟨109, by decide⟩, ⟨120, by decide⟩, 8861268099667590146, 32513580714292693)
+              else
+                if idx.val ≤ 169 then
+                  if idx.val ≤ 168 then
+                    (⟨78, by decide⟩, ⟨92, by decide⟩, 2270429783502974546, 2156880939847985090)
+                  else
+                    (⟨110, by decide⟩, ⟨117, by decide⟩, 15382960449270072650, 1875808214970980203)
+                else
+                  (⟨23, by decide⟩, ⟨24, by decide⟩, 3645944382479109286, 502301319252720126)
+        else
+          if idx.val ≤ 182 then
+            if idx.val ≤ 176 then
+              if idx.val ≤ 173 then
+                if idx.val ≤ 172 then
+                  if idx.val ≤ 171 then
+                    (⟨78, by decide⟩, ⟨83, by decide⟩, 13836150936586779650, 2082844527430731769)
+                  else
+                    (⟨55, by decide⟩, ⟨56, by decide⟩, 10267381169113299739, 911479704708250409)
+                else
+                  (⟨110, by decide⟩, ⟨114, by decide⟩, 11923575103788417023, 753117778151871124)
+              else
+                if idx.val ≤ 175 then
+                  if idx.val ≤ 174 then
+                    (⟨83, by decide⟩, ⟨90, by decide⟩, 17796700314937687042, 2006832930915202206)
+                  else
+                    (⟨103, by decide⟩, ⟨104, by decide⟩, 2417452411794462918, 446364887237523588)
+                else
+                  (⟨47, by decide⟩, ⟨49, by decide⟩, 15970155680446414122, 652971942078927427)
+            else
+              if idx.val ≤ 179 then
+                if idx.val ≤ 178 then
+                  if idx.val ≤ 177 then
+                    (⟨80, by decide⟩, ⟨90, by decide⟩, 20266198322215938, 2181841303941056)
+                  else
+                    (⟨52, by decide⟩, ⟨60, by decide⟩, 937619748336697343, 1465099283497879220)
+                else
+                  (⟨122, by decide⟩, ⟨124, by decide⟩, 18372753513812950282, 801590850040698863)
+              else
+                if idx.val ≤ 181 then
+                  if idx.val ≤ 180 then
+                    (⟨76, by decide⟩, ⟨91, by decide⟩, 649611227646918655, 2194691847489472)
+                  else
+                    (⟨120, by decide⟩, ⟨122, by decide⟩, 11924223697514491210, 1932805846968439444)
+                else
+                  (⟨117, by decide⟩, ⟨118, by decide⟩, 17332230693785828914, 261177036698097350)
+          else
+            if idx.val ≤ 188 then
+              if idx.val ≤ 185 then
+                if idx.val ≤ 184 then
+                  if idx.val ≤ 183 then
+                    (⟨104, by decide⟩, ⟨120, by decide⟩, 4972620933131927551, 32541199298856213)
+                  else
+                    (⟨72, by decide⟩, ⟨73, by decide⟩, 4165303025270852162, 268182156008750278)
+                else
+                  (⟨105, by decide⟩, ⟨120, by decide⟩, 11258999038016514, 71988118711969854)
+              else
+                if idx.val ≤ 187 then
+                  if idx.val ≤ 186 then
+                    (⟨67, by decide⟩, ⟨69, by decide⟩, 3867511295719049538, 2305842972914292950)
+                  else
+                    (⟨55, by decide⟩, ⟨60, by decide⟩, 29273397577877506, 69806479271563262)
+                else
+                  (⟨122, by decide⟩, ⟨123, by decide⟩, 3570898262597634675, 1376103886206736622)
+            else
+              if idx.val ≤ 191 then
+                if idx.val ≤ 190 then
+                  if idx.val ≤ 189 then
+                    (⟨57, by decide⟩, ⟨60, by decide⟩, 66173859249752066, 1681509422891660980)
+                  else
+                    (⟨18, by decide⟩, ⟨19, by decide⟩, 3646762419154554022, 2175389251372595150)
+                else
+                  (⟨107, by decide⟩, ⟨113, by decide⟩, 17153246713909707027, 1411897387730870191)
+              else
+                if idx.val ≤ 193 then
+                  if idx.val ≤ 192 then
+                    (⟨76, by decide⟩, ⟨82, by decide⟩, 1585882640149472258, 1859494395189929059)
+                  else
+                    (⟨85, by decide⟩, ⟨87, by decide⟩, 2917579213725714967, 762992853975103653)
+                else
+                  (⟨90, by decide⟩, ⟨94, by decide⟩, 16647712649445054662, 446293845153296540)
+  else
+    if idx.val ≤ 292 then
+      if idx.val ≤ 243 then
+        if idx.val ≤ 219 then
+          if idx.val ≤ 207 then
+            if idx.val ≤ 201 then
+              if idx.val ≤ 198 then
+                if idx.val ≤ 196 then
+                  if idx.val ≤ 195 then
+                    (⟨92, by decide⟩, ⟨94, by decide⟩, 3570275930140412267, 224834948063517638)
+                  else
+                    (⟨62, by decide⟩, ⟨63, by decide⟩, 4091590133607811602, 286192053392371967)
+                else
+                  if idx.val ≤ 197 then
+                    (⟨97, by decide⟩, ⟨99, by decide⟩, 8109122530871213354, 225111972975825143)
+                  else
+                    (⟨60, by decide⟩, ⟨64, by decide⟩, 16656860586322504010, 743821683039539868)
+              else
+                if idx.val ≤ 200 then
+                  if idx.val ≤ 199 then
+                    (⟨38, by decide⟩, ⟨44, by decide⟩, 9519730560473252071, 400831739831658944)
+                  else
+                    (⟨75, by decide⟩, ⟨77, by decide⟩, 8667550209601535506, 763344354109083831)
+                else
+                  (⟨68, by decide⟩, ⟨69, by decide⟩, 3646762419154554022, 1953368372869666766)
+            else
+              if idx.val ≤ 204 then
+                if idx.val ≤ 203 then
+                  if idx.val ≤ 202 then
+                    (⟨78, by decide⟩, ⟨79, by decide⟩, 2417452411803343046, 2305842953796925572)
+                  else
+                    (⟨104, by decide⟩, ⟨109, by decide⟩, 13835128390743489538, 2089599920429336383)
+                else
+                  (⟨123, by decide⟩, ⟨124, by decide⟩, 3497255157244070022, 574431534866362622)
+              else
+                if idx.val ≤ 206 then
+                  if idx.val ≤ 205 then
+                    (⟨92, by decide⟩, ⟨93, by decide⟩, 18372489639872790034, 225111956870239231)
+                  else
+                    (⟨37, by decide⟩, ⟨39, by decide⟩, 10710654315945635114, 2092588947512842178)
+                else
+                  (⟨80, by decide⟩, ⟨83, by decide⟩, 667259132234956799, 297673305523397793)
+          else
+            if idx.val ≤ 213 then
+              if idx.val ≤ 210 then
+                if idx.val ≤ 209 then
+                  if idx.val ≤ 208 then
+                    (⟨50, by decide⟩, ⟨60, by decide⟩, 1009323226598997951, 1202804178747655084)
+                  else
+                    (⟨107, by decide⟩, ⟨117, by decide⟩, 5799510593017762847, 2235265289117826369)
+                else
+                  (⟨15, by decide⟩, ⟨19, by decide⟩, 2668537127597717958, 2305842973122113684)
+              else
+                if idx.val ≤ 212 then
+                  if idx.val ≤ 211 then
+                    (⟨32, by decide⟩, ⟨34, by decide⟩, 10711014889197248875, 670704913330428882)
+                  else
+                    (⟨15, by decide⟩, ⟨17, by decide⟩, 18446489554512595794, 166796091293079551)
+                else
+                  (⟨114, by decide⟩, ⟨119, by decide⟩, 10375836166085673971, 1369164595605797376)
+            else
+              if idx.val ≤ 216 then
+                if idx.val ≤ 215 then
+                  if idx.val ≤ 214 then
+                    (⟨8, by decide⟩, ⟨19, by decide⟩, 8655039123887758855, 471048819880614336)
+                  else
+                    (⟨87, by decide⟩, ⟨112, by decide⟩, 8331659310635417599, 544)
+                else
+                  (⟨17, by decide⟩, ⟨18, by decide⟩, 16747888642134507058, 261177035558260901)
+              else
+                if idx.val ≤ 218 then
+                  if idx.val ≤ 217 then
+                    (⟨15, by decide⟩, ⟨18, by decide⟩, 16747924424953121439, 2175389218744694949)
+                  else
+                    (⟨120, by decide⟩, ⟨124, by decide⟩, 11852775218680164287, 1023049334729800324)
+                else
+                  (⟨50, by decide⟩, ⟨53, by decide⟩, 3051434579327961618, 503463494296834495)
+        else
+          if idx.val ≤ 231 then
+            if idx.val ≤ 225 then
+              if idx.val ≤ 222 then
+                if idx.val ≤ 221 then
+                  if idx.val ≤ 220 then
+                    (⟨50, by decide⟩, ⟨54, by decide⟩, 11978420878580984074, 1951132516191336396)
+                  else
+                    (⟨113, by decide⟩, ⟨115, by decide⟩, 10041549484135579846, 1585387392194769408)
+                else
+                  (⟨108, by decide⟩, ⟨113, by decide⟩, 34912793790283807, 2290082596186552338)
+              else
+                if idx.val ≤ 224 then
+                  if idx.val ≤ 223 then
+                    (⟨22, by decide⟩, ⟨24, by decide⟩, 16459922139922955562, 727279274346238597)
+                  else
+                    (⟨13, by decide⟩, ⟨19, by decide⟩, 9484827663361130727, 470639801727904192)
+                else
+                  (⟨82, by decide⟩, ⟨85, by decide⟩, 17796893124462191634, 1932048283451118750)
+            else
+              if idx.val ≤ 228 then
+                if idx.val ≤ 227 then
+                  if idx.val ≤ 226 then
+                    (⟨85, by decide⟩, ⟨95, by decide⟩, 1120304525824328683, 68377961781248)
+                  else
+                    (⟨0, by decide⟩, ⟨2, by decide⟩, 18373860738665643802, 727279256025994223)
+                else
+                  (⟨43, by decide⟩, ⟨44, by decide⟩, 3646762419154554022, 2101032922049226702)
+              else
+                if idx.val ≤ 230 then
+                  if idx.val ≤ 229 then
+                    (⟨107, by decide⟩, ⟨110, by decide⟩, 8861001596820341770, 1932048283451119061)
+                  else
+                    (⟨20, by decide⟩, ⟨22, by decide⟩, 18446489270776310602, 745016610830555135)
+                else
+                  (⟨117, by decide⟩, ⟨119, by decide⟩, 18445663289517345090, 241178638167515135)
+          else
+            if idx.val ≤ 237 then
+              if idx.val ≤ 234 then
+                if idx.val ≤ 233 then
+                  if idx.val ≤ 232 then
+                    (⟨73, by decide⟩, ⟨74, by decide⟩, 3645944382479109286, 286192027335463422)
+                  else
+                    (⟨60, by decide⟩, ⟨63, by decide⟩, 7731221188846537298, 1591367336685925797)
+                else
+                  (⟨29, by decide⟩, ⟨40, by decide⟩, 16645814892241728379, 865563208776221600)
+              else
+                if idx.val ≤ 236 then
+                  if idx.val ≤ 235 then
+                    (⟨28, by decide⟩, ⟨45, by decide⟩, 7710469005839684475, 123147502719619629)
+                  else
+                    (⟨100, by decide⟩, ⟨102, by decide⟩, 17593684671057722634, 763344354109085380)
+                else
+                  (⟨52, by decide⟩, ⟨53, by decide⟩, 3012398544841329234, 148766397139254501)
+            else
+              if idx.val ≤ 240 then
+                if idx.val ≤ 239 then
+                  if idx.val ≤ 238 then
+                    (⟨85, by decide⟩, ⟨89, by decide⟩, 16647923755865151682, 149054354191437980)
+                  else
+                    (⟨97, by decide⟩, ⟨98, by decide⟩, 18446217443662694978, 224834981886926847)
+                else
+                  (⟨53, by decide⟩, ⟨63, by decide⟩, 1118009811435257855, 22586234501007348)
+              else
+                if idx.val ≤ 242 then
+                  if idx.val ≤ 241 then
+                    (⟨77, by decide⟩, ⟨78, by decide⟩, 18446234467839864402, 148766370468962303)
+                  else
+                    (⟨115, by decide⟩, ⟨119, by decide⟩, 2668537127624507391, 464887135980679316)
+                else
+                  (⟨37, by decide⟩, ⟨87, by decide⟩, 6076481797263196159, 2305842940494218565)
+      else
+        if idx.val ≤ 268 then
+          if idx.val ≤ 256 then
+            if idx.val ≤ 250 then
+              if idx.val ≤ 247 then
+                if idx.val ≤ 245 then
+                  if idx.val ≤ 244 then
+                    (⟨112, by decide⟩, ⟨113, by decide⟩, 3497185420326719026, 287354253228445950)
+                  else
+                    (⟨70, by decide⟩, ⟨74, by decide⟩, 11996963043220224283, 725802980427496332)
+                else
+                  if idx.val ≤ 246 then
+                    (⟨14, by decide⟩, ⟨23, by decide⟩, 270223956852842727, 2143236048153882639)
+                  else
+                    (⟨8, by decide⟩, ⟨17, by decide⟩, 2326778372319890579, 1370441434341932171)
+              else
+                if idx.val ≤ 249 then
+                  if idx.val ≤ 248 then
+                    (⟨85, by decide⟩, ⟨97, by decide⟩, 15670338703900354130, 297296540611564411)
+                  else
+                    (⟨43, by decide⟩, ⟨118, by decide⟩, 18445618173836263423, 5195722751)
+                else
+                  (⟨117, by decide⟩, ⟨122, by decide⟩, 10375167814393666528, 562949953419776)
+            else
+              if idx.val ≤ 253 then
+                if idx.val ≤ 252 then
+                  if idx.val ≤ 251 then
+                    (⟨88, by decide⟩, ⟨90, by decide⟩, 2988858927979037668, 2156746943273284773)
+                  else
+                    (⟨90, by decide⟩, ⟨98, by decide⟩, 15670692335535554544, 446293833493689211)
+                else
+                  (⟨52, by decide⟩, ⟨72, by decide⟩, 17257828353013957616, 142001927698186302)
+              else
+                if idx.val ≤ 255 then
+                  if idx.val ≤ 254 then
+                    (⟨52, by decide⟩, ⟨67, by decide⟩, 8035513230332797928, 1586883417570478017)
+                  else
+                    (⟨60, by decide⟩, ⟨72, by decide⟩, 966295614932370416, 743821707700269172)
+                else
+                  (⟨56, by decide⟩, ⟨81, by decide⟩, 673197066289151, 2305842940494217216)
+          else
+            if idx.val ≤ 262 then
+              if idx.val ≤ 259 then
+                if idx.val ≤ 258 then
+                  if idx.val ≤ 257 then
+                    (⟨60, by decide⟩, ⟨65, by decide⟩, 1139375521955587048, 68444598828992)
+                  else
+                    (⟨104, by decide⟩, ⟨114, by decide⟩, 2270763118651999204, 1943371466512728190)
+                else
+                  (⟨104, by decide⟩, ⟨121, by decide⟩, 9140125779219592108, 30216975799932371)
+              else
+                if idx.val ≤ 261 then
+                  if idx.val ≤ 260 then
+                    (⟨11, by decide⟩, ⟨12, by decide⟩, 10367586267198711800, 688628001289519649)
+                  else
+                    (⟨114, by decide⟩, ⟨120, by decide⟩, 11924103126703899620, 31627378810090132)
+                else
+                  (⟨3, by decide⟩, ⟨23, by decide⟩, 1116906966879797216, 2305842941635035156)
+            else
+              if idx.val ≤ 265 then
+                if idx.val ≤ 264 then
+                  if idx.val ≤ 263 then
+                    (⟨64, by decide⟩, ⟨69, by decide⟩, 1152393740084577248, 577094071001021632)
+                  else
+                    (⟨4, by decide⟩, ⟨14, by decide⟩, 18446496683621581792, 358104653631522815)
+                else
+                  (⟨56, by decide⟩, ⟨59, by decide⟩, 10859270835839083948, 1948882777892808650)
+              else
+                if idx.val ≤ 267 then
+                  if idx.val ≤ 266 then
+                    (⟨101, by decide⟩, ⟨104, by decide⟩, 9522861412054348716, 894906610208746002)
+                  else
+                    (⟨106, by decide⟩, ⟨108, by decide⟩, 1932254286731790004, 431337637343994239)
+                else
+                  (⟨78, by decide⟩, ⟨98, by decide⟩, 17257810245431361520, 76558995648610332)
+        else
+          if idx.val ≤ 280 then
+            if idx.val ≤ 274 then
+              if idx.val ≤ 271 then
+                if idx.val ≤ 270 then
+                  if idx.val ≤ 269 then
+                    (⟨96, by decide⟩, ⟨99, by decide⟩, 11506904914833090540, 371685810874835786)
+                  else
+                    (⟨4, by decide⟩, ⟨19, by decide⟩, 1117597460204650464, 578710971569142912)
+                else
+                  (⟨6, by decide⟩, ⟨8, by decide⟩, 1932219634398774964, 431337597580917119)
+              else
+                if idx.val ≤ 273 then
+                  if idx.val ≤ 272 then
+                    (⟨119, by decide⟩, ⟨120, by decide⟩, 15383015838374199272, 3268723931019115)
+                  else
+                    (⟨106, by decide⟩, ⟨107, by decide⟩, 17627407775482576696, 689037019627243202)
+                else
+                  (⟨12, by decide⟩, ⟨14, by decide⟩, 11829798823347203370, 2166953797982181316)
+            else
+              if idx.val ≤ 277 then
+                if idx.val ≤ 276 then
+                  if idx.val ≤ 275 then
+                    (⟨92, by decide⟩, ⟨97, by decide⟩, 1151795777538890720, 2305842940510992417)
+                  else
+                    (⟨2, by decide⟩, ⟨17, by decide⟩, 10350363346459450336, 490450905464768)
+                else
+                  (⟨87, by decide⟩, ⟨89, by decide⟩, 3498139512711785770, 1691315169569363910)
+              else
+                if idx.val ≤ 279 then
+                  if idx.val ≤ 278 then
+                    (⟨6, by decide⟩, ⟨7, by decide⟩, 17036291649335525176, 689037019627242017)
+                  else
+                    (⟨90, by decide⟩, ⟨91, by decide⟩, 14430259593467286452, 2082642485721737017)
+                else
+                  (⟨102, by decide⟩, ⟨117, by decide⟩, 8035513239963966432, 2235401697283212673)
+          else
+            if idx.val ≤ 286 then
+              if idx.val ≤ 283 then
+                if idx.val ≤ 282 then
+                  if idx.val ≤ 281 then
+                    (⟨2, by decide⟩, ⟨22, by decide⟩, 1134941603275717600, 2305842940508831807)
+                  else
+                    (⟨78, by decide⟩, ⟨91, by decide⟩, 18355513162642117556, 2006771081237828702)
+                else
+                  (⟨81, by decide⟩, ⟨84, by decide⟩, 10859274954578503084, 1691183365743273930)
+              else
+                if idx.val ≤ 285 then
+                  if idx.val ≤ 284 then
+                    (⟨60, by decide⟩, ⟨61, by decide⟩, 14727642446146855864, 2082651556692395833)
+                  else
+                    (⟨85, by decide⟩, ⟨90, by decide⟩, 18446708889940526052, 68442453417983)
+                else
+                  (⟨90, by decide⟩, ⟨95, by decide⟩, 1120271472628629488, 2305842940561274880)
+            else
+              if idx.val ≤ 289 then
+                if idx.val ≤ 288 then
+                  if idx.val ≤ 287 then
+                    (⟨91, by decide⟩, ⟨93, by decide⟩, 2288391423156438004, 371685794785501283)
+                  else
+                    (⟨120, by decide⟩, ⟨121, by decide⟩, 14132731463514600364, 2082660627662513977)
+                else
+                  (⟨89, by decide⟩, ⟨94, by decide⟩, 18446216309187281888, 297307916235440127)
+              else
+                if idx.val ≤ 291 then
+                  if idx.val ≤ 290 then
+                    (⟨116, by decide⟩, ⟨118, by decide⟩, 2293358105286330356, 408841590115606891)
+                  else
+                    (⟨60, by decide⟩, ⟨67, by decide⟩, 966874774123848680, 2139022808486966914)
+                else
+                  (⟨121, by decide⟩, ⟨124, by decide⟩, 11503310414624728044, 948710045690831426)
+    else
+      if idx.val ≤ 341 then
+        if idx.val ≤ 317 then
+          if idx.val ≤ 305 then
+            if idx.val ≤ 299 then
+              if idx.val ≤ 296 then
+                if idx.val ≤ 294 then
+                  if idx.val ≤ 293 then
+                    (⟨80, by decide⟩, ⟨86, by decide⟩, 2338088781812990260, 2080735382745442052)
+                  else
+                    (⟨50, by decide⟩, ⟨51, by decide⟩, 10372090035234694136, 911486095619777321)
+                else
+                  if idx.val ≤ 295 then
+                    (⟨51, by decide⟩, ⟨52, by decide⟩, 10117336562880242616, 597308148856950387)
+                  else
+                    (⟨104, by decide⟩, ⟨119, by decide⟩, 8035196880197550056, 1587516671906481537)
+              else
+                if idx.val ≤ 298 then
+                  if idx.val ≤ 297 then
+                    (⟨103, by decide⟩, ⟨117, by decide⟩, 3567520081325870696, 1370473413459828968)
+                  else
+                    (⟨12, by decide⟩, ⟨13, by decide⟩, 2902710269513813554, 287354209170405567)
+                else
+                  (⟨111, by decide⟩, ⟨117, by decide⟩, 17196186565023433529, 1806000153003937709)
+            else
+              if idx.val ≤ 302 then
+                if idx.val ≤ 301 then
+                  if idx.val ≤ 300 then
+                    (⟨61, by decide⟩, ⟨62, by decide⟩, 11520762000615957496, 651472187655422563)
+                  else
+                    (⟨71, by decide⟩, ⟨74, by decide⟩, 11507015832497727468, 651472212603134794)
+                else
+                  (⟨103, by decide⟩, ⟨105, by decide⟩, 7205819534437751611, 1636372382593631661)
+              else
+                if idx.val ≤ 304 then
+                  if idx.val ≤ 303 then
+                    (⟨79, by decide⟩, ⟨94, by decide⟩, 1117597460215103487, 76559041953727616)
+                  else
+                    (⟨0, by decide⟩, ⟨1, by decide⟩, 10367840358608036860, 874330281985679905)
+                else
+                  (⟨6, by decide⟩, ⟨9, by decide⟩, 10859274103369672108, 2171325456344508362)
+          else
+            if idx.val ≤ 311 then
+              if idx.val ≤ 308 then
+                if idx.val ≤ 307 then
+                  if idx.val ≤ 306 then
+                    (⟨76, by decide⟩, ⟨78, by decide⟩, 596726950614684596, 297598605302475873)
+                  else
+                    (⟨115, by decide⟩, ⟨120, by decide⟩, 1120271472636493800, 2250150546241536)
+                else
+                  (⟨116, by decide⟩, ⟨117, by decide⟩, 1199128516526655033, 1858970271690639442)
+              else
+                if idx.val ≤ 310 then
+                  if idx.val ≤ 309 then
+                    (⟨86, by decide⟩, ⟨97, by decide⟩, 17204895530584146745, 297294274949139389)
+                  else
+                    (⟨63, by decide⟩, ⟨73, by decide⟩, 1151805501345170400, 2305842941603608598)
+                else
+                  (⟨2, by decide⟩, ⟨12, by decide⟩, 18373968500771881760, 1195760769528564719)
+            else
+              if idx.val ≤ 314 then
+                if idx.val ≤ 313 then
+                  if idx.val ≤ 312 then
+                    (⟨27, by decide⟩, ⟨40, by decide⟩, 10095738677767695855, 1884391462150407681)
+                  else
+                    (⟨110, by decide⟩, ⟨120, by decide⟩, 18445652258970371044, 69874719861448703)
+                else
+                  (⟨13, by decide⟩, ⟨16, by decide⟩, 9989690981652368053, 1513397878863527232)
+              else
+                if idx.val ≤ 316 then
+                  if idx.val ≤ 315 then
+                    (⟨81, by decide⟩, ⟨106, by decide⟩, 18445917489268260863, 2047)
+                  else
+                    (⟨44, by decide⟩, ⟨47, by decide⟩, 10710690601977916779, 2213233963402549632)
+                else
+                  (⟨55, by decide⟩, ⟨71, by decide⟩, 13866856747534934200, 207308248578056313)
+        else
+          if idx.val ≤ 329 then
+            if idx.val ≤ 323 then
+              if idx.val ≤ 320 then
+                if idx.val ≤ 319 then
+                  if idx.val ≤ 318 then
+                    (⟨52, by decide⟩, ⟨61, by decide⟩, 904096561142457272, 1679274663361738354)
+                  else
+                    (⟨75, by decide⟩, ⟨76, by decide⟩, 10371963140287644660, 911486095619777321)
+                else
+                  (⟨78, by decide⟩, ⟨88, by decide⟩, 2270933542981731300, 1932112478181722050)
+              else
+                if idx.val ≤ 322 then
+                  if idx.val ≤ 321 then
+                    (⟨76, by decide⟩, ⟨95, by decide⟩, 14843887071063299003, 76341297574314169)
+                  else
+                    (⟨93, by decide⟩, ⟨98, by decide⟩, 1078630648841269168, 2305556998792785953)
+                else
+                  (⟨87, by decide⟩, ⟨92, by decide⟩, 18372830507075633953, 1170992689028125695)
+            else
+              if idx.val ≤ 326 then
+                if idx.val ≤ 325 then
+                  if idx.val ≤ 324 then
+                    (⟨16, by decide⟩, ⟨18, by decide⟩, 2292495520999589876, 408841589006246251)
+                  else
+                    (⟨60, by decide⟩, ⟨62, by decide⟩, 12429108990258708415, 725802955480038053)
+                else
+                  (⟨54, by decide⟩, ⟨73, by decide⟩, 8331667255519854832, 2143510863588556814)
+              else
+                if idx.val ≤ 328 then
+                  if idx.val ≤ 327 then
+                    (⟨60, by decide⟩, ⟨70, by decide⟩, 1129311691726636016, 2305842940496255038)
+                  else
+                    (⟨105, by decide⟩, ⟨111, by decide⟩, 2338191319853564460, 2080735382745440440)
+                else
+                  (⟨14, by decide⟩, ⟨21, by decide⟩, 486507520299796909, 1685748619875805211)
+          else
+            if idx.val ≤ 335 then
+              if idx.val ≤ 332 then
+                if idx.val ≤ 331 then
+                  if idx.val ≤ 330 then
+                    (⟨81, by decide⟩, ⟨82, by decide⟩, 8701009440101957432, 689037019627241591)
+                  else
+                    (⟨100, by decide⟩, ⟨101, by decide⟩, 10372814978070750188, 911486095619777321)
+                else
+                  (⟨102, by decide⟩, ⟨113, by decide⟩, 15128280562802459236, 1411920821072627567)
+              else
+                if idx.val ≤ 334 then
+                  if idx.val ≤ 333 then
+                    (⟨91, by decide⟩, ⟨96, by decide⟩, 143007963727035584, 2305842940559751168)
+                  else
+                    (⟨3, by decide⟩, ⟨10, by decide⟩, 2975356924677792448, 2143236095265940655)
+                else
+                  (⟨1, by decide⟩, ⟨16, by decide⟩, 649610135918902976, 2194693928517568)
+            else
+              if idx.val ≤ 338 then
+                if idx.val ≤ 337 then
+                  if idx.val ≤ 336 then
+                    (⟨4, by decide⟩, ⟨10, by decide⟩, 11901303653365400000, 358104649186077652)
+                  else
+                    (⟨3, by decide⟩, ⟨13, by decide⟩, 18446735277649888224, 22586234700244991)
+                else
+                  (⟨4, by decide⟩, ⟨15, by decide⟩, 15381467725908425152, 578710935477564395)
+              else
+                if idx.val ≤ 340 then
+                  if idx.val ≤ 339 then
+                    (⟨2, by decide⟩, ⟨15, by decide⟩, 10350125009558727488, 2138882002297984960)
+                  else
+                    (⟨2, by decide⟩, ⟨20, by decide⟩, 1135180738166876992, 745016601957558335)
+                else
+                  (⟨4, by decide⟩, ⟨20, by decide⟩, 6130538602536843712, 2305842941111191572)
+      else
+        if idx.val ≤ 365 then
+          if idx.val ≤ 353 then
+            if idx.val ≤ 347 then
+              if idx.val ≤ 344 then
+                if idx.val ≤ 343 then
+                  if idx.val ≤ 342 then
+                    (⟨20, by decide⟩, ⟨23, by decide⟩, 2957321932504259270, 484572847583263876)
+                  else
+                    (⟨3, by decide⟩, ⟨20, by decide⟩, 15669562037490113216, 484572780004606831)
+                else
+                  (⟨37, by decide⟩, ⟨112, by decide⟩, 15579077011014942719, 68719474842)
+              else
+                if idx.val ≤ 346 then
+                  if idx.val ≤ 345 then
+                    (⟨3, by decide⟩, ⟨15, by decide⟩, 6419459746891324096, 1225415742199954560)
+                  else
+                    (⟨1, by decide⟩, ⟨21, by decide⟩, 360323137919778240, 2305842940559622206)
+                else
+                  (⟨107, by decide⟩, ⟨109, by decide⟩, 18445945666443485512, 673946410376437759)
+            else
+              if idx.val ≤ 350 then
+                if idx.val ≤ 349 then
+                  if idx.val ≤ 348 then
+                    (⟨61, by decide⟩, ⟨66, by decide⟩, 720541040547725888, 8796093022144)
+                  else
+                    (⟨61, by decide⟩, ⟨71, by decide⟩, 431254317158072640, 2305842940494477374)
+                else
+                  (⟨79, by decide⟩, ⟨97, by decide⟩, 3566863389408374128, 2156880899766690566)
+              else
+                if idx.val ≤ 352 then
+                  if idx.val ≤ 351 then
+                    (⟨105, by decide⟩, ⟨108, by decide⟩, 7733459794102720708, 1631900939252540841)
+                  else
+                    (⟨108, by decide⟩, ⟨109, by decide⟩, 1264586983351654596, 372055493385910338)
+                else
+                  (⟨113, by decide⟩, ⟨123, by decide⟩, 18445628070447875040, 24840106835705855)
+          else
+            if idx.val ≤ 359 then
+              if idx.val ≤ 356 then
+                if idx.val ≤ 355 then
+                  if idx.val ≤ 354 then
+                    (⟨5, by decide⟩, ⟨7, by decide⟩, 18446489941328094040, 599564280145283071)
+                  else
+                    (⟨88, by decide⟩, ⟨89, by decide⟩, 3570265061524052162, 2305842947153148870)
+                else
+                  (⟨66, by decide⟩, ⟨68, by decide⟩, 2292387112367605748, 408841582364557675)
+              else
+                if idx.val ≤ 358 then
+                  if idx.val ≤ 357 then
+                    (⟨101, by decide⟩, ⟨116, by decide⟩, 18087231248480107712, 2236015224822302657)
+                  else
+                    (⟨82, by decide⟩, ⟨83, by decide⟩, 18446235946382279248, 74386607803965439)
+                else
+                  (⟨95, by decide⟩, ⟨97, by decide⟩, 2957556908214520386, 1932242347275998340)
+            else
+              if idx.val ≤ 362 then
+                if idx.val ≤ 361 then
+                  if idx.val ≤ 360 then
+                    (⟨1, by decide⟩, ⟨11, by decide⟩, 18446742978660631360, 69827851029972991)
+                  else
+                    (⟨89, by decide⟩, ⟨95, by decide⟩, 520181199995601094, 2156746896967626785)
+                else
+                  (⟨116, by decide⟩, ⟨121, by decide⟩, 143271837927767232, 2199023255549952)
+              else
+                if idx.val ≤ 364 then
+                  if idx.val ≤ 363 then
+                    (⟨86, by decide⟩, ⟨91, by decide⟩, 18446713292751635008, 8793946849279)
+                  else
+                    (⟨54, by decide⟩, ⟨64, by decide⟩, 1117771217412030463, 142001965384009406)
+                else
+                  (⟨5, by decide⟩, ⟨8, by decide⟩, 667262430424488660, 297673325608434849)
+        else
+          if idx.val ≤ 377 then
+            if idx.val ≤ 371 then
+              if idx.val ≤ 368 then
+                if idx.val ≤ 367 then
+                  if idx.val ≤ 366 then
+                    (⟨83, by decide⟩, ⟨84, by decide⟩, 1264919035863242948, 2305842951582332994)
+                  else
+                    (⟨111, by decide⟩, ⟨121, by decide⟩, 18445793001487696192, 69832113784094719)
+                else
+                  (⟨21, by decide⟩, ⟨24, by decide⟩, 11507123966520240108, 874330300291703626)
+              else
+                if idx.val ≤ 370 then
+                  if idx.val ≤ 369 then
+                    (⟨5, by decide⟩, ⟨9, by decide⟩, 9593208591637494220, 2305842949365572116)
+                  else
+                    (⟨42, by decide⟩, ⟨44, by decide⟩, 1199201163794550123, 92396981492340818)
+                else
+                  (⟨88, by decide⟩, ⟨92, by decide⟩, 18446227314571510345, 1783432296470388735)
+            else
+              if idx.val ≤ 374 then
+                if idx.val ≤ 373 then
+                  if idx.val ≤ 372 then
+                    (⟨28, by decide⟩, ⟨35, by decide⟩, 1189748845589540335, 1635418037493716396)
+                  else
+                    (⟨26, by decide⟩, ⟨34, by decide⟩, 8924354799352557964, 144047052391437267)
+                else
+                  (⟨1, by decide⟩, ⟨10, by decide⟩, 10296353553023634304, 1685748662979624497)
+              else
+                if idx.val ≤ 376 then
+                  if idx.val ≤ 375 then
+                    (⟨1, by decide⟩, ⟨15, by decide⟩, 18356637970829767552, 1989249331850225166)
+                  else
+                    (⟨2, by decide⟩, ⟨5, by decide⟩, 2308966576552765568, 1681790416857169918)
+                else
+                  (⟨1, by decide⟩, ⟨20, by decide⟩, 9141216511387399040, 892621772935780849)
+          else
+            if idx.val ≤ 383 then
+              if idx.val ≤ 380 then
+                if idx.val ≤ 379 then
+                  if idx.val ≤ 378 then
+                    (⟨26, by decide⟩, ⟨29, by decide⟩, 9522172478298141068, 2305842949363345938)
+                  else
+                    (⟨86, by decide⟩, ⟨87, by decide⟩, 2287896290272012280, 688628001289519203)
+                else
+                  (⟨15, by decide⟩, ⟨16, by decide⟩, 595601050716500628, 316105514152732209)
+              else
+                if idx.val ≤ 382 then
+                  if idx.val ≤ 381 then
+                    (⟨41, by decide⟩, ⟨44, by decide⟩, 1199274068785115268, 2305842973052840018)
+                  else
+                    (⟨26, by decide⟩, ⟨33, by decide⟩, 17850779806485697172, 1997759505498178670)
+                else
+                  (⟨30, by decide⟩, ⟨34, by decide⟩, 16654749524131459468, 892585610572603932)
+            else
+              if idx.val ≤ 386 then
+                if idx.val ≤ 385 then
+                  if idx.val ≤ 384 then
+                    (⟨111, by decide⟩, ⟨112, by decide⟩, 11503215220228679672, 688628001289519682)
+                  else
+                    (⟨30, by decide⟩, ⟨35, by decide⟩, 18446742975070306436, 69806479271563263)
+                else
+                  (⟨31, by decide⟩, ⟨33, by decide⟩, 1783636066500067988, 430175437503590527)
+              else
+                if idx.val ≤ 388 then
+                  if idx.val ≤ 387 then
+                    (⟨26, by decide⟩, ⟨36, by decide⟩, 1190075129971835012, 1943360482133542910)
+                  else
+                    (⟨30, by decide⟩, ⟨36, by decide⟩, 10122856146592039044, 1685735949875541553)
+                else
+                  (⟨25, by decide⟩, ⟨28, by decide⟩, 3051434579330056852, 503463498711802303)
+
+def hitIdx2_53 (o : Fin 111) : List (Fin 390) :=
+  if o.val ≤ 55 then
+    if o.val ≤ 27 then
+      if o.val ≤ 13 then
+        if o.val ≤ 6 then
+          if o.val ≤ 3 then
+            if o.val ≤ 1 then
+              if o.val ≤ 0 then
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨3, by decide⟩, ⟨4, by decide⟩, ⟨5, by decide⟩, ⟨6, by decide⟩, ⟨7, by decide⟩, ⟨8, by decide⟩, ⟨9, by decide⟩, ⟨10, by decide⟩, ⟨11, by decide⟩, ⟨12, by decide⟩, ⟨13, by decide⟩, ⟨14, by decide⟩, ⟨15, by decide⟩, ⟨16, by decide⟩, ⟨17, by decide⟩, ⟨18, by decide⟩, ⟨19, by decide⟩]
+              else
+                [⟨20, by decide⟩, ⟨21, by decide⟩, ⟨2, by decide⟩, ⟨22, by decide⟩, ⟨23, by decide⟩, ⟨15, by decide⟩, ⟨24, by decide⟩, ⟨13, by decide⟩, ⟨3, by decide⟩, ⟨25, by decide⟩, ⟨8, by decide⟩, ⟨17, by decide⟩, ⟨26, by decide⟩, ⟨10, by decide⟩, ⟨27, by decide⟩, ⟨28, by decide⟩]
+            else
+              if o.val ≤ 2 then
+                [⟨29, by decide⟩, ⟨21, by decide⟩, ⟨2, by decide⟩, ⟨30, by decide⟩, ⟨15, by decide⟩, ⟨31, by decide⟩, ⟨32, by decide⟩, ⟨33, by decide⟩, ⟨34, by decide⟩, ⟨35, by decide⟩, ⟨13, by decide⟩, ⟨36, by decide⟩, ⟨37, by decide⟩, ⟨38, by decide⟩, ⟨3, by decide⟩, ⟨10, by decide⟩, ⟨39, by decide⟩, ⟨40, by decide⟩, ⟨41, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨42, by decide⟩, ⟨43, by decide⟩, ⟨44, by decide⟩, ⟨5, by decide⟩, ⟨7, by decide⟩, ⟨45, by decide⟩, ⟨46, by decide⟩, ⟨47, by decide⟩, ⟨48, by decide⟩, ⟨49, by decide⟩, ⟨50, by decide⟩, ⟨51, by decide⟩, ⟨52, by decide⟩, ⟨4, by decide⟩, ⟨53, by decide⟩]
+          else
+            if o.val ≤ 5 then
+              if o.val ≤ 4 then
+                [⟨54, by decide⟩, ⟨55, by decide⟩, ⟨25, by decide⟩, ⟨56, by decide⟩, ⟨57, by decide⟩, ⟨13, by decide⟩, ⟨35, by decide⟩, ⟨38, by decide⟩, ⟨58, by decide⟩, ⟨59, by decide⟩, ⟨31, by decide⟩, ⟨60, by decide⟩, ⟨7, by decide⟩, ⟨61, by decide⟩, ⟨48, by decide⟩, ⟨43, by decide⟩, ⟨62, by decide⟩, ⟨63, by decide⟩]
+              else
+                [⟨50, by decide⟩, ⟨64, by decide⟩, ⟨38, by decide⟩, ⟨65, by decide⟩, ⟨40, by decide⟩, ⟨66, by decide⟩, ⟨67, by decide⟩, ⟨68, by decide⟩, ⟨58, by decide⟩, ⟨43, by decide⟩, ⟨15, by decide⟩, ⟨69, by decide⟩, ⟨70, by decide⟩, ⟨71, by decide⟩, ⟨37, by decide⟩, ⟨72, by decide⟩, ⟨73, by decide⟩, ⟨74, by decide⟩, ⟨75, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨51, by decide⟩, ⟨76, by decide⟩, ⟨70, by decide⟩, ⟨29, by decide⟩, ⟨15, by decide⟩, ⟨8, by decide⟩, ⟨77, by decide⟩, ⟨78, by decide⟩, ⟨79, by decide⟩, ⟨74, by decide⟩, ⟨80, by decide⟩, ⟨81, by decide⟩, ⟨82, by decide⟩, ⟨83, by decide⟩, ⟨72, by decide⟩, ⟨84, by decide⟩]
+        else
+          if o.val ≤ 10 then
+            if o.val ≤ 8 then
+              if o.val ≤ 7 then
+                [⟨0, by decide⟩, ⟨6, by decide⟩, ⟨85, by decide⟩, ⟨4, by decide⟩, ⟨86, by decide⟩, ⟨87, by decide⟩, ⟨88, by decide⟩, ⟨29, by decide⟩, ⟨38, by decide⟩, ⟨89, by decide⟩, ⟨16, by decide⟩, ⟨90, by decide⟩, ⟨91, by decide⟩, ⟨92, by decide⟩, ⟨93, by decide⟩, ⟨40, by decide⟩, ⟨49, by decide⟩, ⟨60, by decide⟩, ⟨94, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨57, by decide⟩, ⟨95, by decide⟩, ⟨39, by decide⟩, ⟨40, by decide⟩, ⟨66, by decide⟩, ⟨42, by decide⟩, ⟨61, by decide⟩, ⟨16, by decide⟩, ⟨38, by decide⟩, ⟨89, by decide⟩, ⟨96, by decide⟩, ⟨48, by decide⟩, ⟨97, by decide⟩, ⟨98, by decide⟩, ⟨49, by decide⟩, ⟨99, by decide⟩, ⟨100, by decide⟩, ⟨101, by decide⟩]
+            else
+              if o.val ≤ 9 then
+                [⟨0, by decide⟩, ⟨57, by decide⟩, ⟨102, by decide⟩, ⟨103, by decide⟩, ⟨15, by decide⟩, ⟨61, by decide⟩, ⟨13, by decide⟩, ⟨46, by decide⟩, ⟨34, by decide⟩, ⟨77, by decide⟩, ⟨72, by decide⟩, ⟨3, by decide⟩, ⟨104, by decide⟩, ⟨53, by decide⟩, ⟨49, by decide⟩, ⟨105, by decide⟩, ⟨106, by decide⟩, ⟨68, by decide⟩, ⟨107, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨57, by decide⟩, ⟨1, by decide⟩, ⟨108, by decide⟩, ⟨46, by decide⟩, ⟨3, by decide⟩, ⟨56, by decide⟩, ⟨74, by decide⟩, ⟨4, by decide⟩, ⟨48, by decide⟩, ⟨109, by decide⟩, ⟨110, by decide⟩, ⟨66, by decide⟩, ⟨50, by decide⟩, ⟨111, by decide⟩, ⟨29, by decide⟩, ⟨112, by decide⟩, ⟨16, by decide⟩, ⟨113, by decide⟩]
+          else
+            if o.val ≤ 12 then
+              if o.val ≤ 11 then
+                [⟨50, by decide⟩, ⟨57, by decide⟩, ⟨1, by decide⟩, ⟨114, by decide⟩, ⟨88, by decide⟩, ⟨34, by decide⟩, ⟨115, by decide⟩, ⟨30, by decide⟩, ⟨61, by decide⟩, ⟨15, by decide⟩, ⟨116, by decide⟩, ⟨92, by decide⟩, ⟨78, by decide⟩, ⟨85, by decide⟩, ⟨55, by decide⟩, ⟨94, by decide⟩, ⟨117, by decide⟩, ⟨118, by decide⟩, ⟨119, by decide⟩, ⟨120, by decide⟩, ⟨109, by decide⟩]
+              else
+                [⟨14, by decide⟩, ⟨121, by decide⟩, ⟨30, by decide⟩, ⟨55, by decide⟩, ⟨15, by decide⟩, ⟨122, by decide⟩, ⟨61, by decide⟩, ⟨34, by decide⟩, ⟨24, by decide⟩, ⟨123, by decide⟩, ⟨124, by decide⟩, ⟨45, by decide⟩, ⟨66, by decide⟩, ⟨52, by decide⟩, ⟨125, by decide⟩, ⟨126, by decide⟩, ⟨127, by decide⟩, ⟨44, by decide⟩, ⟨128, by decide⟩, ⟨6, by decide⟩, ⟨129, by decide⟩, ⟨3, by decide⟩]
+            else
+              [⟨12, by decide⟩, ⟨121, by decide⟩, ⟨1, by decide⟩, ⟨108, by decide⟩, ⟨36, by decide⟩, ⟨38, by decide⟩, ⟨90, by decide⟩, ⟨130, by decide⟩, ⟨118, by decide⟩, ⟨73, by decide⟩, ⟨45, by decide⟩, ⟨99, by decide⟩, ⟨72, by decide⟩, ⟨9, by decide⟩, ⟨17, by decide⟩, ⟨131, by decide⟩, ⟨114, by decide⟩, ⟨132, by decide⟩]
+      else
+        if o.val ≤ 20 then
+          if o.val ≤ 17 then
+            if o.val ≤ 15 then
+              if o.val ≤ 14 then
+                [⟨0, by decide⟩, ⟨69, by decide⟩, ⟨133, by decide⟩, ⟨85, by decide⟩, ⟨101, by decide⟩, ⟨134, by decide⟩, ⟨135, by decide⟩, ⟨136, by decide⟩, ⟨5, by decide⟩, ⟨43, by decide⟩, ⟨137, by decide⟩, ⟨117, by decide⟩, ⟨72, by decide⟩, ⟨10, by decide⟩, ⟨138, by decide⟩, ⟨139, by decide⟩, ⟨140, by decide⟩, ⟨105, by decide⟩, ⟨49, by decide⟩, ⟨19, by decide⟩]
+              else
+                [⟨20, by decide⟩, ⟨21, by decide⟩, ⟨141, by decide⟩, ⟨2, by decide⟩, ⟨40, by decide⟩, ⟨38, by decide⟩, ⟨13, by decide⟩, ⟨142, by decide⟩, ⟨3, by decide⟩, ⟨15, by decide⟩, ⟨143, by decide⟩, ⟨39, by decide⟩, ⟨8, by decide⟩, ⟨41, by decide⟩, ⟨36, by decide⟩, ⟨108, by decide⟩, ⟨1, by decide⟩]
+            else
+              if o.val ≤ 16 then
+                [⟨19, by decide⟩, ⟨144, by decide⟩, ⟨137, by decide⟩, ⟨145, by decide⟩, ⟨146, by decide⟩, ⟨147, by decide⟩, ⟨148, by decide⟩, ⟨149, by decide⟩, ⟨150, by decide⟩, ⟨151, by decide⟩, ⟨152, by decide⟩, ⟨27, by decide⟩, ⟨41, by decide⟩, ⟨153, by decide⟩, ⟨154, by decide⟩, ⟨155, by decide⟩, ⟨156, by decide⟩, ⟨142, by decide⟩, ⟨157, by decide⟩, ⟨158, by decide⟩, ⟨17, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨150, by decide⟩, ⟨159, by decide⟩, ⟨160, by decide⟩, ⟨105, by decide⟩, ⟨86, by decide⟩, ⟨135, by decide⟩, ⟨161, by decide⟩, ⟨72, by decide⟩, ⟨30, by decide⟩, ⟨27, by decide⟩, ⟨49, by decide⟩, ⟨162, by decide⟩, ⟨163, by decide⟩, ⟨164, by decide⟩, ⟨165, by decide⟩, ⟨50, by decide⟩]
+          else
+            if o.val ≤ 19 then
+              if o.val ≤ 18 then
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨166, by decide⟩, ⟨167, by decide⟩, ⟨168, by decide⟩, ⟨56, by decide⟩, ⟨15, by decide⟩, ⟨23, by decide⟩, ⟨169, by decide⟩, ⟨108, by decide⟩, ⟨170, by decide⟩, ⟨37, by decide⟩, ⟨171, by decide⟩, ⟨156, by decide⟩, ⟨64, by decide⟩, ⟨38, by decide⟩, ⟨25, by decide⟩, ⟨143, by decide⟩, ⟨152, by decide⟩, ⟨105, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨69, by decide⟩, ⟨168, by decide⟩, ⟨87, by decide⟩, ⟨150, by decide⟩, ⟨85, by decide⟩, ⟨149, by decide⟩, ⟨172, by decide⟩, ⟨173, by decide⟩, ⟨135, by decide⟩, ⟨174, by decide⟩, ⟨175, by decide⟩, ⟨176, by decide⟩, ⟨101, by decide⟩, ⟨105, by decide⟩, ⟨20, by decide⟩, ⟨49, by decide⟩]
+            else
+              [⟨14, by decide⟩, ⟨69, by decide⟩, ⟨4, by decide⟩, ⟨167, by decide⟩, ⟨148, by decide⟩, ⟨55, by decide⟩, ⟨150, by decide⟩, ⟨103, by decide⟩, ⟨11, by decide⟩, ⟨177, by decide⟩, ⟨174, by decide⟩, ⟨151, by decide⟩, ⟨144, by decide⟩, ⟨178, by decide⟩, ⟨176, by decide⟩, ⟨123, by decide⟩, ⟨179, by decide⟩, ⟨6, by decide⟩, ⟨172, by decide⟩]
+        else
+          if o.val ≤ 24 then
+            if o.val ≤ 22 then
+              if o.val ≤ 21 then
+                [⟨12, by decide⟩, ⟨64, by decide⟩, ⟨149, by decide⟩, ⟨153, by decide⟩, ⟨177, by decide⟩, ⟨151, by decide⟩, ⟨124, by decide⟩, ⟨180, by decide⟩, ⟨72, by decide⟩, ⟨181, by decide⟩, ⟨182, by decide⟩, ⟨55, by decide⟩, ⟨183, by decide⟩, ⟨50, by decide⟩, ⟨174, by decide⟩, ⟨36, by decide⟩, ⟨103, by decide⟩, ⟨14, by decide⟩]
+              else
+                [⟨54, by decide⟩, ⟨55, by decide⟩, ⟨184, by decide⟩, ⟨185, by decide⟩, ⟨2, by decide⟩, ⟨15, by decide⟩, ⟨36, by decide⟩, ⟨40, by decide⟩, ⟨103, by decide⟩, ⟨186, by decide⟩, ⟨136, by decide⟩, ⟨8, by decide⟩, ⟨17, by decide⟩, ⟨53, by decide⟩, ⟨3, by decide⟩, ⟨9, by decide⟩, ⟨27, by decide⟩, ⟨1, by decide⟩, ⟨187, by decide⟩, ⟨86, by decide⟩, ⟨151, by decide⟩]
+            else
+              if o.val ≤ 23 then
+                [⟨50, by decide⟩, ⟨64, by decide⟩, ⟨133, by decide⟩, ⟨167, by decide⟩, ⟨166, by decide⟩, ⟨72, by decide⟩, ⟨188, by decide⟩, ⟨156, by decide⟩, ⟨76, by decide⟩, ⟨147, by decide⟩, ⟨189, by decide⟩, ⟨185, by decide⟩, ⟨190, by decide⟩, ⟨53, by decide⟩, ⟨191, by decide⟩, ⟨103, by decide⟩, ⟨43, by decide⟩, ⟨192, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨168, by decide⟩, ⟨193, by decide⟩, ⟨149, by decide⟩, ⟨174, by decide⟩, ⟨36, by decide⟩, ⟨86, by decide⟩, ⟨194, by decide⟩, ⟨167, by decide⟩, ⟨87, by decide⟩, ⟨163, by decide⟩, ⟨25, by decide⟩, ⟨50, by decide⟩, ⟨189, by decide⟩, ⟨19, by decide⟩, ⟨101, by decide⟩]
+          else
+            if o.val ≤ 26 then
+              if o.val ≤ 25 then
+                [⟨0, by decide⟩, ⟨6, by decide⟩, ⟨85, by decide⟩, ⟨4, by decide⟩, ⟨86, by decide⟩, ⟨87, by decide⟩, ⟨156, by decide⟩, ⟨133, by decide⟩, ⟨108, by decide⟩, ⟨171, by decide⟩, ⟨168, by decide⟩, ⟨195, by decide⟩, ⟨196, by decide⟩, ⟨163, by decide⟩, ⟨49, by decide⟩, ⟨197, by decide⟩, ⟨88, by decide⟩, ⟨149, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨158, by decide⟩, ⟨185, by decide⟩, ⟨168, by decide⟩, ⟨149, by decide⟩, ⟨87, by decide⟩, ⟨135, by decide⟩, ⟨38, by decide⟩, ⟨53, by decide⟩, ⟨174, by decide⟩, ⟨19, by decide⟩, ⟨175, by decide⟩, ⟨105, by decide⟩, ⟨72, by decide⟩, ⟨198, by decide⟩, ⟨199, by decide⟩, ⟨165, by decide⟩, ⟨49, by decide⟩, ⟨12, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨168, by decide⟩, ⟨63, by decide⟩, ⟨133, by decide⟩, ⟨108, by decide⟩, ⟨17, by decide⟩, ⟨200, by decide⟩, ⟨156, by decide⟩, ⟨195, by decide⟩, ⟨201, by decide⟩, ⟨16, by decide⟩, ⟨30, by decide⟩, ⟨202, by decide⟩, ⟨5, by decide⟩, ⟨22, by decide⟩, ⟨41, by decide⟩, ⟨203, by decide⟩, ⟨149, by decide⟩, ⟨204, by decide⟩]
+    else
+      if o.val ≤ 41 then
+        if o.val ≤ 34 then
+          if o.val ≤ 31 then
+            if o.val ≤ 29 then
+              if o.val ≤ 28 then
+                [⟨50, by decide⟩, ⟨205, by decide⟩, ⟨88, by decide⟩, ⟨148, by decide⟩, ⟨193, by decide⟩, ⟨149, by decide⟩, ⟨55, by decide⟩, ⟨168, by decide⟩, ⟨137, by decide⟩, ⟨5, by decide⟩, ⟨85, by decide⟩, ⟨194, by decide⟩, ⟨203, by decide⟩, ⟨7, by decide⟩, ⟨147, by decide⟩, ⟨206, by decide⟩, ⟨1, by decide⟩, ⟨156, by decide⟩, ⟨99, by decide⟩]
+              else
+                [⟨14, by decide⟩, ⟨207, by decide⟩, ⟨187, by decide⟩, ⟨5, by decide⟩, ⟨150, by decide⟩, ⟨167, by decide⟩, ⟨41, by decide⟩, ⟨149, by decide⟩, ⟨3, by decide⟩, ⟨8, by decide⟩, ⟨205, by decide⟩, ⟨208, by decide⟩, ⟨102, by decide⟩, ⟨209, by decide⟩, ⟨194, by decide⟩, ⟨197, by decide⟩, ⟨210, by decide⟩, ⟨174, by decide⟩, ⟨140, by decide⟩, ⟨203, by decide⟩, ⟨124, by decide⟩]
+            else
+              if o.val ≤ 30 then
+                [⟨12, by decide⟩, ⟨1, by decide⟩, ⟨147, by decide⟩, ⟨108, by decide⟩, ⟨156, by decide⟩, ⟨72, by decide⟩, ⟨200, by decide⟩, ⟨173, by decide⟩, ⟨99, by decide⟩, ⟨17, by decide⟩, ⟨15, by decide⟩, ⟨189, by decide⟩, ⟨211, by decide⟩, ⟨160, by decide⟩, ⟨151, by decide⟩, ⟨6, by decide⟩, ⟨19, by decide⟩, ⟨102, by decide⟩]
+              else
+                [⟨54, by decide⟩, ⟨55, by decide⟩, ⟨212, by decide⟩, ⟨185, by decide⟩, ⟨36, by decide⟩, ⟨144, by decide⟩, ⟨69, by decide⟩, ⟨213, by decide⟩, ⟨82, by decide⟩, ⟨202, by decide⟩, ⟨214, by decide⟩, ⟨62, by decide⟩, ⟨22, by decide⟩, ⟨215, by decide⟩, ⟨216, by decide⟩, ⟨39, by decide⟩, ⟨187, by decide⟩, ⟨142, by decide⟩, ⟨38, by decide⟩, ⟨63, by decide⟩, ⟨195, by decide⟩, ⟨217, by decide⟩]
+          else
+            if o.val ≤ 33 then
+              if o.val ≤ 32 then
+                [⟨0, by decide⟩, ⟨2, by decide⟩, ⟨87, by decide⟩, ⟨174, by decide⟩, ⟨215, by decide⟩, ⟨86, by decide⟩, ⟨17, by decide⟩, ⟨194, by decide⟩, ⟨200, by decide⟩, ⟨163, by decide⟩, ⟨152, by decide⟩, ⟨14, by decide⟩, ⟨195, by decide⟩, ⟨85, by decide⟩, ⟨72, by decide⟩, ⟨196, by decide⟩, ⟨218, by decide⟩]
+              else
+                [⟨12, by decide⟩, ⟨64, by decide⟩, ⟨133, by decide⟩, ⟨88, by decide⟩, ⟨17, by decide⟩, ⟨167, by decide⟩, ⟨5, by decide⟩, ⟨219, by decide⟩, ⟨220, by decide⟩, ⟨212, by decide⟩, ⟨139, by decide⟩, ⟨174, by decide⟩, ⟨181, by decide⟩, ⟨193, by decide⟩, ⟨205, by decide⟩, ⟨221, by decide⟩, ⟨215, by decide⟩, ⟨222, by decide⟩, ⟨173, by decide⟩, ⟨145, by decide⟩, ⟨72, by decide⟩]
+            else
+              [⟨12, by decide⟩, ⟨69, by decide⟩, ⟨147, by decide⟩, ⟨103, by decide⟩, ⟨133, by decide⟩, ⟨102, by decide⟩, ⟨223, by decide⟩, ⟨142, by decide⟩, ⟨224, by decide⟩, ⟨167, by decide⟩, ⟨185, by decide⟩, ⟨17, by decide⟩, ⟨5, by decide⟩, ⟨189, by decide⟩, ⟨225, by decide⟩, ⟨198, by decide⟩, ⟨95, by decide⟩, ⟨179, by decide⟩]
+        else
+          if o.val ≤ 38 then
+            if o.val ≤ 36 then
+              if o.val ≤ 35 then
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨168, by decide⟩, ⟨133, by decide⟩, ⟨25, by decide⟩, ⟨36, by decide⟩, ⟨182, by decide⟩, ⟨167, by decide⟩, ⟨213, by decide⟩, ⟨156, by decide⟩, ⟨226, by decide⟩, ⟨174, by decide⟩, ⟨227, by decide⟩, ⟨189, by decide⟩, ⟨228, by decide⟩, ⟨144, by decide⟩, ⟨229, by decide⟩, ⟨55, by decide⟩]
+              else
+                [⟨19, by decide⟩, ⟨144, by decide⟩, ⟨230, by decide⟩, ⟨166, by decide⟩, ⟨4, by decide⟩, ⟨151, by decide⟩, ⟨213, by decide⟩, ⟨148, by decide⟩, ⟨149, by decide⟩, ⟨150, by decide⟩, ⟨41, by decide⟩, ⟨152, by decide⟩, ⟨27, by decide⟩, ⟨147, by decide⟩, ⟨86, by decide⟩, ⟨194, by decide⟩, ⟨31, by decide⟩, ⟨183, by decide⟩, ⟨21, by decide⟩, ⟨133, by decide⟩, ⟨231, by decide⟩]
+            else
+              if o.val ≤ 37 then
+                [⟨12, by decide⟩, ⟨1, by decide⟩, ⟨156, by decide⟩, ⟨62, by decide⟩, ⟨153, by decide⟩, ⟨168, by decide⟩, ⟨87, by decide⟩, ⟨8, by decide⟩, ⟨162, by decide⟩, ⟨86, by decide⟩, ⟨146, by decide⟩, ⟨227, by decide⟩, ⟨232, by decide⟩, ⟨233, by decide⟩, ⟨234, by decide⟩, ⟨235, by decide⟩, ⟨45, by decide⟩, ⟨135, by decide⟩]
+              else
+                [⟨12, by decide⟩, ⟨69, by decide⟩, ⟨21, by decide⟩, ⟨168, by decide⟩, ⟨43, by decide⟩, ⟨149, by decide⟩, ⟨5, by decide⟩, ⟨194, by decide⟩, ⟨62, by decide⟩, ⟨183, by decide⟩, ⟨236, by decide⟩, ⟨178, by decide⟩, ⟨166, by decide⟩, ⟨162, by decide⟩, ⟨16, by decide⟩, ⟨173, by decide⟩, ⟨156, by decide⟩, ⟨20, by decide⟩]
+          else
+            if o.val ≤ 40 then
+              if o.val ≤ 39 then
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨164, by decide⟩, ⟨135, by decide⟩, ⟨27, by decide⟩, ⟨186, by decide⟩, ⟨6, by decide⟩, ⟨161, by decide⟩, ⟨220, by decide⟩, ⟨163, by decide⟩, ⟨114, by decide⟩, ⟨152, by decide⟩, ⟨151, by decide⟩, ⟨237, by decide⟩, ⟨233, by decide⟩, ⟨198, by decide⟩, ⟨9, by decide⟩, ⟨41, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨164, by decide⟩, ⟨133, by decide⟩, ⟨62, by decide⟩, ⟨166, by decide⟩, ⟨142, by decide⟩, ⟨203, by decide⟩, ⟨114, by decide⟩, ⟨19, by decide⟩, ⟨238, by decide⟩, ⟨211, by decide⟩, ⟨174, by decide⟩, ⟨162, by decide⟩, ⟨25, by decide⟩, ⟨239, by decide⟩, ⟨181, by decide⟩, ⟨218, by decide⟩, ⟨14, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨69, by decide⟩, ⟨230, by decide⟩, ⟨185, by decide⟩, ⟨166, by decide⟩, ⟨21, by decide⟩, ⟨228, by decide⟩, ⟨147, by decide⟩, ⟨135, by decide⟩, ⟨149, by decide⟩, ⟨56, by decide⟩, ⟨37, by decide⟩, ⟨108, by decide⟩, ⟨169, by decide⟩, ⟨174, by decide⟩, ⟨88, by decide⟩, ⟨203, by decide⟩, ⟨157, by decide⟩]
+      else
+        if o.val ≤ 48 then
+          if o.val ≤ 45 then
+            if o.val ≤ 43 then
+              if o.val ≤ 42 then
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨147, by decide⟩, ⟨236, by decide⟩, ⟨135, by decide⟩, ⟨240, by decide⟩, ⟨241, by decide⟩, ⟨185, by decide⟩, ⟨95, by decide⟩, ⟨242, by decide⟩, ⟨220, by decide⟩, ⟨186, by decide⟩, ⟨237, by decide⟩, ⟨15, by decide⟩, ⟨243, by decide⟩, ⟨49, by decide⟩, ⟨174, by decide⟩]
+              else
+                [⟨12, by decide⟩, ⟨1, by decide⟩, ⟨156, by decide⟩, ⟨62, by decide⟩, ⟨150, by decide⟩, ⟨244, by decide⟩, ⟨138, by decide⟩, ⟨144, by decide⟩, ⟨187, by decide⟩, ⟨36, by decide⟩, ⟨169, by decide⟩, ⟨87, by decide⟩, ⟨88, by decide⟩, ⟨203, by decide⟩, ⟨245, by decide⟩, ⟨246, by decide⟩, ⟨247, by decide⟩, ⟨7, by decide⟩]
+            else
+              if o.val ≤ 44 then
+                [⟨49, by decide⟩, ⟨1, by decide⟩, ⟨156, by decide⟩, ⟨173, by decide⟩, ⟨187, by decide⟩, ⟨200, by decide⟩, ⟨239, by decide⟩, ⟨53, by decide⟩, ⟨189, by decide⟩, ⟨138, by decide⟩, ⟨248, by decide⟩, ⟨163, by decide⟩, ⟨171, by decide⟩, ⟨222, by decide⟩, ⟨174, by decide⟩, ⟨211, by decide⟩, ⟨167, by decide⟩, ⟨87, by decide⟩, ⟨249, by decide⟩]
+              else
+                [⟨12, by decide⟩, ⟨69, by decide⟩, ⟨147, by decide⟩, ⟨103, by decide⟩, ⟨30, by decide⟩, ⟨19, by decide⟩, ⟨144, by decide⟩, ⟨142, by decide⟩, ⟨189, by decide⟩, ⟨166, by decide⟩, ⟨185, by decide⟩, ⟨72, by decide⟩, ⟨170, by decide⟩, ⟨208, by decide⟩, ⟨156, by decide⟩, ⟨18, by decide⟩, ⟨197, by decide⟩, ⟨6, by decide⟩]
+          else
+            if o.val ≤ 47 then
+              if o.val ≤ 46 then
+                [⟨19, by decide⟩, ⟨250, by decide⟩, ⟨126, by decide⟩, ⟨251, by decide⟩, ⟨195, by decide⟩, ⟨252, by decide⟩, ⟨253, by decide⟩, ⟨17, by decide⟩, ⟨136, by decide⟩, ⟨254, by decide⟩, ⟨2, by decide⟩, ⟨27, by decide⟩, ⟨255, by decide⟩, ⟨256, by decide⟩, ⟨36, by decide⟩, ⟨257, by decide⟩, ⟨258, by decide⟩, ⟨188, by decide⟩, ⟨151, by decide⟩]
+              else
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨259, by decide⟩, ⟨252, by decide⟩, ⟨105, by decide⟩, ⟨260, by decide⟩, ⟨261, by decide⟩, ⟨55, by decide⟩, ⟨56, by decide⟩, ⟨262, by decide⟩, ⟨134, by decide⟩, ⟨201, by decide⟩, ⟨263, by decide⟩, ⟨264, by decide⟩, ⟨265, by decide⟩, ⟨266, by decide⟩, ⟨267, by decide⟩, ⟨268, by decide⟩]
+            else
+              [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨166, by decide⟩, ⟨269, by decide⟩, ⟨43, by decide⟩, ⟨15, by decide⟩, ⟨270, by decide⟩, ⟨271, by decide⟩, ⟨26, by decide⟩, ⟨108, by decide⟩, ⟨201, by decide⟩, ⟨262, by decide⟩, ⟨272, by decide⟩, ⟨5, by decide⟩, ⟨256, by decide⟩, ⟨273, by decide⟩, ⟨53, by decide⟩, ⟨28, by decide⟩, ⟨134, by decide⟩, ⟨274, by decide⟩]
+        else
+          if o.val ≤ 52 then
+            if o.val ≤ 50 then
+              if o.val ≤ 49 then
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨166, by decide⟩, ⟨275, by decide⟩, ⟨15, by decide⟩, ⟨276, by decide⟩, ⟨85, by decide⟩, ⟨153, by decide⟩, ⟨277, by decide⟩, ⟨25, by decide⟩, ⟨268, by decide⟩, ⟨64, by decide⟩, ⟨252, by decide⟩, ⟨9, by decide⟩, ⟨139, by decide⟩, ⟨31, by decide⟩, ⟨138, by decide⟩, ⟨278, by decide⟩, ⟨105, by decide⟩, ⟨106, by decide⟩, ⟨218, by decide⟩, ⟨244, by decide⟩]
+              else
+                [⟨95, by decide⟩, ⟨250, by decide⟩, ⟨4, by decide⟩, ⟨266, by decide⟩, ⟨182, by decide⟩, ⟨55, by decide⟩, ⟨279, by decide⟩, ⟨259, by decide⟩, ⟨280, by decide⟩, ⟨243, by decide⟩, ⟨242, by decide⟩, ⟨272, by decide⟩, ⟨139, by decide⟩, ⟨108, by decide⟩, ⟨281, by decide⟩, ⟨56, by decide⟩, ⟨154, by decide⟩, ⟨27, by decide⟩, ⟨282, by decide⟩, ⟨43, by decide⟩, ⟨21, by decide⟩]
+            else
+              if o.val ≤ 51 then
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨259, by decide⟩, ⟨252, by decide⟩, ⟨105, by decide⟩, ⟨260, by decide⟩, ⟨216, by decide⟩, ⟨270, by decide⟩, ⟨3, by decide⟩, ⟨283, by decide⟩, ⟨9, by decide⟩, ⟨41, by decide⟩, ⟨207, by decide⟩, ⟨11, by decide⟩, ⟨266, by decide⟩, ⟨281, by decide⟩, ⟨243, by decide⟩, ⟨284, by decide⟩, ⟨117, by decide⟩, ⟨218, by decide⟩]
+              else
+                [⟨218, by decide⟩, ⟨21, by decide⟩, ⟨13, by decide⟩, ⟨285, by decide⟩, ⟨286, by decide⟩, ⟨85, by decide⟩, ⟨211, by decide⟩, ⟨15, by decide⟩, ⟨65, by decide⟩, ⟨3, by decide⟩, ⟨2, by decide⟩, ⟨83, by decide⟩, ⟨8, by decide⟩, ⟨25, by decide⟩, ⟨142, by decide⟩, ⟨41, by decide⟩, ⟨250, by decide⟩, ⟨1, by decide⟩, ⟨145, by decide⟩]
+          else
+            if o.val ≤ 54 then
+              if o.val ≤ 53 then
+                [⟨218, by decide⟩, ⟨287, by decide⟩, ⟨182, by decide⟩, ⟨288, by decide⟩, ⟨289, by decide⟩, ⟨211, by decide⟩, ⟨255, by decide⟩, ⟨31, by decide⟩, ⟨201, by decide⟩, ⟨275, by decide⟩, ⟨215, by decide⟩, ⟨69, by decide⟩, ⟨284, by decide⟩, ⟨38, by decide⟩, ⟨170, by decide⟩, ⟨256, by decide⟩, ⟨64, by decide⟩, ⟨55, by decide⟩]
+              else
+                [⟨20, by decide⟩, ⟨21, by decide⟩, ⟨255, by decide⟩, ⟨69, by decide⟩, ⟨290, by decide⟩, ⟨201, by decide⟩, ⟨284, by decide⟩, ⟨289, by decide⟩, ⟨286, by decide⟩, ⟨272, by decide⟩, ⟨43, by decide⟩, ⟨27, by decide⟩, ⟨291, by decide⟩, ⟨163, by decide⟩, ⟨213, by decide⟩, ⟨1, by decide⟩, ⟨28, by decide⟩]
+            else
+              [⟨95, by decide⟩, ⟨292, by decide⟩, ⟨88, by decide⟩, ⟨106, by decide⟩, ⟨275, by decide⟩, ⟨244, by decide⟩, ⟨180, by decide⟩, ⟨293, by decide⟩, ⟨259, by decide⟩, ⟨188, by decide⟩, ⟨294, by decide⟩, ⟨151, by decide⟩, ⟨283, by decide⟩, ⟨295, by decide⟩, ⟨92, by decide⟩, ⟨296, by decide⟩]
+  else
+    if o.val ≤ 83 then
+      if o.val ≤ 69 then
+        if o.val ≤ 62 then
+          if o.val ≤ 59 then
+            if o.val ≤ 57 then
+              if o.val ≤ 56 then
+                [⟨55, by decide⟩, ⟨261, by decide⟩, ⟨182, by decide⟩, ⟨291, by decide⟩, ⟨170, by decide⟩, ⟨85, by decide⟩, ⟨287, by decide⟩, ⟨259, by decide⟩, ⟨94, by decide⟩, ⟨296, by decide⟩, ⟨88, by decide⟩, ⟨5, by decide⟩, ⟨282, by decide⟩, ⟨3, by decide⟩, ⟨297, by decide⟩, ⟨278, by decide⟩, ⟨266, by decide⟩, ⟨298, by decide⟩, ⟨277, by decide⟩, ⟨299, by decide⟩]
+              else
+                [⟨95, by decide⟩, ⟨300, by decide⟩, ⟨87, by decide⟩, ⟨279, by decide⟩, ⟨259, by decide⟩, ⟨3, by decide⟩, ⟨250, by decide⟩, ⟨153, by decide⟩, ⟨13, by decide⟩, ⟨83, by decide⟩, ⟨134, by decide⟩, ⟨15, by decide⟩, ⟨197, by decide⟩, ⟨275, by decide⟩, ⟨301, by decide⟩, ⟨151, by decide⟩, ⟨302, by decide⟩, ⟨173, by decide⟩, ⟨303, by decide⟩]
+            else
+              if o.val ≤ 58 then
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨259, by decide⟩, ⟨304, by decide⟩, ⟨166, by decide⟩, ⟨151, by decide⟩, ⟨36, by decide⟩, ⟨15, by decide⟩, ⟨291, by decide⟩, ⟨305, by decide⟩, ⟨13, by decide⟩, ⟨85, by decide⟩, ⟨41, by decide⟩, ⟨211, by decide⟩, ⟨282, by decide⟩, ⟨296, by decide⟩, ⟨242, by decide⟩, ⟨272, by decide⟩]
+              else
+                [⟨218, by decide⟩, ⟨264, by decide⟩, ⟨216, by decide⟩, ⟨306, by decide⟩, ⟨307, by decide⟩, ⟨308, by decide⟩, ⟨188, by decide⟩, ⟨25, by decide⟩, ⟨105, by decide⟩, ⟨41, by decide⟩, ⟨211, by decide⟩, ⟨139, by decide⟩, ⟨145, by decide⟩, ⟨309, by decide⟩, ⟨151, by decide⟩, ⟨88, by decide⟩, ⟨38, by decide⟩, ⟨15, by decide⟩, ⟨56, by decide⟩, ⟨43, by decide⟩, ⟨257, by decide⟩, ⟨226, by decide⟩, ⟨85, by decide⟩]
+          else
+            if o.val ≤ 61 then
+              if o.val ≤ 60 then
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨259, by decide⟩, ⟨252, by decide⟩, ⟨310, by decide⟩, ⟨182, by decide⟩, ⟨257, by decide⟩, ⟨215, by decide⟩, ⟨251, by decide⟩, ⟨106, by decide⟩, ⟨255, by decide⟩, ⟨311, by decide⟩, ⟨226, by decide⟩, ⟨282, by decide⟩, ⟨111, by decide⟩, ⟨139, by decide⟩, ⟨312, by decide⟩, ⟨249, by decide⟩, ⟨261, by decide⟩]
+              else
+                [⟨20, by decide⟩, ⟨2, by decide⟩, ⟨252, by decide⟩, ⟨282, by decide⟩, ⟨260, by decide⟩, ⟨261, by decide⟩, ⟨313, by decide⟩, ⟨223, by decide⟩, ⟨145, by decide⟩, ⟨151, by decide⟩, ⟨284, by decide⟩, ⟨314, by decide⟩, ⟨315, by decide⟩, ⟨316, by decide⟩, ⟨291, by decide⟩, ⟨41, by decide⟩, ⟨273, by decide⟩, ⟨317, by decide⟩, ⟨53, by decide⟩]
+            else
+              [⟨19, by decide⟩, ⟨259, by decide⟩, ⟨188, by decide⟩, ⟨105, by decide⟩, ⟨55, by decide⟩, ⟨25, by decide⟩, ⟨182, by decide⟩, ⟨310, by decide⟩, ⟨15, by decide⟩, ⟨265, by decide⟩, ⟨296, by decide⟩, ⟨258, by decide⟩, ⟨318, by decide⟩, ⟨27, by decide⟩, ⟨294, by decide⟩, ⟨53, by decide⟩, ⟨277, by decide⟩]
+        else
+          if o.val ≤ 66 then
+            if o.val ≤ 64 then
+              if o.val ≤ 63 then
+                [⟨19, by decide⟩, ⟨250, by decide⟩, ⟨4, by decide⟩, ⟨166, by decide⟩, ⟨251, by decide⟩, ⟨142, by decide⟩, ⟨21, by decide⟩, ⟨255, by decide⟩, ⟨254, by decide⟩, ⟨9, by decide⟩, ⟨92, by decide⟩, ⟨281, by decide⟩, ⟨272, by decide⟩, ⟨257, by decide⟩, ⟨27, by decide⟩, ⟨290, by decide⟩, ⟨176, by decide⟩, ⟨188, by decide⟩, ⟨86, by decide⟩, ⟨253, by decide⟩, ⟨291, by decide⟩]
+              else
+                [⟨55, by decide⟩, ⟨232, by decide⟩, ⟨319, by decide⟩, ⟨105, by decide⟩, ⟨307, by decide⟩, ⟨15, by decide⟩, ⟨282, by decide⟩, ⟨320, by decide⟩, ⟨21, by decide⟩, ⟨86, by decide⟩, ⟨321, by decide⟩, ⟨265, by decide⟩, ⟨268, by decide⟩, ⟨322, by decide⟩, ⟨323, by decide⟩, ⟨1, by decide⟩, ⟨53, by decide⟩, ⟨41, by decide⟩, ⟨292, by decide⟩]
+            else
+              if o.val ≤ 65 then
+                [⟨20, by decide⟩, ⟨21, by decide⟩, ⟨259, by decide⟩, ⟨255, by decide⟩, ⟨43, by decide⟩, ⟨324, by decide⟩, ⟨272, by decide⟩, ⟨53, by decide⟩, ⟨318, by decide⟩, ⟨254, by decide⟩, ⟨5, by decide⟩, ⟨258, by decide⟩, ⟨282, by decide⟩, ⟨325, by decide⟩, ⟨176, by decide⟩, ⟨301, by decide⟩]
+              else
+                [⟨28, by decide⟩, ⟨292, by decide⟩, ⟨106, by decide⟩, ⟨282, by decide⟩, ⟨2, by decide⟩, ⟨206, by decide⟩, ⟨310, by decide⟩, ⟨252, by decide⟩, ⟨105, by decide⟩, ⟨320, by decide⟩, ⟨273, by decide⟩, ⟨139, by decide⟩, ⟨249, by decide⟩, ⟨298, by decide⟩, ⟨195, by decide⟩, ⟨188, by decide⟩, ⟨259, by decide⟩, ⟨267, by decide⟩, ⟨272, by decide⟩]
+          else
+            if o.val ≤ 68 then
+              if o.val ≤ 67 then
+                [⟨20, by decide⟩, ⟨21, by decide⟩, ⟨141, by decide⟩, ⟨2, by decide⟩, ⟨289, by decide⟩, ⟨255, by decide⟩, ⟨201, by decide⟩, ⟨268, by decide⟩, ⟨85, by decide⟩, ⟨43, by decide⟩, ⟨164, by decide⟩, ⟨15, by decide⟩, ⟨56, by decide⟩, ⟨178, by decide⟩, ⟨293, by decide⟩, ⟨313, by decide⟩, ⟨94, by decide⟩, ⟨87, by decide⟩, ⟨92, by decide⟩, ⟨323, by decide⟩]
+              else
+                [⟨55, by decide⟩, ⟨232, by decide⟩, ⟨319, by decide⟩, ⟨272, by decide⟩, ⟨36, by decide⟩, ⟨288, by decide⟩, ⟨31, by decide⟩, ⟨2, by decide⟩, ⟨282, by decide⟩, ⟨326, by decide⟩, ⟨297, by decide⟩, ⟨327, by decide⟩, ⟨305, by decide⟩, ⟨328, by decide⟩, ⟨155, by decide⟩, ⟨137, by decide⟩, ⟨87, by decide⟩, ⟨290, by decide⟩, ⟨252, by decide⟩, ⟨88, by decide⟩]
+            else
+              [⟨28, by decide⟩, ⟨289, by decide⟩, ⟨197, by decide⟩, ⟨282, by decide⟩, ⟨2, by decide⟩, ⟨76, by decide⟩, ⟨15, by decide⟩, ⟨267, by decide⟩, ⟨284, by decide⟩, ⟨255, by decide⟩, ⟨151, by decide⟩, ⟨211, by decide⟩, ⟨318, by decide⟩, ⟨258, by decide⟩, ⟨170, by decide⟩, ⟨329, by decide⟩, ⟨1, by decide⟩, ⟨183, by decide⟩, ⟨249, by decide⟩, ⟨330, by decide⟩]
+      else
+        if o.val ≤ 76 then
+          if o.val ≤ 73 then
+            if o.val ≤ 71 then
+              if o.val ≤ 70 then
+                [⟨28, by decide⟩, ⟨41, by decide⟩, ⟨318, by decide⟩, ⟨300, by decide⟩, ⟨313, by decide⟩, ⟨88, by decide⟩, ⟨56, by decide⟩, ⟨252, by decide⟩, ⟨251, by decide⟩, ⟨197, by decide⟩, ⟨279, by decide⟩, ⟨86, by decide⟩, ⟨105, by decide⟩, ⟨331, by decide⟩, ⟨1, by decide⟩, ⟨332, by decide⟩]
+              else
+                [⟨29, by decide⟩, ⟨2, by decide⟩, ⟨126, by decide⟩, ⟨289, by decide⟩, ⟨255, by decide⟩, ⟨194, by decide⟩, ⟨17, by decide⟩, ⟨215, by decide⟩, ⟨333, by decide⟩, ⟨258, by decide⟩, ⟨334, by decide⟩, ⟨335, by decide⟩, ⟨296, by decide⟩, ⟨154, by decide⟩, ⟨150, by decide⟩, ⟨269, by decide⟩, ⟨336, by decide⟩, ⟨160, by decide⟩, ⟨337, by decide⟩]
+            else
+              if o.val ≤ 72 then
+                [⟨19, by decide⟩, ⟨144, by decide⟩, ⟨137, by decide⟩, ⟨338, by decide⟩, ⟨339, by decide⟩, ⟨340, by decide⟩, ⟨17, by decide⟩, ⟨198, by decide⟩, ⟨25, by decide⟩, ⟨233, by decide⟩, ⟨5, by decide⟩, ⟨256, by decide⟩, ⟨36, by decide⟩, ⟨281, by decide⟩, ⟨152, by decide⟩, ⟨136, by decide⟩, ⟨341, by decide⟩, ⟨249, by decide⟩, ⟨242, by decide⟩]
+              else
+                [⟨130, by decide⟩, ⟨21, by decide⟩, ⟨272, by decide⟩, ⟨262, by decide⟩, ⟨342, by decide⟩, ⟨4, by decide⟩, ⟨341, by decide⟩, ⟨133, by decide⟩, ⟨34, by decide⟩, ⟨15, by decide⟩, ⟨343, by decide⟩, ⟨210, by decide⟩, ⟨45, by decide⟩, ⟨80, by decide⟩, ⟨344, by decide⟩, ⟨41, by decide⟩, ⟨10, by decide⟩, ⟨136, by decide⟩, ⟨160, by decide⟩, ⟨48, by decide⟩, ⟨345, by decide⟩, ⟨338, by decide⟩]
+          else
+            if o.val ≤ 75 then
+              if o.val ≤ 74 then
+                [⟨29, by decide⟩, ⟨2, by decide⟩, ⟨126, by decide⟩, ⟨32, by decide⟩, ⟨270, by decide⟩, ⟨215, by decide⟩, ⟨241, by decide⟩, ⟨346, by decide⟩, ⟨291, by decide⟩, ⟨149, by decide⟩, ⟨41, by decide⟩, ⟨9, by decide⟩, ⟨151, by decide⟩, ⟨51, by decide⟩, ⟨269, by decide⟩, ⟨243, by decide⟩, ⟨27, by decide⟩, ⟨123, by decide⟩, ⟨181, by decide⟩]
+              else
+                [⟨158, by decide⟩, ⟨144, by decide⟩, ⟨347, by decide⟩, ⟨3, by decide⟩, ⟨119, by decide⟩, ⟨36, by decide⟩, ⟨343, by decide⟩, ⟨25, by decide⟩, ⟨8, by decide⟩, ⟨340, by decide⟩, ⟨334, by decide⟩, ⟨41, by decide⟩, ⟨142, by decide⟩, ⟨139, by decide⟩, ⟨211, by decide⟩, ⟨341, by decide⟩, ⟨31, by decide⟩, ⟨42, by decide⟩]
+            else
+              [⟨29, by decide⟩, ⟨21, by decide⟩, ⟨156, by decide⟩, ⟨348, by decide⟩, ⟨215, by decide⟩, ⟨349, by decide⟩, ⟨147, by decide⟩, ⟨242, by decide⟩, ⟨289, by decide⟩, ⟨51, by decide⟩, ⟨350, by decide⟩, ⟨351, by decide⟩, ⟨80, by decide⟩, ⟨352, by decide⟩, ⟨37, by decide⟩, ⟨145, by decide⟩, ⟨39, by decide⟩, ⟨286, by decide⟩, ⟨353, by decide⟩, ⟨251, by decide⟩]
+        else
+          if o.val ≤ 80 then
+            if o.val ≤ 78 then
+              if o.val ≤ 77 then
+                [⟨29, by decide⟩, ⟨21, by decide⟩, ⟨2, by decide⟩, ⟨168, by decide⟩, ⟨261, by decide⟩, ⟨335, by decide⟩, ⟨15, by decide⟩, ⟨188, by decide⟩, ⟨346, by decide⟩, ⟨352, by decide⟩, ⟨354, by decide⟩, ⟨275, by decide⟩, ⟨119, by decide⟩, ⟨8, by decide⟩, ⟨150, by decide⟩, ⟨149, by decide⟩, ⟨355, by decide⟩, ⟨292, by decide⟩, ⟨251, by decide⟩, ⟨255, by decide⟩]
+              else
+                [⟨130, by decide⟩, ⟨21, by decide⟩, ⟨255, by decide⟩, ⟨147, by decide⟩, ⟨272, by decide⟩, ⟨45, by decide⟩, ⟨341, by decide⟩, ⟨356, by decide⟩, ⟨161, by decide⟩, ⟨15, by decide⟩, ⟨202, by decide⟩, ⟨198, by decide⟩, ⟨345, by decide⟩, ⟨276, by decide⟩, ⟨357, by decide⟩, ⟨61, by decide⟩, ⟨291, by decide⟩, ⟨183, by decide⟩, ⟨121, by decide⟩, ⟨281, by decide⟩]
+            else
+              if o.val ≤ 79 then
+                [⟨29, by decide⟩, ⟨2, by decide⟩, ⟨126, by decide⟩, ⟨32, by decide⟩, ⟨270, by decide⟩, ⟨215, by decide⟩, ⟨281, by decide⟩, ⟨272, by decide⟩, ⟨358, by decide⟩, ⟨359, by decide⟩, ⟨102, by decide⟩, ⟨17, by decide⟩, ⟨211, by decide⟩, ⟨348, by decide⟩, ⟨38, by decide⟩, ⟨256, by decide⟩, ⟨338, by decide⟩, ⟨158, by decide⟩, ⟨347, by decide⟩]
+              else
+                [⟨46, by decide⟩, ⟨242, by decide⟩, ⟨348, by decide⟩, ⟨334, by decide⟩, ⟨17, by decide⟩, ⟨252, by decide⟩, ⟨61, by decide⟩, ⟨360, by decide⟩, ⟨51, by decide⟩, ⟨37, by decide⟩, ⟨336, by decide⟩, ⟨161, by decide⟩, ⟨361, by decide⟩, ⟨195, by decide⟩, ⟨188, by decide⟩, ⟨38, by decide⟩, ⟨42, by decide⟩, ⟨353, by decide⟩]
+          else
+            if o.val ≤ 82 then
+              if o.val ≤ 81 then
+                [⟨29, by decide⟩, ⟨2, by decide⟩, ⟨272, by decide⟩, ⟨360, by decide⟩, ⟨339, by decide⟩, ⟨255, by decide⟩, ⟨41, by decide⟩, ⟨276, by decide⟩, ⟨116, by decide⟩, ⟨159, by decide⟩, ⟨147, by decide⟩, ⟨17, by decide⟩, ⟨213, by decide⟩, ⟨27, by decide⟩, ⟨211, by decide⟩, ⟨198, by decide⟩, ⟨261, by decide⟩, ⟨10, by decide⟩]
+              else
+                [⟨29, by decide⟩, ⟨241, by decide⟩, ⟨126, by decide⟩, ⟨362, by decide⟩, ⟨65, by decide⟩, ⟨57, by decide⟩, ⟨202, by decide⟩, ⟨339, by decide⟩, ⟨319, by decide⟩, ⟨276, by decide⟩, ⟨215, by decide⟩, ⟨262, by decide⟩, ⟨349, by decide⟩, ⟨150, by decide⟩, ⟨253, by decide⟩, ⟨363, by decide⟩, ⟨258, by decide⟩, ⟨107, by decide⟩, ⟨296, by decide⟩]
+            else
+              [⟨29, by decide⟩, ⟨21, by decide⟩, ⟨156, by decide⟩, ⟨348, by decide⟩, ⟨364, by decide⟩, ⟨338, by decide⟩, ⟨173, by decide⟩, ⟨334, by decide⟩, ⟨333, by decide⟩, ⟨215, by decide⟩, ⟨365, by decide⟩, ⟨353, by decide⟩, ⟨327, by decide⟩, ⟨261, by decide⟩, ⟨239, by decide⟩, ⟨42, by decide⟩, ⟨202, by decide⟩, ⟨366, by decide⟩, ⟨130, by decide⟩, ⟨19, by decide⟩, ⟨46, by decide⟩, ⟨255, by decide⟩]
+    else
+      if o.val ≤ 97 then
+        if o.val ≤ 90 then
+          if o.val ≤ 87 then
+            if o.val ≤ 85 then
+              if o.val ≤ 84 then
+                [⟨29, by decide⟩, ⟨21, by decide⟩, ⟨156, by decide⟩, ⟨173, by decide⟩, ⟨51, by decide⟩, ⟨285, by decide⟩, ⟨168, by decide⟩, ⟨338, by decide⟩, ⟨281, by decide⟩, ⟨270, by decide⟩, ⟨261, by decide⟩, ⟨145, by decide⟩, ⟨367, by decide⟩, ⟨119, by decide⟩, ⟨194, by decide⟩, ⟨211, by decide⟩, ⟨10, by decide⟩, ⟨107, by decide⟩, ⟨358, by decide⟩, ⟨292, by decide⟩]
+              else
+                [⟨29, by decide⟩, ⟨21, by decide⟩, ⟨2, by decide⟩, ⟨168, by decide⟩, ⟨272, by decide⟩, ⟨360, by decide⟩, ⟨81, by decide⟩, ⟨22, by decide⟩, ⟨186, by decide⟩, ⟨352, by decide⟩, ⟨346, by decide⟩, ⟨65, by decide⟩, ⟨340, by decide⟩, ⟨142, by decide⟩, ⟨315, by decide⟩, ⟨368, by decide⟩, ⟨291, by decide⟩, ⟨252, by decide⟩, ⟨153, by decide⟩, ⟨147, by decide⟩]
+            else
+              if o.val ≤ 86 then
+                [⟨46, by decide⟩, ⟨36, by decide⟩, ⟨194, by decide⟩, ⟨255, by decide⟩, ⟨137, by decide⟩, ⟨289, by decide⟩, ⟨355, by decide⟩, ⟨42, by decide⟩, ⟨152, by decide⟩, ⟨150, by decide⟩, ⟨2, by decide⟩, ⟨100, by decide⟩, ⟨262, by decide⟩, ⟨147, by decide⟩, ⟨9, by decide⟩, ⟨315, by decide⟩, ⟨21, by decide⟩, ⟨240, by decide⟩, ⟨243, by decide⟩, ⟨340, by decide⟩]
+              else
+                [⟨25, by decide⟩, ⟨156, by decide⟩, ⟨252, by decide⟩, ⟨327, by decide⟩, ⟨30, by decide⟩, ⟨239, by decide⟩, ⟨181, by decide⟩, ⟨261, by decide⟩, ⟨369, by decide⟩, ⟨249, by decide⟩, ⟨341, by decide⟩, ⟨80, by decide⟩, ⟨262, by decide⟩, ⟨15, by decide⟩, ⟨289, by decide⟩, ⟨370, by decide⟩, ⟨371, by decide⟩, ⟨194, by decide⟩, ⟨340, by decide⟩, ⟨45, by decide⟩, ⟨363, by decide⟩, ⟨358, by decide⟩, ⟨255, by decide⟩, ⟨149, by decide⟩]
+          else
+            if o.val ≤ 89 then
+              if o.val ≤ 88 then
+                [⟨107, by decide⟩, ⟨41, by decide⟩, ⟨137, by decide⟩, ⟨349, by decide⟩, ⟨152, by decide⟩, ⟨15, by decide⟩, ⟨255, by decide⟩, ⟨289, by decide⟩, ⟨130, by decide⟩, ⟨21, by decide⟩, ⟨45, by decide⟩, ⟨147, by decide⟩, ⟨272, by decide⟩, ⟨231, by decide⟩, ⟨2, by decide⟩, ⟨372, by decide⟩, ⟨133, by decide⟩, ⟨253, by decide⟩, ⟨46, by decide⟩]
+              else
+                [⟨50, by decide⟩, ⟨252, by decide⟩, ⟨23, by decide⟩, ⟨72, by decide⟩, ⟨56, by decide⟩, ⟨373, by decide⟩, ⟨255, by decide⟩, ⟨1, by decide⟩, ⟨374, by decide⟩, ⟨291, by decide⟩, ⟨285, by decide⟩, ⟨20, by decide⟩, ⟨266, by decide⟩, ⟨283, by decide⟩, ⟨260, by decide⟩, ⟨375, by decide⟩, ⟨250, by decide⟩, ⟨32, by decide⟩, ⟨107, by decide⟩, ⟨46, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨252, by decide⟩, ⟨303, by decide⟩, ⟨69, by decide⟩, ⟨7, by decide⟩, ⟨85, by decide⟩, ⟨163, by decide⟩, ⟨369, by decide⟩, ⟨362, by decide⟩, ⟨95, by decide⟩, ⟨374, by decide⟩, ⟨338, by decide⟩, ⟨15, by decide⟩, ⟨165, by decide⟩, ⟨256, by decide⟩, ⟨249, by decide⟩, ⟨243, by decide⟩, ⟨228, by decide⟩, ⟨54, by decide⟩, ⟨150, by decide⟩]
+        else
+          if o.val ≤ 94 then
+            if o.val ≤ 92 then
+              if o.val ≤ 91 then
+                [⟨50, by decide⟩, ⟨2, by decide⟩, ⟨252, by decide⟩, ⟨56, by decide⟩, ⟨373, by decide⟩, ⟨260, by decide⟩, ⟨375, by decide⟩, ⟨376, by decide⟩, ⟨134, by decide⟩, ⟨315, by decide⟩, ⟨333, by decide⟩, ⟨32, by decide⟩, ⟨295, by decide⟩, ⟨28, by decide⟩, ⟨283, by decide⟩, ⟨249, by decide⟩, ⟨81, by decide⟩, ⟨335, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨255, by decide⟩, ⟨153, by decide⟩, ⟨7, by decide⟩, ⟨17, by decide⟩, ⟨133, by decide⟩, ⟨377, by decide⟩, ⟨42, by decide⟩, ⟨282, by decide⟩, ⟨334, by decide⟩, ⟨378, by decide⟩, ⟨26, by decide⟩, ⟨265, by decide⟩, ⟨54, by decide⟩, ⟨170, by decide⟩, ⟨150, by decide⟩, ⟨20, by decide⟩, ⟨63, by decide⟩, ⟨292, by decide⟩]
+            else
+              if o.val ≤ 93 then
+                [⟨20, by decide⟩, ⟨343, by decide⟩, ⟨69, by decide⟩, ⟨376, by decide⟩, ⟨379, by decide⟩, ⟨282, by decide⟩, ⟨334, by decide⟩, ⟨120, by decide⟩, ⟨242, by decide⟩, ⟨55, by decide⟩, ⟨49, by decide⟩, ⟨295, by decide⟩, ⟨163, by decide⟩, ⟨338, by decide⟩, ⟨175, by decide⟩, ⟨36, by decide⟩, ⟨249, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨255, by decide⟩, ⟨272, by decide⟩, ⟨105, by decide⟩, ⟨251, by decide⟩, ⟨362, by decide⟩, ⟨271, by decide⟩, ⟨380, by decide⟩, ⟨260, by decide⟩, ⟨201, by decide⟩, ⟨160, by decide⟩, ⟨76, by decide⟩, ⟨381, by decide⟩, ⟨54, by decide⟩, ⟨120, by decide⟩, ⟨49, by decide⟩]
+          else
+            if o.val ≤ 96 then
+              if o.val ≤ 95 then
+                [⟨50, by decide⟩, ⟨2, by decide⟩, ⟨252, by decide⟩, ⟨382, by decide⟩, ⟨7, by decide⟩, ⟨335, by decide⟩, ⟨65, by decide⟩, ⟨105, by decide⟩, ⟨1, by decide⟩, ⟨261, by decide⟩, ⟨383, by decide⟩, ⟨217, by decide⟩, ⟨384, by decide⟩, ⟨159, by decide⟩, ⟨164, by decide⟩, ⟨338, by decide⟩, ⟨291, by decide⟩, ⟨63, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨255, by decide⟩, ⟨17, by decide⟩, ⟨133, by decide⟩, ⟨267, by decide⟩, ⟨375, by decide⟩, ⟨136, by decide⟩, ⟨377, by decide⟩, ⟨334, by decide⟩, ⟨108, by decide⟩, ⟨27, by decide⟩, ⟨318, by decide⟩, ⟨48, by decide⟩, ⟨294, by decide⟩, ⟨95, by decide⟩, ⟨282, by decide⟩]
+            else
+              [⟨50, by decide⟩, ⟨2, by decide⟩, ⟨281, by decide⟩, ⟨272, by decide⟩, ⟨42, by decide⟩, ⟨17, by decide⟩, ⟨373, by decide⟩, ⟨27, by decide⟩, ⟨334, by decide⟩, ⟨380, by decide⟩, ⟨162, by decide⟩, ⟨95, by decide⟩, ⟨51, by decide⟩, ⟨253, by decide⟩, ⟨301, by decide⟩, ⟨29, by decide⟩, ⟨218, by decide⟩]
+      else
+        if o.val ≤ 104 then
+          if o.val ≤ 101 then
+            if o.val ≤ 99 then
+              if o.val ≤ 98 then
+                [⟨0, by decide⟩, ⟨252, by decide⟩, ⟨85, by decide⟩, ⟨69, by decide⟩, ⟨384, by decide⟩, ⟨385, by decide⟩, ⟨259, by decide⟩, ⟨334, by decide⟩, ⟨93, by decide⟩, ⟨86, by decide⟩, ⟨137, by decide⟩, ⟨378, by decide⟩, ⟨135, by decide⟩, ⟨63, by decide⟩, ⟨150, by decide⟩, ⟨373, by decide⟩, ⟨258, by decide⟩, ⟨107, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨69, by decide⟩, ⟨343, by decide⟩, ⟨42, by decide⟩, ⟨373, by decide⟩, ⟨291, by decide⟩, ⟨382, by decide⟩, ⟨36, by decide⟩, ⟨135, by decide⟩, ⟨295, by decide⟩, ⟨23, by decide⟩, ⟨283, by decide⟩, ⟨62, by decide⟩, ⟨217, by decide⟩, ⟨175, by decide⟩, ⟨28, by decide⟩, ⟨259, by decide⟩, ⟨292, by decide⟩]
+            else
+              if o.val ≤ 100 then
+                [⟨50, by decide⟩, ⟨2, by decide⟩, ⟨252, by decide⟩, ⟨382, by decide⟩, ⟨7, by decide⟩, ⟨259, by decide⟩, ⟨260, by decide⟩, ⟨164, by decide⟩, ⟨60, by decide⟩, ⟨374, by decide⟩, ⟨255, by decide⟩, ⟨81, by decide⟩, ⟨85, by decide⟩, ⟨207, by decide⟩, ⟨258, by decide⟩, ⟨62, by decide⟩, ⟨217, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨379, by decide⟩, ⟨385, by decide⟩, ⟨281, by decide⟩, ⟨375, by decide⟩, ⟨362, by decide⟩, ⟨170, by decide⟩, ⟨42, by decide⟩, ⟨318, by decide⟩, ⟨150, by decide⟩, ⟨10, by decide⟩, ⟨99, by decide⟩, ⟨381, by decide⟩, ⟨50, by decide⟩, ⟨265, by decide⟩, ⟨36, by decide⟩, ⟨81, by decide⟩]
+          else
+            if o.val ≤ 103 then
+              if o.val ≤ 102 then
+                [⟨50, by decide⟩, ⟨255, by decide⟩, ⟨153, by decide⟩, ⟨72, by decide⟩, ⟨95, by decide⟩, ⟨385, by decide⟩, ⟨307, by decide⟩, ⟨290, by decide⟩, ⟨318, by decide⟩, ⟨338, by decide⟩, ⟨54, by decide⟩, ⟨382, by decide⟩, ⟨377, by decide⟩, ⟨80, by decide⟩, ⟨291, by decide⟩, ⟨336, by decide⟩, ⟨162, by decide⟩, ⟨15, by decide⟩, ⟨63, by decide⟩, ⟨46, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨252, by decide⟩, ⟨105, by decide⟩, ⟨2, by decide⟩, ⟨259, by decide⟩, ⟨42, by decide⟩, ⟨382, by decide⟩, ⟨376, by decide⟩, ⟨291, by decide⟩, ⟨93, by decide⟩, ⟨65, by decide⟩, ⟨69, by decide⟩, ⟨201, by decide⟩, ⟨378, by decide⟩, ⟨135, by decide⟩, ⟨292, by decide⟩, ⟨133, by decide⟩, ⟨386, by decide⟩, ⟨99, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨255, by decide⟩, ⟨153, by decide⟩, ⟨7, by decide⟩, ⟨43, by decide⟩, ⟨46, by decide⟩, ⟨88, by decide⟩, ⟨334, by decide⟩, ⟨282, by decide⟩, ⟨387, by decide⟩, ⟨268, by decide⟩, ⟨42, by decide⟩, ⟨249, by decide⟩, ⟨267, by decide⟩, ⟨382, by decide⟩, ⟨341, by decide⟩]
+        else
+          if o.val ≤ 107 then
+            if o.val ≤ 106 then
+              if o.val ≤ 105 then
+                [⟨49, by decide⟩, ⟨55, by decide⟩, ⟨272, by decide⟩, ⟨2, by decide⟩, ⟨382, by decide⟩, ⟨116, by decide⟩, ⟨288, by decide⟩, ⟨81, by decide⟩, ⟨374, by decide⟩, ⟨255, by decide⟩, ⟨56, by decide⟩, ⟨356, by decide⟩, ⟨251, by decide⟩, ⟨232, by decide⟩, ⟨164, by decide⟩, ⟨161, by decide⟩, ⟨28, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨252, by decide⟩, ⟨2, by decide⟩, ⟨105, by decide⟩, ⟨251, by decide⟩, ⟨250, by decide⟩, ⟨81, by decide⟩, ⟨259, by decide⟩, ⟨282, by decide⟩, ⟨260, by decide⟩, ⟨135, by decide⟩, ⟨180, by decide⟩, ⟨85, by decide⟩, ⟨134, by decide⟩, ⟨99, by decide⟩, ⟨204, by decide⟩, ⟨49, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨255, by decide⟩, ⟨17, by decide⟩, ⟨153, by decide⟩, ⟨251, by decide⟩, ⟨375, by decide⟩, ⟨51, by decide⟩, ⟨271, by decide⟩, ⟨295, by decide⟩, ⟨335, by decide⟩, ⟨252, by decide⟩, ⟨368, by decide⟩, ⟨99, by decide⟩, ⟨352, by decide⟩, ⟨29, by decide⟩, ⟨64, by decide⟩, ⟨46, by decide⟩]
+          else
+            if o.val ≤ 109 then
+              if o.val ≤ 108 then
+                [⟨0, by decide⟩, ⟨252, by decide⟩, ⟨303, by decide⟩, ⟨69, by decide⟩, ⟨7, by decide⟩, ⟨85, by decide⟩, ⟨382, by decide⟩, ⟨383, by decide⟩, ⟨48, by decide⟩, ⟨388, by decide⟩, ⟨51, by decide⟩, ⟨232, by decide⟩, ⟨366, by decide⟩, ⟨291, by decide⟩, ⟨20, by decide⟩, ⟨148, by decide⟩, ⟨272, by decide⟩]
+              else
+                [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨255, by decide⟩, ⟨17, by decide⟩, ⟨252, by decide⟩, ⟨2, by decide⟩, ⟨291, by decide⟩, ⟨282, by decide⟩, ⟨42, by decide⟩, ⟨377, by decide⟩, ⟨296, by decide⟩, ⟨284, by decide⟩, ⟨154, by decide⟩, ⟨72, by decide⟩, ⟨108, by decide⟩, ⟨150, by decide⟩, ⟨384, by decide⟩]
+            else
+              [⟨0, by decide⟩, ⟨69, by decide⟩, ⟨272, by decide⟩, ⟨389, by decide⟩, ⟨55, by decide⟩, ⟨378, by decide⟩, ⟨180, by decide⟩, ⟨263, by decide⟩, ⟨251, by decide⟩, ⟨49, by decide⟩, ⟨81, by decide⟩, ⟨201, by decide⟩, ⟨373, by decide⟩, ⟨137, by decide⟩, ⟨56, by decide⟩, ⟨134, by decide⟩, ⟨2, by decide⟩, ⟨20, by decide⟩, ⟨292, by decide⟩]
+
+theorem norm2_53_spec_0 : ∀ w2 : Fin 125, w2 ≠ rep53 ⟨0, by decide⟩ →
+    let r := norm2_53 ⟨0, by decide⟩ w2
+    let p := repPair53 r.1
+    ((permCode53 r.2 (rep53 ⟨0, by decide⟩) == p.1 && permCode53 r.2 w2 == p.2) ||
+     (permCode53 r.2 (rep53 ⟨0, by decide⟩) == p.2 && permCode53 r.2 w2 == p.1)) = true := by decide
+theorem norm2_53_spec_1 : ∀ w2 : Fin 125, w2 ≠ rep53 ⟨1, by decide⟩ →
+    let r := norm2_53 ⟨1, by decide⟩ w2
+    let p := repPair53 r.1
+    ((permCode53 r.2 (rep53 ⟨1, by decide⟩) == p.1 && permCode53 r.2 w2 == p.2) ||
+     (permCode53 r.2 (rep53 ⟨1, by decide⟩) == p.2 && permCode53 r.2 w2 == p.1)) = true := by decide
+theorem norm2_53_spec_2 : ∀ w2 : Fin 125, w2 ≠ rep53 ⟨2, by decide⟩ →
+    let r := norm2_53 ⟨2, by decide⟩ w2
+    let p := repPair53 r.1
+    ((permCode53 r.2 (rep53 ⟨2, by decide⟩) == p.1 && permCode53 r.2 w2 == p.2) ||
+     (permCode53 r.2 (rep53 ⟨2, by decide⟩) == p.2 && permCode53 r.2 w2 == p.1)) = true := by decide
+theorem norm2_53_spec_3 : ∀ w2 : Fin 125, w2 ≠ rep53 ⟨3, by decide⟩ →
+    let r := norm2_53 ⟨3, by decide⟩ w2
+    let p := repPair53 r.1
+    ((permCode53 r.2 (rep53 ⟨3, by decide⟩) == p.1 && permCode53 r.2 w2 == p.2) ||
+     (permCode53 r.2 (rep53 ⟨3, by decide⟩) == p.2 && permCode53 r.2 w2 == p.1)) = true := by decide
+theorem norm2_53_spec_4 : ∀ w2 : Fin 125, w2 ≠ rep53 ⟨4, by decide⟩ →
+    let r := norm2_53 ⟨4, by decide⟩ w2
+    let p := repPair53 r.1
+    ((permCode53 r.2 (rep53 ⟨4, by decide⟩) == p.1 && permCode53 r.2 w2 == p.2) ||
+     (permCode53 r.2 (rep53 ⟨4, by decide⟩) == p.2 && permCode53 r.2 w2 == p.1)) = true := by decide
+
+theorem norm2_53_spec : ∀ (o1 : Fin 5) (w2 : Fin 125), w2 ≠ rep53 o1 →
+    let r := norm2_53 o1 w2
+    let p := repPair53 r.1
+    ((permCode53 r.2 (rep53 o1) == p.1 && permCode53 r.2 w2 == p.2) ||
+     (permCode53 r.2 (rep53 o1) == p.2 && permCode53 r.2 w2 == p.1)) = true
+  | ⟨0, _⟩ => norm2_53_spec_0 | ⟨1, _⟩ => norm2_53_spec_1 | ⟨2, _⟩ => norm2_53_spec_2
+  | ⟨3, _⟩ => norm2_53_spec_3 | ⟨4, _⟩ => norm2_53_spec_4
+
+def checkPoolEntry53 (idx : Fin 390) : Bool :=
+  let e := failPool53 idx
+  !(e.1 == e.2.1) &&
+  (List.finRange 125).all (fun b => !(testBit125 e.2.2.1 e.2.2.2 b.val) || (dist53 b e.1 == dist53 b e.2.1))
+
+theorem failPool53_valid_0 : ∀ i : Fin 50, checkPoolEntry53 ⟨i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_1 : ∀ i : Fin 50, checkPoolEntry53 ⟨50 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_2 : ∀ i : Fin 50, checkPoolEntry53 ⟨100 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_3 : ∀ i : Fin 50, checkPoolEntry53 ⟨150 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_4 : ∀ i : Fin 50, checkPoolEntry53 ⟨200 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_5 : ∀ i : Fin 50, checkPoolEntry53 ⟨250 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_6 : ∀ i : Fin 50, checkPoolEntry53 ⟨300 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem failPool53_valid_7 : ∀ i : Fin 40, checkPoolEntry53 ⟨350 + i.val, by have := i.isLt; omega⟩ = true := by decide
+
+theorem failPool53_valid (idx : Fin 390) : checkPoolEntry53 idx = true := by
+  by_cases h0 : idx.val < 50
+  · exact failPool53_valid_0 ⟨idx.val, h0⟩
+  by_cases h1 : idx.val < 100
+  · have h := failPool53_valid_1 ⟨idx.val - 50, by omega⟩
+    rwa [show (⟨50 + (idx.val - 50), by omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+  by_cases h2 : idx.val < 150
+  · have h := failPool53_valid_2 ⟨idx.val - 100, by omega⟩
+    rwa [show (⟨100 + (idx.val - 100), by omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+  by_cases h3 : idx.val < 200
+  · have h := failPool53_valid_3 ⟨idx.val - 150, by omega⟩
+    rwa [show (⟨150 + (idx.val - 150), by omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+  by_cases h4 : idx.val < 250
+  · have h := failPool53_valid_4 ⟨idx.val - 200, by omega⟩
+    rwa [show (⟨200 + (idx.val - 200), by omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+  by_cases h5 : idx.val < 300
+  · have h := failPool53_valid_5 ⟨idx.val - 250, by omega⟩
+    rwa [show (⟨250 + (idx.val - 250), by omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+  by_cases h6 : idx.val < 350
+  · have h := failPool53_valid_6 ⟨idx.val - 300, by omega⟩
+    rwa [show (⟨300 + (idx.val - 300), by omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+  have h := failPool53_valid_7 ⟨idx.val - 350, by have := idx.isLt; omega⟩
+  rwa [show (⟨350 + (idx.val - 350), by have := idx.isLt; omega⟩ : Fin 390) = idx from Fin.ext (by dsimp only; omega)] at h
+
+theorem hitIdx2_53_unresolved : ∀ o2 : Fin 111,
+    let p := repPair53 o2
+    (hitIdx2_53 o2).all (fun idx =>
+      let e := failPool53 idx
+      testBit125 e.2.2.1 e.2.2.2 p.1.val && testBit125 e.2.2.1 e.2.2.2 p.2.val) = true := by
+  decide
+
+def checkCover2_53 (o2 : Fin 111) : Bool :=
+  let masks := (hitIdx2_53 o2).map (fun idx => (failPool53 idx).2.2)
+  (List.finRange 125).all (fun b =>
+    let flt := masks.filter (fun m => testBit125 m.1 m.2 b.val)
+    (flt.foldl (fun acc m => acc ||| m.1) 0 == 18446744073709551615) &&
+    (flt.foldl (fun acc m => acc ||| m.2) 0 == 2305843009213693951))
+
+theorem hitIdx2_53_covers_0 : ∀ i : Fin 15, checkCover2_53 ⟨i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_1 : ∀ i : Fin 15, checkCover2_53 ⟨15 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_2 : ∀ i : Fin 15, checkCover2_53 ⟨30 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_3 : ∀ i : Fin 15, checkCover2_53 ⟨45 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_4 : ∀ i : Fin 15, checkCover2_53 ⟨60 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_5 : ∀ i : Fin 15, checkCover2_53 ⟨75 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_6 : ∀ i : Fin 15, checkCover2_53 ⟨90 + i.val, by have := i.isLt; omega⟩ = true := by decide
+theorem hitIdx2_53_covers_7 : ∀ i : Fin 6, checkCover2_53 ⟨105 + i.val, by have := i.isLt; omega⟩ = true := by decide
+
+theorem hitIdx2_53_covers (o2 : Fin 111) : checkCover2_53 o2 = true := by
+  by_cases h0 : o2.val < 15
+  · exact hitIdx2_53_covers_0 ⟨o2.val, h0⟩
+  by_cases h1 : o2.val < 30
+  · have h := hitIdx2_53_covers_1 ⟨o2.val - 15, by omega⟩
+    rwa [show (⟨15 + (o2.val - 15), by omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+  by_cases h2 : o2.val < 45
+  · have h := hitIdx2_53_covers_2 ⟨o2.val - 30, by omega⟩
+    rwa [show (⟨30 + (o2.val - 30), by omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+  by_cases h3 : o2.val < 60
+  · have h := hitIdx2_53_covers_3 ⟨o2.val - 45, by omega⟩
+    rwa [show (⟨45 + (o2.val - 45), by omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+  by_cases h4 : o2.val < 75
+  · have h := hitIdx2_53_covers_4 ⟨o2.val - 60, by omega⟩
+    rwa [show (⟨60 + (o2.val - 60), by omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+  by_cases h5 : o2.val < 90
+  · have h := hitIdx2_53_covers_5 ⟨o2.val - 75, by omega⟩
+    rwa [show (⟨75 + (o2.val - 75), by omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+  by_cases h6 : o2.val < 105
+  · have h := hitIdx2_53_covers_6 ⟨o2.val - 90, by omega⟩
+    rwa [show (⟨90 + (o2.val - 90), by omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+  have h := hitIdx2_53_covers_7 ⟨o2.val - 105, by have := o2.isLt; omega⟩
+  rwa [show (⟨105 + (o2.val - 105), by have := o2.isLt; omega⟩ : Fin 111) = o2 from Fin.ext (by dsimp only; omega)] at h
+
+theorem foldl_or_testBit_s32 {α : Type} (l : List α) (f : α → Nat) (k : Nat) :
+    ∀ acc : Nat, (l.foldl (fun a x => a ||| f x) acc).testBit k = true →
+      acc.testBit k = true ∨ ∃ x ∈ l, (f x).testBit k = true := by
+  induction l with
+  | nil => intro acc h; exact Or.inl h
+  | cons a as ih =>
+      intro acc h
+      simp only [List.foldl_cons] at h
+      rcases ih (acc ||| f a) h with h1 | ⟨x, hx, hfx⟩
+      · rw [Nat.testBit_or] at h1
+        rcases Bool.or_eq_true _ _ |>.mp h1 with ha | hf
+        · exact Or.inl ha
+        · exact Or.inr ⟨a, List.mem_cons_self .., hf⟩
+      · exact Or.inr ⟨x, List.mem_cons_of_mem _ hx, hfx⟩
+
+theorem permCode53_inj (k : Fin 120) {a b : Fin 125} (h : permCode53 k a = permCode53 k b) : a = b := by
+  have heq : permState53 k (decode53 a) = permState53 k (decode53 b) := by
+    have h1 := congrArg decode53 h
+    rw [permCode53_eq, permCode53_eq, decode53_code53, decode53_code53] at h1
+    exact h1
+  have hdec : decode53 a = decode53 b := by
+    funext i
+    exact perm120_inj k (congrFun heq i)
+  have h2 := congrArg code53 hdec
+  rwa [code53_decode53, code53_decode53] at h2
+
+/-- Improved metric dimension lower bound on `H_5^3`: `5 ≤ dim(H_5^3)`. -/
+theorem hanoi_5_3_metric_dim_ge_five (R : List (State 5 3))
+    (hR : IsResolvingList (HanoiAdj (p := 5) (n := 3)) R) : 5 ≤ R.length := by
+  let D := dedupList R
+  have hD_nd : D.Nodup := dedupList_nodup R
+  have hD_le : D.length ≤ R.length := dedupList_length_le R
+  have hD_res : IsResolvingList (HanoiAdj (p := 5) (n := 3)) D := fun u v huv => by
+    obtain ⟨w, hwR, d1, d2, h1, h2, hne⟩ := hR u v huv
+    exact ⟨w, (mem_dedupList R w).mpr hwR, d1, d2, h1, h2, hne⟩
+  have hge4 : 4 ≤ D.length := hanoi_5_3_metric_dim_bounds.2 D hD_res
+  apply Classical.byContradiction
+  intro hlt
+  have hD4 : D.length = 4 := by omega
+  have hex4 : ∃ w1 w2 w3 w4, D = [w1, w2, w3, w4] := by
+    cases h1 : D with
+    | nil => rw [h1] at hD4; simp at hD4
+    | cons w1 r1 =>
+        cases h2 : r1 with
+        | nil => rw [h1, h2] at hD4; simp at hD4
+        | cons w2 r2 =>
+            cases h3 : r2 with
+            | nil => rw [h1, h2, h3] at hD4; simp at hD4
+            | cons w3 r3 =>
+                cases h4 : r3 with
+                | nil => rw [h1, h2, h3, h4] at hD4; simp at hD4
+                | cons w4 r4 =>
+                    cases h5 : r4 with
+                    | nil => exact ⟨w1, w2, w3, w4, rfl⟩
+                    | cons _ _ => rw [h1, h2, h3, h4, h5] at hD4; simp at hD4
+  obtain ⟨w1, w2, w3, w4, hDeq⟩ := hex4
+  have hnd4 : ([w1, w2, w3, w4] : List (State 5 3)).Nodup := hDeq ▸ hD_nd
+  have hw12 : w1 ≠ w2 := fun e => (List.nodup_cons.mp hnd4).1 (e ▸ List.mem_cons_self ..)
+  let o1 := (norm53 (code53 w1)).1
+  let pi1 := (norm53 (code53 w1)).2
+  have hc1_eq : permCode53 pi1 (code53 w1) = rep53 o1 := norm53_spec (code53 w1)
+  let c2 := permCode53 pi1 (code53 w2)
+  let c3 := permCode53 pi1 (code53 w3)
+  let c4 := permCode53 pi1 (code53 w4)
+  have hc2_ne : c2 ≠ rep53 o1 := fun e => hw12 (by
+    have hcod := permCode53_inj pi1 (e.trans hc1_eq.symm)
+    have hdec := congrArg decode53 hcod
+    rw [decode53_code53, decode53_code53] at hdec
+    exact hdec.symm)
+  let o2 := (norm2_53 o1 c2).1
+  let pi2 := (norm2_53 o1 c2).2
+  have hspec2 := norm2_53_spec o1 c2 hc2_ne
+  let d3 := permCode53 pi2 c3
+  let d4 := permCode53 pi2 c4
+  have hcov_all := hitIdx2_53_covers o2
+  unfold checkCover2_53 at hcov_all
+  have hcov := List.all_eq_true.mp hcov_all d3 (List.mem_finRange d3)
+  have hcov_pair := (Bool.and_eq_true _ _).mp hcov
+  have hlo_eq : ((((hitIdx2_53 o2).map (fun idx => (failPool53 idx).2.2)).filter (fun m =>
+      testBit125 m.1 m.2 d3.val)).foldl (fun acc m => acc ||| m.1) 0) = 18446744073709551615 :=
+    beq_iff_eq.mp hcov_pair.1
+  have hhi_eq : ((((hitIdx2_53 o2).map (fun idx => (failPool53 idx).2.2)).filter (fun m =>
+      testBit125 m.1 m.2 d3.val)).foldl (fun acc m => acc ||| m.2) 0) = 2305843009213693951 :=
+    beq_iff_eq.mp hcov_pair.2
+  have hbit4 := full_mask125_testBit d4
+  have hex_idx : ∃ idx ∈ hitIdx2_53 o2,
+      testBit125 (failPool53 idx).2.2.1 (failPool53 idx).2.2.2 d3.val = true ∧
+      testBit125 (failPool53 idx).2.2.1 (failPool53 idx).2.2.2 d4.val = true := by
+    unfold testBit125 at hbit4
+    by_cases hlt64 : d4.val < 64
+    · rw [ite_eq_left hlt64, ← hlo_eq] at hbit4
+      rcases foldl_or_testBit_s32 _ (fun m : Nat × Nat => m.1) d4.val 0 hbit4 with hz | ⟨m, hflt, htb⟩
+      · simp at hz
+      · have hm := List.mem_filter.mp hflt
+        obtain ⟨idx, hidx, rfl⟩ := List.mem_map.mp hm.1
+        exact ⟨idx, hidx, hm.2, by unfold testBit125; rw [ite_eq_left hlt64]; exact htb⟩
+    · rw [ite_eq_right hlt64, ← hhi_eq] at hbit4
+      rcases foldl_or_testBit_s32 _ (fun m : Nat × Nat => m.2) (d4.val - 64) 0 hbit4 with hz | ⟨m, hflt, htb⟩
+      · simp at hz
+      · have hm := List.mem_filter.mp hflt
+        obtain ⟨idx, hidx, rfl⟩ := List.mem_map.mp hm.1
+        exact ⟨idx, hidx, hm.2, by unfold testBit125; rw [ite_eq_right hlt64]; exact htb⟩
+  obtain ⟨idx, hidx_mem, htb3, htb4⟩ := hex_idx
+  have hunres := List.all_eq_true.mp (hitIdx2_53_unresolved o2) idx hidx_mem
+  have htb12 := (Bool.and_eq_true _ _).mp hunres
+  have hval := failPool53_valid idx
+  unfold checkPoolEntry53 at hval
+  have hval_p := (Bool.and_eq_true _ _).mp hval
+  let e := failPool53 idx
+  have he_ne : e.1 ≠ e.2.1 := by
+    have h := hval_p.1
+    simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at h
+    exact h
+  have hdist_of_tb : ∀ b : Fin 125, testBit125 e.2.2.1 e.2.2.2 b.val = true →
+      dist53 b e.1 = dist53 b e.2.1 := fun b htb => by
+    have ha := List.all_eq_true.mp hval_p.2 b (List.mem_finRange b)
+    rcases Bool.or_eq_true _ _ |>.mp ha with hf | heq
+    · rw [htb] at hf; simp at hf
+    · exact beq_iff_eq.mp heq
+  have hd_p1 := hdist_of_tb (repPair53 o2).1 htb12.1
+  have hd_p2 := hdist_of_tb (repPair53 o2).2 htb12.2
+  have hd_d3 := hdist_of_tb d3 htb3
+  have hd_d4 := hdist_of_tb d4 htb4
+  have hd_mapped : ∀ b : Fin 125,
+      b = permCode53 pi2 (rep53 o1) ∨ b = permCode53 pi2 c2 ∨ b = d3 ∨ b = d4 →
+      dist53 b e.1 = dist53 b e.2.1 := fun b hb => by
+    rcases hb with rfl | rfl | rfl | rfl
+    · rcases Bool.or_eq_true _ _ |>.mp hspec2 with hA | hB
+      · rw [beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hA).1]; exact hd_p1
+      · rw [beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hB).1]; exact hd_p2
+    · rcases Bool.or_eq_true _ _ |>.mp hspec2 with hA | hB
+      · rw [beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hA).2]; exact hd_p2
+      · rw [beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hB).2]; exact hd_p1
+    · exact hd_d3
+    · exact hd_d4
+  let u0 : State 5 3 := permState53 (invPerm120 pi1) (permState53 (invPerm120 pi2) (decode53 e.1))
+  let v0 : State 5 3 := permState53 (invPerm120 pi1) (permState53 (invPerm120 pi2) (decode53 e.2.1))
+  have huv0 : u0 ≠ v0 := fun heq => he_ne (by
+    have h1 : permState53 (invPerm120 pi2) (decode53 e.1) = permState53 (invPerm120 pi2) (decode53 e.2.1) := by
+      funext i; exact perm120_inj (invPerm120 pi1) (congrFun heq i)
+    have h2 : decode53 e.1 = decode53 e.2.1 := by
+      funext i; exact perm120_inj (invPerm120 pi2) (congrFun h1 i)
+    have h3 := congrArg code53 h2
+    rwa [code53_decode53, code53_decode53] at h3)
+  obtain ⟨w, hwD, dist1, dist2, hd1, hd2, hne_d⟩ := hD_res u0 v0 huv0
+  have hmap_w : permCode53 pi2 (permCode53 pi1 (code53 w)) = permCode53 pi2 (rep53 o1) ∨
+      permCode53 pi2 (permCode53 pi1 (code53 w)) = permCode53 pi2 c2 ∨
+      permCode53 pi2 (permCode53 pi1 (code53 w)) = d3 ∨
+      permCode53 pi2 (permCode53 pi1 (code53 w)) = d4 := by
+    rw [hDeq] at hwD
+    rcases List.mem_cons.mp hwD with rfl | hr1
+    · exact Or.inl (congrArg (permCode53 pi2) hc1_eq)
+    · rcases List.mem_cons.mp hr1 with rfl | hr2
+      · exact Or.inr (Or.inl rfl)
+      · rcases List.mem_cons.mp hr2 with rfl | hr3
+        · exact Or.inr (Or.inr (Or.inl rfl))
+        · rw [List.mem_singleton.mp hr3]; exact Or.inr (Or.inr (Or.inr rfl))
+  have hd_eq_w := hd_mapped (permCode53 pi2 (permCode53 pi1 (code53 w))) hmap_w
+  have hpush : ∀ (s : State 5 3) (d : Nat),
+      HasDist (HanoiAdj (p := 5) (n := 3)) (permState53 (invPerm120 pi1) (permState53 (invPerm120 pi2) s)) w d →
+      d = dist53 (permCode53 pi2 (permCode53 pi1 (code53 w))) (code53 s) := fun s d hds => by
+    have h1 := hasDist_perm53 pi1 hds
+    have h2 := hasDist_perm53 pi2 h1
+    have hs_inv : permState53 pi2 (permState53 pi1 (permState53 (invPerm120 pi1) (permState53 (invPerm120 pi2) s))) = s := by
+      funext i; simp only [permState53, perm120_inv_right]
+    rw [hs_inv] at h2
+    have h2_sym : HasDist (HanoiAdj (p := 5) (n := 3)) (permState53 pi2 (permState53 pi1 w)) s d :=
+      ⟨Walk.symm (fun h => hanoiAdj_symm h) h2.1, fun m hm => h2.2 m (Walk.symm (fun h => hanoiAdj_symm h) hm)⟩
+    have hexact := hanoi_5_3_dist_exact (permState53 pi2 (permState53 pi1 w)) s
+    have hcod_w : code53 (permState53 pi2 (permState53 pi1 w)) = permCode53 pi2 (permCode53 pi1 (code53 w)) := by
+      rw [permCode53_eq, permCode53_eq, decode53_code53, decode53_code53]
+    rw [hcod_w] at hexact
+    exact hasDist_unique_s27 h2_sym hexact
+  have h1 := hpush (decode53 e.1) dist1 hd1
+  have h2 := hpush (decode53 e.2.1) dist2 hd2
+  rw [code53_decode53] at h1 h2
+  exact hne_d (h1.trans (hd_eq_w.trans h2.symm))
+
+/-- Tightened metric dimension bounds on `H_5^3`: `5 ≤ dim(H_5^3) ≤ 6`. -/
+theorem hanoi_5_3_metric_dim_tight_bounds :
+    (∃ R : List (State 5 3), R.length = 6 ∧ IsResolvingList (HanoiAdj (p := 5) (n := 3)) R) ∧
+    (∀ R : List (State 5 3), IsResolvingList (HanoiAdj (p := 5) (n := 3)) R → 5 ≤ R.length) :=
+  ⟨hanoi_5_3_metric_dim_bounds.1, hanoi_5_3_metric_dim_ge_five⟩
+
+/-! ## Section 1.33: Exact Two-Parameter Super-Diagonal Extreme Eccentricity Band (`p ≤ n ≤ 2p - 2`) & Linear Super-Diagonal Diameter Bound (`p + 1 ≤ n ≤ 2p - 2`) -/
+
+def replaceTopK_s33 {p n k : Nat} (t : State p k) (u : State p n) : State p n :=
+  fun i => if h : i.val < k then t ⟨i.val, h⟩ else u i
+
+theorem replaceTopK_hanoiAdj_s33 {p n k : Nat} (hkn : k ≤ n) (u : State p n) {t₁ t₂ : State p k}
+    (hadj : HanoiAdj (p := p) (n := k) t₁ t₂) :
+    HanoiAdj (p := p) (n := n) (replaceTopK_s33 t₁ u) (replaceTopK_s33 t₂ u) := by
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  refine ⟨⟨d.val, by have := d.isLt; omega⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+  · unfold replaceTopK_s33
+    rw [dite_eq_left d.isLt, dite_eq_left d.isLt]
+    exact hne
+  · unfold replaceTopK_s33
+    by_cases hilt : i.val < k
+    · rw [dite_eq_left hilt, dite_eq_left hilt]
+      exact hsame ⟨i.val, hilt⟩ (fun e => hi (Fin.ext (by have := congrArg Fin.val e; dsimp only at this ⊢; exact this)))
+    · rw [dite_eq_right hilt, dite_eq_right hilt]
+  · have hjlt : j.val < k := by have := d.isLt; have hj' : j.val < d.val := hj; omega
+    unfold replaceTopK_s33
+    rw [dite_eq_left hjlt, dite_eq_left d.isLt, dite_eq_left d.isLt]
+    exact htop ⟨j.val, hjlt⟩ hj
+
+theorem replaceTopK_walk_s33 {p n k : Nat} (hkn : k ≤ n) (u : State p n) {t₁ t₂ : State p k} {L : Nat}
+    (hw : Walk (HanoiAdj (p := p) (n := k)) t₁ t₂ L) :
+    Walk (HanoiAdj (p := p) (n := n)) (replaceTopK_s33 t₁ u) (replaceTopK_s33 t₂ u) L :=
+  Walk.map (fun t => replaceTopK_s33 t u) (fun _ _ h => replaceTopK_hanoiAdj_s33 hkn u h) hw
+
+theorem freeList_geK_length_s33 (k m : Nat) :
+    (freeList (n := m + k) (fun i => decide (k ≤ i.val))).length = m := by
+  unfold freeList
+  have hcompl := filter_compl_length_s26 (fun i : Fin (m + k) => decide (k ≤ i.val)) (List.finRange (m + k))
+  rw [List.length_finRange] at hcompl
+  let low := (List.finRange (m + k)).filter (fun i => !decide (k ≤ i.val))
+  have hlow_nd : low.Nodup := nodup_filter_fin _ _ (List.nodup_finRange (m + k))
+  let pref : List (Fin (m + k)) := (List.finRange k).map (fun j => ⟨j.val, by have := j.isLt; omega⟩)
+  have hpref_nd : pref.Nodup :=
+    nodup_map_inj _ (fun a b hab => Fin.ext (by have := congrArg Fin.val hab; dsimp only at this; exact this))
+      (List.nodup_finRange k)
+  have hpref_len : pref.length = k := by dsimp only [pref]; rw [List.length_map, List.length_finRange]
+  have hle1 : low.length ≤ pref.length := nodup_length_le_of_subset low pref hlow_nd (fun i hi => by
+    have hlt : i.val < k := by
+      have hf := (List.mem_filter.mp hi).2
+      simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hf; omega
+    exact List.mem_map.mpr ⟨⟨i.val, hlt⟩, List.mem_finRange _, Fin.ext rfl⟩)
+  have hle2 : pref.length ≤ low.length := nodup_length_le_of_subset pref low hpref_nd (fun i hi => by
+    obtain ⟨j, _, rfl⟩ := List.mem_map.mp hi
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp [show ¬ (k ≤ j.val) by have := j.isLt; omega]⟩)
+  have hcompl' : ((List.finRange (m + k)).filter (fun i => decide (k ≤ i.val))).length + low.length = m + k := hcompl
+  omega
+
+/-- Route a suffix of singleton discs `{k+1..n-1}` (pairwise on distinct pegs outside `{a, c₁}`)
+    directly onto the empty peg `a` in `n - 1 - k` single moves while discs `{0..k}` stay on `c₁`. -/
+theorem hanoi_route_singleton_suffix_to_empty {p n : Nat} (a c₁ : Fin p) (hc1a : c₁ ≠ a)
+    (k : Nat) (hkn : k < n) (s : State p n)
+    (hpref : ∀ i : Fin n, i.val ≤ k → s i = c₁)
+    (hsuff_ne : ∀ i : Fin n, k < i.val → s i ≠ a ∧ s i ≠ c₁)
+    (hsuff_inj : ∀ i j : Fin n, k < i.val → k < j.val → s i = s j → i = j) :
+    Walk (HanoiAdj (p := p) (n := n)) s (fun i => if i.val ≤ k then c₁ else a) (n - 1 - k) := by
+  have hgo : ∀ r : Nat, r ≤ n - 1 - k →
+      Walk (HanoiAdj (p := p) (n := n)) s
+        (fun i => if i.val ≤ k then c₁ else if n - r ≤ i.val then a else s i) r := by
+    intro r hr
+    induction r with
+    | zero =>
+        have heq : (fun i : Fin n => if i.val ≤ k then c₁ else if n - 0 ≤ i.val then a else s i) = s := by
+          funext i
+          by_cases h1 : i.val ≤ k
+          · rw [ite_eq_left h1]; exact (hpref i h1).symm
+          · rw [ite_eq_right h1, ite_eq_right (by have := i.isLt; omega)]
+        rw [heq]; exact Walk.nil s
+    | succ r ih =>
+        let cur : State p n := fun i => if i.val ≤ k then c₁ else if n - r ≤ i.val then a else s i
+        let nxt : State p n := fun i => if i.val ≤ k then c₁ else if n - (r + 1) ≤ i.val then a else s i
+        have hw_prev := ih (by omega)
+        let m : Fin n := ⟨n - (r + 1), by omega⟩
+        have hm_gt : k < m.val := by dsimp only [m]; omega
+        have hcur_m : cur m = s m := by
+          dsimp only [cur, m]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+        have hnxt_eq : nxt = setDisc cur m a := by
+          funext i
+          by_cases him : i = m
+          · subst him; rw [setDisc_self]; dsimp only [nxt, m]
+            rw [ite_eq_right (by omega), ite_eq_left (Nat.le_refl _)]
+          · rw [setDisc_ne cur him a]
+            have hne_val : i.val ≠ n - (r + 1) := fun e => him (Fin.ext e)
+            dsimp only [nxt, cur]
+            by_cases h1 : i.val ≤ k
+            · rw [ite_eq_left h1, ite_eq_left h1]
+            · rw [ite_eq_right h1, ite_eq_right h1]
+              by_cases h2 : n - r ≤ i.val
+              · rw [ite_eq_left (by omega), ite_eq_left h2]
+              · rw [ite_eq_right (by omega), ite_eq_right h2]
+        have hadj : HanoiAdj (p := p) (n := n) cur nxt := by
+          rw [hnxt_eq]
+          refine ⟨m, by rw [setDisc_self, hcur_m]; exact (hsuff_ne m hm_gt).1,
+            fun i hi => (setDisc_ne cur hi a).symm, fun j hj => ?_⟩
+          rw [setDisc_self, hcur_m]
+          have hj_lt : j.val < n - (r + 1) := hj
+          dsimp only [cur]
+          by_cases hj1 : j.val ≤ k
+          · rw [ite_eq_left hj1]
+            exact ⟨(hsuff_ne m hm_gt).2.symm, hc1a⟩
+          · rw [ite_eq_right hj1, ite_eq_right (by omega)]
+            have hj_gt : k < j.val := by omega
+            refine ⟨fun heq => ?_, (hsuff_ne j hj_gt).1⟩
+            have hjm := hsuff_inj j m hj_gt hm_gt heq
+            rw [hjm] at hj; exact Nat.lt_irrefl _ hj
+        exact Walk.trans hw_prev (Walk.single hadj)
+  have hfin := hgo (n - 1 - k) (Nat.le_refl _)
+  have htarget : (fun i : Fin n => if i.val ≤ k then c₁ else if n - (n - 1 - k) ≤ i.val then a else s i) =
+      (fun i : Fin n => if i.val ≤ k then c₁ else a) := by
+    funext i
+    by_cases h1 : i.val ≤ k
+    · rw [ite_eq_left h1, ite_eq_left h1]
+    · rw [ite_eq_right h1, ite_eq_right h1, ite_eq_left (by omega)]
+  rwa [htarget] at hfin
+
+/-- Constructive walk upper bound to `extState a` across the entire two-parameter super-diagonal
+    band `p ≤ n ≤ 2 * p - 2` (`4 ≤ p`, `n = p + d`, `0 ≤ d ≤ p - 2`): `L ≤ 2 * p + 4 * d + 1`. -/
+theorem hanoi_walk_to_ext_band {p : Nat} (hp : 4 ≤ p) :
+    ∀ (d : Nat), d ≤ p - 2 → ∀ (a : Fin p) (u : State p (p + d)),
+      ∃ L, L ≤ 2 * p + 4 * d + 1 ∧ Walk (HanoiAdj (p := p) (n := p + d)) u (extState a) L
+  | 0, _, a, u => by
+      obtain ⟨L, hL, hw⟩ := hanoi_walk_le_of_eq_p p (by omega) u (extState a)
+      exact ⟨L, by omega, hw⟩
+  | d' + 1, hd, a, u => by
+      let n := p + (d' + 1)
+      let k := d' + 2
+      have hkn : k ≤ n := by dsimp only [k, n]; omega
+      have hkp : k < p := by dsimp only [k]; omega
+      have hk_pos : 1 ≤ k := by dsimp only [k]; omega
+      by_cases hbot : u ⟨p + d', by omega⟩ = a
+      · obtain ⟨L, hL, hw⟩ := hanoi_walk_to_ext_band hp d' (by omega) a (dropBottomState u)
+        have hw' := appendBottomState_walk a hw
+        have hu_eq : appendBottomState a (dropBottomState u) = u := by
+          rw [← hbot]; exact appendBottomState_dropBottomState_s28 u
+        have ha_eq : appendBottomState a (extState (n := p + d') a) = extState a := by
+          funext i; unfold appendBottomState extState; split <;> rfl
+        rw [hu_eq, ha_eq] at hw'
+        exact ⟨L, by omega, hw'⟩
+      · by_cases hex_c : ∃ c : Fin p, c ≠ a ∧ ∀ i : Fin n, k ≤ i.val → u i ≠ c
+        · obtain ⟨c, hca, hc_av⟩ := hex_c
+          -- Step 2a: Move top k discs of u onto peg c (≤ 2k - 1 moves)
+          let t_u : State p k := fun j => u ⟨j.val, by have := j.isLt; omega⟩
+          obtain ⟨L₁, hL1, hw1_top⟩ := hanoi_walk_le_of_lt_p k p hk_pos hkp t_u (extState c)
+          have hw1 := replaceTopK_walk_s33 hkn u hw1_top
+          have hu1_eq : replaceTopK_s33 t_u u = u := by
+            funext i; unfold replaceTopK_s33 t_u
+            by_cases hi : i.val < k
+            · rw [dite_eq_left hi]
+            · rw [dite_eq_right hi]
+          rw [hu1_eq] at hw1
+          let u₁ : State p n := replaceTopK_s33 (k := k) (extState c) u
+          -- Step 2b: Freeze top k discs on peg c; route bottom p - 1 discs in H_{p-1}^{p-1} (≤ 2p - 1 moves)
+          obtain ⟨p', rfl⟩ : ∃ p', p = p' + 1 := ⟨p - 1, by omega⟩
+          have hp'3 : 3 ≤ p' := by omega
+          have hn_eq : (p' + 1) + (d' + 1) = p' + k := by dsimp only [k]; omega
+          let P : Fin ((p' + 1) + (d' + 1)) → Bool := fun i => decide (k ≤ i.val)
+          have hfl_len : (freeList P).length = p' := by
+            have h := freeList_geK_length_s33 k p'
+            have hcast : ∀ (m₁ m₂ : Nat) (he : m₁ = m₂),
+                (freeList (n := m₁) (fun i => decide (k ≤ i.val))).length =
+                (freeList (n := m₂) (fun i => decide (k ≤ i.val))).length := fun m₁ m₂ he => by subst he; rfl
+            rw [hcast _ _ hn_eq]; exact h
+          have hu1_iff : ∀ i : Fin ((p' + 1) + (d' + 1)), P i = true ↔ u₁ i ≠ c := fun i => by
+            dsimp only [P, u₁, replaceTopK_s33, extState]
+            by_cases hi : i.val < k
+            · rw [dite_eq_left hi]; simp [show ¬ (k ≤ i.val) by omega]
+            · rw [dite_eq_right hi]
+              have hgek : k ≤ i.val := by omega
+              simp only [decide_eq_true hgek, true_iff]
+              exact hc_av i hgek
+          let u₂ : State (p' + 1) ((p' + 1) + (d' + 1)) := replaceTopK_s33 (k := k) (extState c) (extState a)
+          have hu2_iff : ∀ i : Fin ((p' + 1) + (d' + 1)), P i = true ↔ u₂ i ≠ c := fun i => by
+            dsimp only [P, u₂, replaceTopK_s33, extState]
+            by_cases hi : i.val < k
+            · rw [dite_eq_left hi]; simp [show ¬ (k ≤ i.val) by omega]
+            · rw [dite_eq_right hi]
+              have hgek : k ≤ i.val := by omega
+              simp only [decide_eq_true hgek, true_iff]
+              exact hca.symm
+          let s₁ : State p' (freeList P).length := projFrozen c P u₁ (fun i hi => (hu1_iff i).mp hi)
+          let s₂ : State p' (freeList P).length := projFrozen c P u₂ (fun i hi => (hu2_iff i).mp hi)
+          obtain ⟨L₂, hL2, hw2_sub⟩ := walk_cast_n_s28 hfl_len s₁ s₂ (hanoi_walk_le_of_eq_p p' hp'3 _ _)
+          have hw2 := insertFrozen_walk c P hw2_sub
+          rw [insertFrozen_projFrozen c P u₁ hu1_iff, insertFrozen_projFrozen c P u₂ hu2_iff] at hw2
+          -- Step 2c: Move top k discs from extState c to extState a (≤ 2k - 1 moves)
+          obtain ⟨L₃, hL3, hw3_top⟩ := hanoi_walk_le_of_lt_p k (p' + 1) hk_pos hkp (extState c) (extState a)
+          have hw3 := replaceTopK_walk_s33 hkn (extState a) hw3_top
+          have hu3_eq : replaceTopK_s33 (k := k) (extState a) (extState a) = extState (n := (p' + 1) + (d' + 1)) a := by
+            funext i; unfold replaceTopK_s33 extState; split <;> rfl
+          rw [hu3_eq] at hw3
+          exact ⟨L₁ + L₂ + L₃, by dsimp only [k] at hL1 hL3; omega, Walk.trans (Walk.trans hw1 hw2) hw3⟩
+        · -- Case 3: every peg c ≠ a holds at least one disc ≥ k -> bijection of size p - 1!
+          have hall_c : ∀ c : Fin p, c ≠ a → ∃ i : Fin n, k ≤ i.val ∧ u i = c := fun c hca =>
+            Classical.byContradiction fun hno => hex_c ⟨c, hca, fun i hi heq => hno ⟨i, hi, heq⟩⟩
+          let B_idx : List (Fin n) := (List.finRange n).filter (fun i => decide (k ≤ i.val))
+          have hB_len : B_idx.length = p - 1 := by
+            have h := freeList_geK_length_s33 k (p - 1)
+            have hcast : ∀ (m₁ m₂ : Nat) (he : m₁ = m₂),
+                ((List.finRange m₁).filter (fun i => decide (k ≤ i.val))).length =
+                ((List.finRange m₂).filter (fun i => decide (k ≤ i.val))).length := fun m₁ m₂ he => by subst he; rfl
+            have hnm : n = (p - 1) + k := by dsimp only [n, k]; omega
+            dsimp only [B_idx]; rw [hcast n ((p - 1) + k) hnm]; exact h
+          let P_ne : List (Fin p) := (List.finRange p).filter (fun c => c != a)
+          have hP_nd : P_ne.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+          have hP_len : P_ne.length = p - 1 := filter_ne_finRange_length_s26 a
+          have hsub_P : ∀ c ∈ P_ne, c ∈ B_idx.map u := fun c hc => by
+            have hca : c ≠ a := bne_iff_ne.mp (List.mem_filter.mp hc).2
+            obtain ⟨i, hik, hui⟩ := hall_c c hca
+            exact List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hik⟩, hui⟩
+          obtain ⟨hmap_nd, hmap_sub⟩ :=
+            nodup_and_subset_of_length_le_s28 hP_nd hsub_P (by rw [List.length_map, hB_len, hP_len]; exact Nat.le_refl _)
+          have hne_a : ∀ i : Fin n, k ≤ i.val → u i ≠ a := fun i hik => by
+            have hmem : u i ∈ B_idx.map u :=
+              List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hik⟩, rfl⟩
+            exact bne_iff_ne.mp (List.mem_filter.mp (hmap_sub (u i) hmem)).2
+          have hinj_B : ∀ i j : Fin n, k ≤ i.val → k ≤ j.val → u i = u j → i = j := by
+            have hgo : ∀ l : List (Fin n), l.Nodup → (l.map u).Nodup →
+                ∀ x ∈ l, ∀ y ∈ l, u x = u y → x = y := by
+              intro l hlnd hmnd
+              induction l with
+              | nil => intro x hx; cases hx
+              | cons z zs ih =>
+                  have hlnd' := List.nodup_cons.mp hlnd
+                  have hmnd' := List.nodup_cons.mp hmnd
+                  intro x hx y hy huxy
+                  rcases List.mem_cons.mp hx with rfl | hxz
+                  · rcases List.mem_cons.mp hy with rfl | hyz
+                    · rfl
+                    · exfalso; exact hmnd'.1 (List.mem_map.mpr ⟨y, hyz, huxy.symm⟩)
+                  · rcases List.mem_cons.mp hy with rfl | hyz
+                    · exfalso; exact hmnd'.1 (List.mem_map.mpr ⟨x, hxz, huxy⟩)
+                    · exact ih hlnd'.2 hmnd'.2 x hxz y hyz huxy
+            intro i j hik hjk heq
+            exact hgo B_idx (nodup_filter_fin _ _ (List.nodup_finRange n)) hmap_nd
+              i (List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hik⟩)
+              j (List.mem_filter.mpr ⟨List.mem_finRange j, decide_eq_true hjk⟩) heq
+          let c₁ : Fin p := u ⟨k, by dsimp only [n, k]; omega⟩
+          have hc1a : c₁ ≠ a := hne_a ⟨k, by dsimp only [n, k]; omega⟩ (Nat.le_refl k)
+          -- Step 3a: Stack top k discs {0..k-1} onto c₁ (≤ 2k - 1 moves)
+          let t_u : State p k := fun j => u ⟨j.val, by have := j.isLt; omega⟩
+          obtain ⟨L₁, hL1, hw1_top⟩ := hanoi_walk_le_of_lt_p k p hk_pos hkp t_u (extState c₁)
+          have hw1 := replaceTopK_walk_s33 hkn u hw1_top
+          have hu1_eq : replaceTopK_s33 t_u u = u := by
+            funext i; unfold replaceTopK_s33 t_u
+            by_cases hi : i.val < k
+            · rw [dite_eq_left hi]
+            · rw [dite_eq_right hi]
+          rw [hu1_eq] at hw1
+          let u₁ : State p n := replaceTopK_s33 (k := k) (extState c₁) u
+          -- Step 3b: Route suffix {k+1..n-1} directly onto empty peg a in p - 2 moves
+          have hw2 := hanoi_route_singleton_suffix_to_empty a c₁ hc1a k (by dsimp only [n, k]; omega) u₁
+            (fun i hi => by
+              dsimp only [u₁, replaceTopK_s33, extState]
+              by_cases hlt : i.val < k
+              · rw [dite_eq_left hlt]
+              · rw [dite_eq_right hlt]
+                have heq : i = ⟨k, by dsimp only [n, k]; omega⟩ := Fin.ext (by dsimp only [k] at hi hlt ⊢; omega)
+                rw [heq])
+            (fun i hi => by
+              dsimp only [u₁, replaceTopK_s33]
+              rw [dite_eq_right (by omega)]
+              refine ⟨hne_a i (by omega), fun heq => ?_⟩
+              have hki := hinj_B i ⟨k, by dsimp only [n, k]; omega⟩ (by omega) (Nat.le_refl k) heq
+              have := congrArg Fin.val hki; dsimp only at this; omega)
+            (fun i j hi hj heq => by
+              dsimp only [u₁, replaceTopK_s33] at heq
+              rw [dite_eq_right (by omega), dite_eq_right (by omega)] at heq
+              exact hinj_B i j (by omega) (by omega) heq)
+          -- Step 3c: Move top k + 1 discs from extState c₁ to extState a
+          have hu2_eq : (fun i : Fin n => if i.val ≤ k then c₁ else a) =
+              replaceTopK_s33 (k := k + 1) (extState c₁) (extState a) := by
+            funext i; unfold replaceTopK_s33 extState
+            by_cases h1 : i.val ≤ k
+            · rw [ite_eq_left h1, dite_eq_left (by omega)]
+            · rw [ite_eq_right h1, dite_eq_right (by omega)]
+          rw [hu2_eq] at hw2
+          have hk1n : k + 1 ≤ n := by dsimp only [n, k]; omega
+          have hstep3 : ∃ L₃, L₃ ≤ (if k + 1 < p then 2 * k + 1 else 2 * p + 1) ∧
+              Walk (HanoiAdj (p := p) (n := k + 1)) (extState c₁) (extState a) L₃ := by
+            by_cases hlt : k + 1 < p
+            · rw [ite_eq_left hlt]
+              obtain ⟨L₃, hL3, hw3⟩ := hanoi_walk_le_of_lt_p (k + 1) p (by omega) hlt (extState c₁) (extState a)
+              exact ⟨L₃, by omega, hw3⟩
+            · rw [ite_eq_right hlt]
+              have hkp_eq : k + 1 = p := by omega
+              exact walk_cast_n_s28 hkp_eq (extState c₁) (extState a)
+                (hanoi_walk_le_of_eq_p p (by omega) _ _)
+          obtain ⟨L₃, hL3, hw3_top⟩ := hstep3
+          have hw3 := replaceTopK_walk_s33 hk1n (extState a) hw3_top
+          have hu3_eq : replaceTopK_s33 (k := k + 1) (extState a) (extState a) = extState (n := n) a := by
+            funext i; unfold replaceTopK_s33 extState; split <;> rfl
+          rw [hu3_eq] at hw3
+          have hlen_ok : L₁ + (n - 1 - k) + L₃ ≤ 2 * p + 4 * (d' + 1) + 1 := by
+            by_cases hlt : k + 1 < p
+            · rw [ite_eq_left hlt] at hL3; dsimp only [n, k] at *; omega
+            · rw [ite_eq_right hlt] at hL3; dsimp only [n, k] at *; omega
+          exact ⟨L₁ + (n - 1 - k) + L₃, hlen_ok, Walk.trans (Walk.trans hw1 hw2) hw3⟩
+
+/-- Exact Korf extreme eccentricity across the ENTIRE two-parameter super-diagonal band
+    `p ≤ n ≤ 2 * p - 2` (`4 ≤ p`): `ε_{H_p^n}(ext_a) = 4 * n - 2 * p + 1 = Φ(p, n)`. -/
+theorem hanoi_ext_eccentricity_band_exact {p n : Nat} (hp : 4 ≤ p) (hpn : p ≤ n)
+    (hn : n ≤ 2 * p - 2) (a : Fin p) :
+    (∀ u : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u (extState a) d ∧ d ≤ 4 * n - 2 * p + 1) ∧
+    (∃ v : State p n, HasDist (HanoiAdj (p := p) (n := n)) v (extState a) (4 * n - 2 * p + 1)) := by
+  constructor
+  · intro u
+    obtain ⟨d, rfl⟩ : ∃ d, n = p + d := ⟨n - p, by omega⟩
+    obtain ⟨L, hL, hw⟩ := hanoi_walk_to_ext_band hp d (by omega) a u
+    obtain ⟨dist, hdist, hdle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨dist, hdist, by omega⟩
+  · let b : Fin p := if a.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+    have hba : b ≠ a := by
+      dsimp only [b]
+      by_cases h0 : a.val = 0
+      · rw [ite_eq_left h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+      · rw [ite_eq_right h0]; intro e; have := congrArg Fin.val e; dsimp only at this; omega
+    have hquad : n ≤ p * (p - 1) / 2 := by
+      have hmul : 2 * (2 * p - 2) ≤ p * (p - 1) := by
+        obtain ⟨q, rfl⟩ : ∃ q, p = q + 4 := ⟨p - 4, by omega⟩
+        have h1 : (q + 4) * (q + 3) = q * q + 7 * q + 12 := by
+          simp only [Nat.add_mul, Nat.mul_add]; omega
+        have hsub : q + 4 - 1 = q + 3 := by omega
+        rw [hsub, h1]; omega
+      omega
+    exact ⟨extState b, hanoi_ext_dist_exact_quadratic (by omega) hpn hquad b a hba⟩
+
+/-- Concrete corollary: exact extreme eccentricity of `H_4^6` is `17` (completing the entire 4-peg quadratic regime). -/
+theorem hanoi_4_6_ext_eccentricity_exact (a : Fin 4) :
+    (∀ u : State 4 6, ∃ d, HasDist (HanoiAdj (p := 4) (n := 6)) u (extState a) d ∧ d ≤ 17) ∧
+    (∃ v : State 4 6, HasDist (HanoiAdj (p := 4) (n := 6)) v (extState a) 17) :=
+  hanoi_ext_eccentricity_band_exact (p := 4) (n := 6) (by decide) (by decide) (by decide) a
+
+/-- Concrete corollary: exact extreme eccentricity of `H_5^7` is `19`. -/
+theorem hanoi_5_7_ext_eccentricity_exact (a : Fin 5) :
+    (∀ u : State 5 7, ∃ d, HasDist (HanoiAdj (p := 5) (n := 7)) u (extState a) d ∧ d ≤ 19) ∧
+    (∃ v : State 5 7, HasDist (HanoiAdj (p := 5) (n := 7)) v (extState a) 19) :=
+  hanoi_ext_eccentricity_band_exact (p := 5) (n := 7) (by decide) (by decide) (by decide) a
+
+/-- Concrete corollary: exact extreme eccentricity of `H_5^8` is `23`. -/
+theorem hanoi_5_8_ext_eccentricity_exact (a : Fin 5) :
+    (∀ u : State 5 8, ∃ d, HasDist (HanoiAdj (p := 5) (n := 8)) u (extState a) d ∧ d ≤ 23) ∧
+    (∃ v : State 5 8, HasDist (HanoiAdj (p := 5) (n := 8)) v (extState a) 23) :=
+  hanoi_ext_eccentricity_band_exact (p := 5) (n := 8) (by decide) (by decide) (by decide) a
+
+/-- Linear super-diagonal diameter walk upper bound across `p + 1 ≤ n ≤ 2 * p - 1` (`4 ≤ p`):
+    `diam(H_p^n) ≤ 8 * n - 4 * p - 5`, collapsing the exponential `2^k(2p+2)-1` bound to linear. -/
+theorem hanoi_walk_band_le {p : Nat} (hp : 4 ≤ p) :
+    ∀ (d : Nat), 1 ≤ d → d ≤ p - 1 → ∀ u v : State p (p + d),
+      ∃ L, L ≤ 4 * p + 8 * d - 5 ∧ Walk (HanoiAdj (p := p) (n := p + d)) u v L
+  | 0, hd1, _, _, _ => by omega
+  | d' + 1, _, hd2, u, v => by
+      by_cases hbot : u ⟨p + d', by omega⟩ = v ⟨p + d', by omega⟩
+      · by_cases hd0 : d' = 0
+        · subst hd0
+          obtain ⟨L, hL, hw⟩ := hanoi_walk_le_of_eq_p p (by omega) (dropBottomState u) (dropBottomState v)
+          have hw' := appendBottomState_walk (u ⟨p, by omega⟩) hw
+          have hu_eq : appendBottomState (u ⟨p, by omega⟩) (dropBottomState u) = u :=
+            appendBottomState_dropBottomState_s28 u
+          have hv_eq : appendBottomState (u ⟨p, by omega⟩) (dropBottomState v) = v := by
+            have hbot0 : u ⟨p, by omega⟩ = v ⟨p, by omega⟩ := hbot
+            rw [hbot0]; exact appendBottomState_dropBottomState_s28 v
+          rw [hu_eq, hv_eq] at hw'
+          exact ⟨L, by omega, hw'⟩
+        · obtain ⟨L, hL, hw⟩ := hanoi_walk_band_le hp d' (by omega) (by omega) (dropBottomState u) (dropBottomState v)
+          have hw' := appendBottomState_walk (u ⟨p + d', by omega⟩) hw
+          have hu_eq : appendBottomState (u ⟨p + d', by omega⟩) (dropBottomState u) = u :=
+            appendBottomState_dropBottomState_s28 u
+          have hv_eq : appendBottomState (u ⟨p + d', by omega⟩) (dropBottomState v) = v := by
+            rw [hbot]; exact appendBottomState_dropBottomState_s28 v
+          rw [hu_eq, hv_eq] at hw'
+          exact ⟨L, by omega, hw'⟩
+      · let a : Fin p := u ⟨p + d', by omega⟩
+        let b : Fin p := v ⟨p + d', by omega⟩
+        have hab : a ≠ b := hbot
+        let freeP := (List.finRange p).filter (fun c => (c != a) && (c != b))
+        have hlen : freeP.length = p - 2 := filter_ne2_finRange_length_s26 hab
+        cases hf : freeP with
+        | nil => rw [hf] at hlen; simp at hlen; omega
+        | cons c _ =>
+            have hc_mem : c ∈ freeP := by rw [hf]; exact List.mem_cons_self ..
+            have hcf := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hc_mem).2
+            have hca : c ≠ a := bne_iff_ne.mp hcf.1
+            have hcb : c ≠ b := bne_iff_ne.mp hcf.2
+            obtain ⟨L₁, hL1, hw1_sub⟩ := hanoi_walk_to_ext_band hp d' (by omega) c (dropBottomState u)
+            obtain ⟨L₂, hL2, hw2_sub⟩ := hanoi_walk_to_ext_band hp d' (by omega) c (dropBottomState v)
+            have hw1 := appendBottomState_walk a hw1_sub
+            have hw2 := appendBottomState_walk b (Walk.symm (fun h => hanoiAdj_symm h) hw2_sub)
+            have hu_eq : appendBottomState a (dropBottomState u) = u := appendBottomState_dropBottomState_s28 u
+            have hv_eq : appendBottomState b (dropBottomState v) = v := appendBottomState_dropBottomState_s28 v
+            rw [hu_eq] at hw1
+            rw [hv_eq] at hw2
+            have hmid : HanoiAdj (p := p) (n := p + (d' + 1))
+                (appendBottomState a (extState (n := p + d') c))
+                (appendBottomState b (extState (n := p + d') c)) := by
+              refine ⟨⟨p + d', by omega⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+              · unfold appendBottomState; simp [hab]
+              · have hilt : i.val < p.add d' := by
+                  have := i.isLt; have hne : i.val ≠ p + d' := fun e => hi (Fin.ext e)
+                  change i.val < p + d'; omega
+                unfold appendBottomState; rw [dite_eq_left hilt, dite_eq_left hilt]
+              · have hjlt : j.val < p.add d' := hj
+                have hnot : ¬ (p + d' < p.add d') := by change ¬ (p + d' < p + d'); omega
+                unfold appendBottomState extState
+                rw [dite_eq_left hjlt, dite_eq_right hnot, dite_eq_right hnot]
+                exact ⟨hca, hcb⟩
+            exact ⟨L₁ + 1 + L₂, by omega, Walk.trans (Walk.trans hw1 (Walk.single hmid)) hw2⟩
+
+/-- Linear super-diagonal diameter bounds across `p + 1 ≤ n ≤ 2 * p - 2` (`4 ≤ p`):
+    `4 * n - 2 * p + 1 ≤ diam(H_p^n) ≤ 8 * n - 4 * p - 5`. -/
+theorem hanoi_diameter_band_bounds {p n : Nat} (hp : 4 ≤ p) (hpn : p + 1 ≤ n) (hn : n ≤ 2 * p - 2) :
+    (∀ u v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ d ≤ 8 * n - 4 * p - 5) ∧
+    (∃ u v : State p n, HasDist (HanoiAdj (p := p) (n := n)) u v (4 * n - 2 * p + 1)) := by
+  constructor
+  · intro u v
+    obtain ⟨d, rfl⟩ : ∃ d, n = p + d := ⟨n - p, by omega⟩
+    obtain ⟨L, hL, hw⟩ := hanoi_walk_band_le hp d (by omega) (by omega) u v
+    obtain ⟨dist, hdist, hdle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨dist, hdist, by omega⟩
+  · obtain ⟨v, hv⟩ := (hanoi_ext_eccentricity_band_exact hp (by omega) hn ⟨0, by omega⟩).2
+    exact ⟨v, extState ⟨0, by omega⟩, hv⟩
+
+/-- Concrete corollary: `17 ≤ diam(H_4^6) ≤ 27` (improving `v9.0.0`'s exponential bound `39`). -/
+theorem hanoi_4_6_diameter_bounds :
+    (∀ u v : State 4 6, ∃ d, HasDist (HanoiAdj (p := 4) (n := 6)) u v d ∧ d ≤ 27) ∧
+    (∃ u v : State 4 6, HasDist (HanoiAdj (p := 4) (n := 6)) u v 17) :=
+  hanoi_diameter_band_bounds (p := 4) (n := 6) (by decide) (by decide) (by decide)
+
+/-- Concrete corollary: `23 ≤ diam(H_5^8) ≤ 39` (improving `v9.0.0`'s exponential bound `95`). -/
+theorem hanoi_5_8_diameter_bounds :
+    (∀ u v : State 5 8, ∃ d, HasDist (HanoiAdj (p := 5) (n := 8)) u v d ∧ d ≤ 39) ∧
+    (∃ u v : State 5 8, HasDist (HanoiAdj (p := 5) (n := 8)) u v 23) :=
+  hanoi_diameter_band_bounds (p := 5) (n := 8) (by decide) (by decide) (by decide)
+
+/-! ## Section 1.34: Arbitrary-Degree Simplicial Frame–Stewart Upper Bound & All-Degree Slope-`2^(m+1)` Sandwich -/
+
+/-- Structural Pascal step helper for `simpCap`. -/
+def simpCapStep (prev : Nat → Nat) (base : Nat) : Nat → Nat
+  | 0 => base
+  | m + 1 => prev (m + 1) + simpCapStep prev base m
+
+/-- Pascal binomial capacity `simpCap e m = C(e + m + 2, m + 1) = C(p + m - 1, m + 1)` at `p = e + 3`. -/
+def simpCap : Nat → Nat → Nat
+  | 0, m => m + 2
+  | e + 1, m => simpCapStep (simpCap e) (e + 3) m
+
+theorem simpCap_zero (m : Nat) : simpCap 0 m = m + 2 := rfl
+theorem simpCap_succ_zero (e : Nat) : simpCap (e + 1) 0 = e + 3 := rfl
+theorem simpCap_succ_succ (e m : Nat) :
+    simpCap (e + 1) (m + 1) = simpCap e (m + 1) + simpCap (e + 1) m := rfl
+
+theorem simpCap_pos : ∀ e m : Nat, 1 ≤ simpCap e m
+  | 0, _ => by rw [simpCap_zero]; omega
+  | _ + 1, 0 => by rw [simpCap_succ_zero]; omega
+  | e + 1, m + 1 => by
+      have h1 := simpCap_pos e (m + 1)
+      rw [simpCap_succ_succ]; omega
+
+theorem simpCap_deg0 {p : Nat} (hp : 3 ≤ p) : simpCap (p - 3) 0 = p - 1 := by
+  obtain ⟨e, rfl⟩ : ∃ e, p = e + 3 := ⟨p - 3, by omega⟩
+  have hsub : e + 3 - 3 = e := by omega
+  rw [hsub]
+  cases e with
+  | zero => rfl
+  | succ e' => rw [simpCap_succ_zero]; omega
+
+theorem simpCap_deg1_aux : ∀ e : Nat, simpCap e 1 = (e + 3) * (e + 2) / 2
+  | 0 => by decide
+  | e + 1 => by
+      rw [simpCap_succ_succ, simpCap_deg1_aux e, simpCap_succ_zero]
+      have htri := tri2_succ_eq_s30 (e + 3) (by omega)
+      have h1 : e + 3 - 1 = e + 2 := by omega
+      have h2 : e + 3 + 1 = e + 4 := by omega
+      have h3 : e + 1 + 3 = e + 4 := by omega
+      have h4 : e + 1 + 2 = e + 3 := by omega
+      rw [h1, h2] at htri
+      rw [h3, h4]
+      omega
+
+theorem simpCap_deg1 {p : Nat} (hp : 3 ≤ p) : simpCap (p - 3) 1 = p * (p - 1) / 2 := by
+  obtain ⟨e, rfl⟩ : ∃ e, p = e + 3 := ⟨p - 3, by omega⟩
+  have h1 : e + 3 - 3 = e := by omega
+  have h2 : e + 3 - 1 = e + 2 := by omega
+  rw [h1, h2]; exact simpCap_deg1_aux e
+
+theorem simpCap_deg2_aux : ∀ e : Nat, simpCap e 2 = (e + 4) * (e + 3) * (e + 2) / 6
+  | 0 => by decide
+  | e + 1 => by
+      rw [simpCap_succ_succ, simpCap_deg2_aux e, simpCap_deg1_aux (e + 1)]
+      have htri := tri3_succ_eq_s30 (e + 3) (by omega)
+      have h1 : e + 3 - 1 = e + 2 := by omega
+      have h2 : e + 3 + 1 = e + 4 := by omega
+      have h3 : e + 3 + 2 = e + 5 := by omega
+      rw [h1, h2, h3] at htri
+      have h4 : e + 1 + 3 = e + 4 := by omega
+      have h5 : e + 1 + 2 = e + 3 := by omega
+      have h6 : e + 1 + 4 = e + 5 := by omega
+      rw [h4, h5, h6]; omega
+
+theorem simpCap_deg2 {p : Nat} (hp : 3 ≤ p) :
+    simpCap (p - 3) 2 = (p + 1) * p * (p - 1) / 6 := by
+  obtain ⟨e, rfl⟩ : ∃ e, p = e + 3 := ⟨p - 3, by omega⟩
+  have h1 : e + 3 - 3 = e := by omega
+  have h2 : e + 3 - 1 = e + 2 := by omega
+  have h3 : e + 3 + 1 = e + 4 := by omega
+  rw [h1, h2, h3]; exact simpCap_deg2_aux e
+
+theorem two_pow_le_mul_s34 (m n : Nat) (hn1 : 1 ≤ n) (hn2 : n ≤ m + 2) :
+    2 ^ n ≤ 2 ^ (m + 1) * n := by
+  by_cases hle : n ≤ m + 1
+  · have h1 : 2 ^ n ≤ 2 ^ (m + 1) := Nat.pow_le_pow_right (by decide) hle
+    have h2 : 2 ^ (m + 1) ≤ 2 ^ (m + 1) * n := Nat.le_mul_of_pos_right _ (by omega)
+    exact Nat.le_trans h1 h2
+  · have heq : n = m + 2 := by omega
+    subst heq
+    have hpow : 2 ^ (m + 2) = 2 ^ (m + 1) * 2 := Nat.pow_succ 2 (m + 1)
+    rw [hpow]
+    exact Nat.mul_le_mul_left (2 ^ (m + 1)) (by omega)
+
+/-- Arbitrary-degree constructive simplicial Frame–Stewart upper bound for ALL `e, m ≥ 0`
+    and `1 ≤ n ≤ simpCap e m = C(p + m - 1, m + 1)` (`p = e + 3`):
+    `fsRow e n ≤ 2 ^ (m + 1) * n - 1`. -/
+theorem fsRow_simplicial_le : ∀ (e m n : Nat),
+    1 ≤ n → n ≤ simpCap e m → fsRow e n ≤ 2 ^ (m + 1) * n - 1
+  | 0, m, n, hn1, hn2 => by
+      change 2 ^ n - 1 ≤ 2 ^ (m + 1) * n - 1
+      have h := two_pow_le_mul_s34 m n hn1 hn2
+      omega
+  | e + 1, 0, n, _hn1, hn2 => by
+      have hlt : n < (e + 1) + 3 := by rw [simpCap_succ_zero] at hn2; omega
+      have hlin := fsRow_linear_lt_p (e + 1) n hlt
+      have h21 : 2 ^ (0 + 1) = 2 := by decide
+      rw [h21]; exact hlin
+  | e + 1, m + 1, n, hn1, hn2 => by
+      by_cases hsmall : n ≤ simpCap (e + 1) m
+      · have ih := fsRow_simplicial_le (e + 1) m n hn1 hsmall
+        have hpow : 2 ^ (m + 1) ≤ 2 ^ (m + 1 + 1) := Nat.pow_le_pow_right (by decide) (by omega)
+        have hmul : 2 ^ (m + 1) * n ≤ 2 ^ (m + 1 + 1) * n := Nat.mul_le_mul_right n hpow
+        omega
+      · let k := simpCap (e + 1) m
+        have hk1 : 1 ≤ k := simpCap_pos (e + 1) m
+        have hk_lt : k < n := by dsimp only [k]; omega
+        obtain ⟨m', rfl⟩ : ∃ m', n = m' + 1 := ⟨n - 1, by omega⟩
+        have hstep := fsRow_succ_succ_le e m' k (by omega)
+        have hcap : simpCap (e + 1) (m + 1) = simpCap e (m + 1) + k := simpCap_succ_succ e m
+        have hnk1 : 1 ≤ m' + 1 - k := by omega
+        have hnk2 : m' + 1 - k ≤ simpCap e (m + 1) := by omega
+        have hl := fsRow_simplicial_le (e + 1) m k hk1 (Nat.le_refl k)
+        have hr := fsRow_simplicial_le e (m + 1) (m' + 1 - k) hnk1 hnk2
+        have hpow_pos : 1 ≤ 2 ^ (m + 1) := Nat.one_le_two_pow
+        have hpow_succ : 2 ^ (m + 1 + 1) = 2 * 2 ^ (m + 1) := by
+          rw [Nat.pow_succ, Nat.mul_comm]
+        have hmul_k : 2 * (2 ^ (m + 1) * k) = 2 ^ (m + 1 + 1) * k := by
+          rw [← Nat.mul_assoc, ← hpow_succ]
+        have hmul_sum : 2 ^ (m + 1 + 1) * k + 2 ^ (m + 1 + 1) * (m' + 1 - k) = 2 ^ (m + 1 + 1) * (m' + 1) := by
+          rw [← Nat.mul_add]; congr 1; omega
+        have hge_k : 1 ≤ 2 ^ (m + 1) * k := Nat.le_trans hpow_pos (Nat.le_mul_of_pos_right _ (by omega))
+        have hge_nk : 1 ≤ 2 ^ (m + 1 + 1) * (m' + 1 - k) :=
+          Nat.le_trans Nat.one_le_two_pow (Nat.le_mul_of_pos_right _ (by omega))
+        omega
+
+/-- Arbitrary-degree constructive simplicial Frame–Stewart upper bound for ALL `3 ≤ p`, ALL `m ≥ 0`,
+    and ALL `1 ≤ n ≤ simpCap (p - 3) m`: `frameStewart p n ≤ 2 ^ (m + 1) * n - 1`. -/
+theorem frameStewart_le_simplicial {p m n : Nat} (_hp : 3 ≤ p) (hn1 : 1 ≤ n)
+    (hn2 : n ≤ simpCap (p - 3) m) :
+    frameStewart p n ≤ 2 ^ (m + 1) * n - 1 :=
+  fsRow_simplicial_le (p - 3) m n hn1 hn2
+
+/-- Complete all-degree simplicial slope-`2^(m+1)` extreme-state distance sandwich for ALL `3 ≤ p`,
+    ALL `m ≥ 0`, and ALL `1 ≤ n ≤ simpCap (p - 3) m`: matching exponential slope `2^(m+1)` from
+    both above (`d ≤ 2^(m+1) * n - 1`) and below (`2^(m+1) * n + 1 ≤ d + 2 * stackConst p m + 2^(m+1)`). -/
+theorem hanoi_ext_dist_simplicial_sandwich {p m n : Nat} (hp : 3 ≤ p) (hn1 : 1 ≤ n)
+    (hn2 : n ≤ simpCap (p - 3) m) (a b : Fin p) (hab : a ≠ b) :
+    ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) (extState b) d ∧
+      2 ^ (m + 1) * n + 1 ≤ d + 2 * stackConst p m + 2 ^ (m + 1) ∧
+      d ≤ 2 ^ (m + 1) * n - 1 := by
+  have hw := hanoi_frame_stewart_upper (n := n) hp a b hab
+  obtain ⟨d, hd, hd_le⟩ := exists_hasDist_of_walk (frameStewart p n) hw
+  have hub := Nat.le_trans hd_le (frameStewart_le_simplicial hp hn1 hn2)
+  have hlb := hanoi_ext_dist_lower_iterated hp hn1 m a b hab hd.1
+  exact ⟨d, hd, hlb, hub⟩
+
+/-- Concrete quartic-regime (`m = 3`, slope `16`) extreme-state distance bounds on `H_5^{21}`
+    (`20 = C(6, 3) < 21 ≤ 35 = C(7, 4)`): `107 ≤ d_{H_5^{21}}(ext_a, ext_b) ≤ 335`. -/
+theorem hanoi_5_21_ext_dist_bounds (a b : Fin 5) (hab : a ≠ b) :
+    ∃ d, HasDist (HanoiAdj (p := 5) (n := 21)) (extState a) (extState b) d ∧ 107 ≤ d ∧ d ≤ 335 := by
+  obtain ⟨d, hd, _, hub⟩ := hanoi_ext_dist_simplicial_sandwich (p := 5) (m := 3) (n := 21)
+    (by decide) (by decide) (by decide) a b hab
+  have hlb := hanoi_ext_dist_lower_iterated (p := 5) (n := 21) (by decide) (by decide) 2 a b hab hd.1
+  have hsc2 : stackConst 5 2 = 27 := by decide
+  have h23 : 2 ^ (2 + 1) = 8 := by decide
+  have h24 : 2 ^ (3 + 1) = 16 := by decide
+  rw [hsc2, h23] at hlb
+  rw [h24] at hub
+  exact ⟨d, hd, by omega, by omega⟩
+
+/-- Concrete quartic-regime (`m = 3`, slope `16`) extreme-state distance bounds on `H_5^{35}`
+    (`35 = C(7, 4)`): `179 ≤ d_{H_5^{35}}(ext_a, ext_b) ≤ 559`. -/
+theorem hanoi_5_35_ext_dist_bounds (a b : Fin 5) (hab : a ≠ b) :
+    ∃ d, HasDist (HanoiAdj (p := 5) (n := 35)) (extState a) (extState b) d ∧ 179 ≤ d ∧ d ≤ 559 := by
+  obtain ⟨d, hd, hlb, hub⟩ := hanoi_ext_dist_simplicial_sandwich (p := 5) (m := 3) (n := 35)
+    (by decide) (by decide) (by decide) a b hab
+  have hsc3 : stackConst 5 3 = 183 := by decide
+  have h24 : 2 ^ (3 + 1) = 16 := by decide
+  rw [hsc3, h24] at hlb
+  rw [h24] at hub
+  exact ⟨d, hd, by omega, by omega⟩
+
 end HanoiSierpinski

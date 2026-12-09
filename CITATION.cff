@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: 4-Peg Frame-Stewart, General Sub-Diagonal Diameter (n < p), H_4^3 Invariants (13, 4, 17), Domination Trichotomy & Dominator Chromatic Numbers (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: 4-Peg Frame-Stewart, Diagonal & Sub-Diagonal Diameter (n <= p), H_4^3 Invariants, dim(H_p^3)=Theta(p), Korf Band Eccentricity & All-Degree Simplicial FS (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "7.0.0"
-date-released: "2026-12-02"
+version: "10.0.0"
+date-released: "2026-12-09"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.24735811"
 license: "MIT"

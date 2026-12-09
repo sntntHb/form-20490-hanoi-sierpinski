@@ -20,6 +20,17 @@
     "hanoi_4_bousch_frame_stewart_all_n": true,
     "hanoi_4_3_dominator_chromatic_exact": true,
     "hanoi_diameter_lt_p_and_H53_19": true,
+    "hanoi_diagonal_diameter_eq_p": true,
+    "hanoi_n3_dominator_chromatic_exact_infinite": true,
+    "hanoi_domination_kalbfleisch_stanton_and_cross_layer": true,
+    "hanoi_metric_dim_bounds_and_H53": true,
+    "hanoi_superdiag_eccentricity_and_diameter": true,
+    "hanoi_n3_sharp_odd_and_chi_d_66": true,
+    "hanoi_frame_stewart_cubic_regime": true,
+    "hanoi_H53_layer_capacity_and_dom17": true,
+    "hanoi_H3_theta_p_metric_dim_and_H53_ge5": true,
+    "hanoi_superdiag_band_eccentricity_and_diameter": true,
+    "frame_stewart_simplicial_all_degree_sandwich": true,
     "proof_static_audit": true
   },
   "details": {
@@ -497,6 +508,62 @@
       "cases_checked": 480,
       "adversarial_H9_8_ok": true,
       "witD_5_3_19_dominates": true
+    },
+    "diag_diam_eq_p": {
+      "3": 7,
+      "4": 9,
+      "5": 11
+    },
+    "chi_d_n3_infinite": {
+      "common_nb_le_2_ok": true,
+      "unique_dom_ge3_ok": true,
+      "closed_nb_cap_3p_minus_5_ok": true,
+      "ineq_even_50_to_120_ok": true,
+      "ineq_all_85_to_150_ok": true
+    },
+    "s26_dom_bounds": {
+      "kalbfleisch_stanton_ok": true,
+      "h53_19_bounds_ok": true,
+      "cross_layer_ok": true
+    },
+    "s27_metric_dim": {
+      "r53_resolves_125": true,
+      "h53_diam5_orbits": true,
+      "entropy_bounds_ok": true
+    },
+    "s28_superdiag_ecc": {
+      "ecc_H45": 13,
+      "ecc_H56": 15
+    },
+    "s29_chi_d_66": {
+      "sharp_odd_dom_k2_to_5": true,
+      "sharp_odd_chi_d_ge_67": true,
+      "h53_chi_d_20_to_24": true
+    },
+    "s30_cubic_fs": {
+      "fs_quad_and_cubic_p3_to_11": true,
+      "h5_11_fs": 39
+    },
+    "s31_dom17_chi21": {
+      "max_triple_in_layer_H53": 21,
+      "max_layer_contrib_sum16_ge3": 123,
+      "h53_dom_ge_17": true,
+      "h53_chi_d_21_to_24": true
+    },
+    "s32_theta_p_h53_ge5": {
+      "distBAA_exact_p4_5_6": true,
+      "resolving_2p_p4_5_6": true,
+      "h53_no_4_resolving": true
+    },
+    "s33_band_ecc_diam": {
+      "ecc_H46": 17,
+      "ecc_H57": 19,
+      "band_ineq_p4_to_7": true
+    },
+    "s34_simplicial_fs": {
+      "simplicial_all_deg_p3_to_8_m0_to_4": true,
+      "fs_5_21": 127,
+      "fs_5_35": 351
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
