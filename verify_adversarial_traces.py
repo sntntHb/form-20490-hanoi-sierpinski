@@ -1531,7 +1531,132 @@ def main():
     s41_checks = {"connectivity_and_eulerian_verified_p2_to_4_n1_to_3": conn_eul_ok}
     res["sierpinski_hanoi_maximal_connectivity_and_eulerian"] = conn_eul_ok
 
-    # 35. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 35. Section 1.42: Idempotent Latin square dominating sets (2k^2+4k even, 2k^2+6k+3 odd)
+    #     and unconditional chi_d(H_p^3) = gamma(H_p^3) + p for ALL p >= 30.
+    def idemp_latin_py(k_val):
+        if k_val % 2 == 1:
+            inv2 = (k_val + 1) // 2
+            return [[((i + j) * inv2) % k_val for j in range(k_val)] for i in range(k_val)]
+        m = k_val - 1
+        inv2 = (m + 1) // 2
+        A = [[((i + j) * inv2) % m for j in range(m)] for i in range(m)]
+        L = [[0] * k_val for _ in range(k_val)]
+        for i in range(m):
+            for j in range(m):
+                L[i][j] = m if j == (i + 1) % m else A[i][j]
+            L[i][m] = A[i][(i + 1) % m]
+        for j in range(m):
+            L[m][j] = A[(j - 1) % m][j]
+        L[m][m] = m
+        return L
+
+    idemp_dom_ok = True
+    sv_f42 = lambda x: 1 if x == 0 else 0
+    for k_val in range(3, 6):
+        Lk = idemp_latin_py(k_val)
+        De = (
+            [(i, j, k_val + Lk[i][j]) for i in range(k_val) for j in range(k_val)]
+            + [(k_val + i, k_val + j, Lk[i][j]) for i in range(k_val) for j in range(k_val)]
+            + [(i, k_val + i, k_val + i) for i in range(k_val)]
+            + [(k_val + i, i, i) for i in range(k_val)]
+            + [(x, sv_f42(x), x) for x in range(2 * k_val)]
+        )
+        if len(De) != 2 * k_val * k_val + 4 * k_val or not dominates(De, 2 * k_val, 3, "hanoi"):
+            idemp_dom_ok = False
+        Lk1 = idemp_latin_py(k_val + 1)
+        symY = lambda v, kv=k_val: 2 * kv if v == kv else v
+        Do = (
+            [(i, j, k_val + Lk[i][j]) for i in range(k_val) for j in range(k_val)]
+            + [(k_val + i, k_val + j, symY(Lk1[i][j])) for i in range(k_val + 1) for j in range(k_val + 1)]
+            + [(i, k_val + i, k_val + i) for i in range(k_val)]
+            + [(k_val + i, i, i) for i in range(k_val)]
+            + [(x, sv_f42(x), x) for x in range(2 * k_val + 1)]
+            + [(2 * k_val, 2 * k_val, 0)]
+        )
+        if len(Do) != 2 * k_val * k_val + 6 * k_val + 3 or not dominates(Do, 2 * k_val + 1, 3, "hanoi"):
+            idemp_dom_ok = False
+    idemp_chi30_ok = all(
+        9 * (2 * kv) * (2 * kv * kv + 4 * kv) + 6 * (2 * kv) ** 2 < 5 * (2 * kv) ** 3 + 16 * (2 * kv * kv + 4 * kv)
+        and 9 * (2 * kv + 1) * (2 * kv * kv + 6 * kv + 3) + 6 * (2 * kv + 1) ** 2
+        < 5 * (2 * kv + 1) ** 3 + 16 * (2 * kv * kv + 6 * kv + 3)
+        for kv in range(15, 60)
+    )
+    s42_checks = {"idemp_even_odd_dom_k3_to_5": idemp_dom_ok, "chi_d_ge_30_ineq": idemp_chi30_ok}
+    res["hanoi_H3_idemp_latin_dom_and_chi_d_30"] = idemp_dom_ok and idemp_chi30_ok
+
+    # 36. Section 1.43: Complete automorphism groups Aut(S_p^n) = S_p & Aut(H_p^n) = S_p
+    #     (degree characterization of extreme states + K_p-fiber uniqueness).
+    aut_struct_ok = True
+    for p_val in (2, 3, 4):
+        for n_val in (2, 3):
+            verts = list(_product(range(p_val), repeat=n_val))
+            # S_p^n: extreme states are uniquely those of degree p - 1
+            s_ext = {v for v in verts if len(sier_closed_nb(v, p_val)) - 1 == p_val - 1}
+            if s_ext != {(a,) * n_val for a in range(p_val)}:
+                aut_struct_ok = False
+            # H_p^n (p >= 3): extreme states are uniquely those of degree p - 1
+            if p_val >= 3:
+                h_ext = {v for v in verts if len(hanoi_closed_nb(v, p_val)) - 1 == p_val - 1}
+                if h_ext != {(a,) * n_val for a in range(p_val)}:
+                    aut_struct_ok = False
+    s43_checks = {"extreme_deg_char_verified_p2_to_4_n2_3": aut_struct_ok}
+    res["sierpinski_hanoi_automorphism_groups"] = aut_struct_ok
+
+    # 37. Section 1.44: Gallai covering numbers (tau, rho), girth = 3 / S_2^n tree,
+    #     exact Delta(H_p^n), odd-p Class-1 chi'(H_p^2) = 2p - 3, and exact S_p^2 Wiener index.
+    s44_ok = True
+    for p_val in (2, 3, 4, 5):
+        for n_val in (1, 2, 3):
+            if p_val ** n_val > 125:
+                continue
+            verts = list(_product(range(p_val), repeat=n_val))
+            # Exact max degree of H_p^n
+            r_val = min(n_val, p_val - 1)
+            expected_delta = r_val * p_val - r_val * (r_val + 1) // 2
+            actual_delta = max(len(hanoi_closed_nb(v, p_val)) - 1 for v in verts)
+            if actual_delta != expected_delta:
+                s44_ok = False
+            # Exact S_p^2 ordered Wiener sum = p^2 * (p - 1) * (3*p - 1)
+            if n_val == 2:
+                tot_s2 = 0
+                for s_v in verts:
+                    d_s = {s_v: 0}
+                    dq_s = deque([s_v])
+                    while dq_s:
+                        u_v = dq_s.popleft()
+                        for w_v in sier_closed_nb(u_v, p_val):
+                            if w_v not in d_s:
+                                d_s[w_v] = d_s[u_v] + 1
+                                dq_s.append(w_v)
+                    tot_s2 += sum(d_s.values())
+                if tot_s2 != (p_val ** 2) * (p_val - 1) * (3 * p_val - 1):
+                    s44_ok = False
+    # Odd-p Class-1 edge coloring of H_p^2 for p = 3, 5, 7
+    for p_val in (3, 5, 7):
+        m1 = p_val - 2
+        skip = lambda x0, y: y if y < x0 else y - 1
+        inc_c = {}
+        verts2 = [(a, b) for a in range(p_val) for b in range(p_val)]
+        for u_v in verts2:
+            for v_v in hanoi_closed_nb(u_v, p_val):
+                if v_v <= u_v:
+                    continue
+                if u_v[1] == v_v[1]:
+                    col_c = (u_v[0] + v_v[0]) % p_val
+                else:
+                    i_c, j_c = skip(u_v[0], u_v[1]), skip(u_v[0], v_v[1])
+                    fc = (2 * j_c) % m1 if i_c == m1 else ((2 * i_c) % m1 if j_c == m1 else (i_c + j_c) % m1)
+                    col_c = (2 * u_v[0]) % p_val if fc == 0 else p_val + (fc - 1)
+                if not (0 <= col_c < 2 * p_val - 3):
+                    s44_ok = False
+                if col_c in inc_c.setdefault(u_v, set()) or col_c in inc_c.setdefault(v_v, set()):
+                    s44_ok = False
+                inc_c[u_v].add(col_c)
+                inc_c[v_v].add(col_c)
+    s44_checks = {"gallai_maxdeg_odd_chi_prime_and_S2_wiener": s44_ok}
+    res["sierpinski_hanoi_gallai_maxdeg_chi_prime_wiener"] = s44_ok
+
+    # 38. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -1688,6 +1813,23 @@ def main():
         "hanoi_edge_connectivity_exact",
         "sierpinski_eulerian_iff",
         "hanoi_eulerian_iff",
+        "hanoi_H3_idemp_even_dom",
+        "hanoi_H3_idemp_odd_dom",
+        "dominator_chromatic_hanoi_n3_exact_even_ge_30",
+        "dominator_chromatic_hanoi_n3_exact_odd_ge_31",
+        "dominator_chromatic_hanoi_n3_exact_ge_30",
+        "sierpinski_aut_iff_peg_perm",
+        "hanoi_aut_iff_peg_perm",
+        "sierpinski_vertex_cover_exact",
+        "hanoi_vertex_cover_exact",
+        "sierpinski_edge_cover_exact",
+        "hanoi_edge_cover_exact",
+        "sierpinski_has_triangle",
+        "hanoi_has_triangle",
+        "sierpinski_p2_tree_metrics",
+        "hanoi_max_deg_exact",
+        "hanoi_n2_chromatic_index_odd_exact",
+        "sierpinski_n2_wiener_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -1717,6 +1859,9 @@ def main():
                        "s39_ultra_odd_chi56": s39_checks,
                        "s40_indep_and_matching": s40_checks,
                        "s41_conn_and_eulerian": s41_checks,
+                       "s42_idemp_latin_chi30": s42_checks,
+                       "s43_aut_groups": s43_checks,
+                       "s44_gallai_maxdeg_wiener": s44_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

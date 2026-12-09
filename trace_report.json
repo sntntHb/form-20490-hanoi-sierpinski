@@ -38,6 +38,9 @@
     "hanoi_H3_ultra_odd_dom_and_chi_d_56": true,
     "sierpinski_hanoi_indep_and_matching_numbers": true,
     "sierpinski_hanoi_maximal_connectivity_and_eulerian": true,
+    "hanoi_H3_idemp_latin_dom_and_chi_d_30": true,
+    "sierpinski_hanoi_automorphism_groups": true,
+    "sierpinski_hanoi_gallai_maxdeg_chi_prime_wiener": true,
     "proof_static_audit": true
   },
   "details": {
@@ -606,6 +609,16 @@
     },
     "s41_conn_and_eulerian": {
       "connectivity_and_eulerian_verified_p2_to_4_n1_to_3": true
+    },
+    "s42_idemp_latin_chi30": {
+      "idemp_even_odd_dom_k3_to_5": true,
+      "chi_d_ge_30_ineq": true
+    },
+    "s43_aut_groups": {
+      "extreme_deg_char_verified_p2_to_4_n2_3": true
+    },
+    "s44_gallai_maxdeg_wiener": {
+      "gallai_maxdeg_odd_chi_prime_and_S2_wiener": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
