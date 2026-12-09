@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Idempotent Latin chi_d (p >= 30), Complete Automorphism Groups, Gallai Covering Numbers, Exact Delta(H_p^n), Odd Class-1 chi'(H_p^2) & Exact S_p^2 Wiener Index (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact Total Chromatic Number chi''(S_p^n), Exact i/rho_2(S_p^n), K_5 Non-Planarity & Tightened Super-Diagonal Diameters (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "13.0.0"
+version: "14.0.0"
 date-released: "2026-12-10"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
-doi: "10.5281/zenodo.25018003"
+doi: "10.5281/zenodo.25025822"
 license: "MIT"
 keywords:
   - "Hanoi graphs"
