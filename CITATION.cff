@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact Total Chromatic Number chi''(S_p^n), Exact i/rho_2(S_p^n), K_5 Non-Planarity & Tightened Super-Diagonal Diameters (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Linear-Slope Sub-Band Diameter, Exact Radius & Self-Centeredness, Exact Total Domination & Symmetry Classifications (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "14.0.0"
+version: "15.0.0"
 date-released: "2026-12-10"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
-doi: "10.5281/zenodo.25025822"
+doi: "10.5281/zenodo.25027886"
 license: "MIT"
 keywords:
   - "Hanoi graphs"
