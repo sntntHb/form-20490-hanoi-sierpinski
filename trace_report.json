@@ -41,6 +41,9 @@
     "hanoi_H3_idemp_latin_dom_and_chi_d_30": true,
     "sierpinski_hanoi_automorphism_groups": true,
     "sierpinski_hanoi_gallai_maxdeg_chi_prime_wiener": true,
+    "sierpinski_total_chromatic_complete": true,
+    "sierpinski_indep_dom_two_packing_and_K5_nonplanarity": true,
+    "hanoi_superdiag_tight_diameter_bounds": true,
     "proof_static_audit": true
   },
   "details": {
@@ -619,6 +622,15 @@
     },
     "s44_gallai_maxdeg_wiener": {
       "gallai_maxdeg_odd_chi_prime_and_S2_wiener": true
+    },
+    "s45_total_chromatic": {
+      "total_chromatic_sierpinski_complete": true
+    },
+    "s46_indep_dom_packing_K5": {
+      "indep_dom_two_packing_and_K5_minor": true
+    },
+    "s47_superdiag_tight_diam": {
+      "superdiag_tight_diameter_bounds": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

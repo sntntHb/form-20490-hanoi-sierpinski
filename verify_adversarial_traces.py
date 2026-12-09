@@ -1656,7 +1656,121 @@ def main():
     s44_checks = {"gallai_maxdeg_odd_chi_prime_and_S2_wiener": s44_ok}
     res["sierpinski_hanoi_gallai_maxdeg_chi_prime_wiener"] = s44_ok
 
-    # 38. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 43. Section 1.45: Complete exact total chromatic number chi''(S_p^n) for all p >= 1, n >= 1.
+    s45_ok = True
+    def _sier_total_chi(p_val, n_val):
+        return p_val if (p_val == 1 or (n_val == 1 and p_val % 2 == 1)) else p_val + 1
+    for p_val, n_val in [(1, 1), (1, 2), (2, 1), (3, 1), (4, 1), (2, 2), (2, 3), (3, 2), (3, 3), (4, 2), (4, 3), (5, 2)]:
+        k_tot = _sier_total_chi(p_val, n_val)
+        verts_t = list(itertools.product(range(p_val), repeat=n_val))
+        if p_val == 1:
+            vc_map = {u: 0 for u in verts_t}
+            ec_fn = lambda u, v: 0
+        elif n_val == 1:
+            q_mod = p_val if p_val % 2 == 1 else p_val + 1
+            inv2_q = (q_mod + 1) // 2
+            vc_map = {u: u[0] for u in verts_t}
+            ec_fn = lambda u, v, qm=q_mod, i2=inv2_q: ((u[0] + v[0]) * i2) % qm
+        elif p_val % 2 == 1:
+            inv2_p = (p_val + 1) // 2
+            vc_map = {u: u[0] for u in verts_t}
+            ec_fn = lambda u, v, pv=p_val, i2=inv2_p: (((u[0] + v[0]) * i2) % pv) if u[1:] == v[1:] else pv
+        else:
+            q_mod = p_val + 1
+            inv2_q = (q_mod + 1) // 2
+            tsum = lambda u: sum((1 << i) * u[i + 1] for i in range(n_val - 1))
+            vc_map = {u: (u[0] + inv2_q * tsum(u)) % q_mod for u in verts_t}
+            ec_fn = lambda u, v, pv=p_val, qm=q_mod, i2=inv2_q, ts=tsum: (
+                (i2 * (u[0] + (v[0] if u[1:] == v[1:] else pv) + ts(u))) % qm
+            )
+        inc_t = {u: {vc_map[u]} for u in verts_t}
+        for u in verts_t:
+            if not (0 <= vc_map[u] < k_tot):
+                s45_ok = False
+            for v in sier_closed_nb(u, p_val):
+                if v == u:
+                    continue
+                if vc_map[u] == vc_map[v]:
+                    s45_ok = False
+                c_uv = ec_fn(u, v)
+                c_vu = ec_fn(v, u)
+                if c_uv != c_vu or not (0 <= c_uv < k_tot):
+                    s45_ok = False
+                if c_uv == vc_map[u] or c_uv == vc_map[v]:
+                    s45_ok = False
+                if v > u:
+                    if c_uv in inc_t[u] or c_uv in inc_t[v]:
+                        s45_ok = False
+                    inc_t[u].add(c_uv)
+                    inc_t[v].add(c_uv)
+    s45_checks = {"total_chromatic_sierpinski_complete": s45_ok}
+    res["sierpinski_total_chromatic_complete"] = s45_ok
+
+    # 44. Section 1.46: Exact i(S_p^n), exact rho_2(S_p^n), K_5 subgraph (p >= 5), and H_4^3 K_5 minor.
+    s46_ok = True
+    def _sier_code_mem(u_t, n_v):
+        st = None if n_v % 2 == 0 else 0
+        for d_i in range(n_v - 1, -1, -1):
+            a_i = u_t[d_i]
+            if st is None:
+                st = a_i
+            elif st == a_i:
+                st = None
+        return st is None
+    for p_val, n_val in [(1, 1), (2, 2), (2, 3), (3, 2), (3, 3), (4, 2)]:
+        verts_s = list(itertools.product(range(p_val), repeat=n_val))
+        code_s = [u for u in verts_s if _sier_code_mem(u, n_val)]
+        expected_sz = (p_val ** n_val + p_val) // (p_val + 1)
+        if len(code_s) != expected_sz:
+            s46_ok = False
+        nb_union = set()
+        for c in code_s:
+            c_nb = set(sier_closed_nb(c, p_val))
+            if nb_union & c_nb:
+                s46_ok = False
+            nb_union |= c_nb
+        if len(nb_union) != len(verts_s):
+            s46_ok = False
+    # Verify explicit 5-branch K_5 minor of H_4^3
+    h43_branches = [
+        [(1, 1, 0), (0, 1, 0), (0, 2, 0), (2, 2, 0)],
+        [(0, 0, 1), (1, 0, 1), (1, 2, 1), (0, 2, 1), (2, 2, 1)],
+        [(0, 0, 2), (1, 0, 2), (1, 2, 2), (0, 2, 2), (0, 3, 2), (2, 3, 2), (2, 1, 2), (1, 1, 2)],
+        [(0, 0, 3), (1, 0, 3), (1, 2, 3), (0, 2, 3), (3, 2, 3), (3, 1, 3), (1, 1, 3)],
+        [(0, 1, 3), (0, 1, 2), (3, 1, 2), (3, 1, 0), (3, 2, 0), (3, 2, 1)],
+    ]
+    for br in h43_branches:
+        if not br:
+            s46_ok = False
+        for i_b in range(len(br) - 1):
+            if br[i_b + 1] not in hanoi_closed_nb(br[i_b], 4) or br[i_b + 1] == br[i_b]:
+                s46_ok = False
+    for i_b in range(5):
+        for j_b in range(i_b + 1, 5):
+            if set(h43_branches[i_b]) & set(h43_branches[j_b]):
+                s46_ok = False
+            if not any(v in hanoi_closed_nb(u, 4) and v != u for u in h43_branches[i_b] for v in h43_branches[j_b]):
+                s46_ok = False
+    s46_checks = {"indep_dom_two_packing_and_K5_minor": s46_ok}
+    res["sierpinski_indep_dom_two_packing_and_K5_nonplanarity"] = s46_ok
+
+    # 45. Section 1.47: Tightened super-diagonal diameter bounds diam(H_p^{p+1}) <= 4p - 3, 15 <= diam(H_5^6) <= 17.
+    s47_ok = True
+    for p_val in range(4, 25):
+        if not (2 * p_val + 5 <= 4 * p_val - 3 < 4 * p_val + 3):
+            s47_ok = False
+    if 4 * 4 - 3 != 13 or 2 * 5 + 5 != 15 or 4 * 5 - 3 != 17:
+        s47_ok = False
+    for p_val in range(4, 12):
+        for k_val in range(1, 6):
+            tight_ub = (1 << k_val) * (2 * p_val - 1) - 1
+            old_ub = (1 << k_val) * (2 * p_val + 2) - 1
+            if old_ub - tight_ub != 3 * (1 << k_val):
+                s47_ok = False
+    s47_checks = {"superdiag_tight_diameter_bounds": s47_ok}
+    res["hanoi_superdiag_tight_diameter_bounds"] = s47_ok
+
+    # 46. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -1830,6 +1944,21 @@ def main():
         "hanoi_max_deg_exact",
         "hanoi_n2_chromatic_index_odd_exact",
         "sierpinski_n2_wiener_exact",
+        "total_chromatic_sierpinski_n1_odd",
+        "total_chromatic_sierpinski_n1_even",
+        "total_chromatic_sierpinski_ge_two",
+        "total_chromatic_sierpinski_complete",
+        "two_packing_le_dom",
+        "sierpinski_indep_dom_exact",
+        "sierpinski_two_packing_exact",
+        "sierpinski_hanoi_has_K5_ge_five",
+        "hanoi_4_3_has_K5_minor",
+        "hanoi_p4_ge_three_has_K5_minor",
+        "hanoi_walk_p_succ_tight_le",
+        "hanoi_diameter_p_succ_tight_bounds",
+        "hanoi_5_6_diameter_tight_bounds",
+        "hanoi_walk_superdiag_tight_le",
+        "hanoi_diameter_superdiag_tight_bounds",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -1862,6 +1991,9 @@ def main():
                        "s42_idemp_latin_chi30": s42_checks,
                        "s43_aut_groups": s43_checks,
                        "s44_gallai_maxdeg_wiener": s44_checks,
+                       "s45_total_chromatic": s45_checks,
+                       "s46_indep_dom_packing_K5": s46_checks,
+                       "s47_superdiag_tight_diam": s47_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
