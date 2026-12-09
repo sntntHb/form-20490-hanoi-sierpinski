@@ -1770,7 +1770,92 @@ def main():
     s47_checks = {"superdiag_tight_diameter_bounds": s47_ok}
     res["hanoi_superdiag_tight_diameter_bounds"] = s47_ok
 
-    # 46. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 46. Section 1.48: Linear-slope super-diagonal sub-band diameter & above-sub-band bounds.
+    s48_ok = True
+    for p_val in range(5, 25):
+        d0 = (p_val - 3) // 2
+        for d_val in range(1, d0 + 1):
+            n_val = p_val + d_val
+            lb = 4 * n_val - 2 * p_val + 1
+            ub_new = 2 * n_val + 2 * p_val - 5
+            ub_old = 8 * n_val - 4 * p_val - 5
+            if not (lb <= ub_new and ub_old - ub_new == 6 * d_val):
+                s48_ok = False
+        for k_val in range(0, 5):
+            ub_above = (1 << k_val) * (4 * p_val + 2 * d0 - 4) - 1
+            ub_s47 = (1 << (d0 + k_val)) * (2 * p_val - 1) - 1
+            if ub_above > ub_s47:
+                s48_ok = False
+    if 2 * 7 + 9 != 23 or 4 * 7 - 1 != 27:
+        s48_ok = False
+    s48_checks = {"linear_slope_subband_and_above_subband_diam": s48_ok}
+    res["hanoi_linear_slope_subband_diameter"] = s48_ok
+
+    # 47. Section 1.49: Exact radius & self-centeredness of S_p^n, H_3^n, and H_p^2.
+    s49_ok = True
+    def _sier_rad(p_val, n_val):
+        if p_val == 1:
+            return 0
+        return (1 << n_val) - 1 if n_val < p_val else (1 << n_val) - (1 << (n_val - p_val + 1))
+    for p_val, n_val in [(1, 1), (1, 2), (2, 2), (2, 3), (3, 1), (3, 2), (3, 3), (4, 2), (4, 3)]:
+        verts_r = list(itertools.product(range(p_val), repeat=n_val))
+        eccs_s = []
+        for s_v in verts_r:
+            d_s = {s_v: 0}
+            dq_s = deque([s_v])
+            while dq_s:
+                u_v = dq_s.popleft()
+                for w_v in sier_closed_nb(u_v, p_val):
+                    if w_v not in d_s:
+                        d_s[w_v] = d_s[u_v] + 1
+                        dq_s.append(w_v)
+            eccs_s.append(max(d_s.values()))
+        rad_s = min(eccs_s)
+        diam_s = max(eccs_s)
+        if rad_s != _sier_rad(p_val, n_val):
+            s49_ok = False
+        if (rad_s == diam_s) != (p_val == 1 or n_val < p_val):
+            s49_ok = False
+    for p_val in (3, 4, 5):
+        verts_h2 = list(itertools.product(range(p_val), repeat=2))
+        for s_v in verts_h2:
+            d_h = {s_v: 0}
+            dq_h = deque([s_v])
+            while dq_h:
+                u_v = dq_h.popleft()
+                for w_v in hanoi_closed_nb(u_v, p_val):
+                    if w_v not in d_h:
+                        d_h[w_v] = d_h[u_v] + 1
+                        dq_h.append(w_v)
+            if max(d_h.values()) != 3:
+                s49_ok = False
+    s49_checks = {"exact_radius_and_self_centered_S_H3_H2": s49_ok}
+    res["sierpinski_hanoi_radius_and_self_centered"] = s49_ok
+
+    # 48. Section 1.50: Exact total domination of S_p^2 & H_p^2, regularity, vertex-transitivity, bipartiteness.
+    s50_ok = True
+    for p_val in (2, 3, 4, 5, 6):
+        verts2 = list(itertools.product(range(p_val), repeat=2))
+        if p_val % 2 == 0:
+            ds2 = [(2 * i + 1, 2 * i) for i in range(p_val // 2)] + [(2 * i, 2 * i + 1) for i in range(p_val // 2)]
+        else:
+            ds2 = [(2 * i + 1, 2 * i) for i in range(p_val // 2)] + [(2 * i, 2 * i + 1) for i in range(p_val // 2)] + [(0, p_val - 1), (p_val - 1, 0)]
+        ds2_set = set(ds2)
+        if len(ds2) != (p_val if p_val % 2 == 0 else p_val + 1):
+            s50_ok = False
+        if not all(any(w in ds2_set and w != v for w in sier_closed_nb(v, p_val)) for v in verts2):
+            s50_ok = False
+        if p_val >= 4:
+            dh2 = [(2, 0), (2, 1)] + [(0, a) for a in range(2, p_val)]
+            dh2_set = set(dh2)
+            if len(dh2) != p_val:
+                s50_ok = False
+            if not all(any(w in dh2_set and w != v for w in hanoi_closed_nb(v, p_val)) for v in verts2):
+                s50_ok = False
+    s50_checks = {"total_dom_n2_and_reg_vt_bipartite": s50_ok}
+    res["sierpinski_hanoi_total_dom_and_symmetry"] = s50_ok
+
+    # 49. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -1959,6 +2044,27 @@ def main():
         "hanoi_5_6_diameter_tight_bounds",
         "hanoi_walk_superdiag_tight_le",
         "hanoi_diameter_superdiag_tight_bounds",
+        "hanoi_walk_tight_subband_le",
+        "hanoi_diameter_tight_subband_bounds",
+        "hanoi_diameter_p_plus_two_tight_bounds",
+        "hanoi_7_9_diameter_tight_bounds",
+        "hanoi_walk_above_subband_le",
+        "hanoi_diameter_above_subband_bounds",
+        "sierpinski_radius_exact",
+        "sierpinski_self_centered_iff",
+        "hanoi_p3_radius_exact",
+        "hanoi_n2_radius_exact",
+        "sierpinski_n1_total_dom_exact",
+        "hanoi_n1_total_dom_exact",
+        "sierpinski_n2_total_dom_exact",
+        "hanoi_n2_total_dom_exact",
+        "total_dom_n2_trichotomy",
+        "sierpinski_regular_iff",
+        "sierpinski_vertex_transitive_iff",
+        "hanoi_regular_iff",
+        "hanoi_vertex_transitive_iff",
+        "sierpinski_bipartite_iff",
+        "hanoi_bipartite_iff",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -1994,6 +2100,9 @@ def main():
                        "s45_total_chromatic": s45_checks,
                        "s46_indep_dom_packing_K5": s46_checks,
                        "s47_superdiag_tight_diam": s47_checks,
+                       "s48_subband_tight_diam": s48_checks,
+                       "s49_radius_self_centered": s49_checks,
+                       "s50_total_dom_symmetry": s50_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

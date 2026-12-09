@@ -55511,4 +55511,1437 @@ theorem hanoi_diameter_superdiag_tight_bounds {p k : Nat} (hp : 4 ≤ p) (hk : 1
   obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
   exact ⟨d, hd, by omega⟩
 
+/-! ## Section 1.48: Group A Open-Frontier Breakthrough — Linear-Slope Super-Diagonal Sub-Band Diameter
+    (`p + 1 ≤ n ≤ ⌊(3p - 3)/2⌋`: `4n - 2p + 1 ≤ diam(H_p^n) ≤ 2n + 2p - 5`) and Exponentially Improved
+    Above-Sub-Band Super-Diagonal Diameter Bounds -/
+
+/-- Pigeonhole on `Fin p`: any list `L` of length `< p` misses at least one peg `c : Fin p`. -/
+theorem exists_avoiding_peg_s48 {p : Nat} (L : List (Fin p)) (hL : L.length < p) :
+    ∃ c : Fin p, c ∉ L := by
+  let F := (List.finRange p).filter (fun x => !L.any (fun y => decide (y = x)))
+  have hsub : ∀ x ∈ List.finRange p, x ∈ F ++ L := fun x hx => by
+    by_cases hmem : x ∈ L
+    · exact List.mem_append_right _ hmem
+    · refine List.mem_append_left _ (List.mem_filter.mpr ⟨hx, ?_⟩)
+      cases ha : L.any (fun y => decide (y = x)) with
+      | false => rfl
+      | true =>
+          obtain ⟨y, hy, hyeq⟩ := List.any_eq_true.mp ha
+          exact absurd (of_decide_eq_true hyeq ▸ hy) hmem
+  have hle := nodup_length_le_of_subset (List.finRange p) (F ++ L) (List.nodup_finRange p) hsub
+  rw [List.length_finRange, List.length_append] at hle
+  have hFpos : 0 < F.length := by omega
+  cases hFf : F with
+  | nil => rw [hFf] at hFpos; simp at hFpos
+  | cons c _ =>
+      have hc : c ∈ F := by rw [hFf]; exact List.mem_cons_self ..
+      refine ⟨c, fun hm => ?_⟩
+      have hf := (List.mem_filter.mp hc).2
+      have ha : L.any (fun y => decide (y = c)) = true := List.any_eq_true.mpr ⟨c, hm, decide_eq_true rfl⟩
+      rw [ha] at hf; exact Bool.false_ne_true hf
+
+/-- **Linear-Slope Super-Diagonal Sub-Band Walk Upper Bound** (`1 ≤ d`, `2 * d + 3 ≤ p`):
+    Every pair of states `u, v : State p (p + d)` is connected by a walk of length `≤ 4 * p + 2 * d - 5`
+    (`= 2 * n + 2 * p - 5`), improving `8 * n - 4 * p - 5` by `6 * d` uniformly and dropping the slope
+    in `n` from `8n` to `2n`. -/
+theorem hanoi_walk_tight_subband_le {p d : Nat} (hd : 1 ≤ d) (hpd : 2 * d + 3 ≤ p)
+    (u v : State p (p + d)) :
+    ∃ L, L ≤ 4 * p + 2 * d - 5 ∧ Walk (HanoiAdj (p := p) (n := p + d)) u v L := by
+  let k := p - 1
+  let n := p + d
+  have hkn : k ≤ n := by dsimp only [k, n]; omega
+  have hkp : k < p := by dsimp only [k]; omega
+  have hk1 : 1 ≤ k := by dsimp only [k]; omega
+  -- Collect the `2 * (d + 1) < p` pegs occupied by the bottom `d + 1` discs of `u` and `v`.
+  let botIdx : List (Fin n) := (List.finRange n).filter (fun i => decide (k ≤ i.val))
+  have hbot_len : botIdx.length = d + 1 := by
+    have h := freeList_geK_length_s33 k (d + 1)
+    have hcast : ∀ (m₁ m₂ : Nat) (he : m₁ = m₂),
+        ((List.finRange m₁).filter (fun i => decide (k ≤ i.val))).length =
+        ((List.finRange m₂).filter (fun i => decide (k ≤ i.val))).length := fun m₁ m₂ he => by subst he; rfl
+    have hnm : n = (d + 1) + k := by dsimp only [n, k]; omega
+    dsimp only [botIdx]; rw [hcast n ((d + 1) + k) hnm]; exact h
+  let used : List (Fin p) := botIdx.map u ++ botIdx.map v
+  have hused_lt : used.length < p := by
+    simp only [used, List.length_append, List.length_map, hbot_len]; omega
+  obtain ⟨c, hc_not⟩ := exists_avoiding_peg_s48 used hused_lt
+  have hc_av : ∀ i : Fin n, k ≤ i.val → u i ≠ c ∧ v i ≠ c := fun i hik => by
+    have hi_mem : i ∈ botIdx := List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hik⟩
+    constructor
+    · intro heq; exact hc_not (List.mem_append_left _ (List.mem_map.mpr ⟨i, hi_mem, heq⟩))
+    · intro heq; exact hc_not (List.mem_append_right _ (List.mem_map.mpr ⟨i, hi_mem, heq⟩))
+  -- Phase 1: move top `k = p - 1` discs of `u` onto peg `c` (`≤ 2 * p - 3` moves).
+  let tu : State p k := fun j => u ⟨j.val, by have := j.isLt; omega⟩
+  obtain ⟨L1, hL1, hw1_top⟩ := hanoi_walk_le_of_lt_p k p hk1 hkp tu (extState c)
+  have hw1 := replaceTopK_walk_s33 hkn u hw1_top
+  have hu_eq : replaceTopK_s33 tu u = u := by
+    funext i; unfold replaceTopK_s33 tu
+    by_cases hi : i.val < k
+    · rw [dite_eq_left hi]
+    · rw [dite_eq_right hi]
+  rw [hu_eq] at hw1
+  let u1 : State p n := replaceTopK_s33 (k := k) (extState c) u
+  let v1 : State p n := replaceTopK_s33 (k := k) (extState c) v
+  -- Phase 2: freeze top `k` discs on `c`; route bottom `d + 1` discs on `p - 1` pegs (`≤ 2 * d + 1` moves).
+  obtain ⟨p', rfl⟩ : ∃ p', p = p' + 1 := ⟨p - 1, by omega⟩
+  have hdp' : d + 1 < p' := by omega
+  let P : Fin ((p' + 1) + d) → Bool := fun i => decide (k ≤ i.val)
+  have hfl_len : (freeList P).length = d + 1 := hbot_len
+  have hu1_iff : ∀ i : Fin ((p' + 1) + d), P i = true ↔ u1 i ≠ c := fun i => by
+    dsimp only [P, u1, replaceTopK_s33, extState]
+    by_cases hi : i.val < k
+    · rw [dite_eq_left hi]; simp [show ¬(k ≤ i.val) by omega]
+    · rw [dite_eq_right hi]
+      have hgek : k ≤ i.val := by omega
+      simp only [decide_eq_true hgek, true_iff]
+      exact (hc_av i hgek).1
+  have hv1_iff : ∀ i : Fin ((p' + 1) + d), P i = true ↔ v1 i ≠ c := fun i => by
+    dsimp only [P, v1, replaceTopK_s33, extState]
+    by_cases hi : i.val < k
+    · rw [dite_eq_left hi]; simp [show ¬(k ≤ i.val) by omega]
+    · rw [dite_eq_right hi]
+      have hgek : k ≤ i.val := by omega
+      simp only [decide_eq_true hgek, true_iff]
+      exact (hc_av i hgek).2
+  let s1 : State p' (freeList P).length := projFrozen c P u1 (fun i hi => (hu1_iff i).mp hi)
+  let s2 : State p' (freeList P).length := projFrozen c P v1 (fun i hi => (hv1_iff i).mp hi)
+  obtain ⟨L2, hL2, hw2_sub⟩ := walk_cast_n_s28 hfl_len s1 s2 (hanoi_walk_le_of_lt_p (d + 1) p' (by omega) hdp' _ _)
+  have hw2 := insertFrozen_walk c P hw2_sub
+  rw [insertFrozen_projFrozen c P u1 hu1_iff, insertFrozen_projFrozen c P v1 hv1_iff] at hw2
+  -- Phase 3: move top `k = p - 1` discs from peg `c` to `v` (`≤ 2 * p - 3` moves).
+  let tv : State (p' + 1) k := fun j => v ⟨j.val, by have := j.isLt; omega⟩
+  obtain ⟨L3, hL3, hw3_top⟩ := hanoi_walk_le_of_lt_p k (p' + 1) hk1 hkp (extState c) tv
+  have hw3 := replaceTopK_walk_s33 hkn v hw3_top
+  have hv_eq : replaceTopK_s33 tv v = v := by
+    funext i; unfold replaceTopK_s33 tv
+    by_cases hi : i.val < k
+    · rw [dite_eq_left hi]
+    · rw [dite_eq_right hi]
+  rw [hv_eq] at hw3
+  exact ⟨L1 + L2 + L3, by dsimp only [k] at hL1 hL3; omega, Walk.trans (Walk.trans hw1 hw2) hw3⟩
+
+/-- **Tightened Linear-Slope Super-Diagonal Sub-Band Diameter Bounds**
+    (`5 ≤ p`, `p + 1 ≤ n`, `2 * n + 3 ≤ 3 * p`, i.e., `p + 1 ≤ n ≤ ⌊(3p - 3)/2⌋`):
+    `4 * n - 2 * p + 1 ≤ diam(H_p^n) ≤ 2 * n + 2 * p - 5`. -/
+theorem hanoi_diameter_tight_subband_bounds {p n : Nat} (hp : 5 ≤ p)
+    (hlo : p + 1 ≤ n) (hhi : 2 * n + 3 ≤ 3 * p) :
+    (∀ u v : State p n, ∃ dist, HasDist (HanoiAdj (p := p) (n := n)) u v dist ∧ dist ≤ 2 * n + 2 * p - 5) ∧
+    (∃ u v : State p n, HasDist (HanoiAdj (p := p) (n := n)) u v (4 * n - 2 * p + 1)) := by
+  constructor
+  · intro u v
+    obtain ⟨d, rfl⟩ : ∃ d, n = p + d := ⟨n - p, by omega⟩
+    obtain ⟨L, hL, hw⟩ := hanoi_walk_tight_subband_le (p := p) (d := d) (by omega) (by omega) u v
+    obtain ⟨dist, hdist, hle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨dist, hdist, by omega⟩
+  · exact (hanoi_diameter_band_bounds (by omega) hlo (by omega)).2
+
+/-- **Tightened `H_p^{p+2}` Diameter Bounds (`7 ≤ p`)**:
+    `2 * p + 9 ≤ diam(H_p^{p+2}) ≤ 4 * p - 1` (improving `4 * p + 11` by 12 uniformly). -/
+theorem hanoi_diameter_p_plus_two_tight_bounds {p : Nat} (hp : 7 ≤ p) :
+    (∀ u v : State p (p + 2), ∃ dist, HasDist (HanoiAdj (p := p) (n := p + 2)) u v dist ∧ dist ≤ 4 * p - 1) ∧
+    (∃ u v : State p (p + 2), HasDist (HanoiAdj (p := p) (n := p + 2)) u v (2 * p + 9)) := by
+  have h := hanoi_diameter_tight_subband_bounds (p := p) (n := p + 2) (by omega) (by omega) (by omega)
+  refine ⟨fun u v => ?_, ?_⟩
+  · obtain ⟨dist, hdist, hle⟩ := h.1 u v
+    exact ⟨dist, hdist, by omega⟩
+  · obtain ⟨u, v, hdist⟩ := h.2
+    have heq : 4 * (p + 2) - 2 * p + 1 = 2 * p + 9 := by omega
+    rw [heq] at hdist
+    exact ⟨u, v, hdist⟩
+
+/-- **Concrete Tightened Bound for `H_7^9`**: `23 ≤ diam(H_7^9) ≤ 27` (slashed from `39` to `27`). -/
+theorem hanoi_7_9_diameter_tight_bounds :
+    (∀ u v : State 7 9, ∃ dist, HasDist (HanoiAdj (p := 7) (n := 9)) u v dist ∧ dist ≤ 27) ∧
+    (∃ u v : State 7 9, HasDist (HanoiAdj (p := 7) (n := 9)) u v 23) :=
+  hanoi_diameter_p_plus_two_tight_bounds (p := 7) (by decide)
+
+/-- **Exponentially Improved Super-Diagonal Walk Upper Bound Above the Sub-Band (`5 ≤ p, k ≥ 0`)**:
+    With `d0 = (p - 3) / 2`, every pair of states in `H_p^{p + d0 + k}` has a walk of length
+    `≤ 2 ^ k * (4 * p + 2 * d0 - 4) - 1` (improving `2^{d0 + k}(2p - 1) - 1` by an exponential factor `~ 2^{(p-3)/2}`). -/
+theorem hanoi_walk_above_subband_le {p : Nat} (hp : 5 ≤ p) :
+    ∀ (k : Nat) (u v : State p (p + (p - 3) / 2 + k)),
+      ∃ L, L ≤ 2 ^ k * (4 * p + 2 * ((p - 3) / 2) - 4) - 1 ∧
+        Walk (HanoiAdj (p := p) (n := p + (p - 3) / 2 + k)) u v L
+  | 0, u, v => by
+      obtain ⟨L, hL, hw⟩ := hanoi_walk_tight_subband_le (p := p) (d := (p - 3) / 2) (by omega) (by omega) u v
+      exact ⟨L, by simp only [Nat.pow_zero, Nat.one_mul]; omega, hw⟩
+  | k + 1, u, v => by
+      obtain ⟨L, hL, hw⟩ := hanoi_walk_succ_of_bound_s28 (by omega) (hanoi_walk_above_subband_le hp k) u v
+      let C := 4 * p + 2 * ((p - 3) / 2) - 4
+      have hpow : 2 ^ (k + 1) * C = 2 * (2 ^ k * C) := by
+        rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mul_assoc]
+      have hpos : 1 ≤ 2 ^ k * C := by
+        have h1 : 1 ≤ 2 ^ k := Nat.one_le_two_pow
+        have hC : 1 ≤ C := by dsimp only [C]; omega
+        exact Nat.le_trans h1 (Nat.le_mul_of_pos_right _ (by omega))
+      exact ⟨L, by dsimp only [C] at hpow hpos; omega, hw⟩
+
+/-- **Exponentially Improved Super-Diagonal Diameter Upper Bound Above the Sub-Band (`5 ≤ p, k ≥ 0`)**. -/
+theorem hanoi_diameter_above_subband_bounds {p k : Nat} (hp : 5 ≤ p) :
+    ∀ u v : State p (p + (p - 3) / 2 + k),
+      ∃ dist, HasDist (HanoiAdj (p := p) (n := p + (p - 3) / 2 + k)) u v dist ∧
+        dist ≤ 2 ^ k * (4 * p + 2 * ((p - 3) / 2) - 4) - 1 := fun u v => by
+  obtain ⟨L, hL, hw⟩ := hanoi_walk_above_subband_le hp k u v
+  obtain ⟨dist, hdist, hle⟩ := exists_hasDist_of_walk L hw
+  exact ⟨dist, hdist, by omega⟩
+
+/-! ## Section 1.49: Complete Exact Radius & Self-Centered Classification of `S_p^n`, `H_3^n`, & `H_p^2`
+    (Hinz & Parisse 2012 / Hinz 2017) -/
+
+/-- Exact eccentricity `ε(u) = e`: every vertex is at distance `≤ e` from `u`, and some vertex is at exact distance `e`. -/
+def HasEccentricity {α : Type} (Adj : α → α → Prop) (u : α) (e : Nat) : Prop :=
+  (∀ v : α, ∃ d, HasDist Adj u v d ∧ d ≤ e) ∧
+  (∃ v : α, HasDist Adj u v e)
+
+/-- Exact graph radius `rad(G) = r`: some center vertex has eccentricity `r`, and every vertex has
+    a target at exact distance `≥ r`. -/
+def HasRadius {α : Type} (Adj : α → α → Prop) (r : Nat) : Prop :=
+  (∃ u : α, HasEccentricity Adj u r) ∧
+  (∀ u : α, ∃ v : α, ∃ d, HasDist Adj u v d ∧ r ≤ d)
+
+/-- A graph is self-centered with radius/diameter `d` iff every vertex has eccentricity `d`. -/
+def IsSelfCentered {α : Type} (Adj : α → α → Prop) (d : Nat) : Prop :=
+  ∀ u : α, HasEccentricity Adj u d
+
+/-- Exact closed-form radius of `S_p^n` (`1 ≤ p, 1 ≤ n`):
+    `0` if `p = 1`, `2^n - 1` if `2 ≤ p ∧ n < p`, and `2^n - 2^(n - p + 1)` if `2 ≤ p ∧ p ≤ n`. -/
+def sierRadius (p n : Nat) : Nat :=
+  if p = 1 then 0 else if n < p then 2 ^ n - 1 else 2 ^ n - 2 ^ (n - p + 1)
+
+/-- Helper: `sierPhi a u ≤ 2 ^ n - 1` for every `u : State p n`. -/
+theorem sierPhi_le_pow_pred {p : Nat} :
+    ∀ {n : Nat} (a : Fin p) (u : State p n), sierPhi a u ≤ 2 ^ n - 1
+  | 0, _, _ => by simp [sierPhi]
+  | n + 1, a, u => by
+      have ih := sierPhi_le_pow_pred a (restrictState u)
+      have hpow : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+      have hsucc : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two]
+      unfold sierPhi
+      split <;> omega
+
+/-- Helper: if `u` avoids peg `a` on all discs `k ≤ i.val`, then `2 ^ n - 2 ^ k ≤ sierPhi a u`. -/
+theorem sierPhi_ge_of_avoids_top {p : Nat} :
+    ∀ {n k : Nat} (_hk : k ≤ n) (a : Fin p) (u : State p n),
+      (∀ i : Fin n, k ≤ i.val → u i ≠ a) → 2 ^ n - 2 ^ k ≤ sierPhi a u
+  | 0, k, hk, _, _, _ => by
+      have : k = 0 := by omega
+      subst this; simp [sierPhi]
+  | n + 1, k, hk, a, u, hav => by
+      by_cases hkn : k = n + 1
+      · subst hkn; simp
+      · have hkle : k ≤ n := by omega
+        have htop : u ⟨n, Nat.lt_succ_self n⟩ ≠ a := hav ⟨n, Nat.lt_succ_self n⟩ hkle
+        have ih := sierPhi_ge_of_avoids_top hkle a (restrictState u) (fun i hi =>
+          hav ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ hi)
+        have hpow_le : 2 ^ k ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) hkle
+        have hpow : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+        have hsucc : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two]
+        rw [hsucc]; simp only [sierPhi, htop, ite_false]
+        omega
+
+/-- Helper: if `u` avoids peg `a` on ALL discs, then `sierPhi a u = 2 ^ n - 1`. -/
+theorem sierPhi_eq_pow_pred_of_avoids_all {p n : Nat} (a : Fin p) (u : State p n)
+    (hav : ∀ i : Fin n, u i ≠ a) : sierPhi a u = 2 ^ n - 1 := by
+  have h1 := sierPhi_le_pow_pred a u
+  have h2 := sierPhi_ge_of_avoids_top (Nat.zero_le n) a u (fun i _ => hav i)
+  simp only [Nat.pow_zero] at h2
+  omega
+
+/-- Helper: if `u i = a` at some disc `i`, then `sierPhi a u + 2 ^ i.val ≤ 2 ^ n - 1`. -/
+theorem sierPhi_add_pow_le_of_eq_disc {p : Nat} :
+    ∀ {n : Nat} (a : Fin p) (u : State p n) (i : Fin n),
+      u i = a → sierPhi a u + 2 ^ i.val ≤ 2 ^ n - 1
+  | 0, _, _, i, _ => absurd i.isLt (Nat.not_lt_zero _)
+  | n + 1, a, u, i, hui => by
+      have hpow : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+      have hsucc : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two]
+      by_cases hin : i.val = n
+      · have hieq : i = ⟨n, Nat.lt_succ_self n⟩ := Fin.ext hin
+        subst hieq
+        have hle := sierPhi_le_pow_pred a (restrictState u)
+        simp only [sierPhi, hui, ite_true]
+        omega
+      · have hilt : i.val < n := by have := i.isLt; omega
+        have ih := sierPhi_add_pow_le_of_eq_disc a (restrictState u) ⟨i.val, hilt⟩ hui
+        dsimp only at ih
+        rw [hsucc]; unfold sierPhi
+        split <;> omega
+
+/-- Helper: if `u` equals `a` on all bottom discs `i.val < k` (`k ≤ n`), then `sierPhi a u ≤ 2 ^ n - 2 ^ k`. -/
+theorem sierPhi_le_of_eq_bot {p : Nat} :
+    ∀ {n k : Nat} (_hk : k ≤ n) (a : Fin p) (u : State p n),
+      (∀ i : Fin n, i.val < k → u i = a) → sierPhi a u ≤ 2 ^ n - 2 ^ k
+  | 0, k, hk, _, _, _ => by
+      have : k = 0 := by omega
+      subst this; simp [sierPhi]
+  | n + 1, k, hk, a, u, heq => by
+      have hsucc : 2 ^ (n + 1) = 2 ^ n + 2 ^ n := by rw [Nat.pow_succ, Nat.mul_two]
+      by_cases hkn : k = n + 1
+      · subst hkn
+        have htop : u ⟨n, Nat.lt_succ_self n⟩ = a := heq ⟨n, Nat.lt_succ_self n⟩ (Nat.lt_succ_self n)
+        have ih := sierPhi_le_of_eq_bot (Nat.le_refl n) a (restrictState u) (fun i _ =>
+          heq ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (Nat.lt_succ_of_lt i.isLt))
+        simp only [sierPhi, htop, ite_true]
+        omega
+      · have hkle : k ≤ n := by omega
+        have ih := sierPhi_le_of_eq_bot hkle a (restrictState u) (fun i hi =>
+          heq ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ hi)
+        have hpow_le : 2 ^ k ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) hkle
+        have hpow : 1 ≤ 2 ^ n := Nat.one_le_two_pow
+        rw [hsucc]; unfold sierPhi
+        split <;> omega
+
+/-- Local pigeonhole on `Fin p`: any list of length `< p` misses at least one peg. -/
+theorem exists_avoiding_peg_s49 {p : Nat} (L : List (Fin p)) (hL : L.length < p) :
+    ∃ c : Fin p, c ∉ L := by
+  let F := (List.finRange p).filter (fun x => !L.any (fun y => decide (y = x)))
+  have hsub : ∀ x ∈ List.finRange p, x ∈ F ++ L := fun x hx => by
+    by_cases hmem : x ∈ L
+    · exact List.mem_append_right _ hmem
+    · refine List.mem_append_left _ (List.mem_filter.mpr ⟨hx, ?_⟩)
+      cases ha : L.any (fun y => decide (y = x)) with
+      | false => rfl
+      | true =>
+          obtain ⟨y, hy, hyeq⟩ := List.any_eq_true.mp ha
+          exact absurd (of_decide_eq_true hyeq ▸ hy) hmem
+  have hle := nodup_length_le_of_subset (List.finRange p) (F ++ L) (List.nodup_finRange p) hsub
+  rw [List.length_finRange, List.length_append] at hle
+  have hFpos : 0 < F.length := by omega
+  cases hFf : F with
+  | nil => rw [hFf] at hFpos; simp at hFpos
+  | cons c _ =>
+      have hc : c ∈ F := by rw [hFf]; exact List.mem_cons_self ..
+      refine ⟨c, fun hm => ?_⟩
+      have hf := (List.mem_filter.mp hc).2
+      have ha : L.any (fun y => decide (y = c)) = true := List.any_eq_true.mpr ⟨c, hm, decide_eq_true rfl⟩
+      rw [ha] at hf; exact Bool.false_ne_true hf
+
+/-- Lower bound on eccentricity of EVERY vertex `u : State p n` (`2 ≤ p, 1 ≤ n`):
+    there exists an extreme vertex `extState a` at distance `≥ sierRadius p n`. -/
+theorem sierpinski_ecc_ge_radius {p n : Nat} (hp : 2 ≤ p) (_hn : 1 ≤ n) (u : State p n) :
+    ∃ a : Fin p, ∃ d, HasDist (SierpinskiAdj (p := p) (n := n)) u (extState a) d ∧ sierRadius p n ≤ d := by
+  unfold sierRadius
+  rw [ite_eq_right (by omega : p ≠ 1)]
+  by_cases hlt : n < p
+  · rw [ite_eq_left hlt]
+    let L := (List.finRange n).map u
+    have hL : L.length < p := by simp [L]; omega
+    obtain ⟨a, ha⟩ := exists_avoiding_peg_s49 L hL
+    have hav : ∀ i : Fin n, u i ≠ a := fun i heq =>
+      ha (List.mem_map.mpr ⟨i, List.mem_finRange i, heq⟩)
+    refine ⟨a, sierPhi a u, sierpinski_ext_dist_exact u a, ?_⟩
+    rw [sierPhi_eq_pow_pred_of_avoids_all a u hav]
+    exact Nat.le_refl _
+  · rw [ite_eq_right hlt]
+    have hpn : p ≤ n := by omega
+    let k := n - p + 1
+    let topIdx : List (Fin n) := (List.finRange n).filter (fun i => decide (k ≤ i.val))
+    have htop_len : topIdx.length = p - 1 := by
+      have h := freeList_geK_length_s33 k (p - 1)
+      have hcast : ∀ (m₁ m₂ : Nat) (he : m₁ = m₂),
+          ((List.finRange m₁).filter (fun i => decide (k ≤ i.val))).length =
+          ((List.finRange m₂).filter (fun i => decide (k ≤ i.val))).length := fun m₁ m₂ he => by subst he; rfl
+      have hnm : n = (p - 1) + k := by dsimp only [k]; omega
+      rw [hcast n ((p - 1) + k) hnm]; exact h
+    let L := topIdx.map u
+    have hL : L.length < p := by simp only [L, List.length_map, htop_len]; omega
+    obtain ⟨a, ha⟩ := exists_avoiding_peg_s49 L hL
+    have hav : ∀ i : Fin n, k ≤ i.val → u i ≠ a := fun i hik heq =>
+      ha (List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange i, decide_eq_true hik⟩, heq⟩)
+    refine ⟨a, sierPhi a u, sierpinski_ext_dist_exact u a, ?_⟩
+    exact sierPhi_ge_of_avoids_top (by omega) a u hav
+
+/-- Explicit center vertex of `S_p^n` for `2 ≤ p ≤ n`: bottom `n - p + 1` discs on peg `0`,
+    and top `p - 1` discs on pegs `1, 2, ..., p - 1`. -/
+def sierCenter {p n : Nat} (hp : 2 ≤ p) (hpn : p ≤ n) : State p n := fun i =>
+  if i.val < n - p + 1 then ⟨0, by omega⟩ else ⟨i.val - (n - p), by omega⟩
+
+/-- Every vertex `v : State p n` (`2 ≤ p ≤ n`) is at distance `≤ 2^n - 2^(n - p + 1)` from `sierCenter`. -/
+theorem sierpinski_center_walk_le {p n : Nat} (hp : 2 ≤ p) (hpn : p ≤ n) (v : State p n) :
+    ∃ L, L ≤ 2 ^ n - 2 ^ (n - p + 1) ∧ Walk (SierpinskiAdj (p := p) (n := n)) (sierCenter hp hpn) v L := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  let u := sierCenter hp hpn
+  have hsucc : 2 ^ (m + 1) = 2 ^ m + 2 ^ m := by rw [Nat.pow_succ, Nat.mul_two]
+  have hpowm : 1 ≤ 2 ^ m := Nat.one_le_two_pow
+  have hk_le_m : m + 1 - p + 1 ≤ m := by omega
+  have hpow_k_le : 2 ^ (m + 1 - p + 1) ≤ 2 ^ m := Nat.pow_le_pow_right (by decide) hk_le_m
+  let a := u ⟨m, Nat.lt_succ_self m⟩
+  let b := v ⟨m, Nat.lt_succ_self m⟩
+  have ha_val : a.val = p - 1 := by
+    dsimp only [a, u, sierCenter]
+    rw [ite_eq_right (by omega : ¬(m < m + 1 - p + 1))]
+    dsimp only; omega
+  by_cases hab : a = b
+  · -- Same top subcopy: route inside `S_p^m` (`≤ 2^m - 1 ≤ 2^{m+1} - 2^{m+1-p+1}`).
+    have hdiam : ∀ x y : State p m, ∃ L, L ≤ 2 ^ m - 1 ∧ Walk (SierpinskiAdj (p := p) (n := m)) x y L := by
+      by_cases hm0 : m = 0
+      · subst hm0; intro x y
+        have hxy : x = y := funext (fun i => Fin.elim0 i)
+        subst hxy; exact ⟨0, by decide, Walk.nil _⟩
+      · exact (sierpinski_diameter_exact hp (by omega : 1 ≤ m)).1
+    obtain ⟨L, hL, hw⟩ := hdiam (restrictState u) (restrictState v)
+    have hm := Walk.map (fun w => snocState w a) (fun _ _ => sierpinskiAdj_snocState a) hw
+    rw [snocState_restrictState u] at hm
+    have hv_eq : snocState (restrictState v) a = v := by rw [hab]; exact snocState_restrictState v
+    rw [hv_eq] at hm
+    exact ⟨L, by omega, hm⟩
+  · -- Different top subcopy `b ≠ a`, so `b.val < p - 1`.
+    have hb_lt : b.val < p - 1 := by
+      have := b.isLt
+      have hne : b.val ≠ p - 1 := fun e => hab (Fin.ext (ha_val.trans e.symm))
+      omega
+    -- Step 1: `restrictState u → extState b` in `S_p^m` (exact length `sierPhi b (restrictState u)`).
+    have hw1 := Walk.map (fun w => snocState w a) (fun _ _ => sierpinskiAdj_snocState a)
+      (sierWalkToExt m (restrictState u) b)
+    rw [snocState_restrictState u] at hw1
+    -- Step 2: bridge `snocState (extState b) a ~ snocState (extState a) b` (1 step).
+    have hw2 : Walk (SierpinskiAdj (p := p) (n := m + 1))
+        (snocState (extState (n := m) b) a) (snocState (extState (n := m) a) b) 1 :=
+      Walk.single (sierpinskiAdj_snoc_ext (n := m) hab)
+    -- Step 3: `extState a → restrictState v` in `S_p^m` (`≤ 2^m - 1`).
+    have hw3_len : sierPhi a (restrictState v) ≤ 2 ^ m - 1 := sierPhi_le_pow_pred a (restrictState v)
+    have hw3 := Walk.map (fun w => snocState w b) (fun _ _ => sierpinskiAdj_snocState b)
+      (Walk.symm (fun {_ _} h => sierpinskiAdj_symm h) (sierWalkToExt m (restrictState v) a))
+    rw [snocState_restrictState v] at hw3
+    -- Bound `sierPhi b (restrictState u) ≤ 2 ^ m - 2 ^ (m + 1 - p + 1)`:
+    have hphi_le : sierPhi b (restrictState u) ≤ 2 ^ m - 2 ^ (m + 1 - p + 1) := by
+      by_cases hb0 : b.val = 0
+      · have hbeq : b = ⟨0, by omega⟩ := Fin.ext hb0
+        rw [hbeq]
+        exact sierPhi_le_of_eq_bot hk_le_m ⟨0, by omega⟩ (restrictState u) (fun i hi => by
+          dsimp only [restrictState, u, sierCenter]
+          rw [ite_eq_left hi])
+      · let idx : Fin m := ⟨(m + 1 - p) + b.val, by omega⟩
+        have hidx_eq : restrictState u idx = b := by
+          dsimp only [restrictState, u, sierCenter, idx]
+          rw [ite_eq_right (by omega : ¬((m + 1 - p) + b.val < m + 1 - p + 1))]
+          exact Fin.ext (by dsimp only; omega)
+        have h1 := sierPhi_add_pow_le_of_eq_disc b (restrictState u) idx hidx_eq
+        have hpow_ge : 2 ^ (m + 1 - p + 1) ≤ 2 ^ idx.val :=
+          Nat.pow_le_pow_right (by decide) (by dsimp only [idx]; omega)
+        omega
+    exact ⟨sierPhi b (restrictState u) + 1 + sierPhi a (restrictState v), by omega,
+      Walk.trans (Walk.trans hw1 hw2) hw3⟩
+
+/-- **Complete Exact Radius of ALL Sierpiński Graphs `S_p^n`** (`1 ≤ p, 1 ≤ n`, Hinz & Parisse 2012):
+    `rad(S_p^n) = 0` (`p = 1`), `2^n - 1` (`2 ≤ p ∧ n < p`), `2^n - 2^(n - p + 1)` (`2 ≤ p ≤ n`). -/
+theorem sierpinski_radius_exact {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    HasRadius (SierpinskiAdj (p := p) (n := n)) (sierRadius p n) := by
+  by_cases hp1 : p = 1
+  · subst hp1
+    unfold sierRadius; rw [ite_eq_left rfl]
+    let u0 : State 1 n := extState ⟨0, by decide⟩
+    have hall : ∀ u v : State 1 n, u = v := fun u v => funext fun i =>
+      Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+    refine ⟨⟨u0, fun v => ⟨0, by rw [hall u0 v]; exact ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩, Nat.le_refl 0⟩,
+            ⟨u0, ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩⟩⟩,
+            fun u => ⟨u, 0, ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩, Nat.le_refl 0⟩⟩
+  · have hp2 : 2 ≤ p := by omega
+    constructor
+    · by_cases hlt : n < p
+      · let u0 : State p n := extState ⟨0, by omega⟩
+        refine ⟨u0, ?_, ?_⟩
+        · intro v
+          obtain ⟨L, hL, hw⟩ := (sierpinski_diameter_exact hp2 hn).1 u0 v
+          obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+          unfold sierRadius; rw [ite_eq_right hp1, ite_eq_left hlt]
+          exact ⟨d, hd, by omega⟩
+        · obtain ⟨a, d, hd, hge⟩ := sierpinski_ecc_ge_radius hp2 hn u0
+          obtain ⟨L, hL, hw⟩ := (sierpinski_diameter_exact hp2 hn).1 u0 (extState a)
+          have hdle : d ≤ 2 ^ n - 1 := Nat.le_trans (hd.2 L hw) hL
+          have hreq : sierRadius p n = 2 ^ n - 1 := by unfold sierRadius; rw [ite_eq_right hp1, ite_eq_left hlt]
+          have hdeq : d = sierRadius p n := by omega
+          exact ⟨extState a, hdeq ▸ hd⟩
+      · have hpn : p ≤ n := by omega
+        let uc := sierCenter hp2 hpn
+        have hreq : sierRadius p n = 2 ^ n - 2 ^ (n - p + 1) := by
+          unfold sierRadius; rw [ite_eq_right hp1, ite_eq_right hlt]
+        refine ⟨uc, ?_, ?_⟩
+        · intro v
+          obtain ⟨L, hL, hw⟩ := sierpinski_center_walk_le hp2 hpn v
+          obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+          exact ⟨d, hd, by rw [hreq]; omega⟩
+        · obtain ⟨a, d, hd, hge⟩ := sierpinski_ecc_ge_radius hp2 hn uc
+          obtain ⟨L, hL, hw⟩ := sierpinski_center_walk_le hp2 hpn (extState a)
+          have hdle : d ≤ sierRadius p n := by rw [hreq]; exact Nat.le_trans (hd.2 L hw) hL
+          have hdeq : d = sierRadius p n := by omega
+          exact ⟨extState a, hdeq ▸ hd⟩
+    · intro u
+      obtain ⟨a, d, hd, hge⟩ := sierpinski_ecc_ge_radius hp2 hn u
+      exact ⟨extState a, d, hd, hge⟩
+
+/-- **Complete Self-Centered Classification of `S_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `S_p^n` is self-centered (every vertex has eccentricity `diam(S_p^n)`) iff `p = 1 ∨ n < p`. -/
+theorem sierpinski_self_centered_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsSelfCentered (SierpinskiAdj (p := p) (n := n)) (if p = 1 then 0 else 2 ^ n - 1) ↔ p = 1 ∨ n < p := by
+  constructor
+  · intro hsc
+    by_cases hp1 : p = 1
+    · exact Or.inl hp1
+    · by_cases hlt : n < p
+      · exact Or.inr hlt
+      · exfalso
+        have hp2 : 2 ≤ p := by omega
+        have hpn : p ≤ n := by omega
+        rw [ite_eq_right hp1] at hsc
+        obtain ⟨v, hv⟩ := (hsc (sierCenter hp2 hpn)).2
+        obtain ⟨L, hL, hw⟩ := sierpinski_center_walk_le hp2 hpn v
+        have hle := Nat.le_trans (hv.2 L hw) hL
+        have hpos : 2 ≤ 2 ^ (n - p + 1) := by
+          have h1 : 1 ≤ n - p + 1 := by omega
+          have := Nat.pow_le_pow_right (by decide : 0 < 2) h1
+          simpa using this
+        have hpow_le : 2 ^ (n - p + 1) ≤ 2 ^ n := Nat.pow_le_pow_right (by decide) (by omega)
+        omega
+  · intro hcase
+    rcases hcase with rfl | hlt
+    · rw [ite_eq_left rfl]
+      have hall : ∀ u v : State 1 n, u = v := fun u v => funext fun i =>
+        Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+      intro u
+      exact ⟨fun v => ⟨0, by rw [hall u v]; exact ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩, Nat.le_refl 0⟩,
+             ⟨u, ⟨Walk.nil _, fun _ _ => Nat.zero_le _⟩⟩⟩
+    · by_cases hp1 : p = 1
+      · omega
+      · rw [ite_eq_right hp1]
+        have hp2 : 2 ≤ p := by omega
+        intro u
+        refine ⟨fun v => ?_, ?_⟩
+        · obtain ⟨L, hL, hw⟩ := (sierpinski_diameter_exact hp2 hn).1 u v
+          obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+          exact ⟨d, hd, by omega⟩
+        · obtain ⟨a, d, hd, hge⟩ := sierpinski_ecc_ge_radius hp2 hn u
+          have hreq : sierRadius p n = 2 ^ n - 1 := by unfold sierRadius; rw [ite_eq_right hp1, ite_eq_left hlt]
+          obtain ⟨L, hL, hw⟩ := (sierpinski_diameter_exact hp2 hn).1 u (extState a)
+          have hdle : d ≤ 2 ^ n - 1 := Nat.le_trans (hd.2 L hw) hL
+          have hdeq : d = 2 ^ n - 1 := by omega
+          exact ⟨extState a, hdeq ▸ hd⟩
+
+/-- **Exact Radius of `H_3^n` for ALL `n ≥ 1`** (via `H_3^n ≅ S_3^n`):
+    `rad(H_3^1) = 1`, `rad(H_3^2) = 3`, `rad(H_3^n) = 2^n - 2^(n - 2)` (`n ≥ 3`). -/
+theorem hanoi_p3_radius_exact {n : Nat} (hn : 1 ≤ n) :
+    HasRadius (HanoiAdj (p := 3) (n := n)) (sierRadius 3 n) := by
+  let f : State 3 n → State 3 n := sierToHanoi3
+  have hinv : ∀ u : State 3 n, f (f u) = u := sierToHanoi3_invol
+  have hf_adj : ∀ {u v : State 3 n}, SierpinskiAdj u v → HanoiAdj (f u) (f v) :=
+    fun h => (hanoi3_iso_sierpinski3 _ _).mp h
+  have hg_adj : ∀ {u v : State 3 n}, HanoiAdj u v → SierpinskiAdj (f u) (f v) := fun {u v} h => by
+    have h' : HanoiAdj (f (f u)) (f (f v)) := by rw [hinv, hinv]; exact h
+    exact (hanoi3_iso_sierpinski3 (f u) (f v)).mpr h'
+  have hdist_f : ∀ {u v : State 3 n} {d : Nat},
+      HasDist (SierpinskiAdj (p := 3) (n := n)) u v d → HasDist (HanoiAdj (p := 3) (n := n)) (f u) (f v) d :=
+    fun ⟨hw, hmin⟩ => ⟨Walk.map f (fun _ _ => hf_adj) hw, fun k hk => by
+      have hw' := Walk.map f (fun _ _ => hg_adj) hk
+      rw [hinv, hinv] at hw'
+      exact hmin k hw'⟩
+  obtain ⟨⟨uc, huc_le, ⟨vc, hvc⟩⟩, hlb⟩ := sierpinski_radius_exact (p := 3) (n := n) (by decide) hn
+  refine ⟨⟨f uc, fun v => ?_, ⟨f vc, hdist_f hvc⟩⟩, fun u => ?_⟩
+  · obtain ⟨d, hd, hdle⟩ := huc_le (f v)
+    have hd' := hdist_f hd
+    rw [hinv] at hd'
+    exact ⟨d, hd', hdle⟩
+  · obtain ⟨v, d, hd, hge⟩ := hlb (f u)
+    have hd' := hdist_f hd
+    rw [hinv] at hd'
+    exact ⟨f v, d, hd', hge⟩
+
+theorem walk_zero_eq_s49 {α : Type} {Adj : α → α → Prop} {u v : α} (w : Walk Adj u v 0) : u = v := by
+  cases w; rfl
+
+theorem walk_one_adj_s49 {α : Type} {Adj : α → α → Prop} {u v : α} (w : Walk Adj u v 1) : Adj u v := by
+  cases w with | cons h r => cases r; exact h
+
+theorem walk_two_adj_s49 {α : Type} {Adj : α → α → Prop} {u v : α} (w : Walk Adj u v 2) :
+    ∃ z, Adj u z ∧ Adj z v := by
+  cases w with | cons h1 r1 => cases r1 with | cons h2 r2 => cases r2; exact ⟨_, h1, h2⟩
+
+/-- **Exact Radius & Self-Centeredness of `H_p^2` for ALL `p ≥ 3`**:
+    Every vertex of `H_p^2` has eccentricity exactly `3`, so `rad(H_p^2) = diam(H_p^2) = 3`. -/
+theorem hanoi_n2_radius_exact {p : Nat} (hp : 3 ≤ p) :
+    HasRadius (HanoiAdj (p := p) (n := 2)) 3 ∧ IsSelfCentered (HanoiAdj (p := p) (n := 2)) 3 := by
+  have hsc : IsSelfCentered (HanoiAdj (p := p) (n := 2)) 3 := fun u => by
+    have hupper := (hanoi_n2_diameter_exact hp).1 u
+    refine ⟨hupper, ?_⟩
+    let a := u ⟨0, by decide⟩
+    let b := u ⟨1, by decide⟩
+    by_cases hab : a = b
+    · -- `u = extState a`: pick `c ≠ a`; `dist(extState a, extState c) = 3`!
+      obtain ⟨c, hc⟩ := exists_avoiding_peg_s49 [a] (by simp; omega)
+      have hca : c ≠ a := fun e => hc (e ▸ List.mem_cons_self ..)
+      have hu_ext : u = extState a := funext fun i => by
+        cases hv : i.val with
+        | zero => have : i = ⟨0, by decide⟩ := Fin.ext hv; rw [this]; rfl
+        | succ m =>
+            have hi1 : i.val = 1 := by have := i.isLt; omega
+            have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]; exact hab.symm
+      rw [hu_ext]
+      obtain ⟨d, hd, hdle⟩ := hupper (extState c)
+      rw [hu_ext] at hd
+      have hge3 : 3 ≤ d := by
+        by_cases h0 : d = 0
+        · subst h0
+          have heq := walk_zero_eq_s49 hd.1
+          exact absurd (congrFun heq ⟨0, by decide⟩) hca.symm
+        · by_cases h1 : d = 1
+          · subst h1
+            obtain ⟨k, _, hkeq, _⟩ := walk_one_adj_s49 hd.1
+            have : k.val = 0 ∨ k.val = 1 := by have := k.isLt; omega
+            rcases this with hk0 | hk1
+            · exact absurd (hkeq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)) hca.symm
+            · exact absurd (hkeq ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)) hca.symm
+          · by_cases h2 : d = 2
+            · subst h2
+              obtain ⟨z, hstep1, hstep2⟩ := walk_two_adj_s49 hd.1
+              obtain ⟨k1, _, hk1_eq, hk1_lt⟩ := hstep1
+              obtain ⟨k2, _, hk2_eq, hk2_lt⟩ := hstep2
+              have hk1_0 : k1 = ⟨0, by decide⟩ := by
+                apply Fin.ext
+                by_cases h : k1.val = 0
+                · exact h
+                · have : k1.val = 1 := by have := k1.isLt; omega
+                  have hlt0 := hk1_lt ⟨0, by decide⟩ (by dsimp only; omega)
+                  have : extState (n := 2) a ⟨0, by decide⟩ = extState (n := 2) a k1 := rfl
+                  exact absurd this hlt0.1
+              subst hk1_0
+              have hk2_1 : k2 = ⟨1, by decide⟩ := by
+                apply Fin.ext
+                by_cases h : k2.val = 1
+                · exact h
+                · have : k2.val = 0 := by have := k2.isLt; omega
+                  have h1a := hk1_eq ⟨1, by decide⟩ (by decide)
+                  have h2a := hk2_eq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+                  exact absurd (h1a.trans h2a) hca.symm
+              subst hk2_1
+              have h0c := hk2_eq ⟨0, by decide⟩ (by decide)
+              have hlt0 := hk2_lt ⟨0, by decide⟩ (by decide)
+              exact absurd h0c hlt0.2
+            · omega
+      have hdeq : d = 3 := by omega
+      exact ⟨extState c, hdeq ▸ hd⟩
+    · -- `u = (a, b)` with `a ≠ b`: swap target `v = (b, a)` has exact distance `3`!
+      let v : State p 2 := fun i => if i.val = 0 then b else a
+      obtain ⟨d, hd, hdle⟩ := hupper v
+      have hge3 : 3 ≤ d := by
+        by_cases h0 : d = 0
+        · subst h0
+          have heq := walk_zero_eq_s49 hd.1
+          have h0eq := congrFun heq ⟨0, by decide⟩
+          dsimp only [v] at h0eq; exact absurd h0eq hab
+        · by_cases h1 : d = 1
+          · subst h1
+            obtain ⟨k, _, hkeq, _⟩ := walk_one_adj_s49 hd.1
+            have : k.val = 0 ∨ k.val = 1 := by have := k.isLt; omega
+            rcases this with hk0 | hk1
+            · have h1eq := hkeq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              dsimp only [v] at h1eq; exact absurd h1eq (Ne.symm hab)
+            · have h0eq := hkeq ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              dsimp only [v] at h0eq; exact absurd h0eq hab
+          · by_cases h2 : d = 2
+            · subst h2
+              obtain ⟨z, hstep1, hstep2⟩ := walk_two_adj_s49 hd.1
+              obtain ⟨k1, _, hk1_eq, hk1_lt⟩ := hstep1
+              obtain ⟨k2, _, hk2_eq, hk2_lt⟩ := hstep2
+              have hne : k1 ≠ k2 := fun hk => by
+                subst hk
+                have : k1.val = 0 ∨ k1.val = 1 := by have := k1.isLt; omega
+                rcases this with hk0 | hk1
+                · have h1a := hk1_eq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+                  have h1b := hk2_eq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+                  have htot := h1a.trans h1b; dsimp only [v] at htot; exact hab htot.symm
+                · have h0a := hk1_eq ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+                  have h0b := hk2_eq ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+                  have htot := h0a.trans h0b; dsimp only [v] at htot; exact hab htot
+              have : (k1 = ⟨0, by decide⟩ ∧ k2 = ⟨1, by decide⟩) ∨ (k1 = ⟨1, by decide⟩ ∧ k2 = ⟨0, by decide⟩) := by
+                have h1 : k1.val = 0 ∨ k1.val = 1 := by have := k1.isLt; omega
+                have h2 : k2.val = 0 ∨ k2.val = 1 := by have := k2.isLt; omega
+                rcases h1 with h1 | h1 <;> rcases h2 with h2 | h2
+                · exact absurd (Fin.ext (h1.trans h2.symm)) hne
+                · exact Or.inl ⟨Fin.ext h1, Fin.ext h2⟩
+                · exact Or.inr ⟨Fin.ext h1, Fin.ext h2⟩
+                · exact absurd (Fin.ext (h1.trans h2.symm)) hne
+              rcases this with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+              · have h0b := hk2_eq ⟨0, by decide⟩ (by decide)
+                have h1b := hk1_eq ⟨1, by decide⟩ (by decide)
+                have hlt0 := hk2_lt ⟨0, by decide⟩ (by decide)
+                dsimp only [v] at h0b
+                exact False.elim (hlt0.1 (h0b.trans h1b))
+              · have h1a := hk2_eq ⟨1, by decide⟩ (by decide)
+                have hlt0 := hk1_lt ⟨0, by decide⟩ (by decide)
+                dsimp only [v] at h1a
+                exact False.elim (hlt0.2 h1a.symm)
+            · omega
+      have hdeq : d = 3 := by omega
+      exact ⟨v, hdeq ▸ hd⟩
+  refine ⟨⟨⟨extState ⟨0, by omega⟩, hsc _⟩, fun u => ?_⟩, hsc⟩
+  obtain ⟨v, hv⟩ := (hsc u).2
+  exact ⟨v, 3, hv, Nat.le_refl 3⟩
+
+/-! ## Section 1.50: Exact Total Domination Numbers of `S_p^1`, `H_p^1`, `S_p^2`, & `H_p^2` (with Odd-`p`
+    Separation Trichotomy) and Complete Regularity, Vertex-Transitivity, & Bipartiteness Classifications -/
+
+/-! ### Part 1: Exact Total Domination Numbers `γ_t` -/
+
+/-- A total dominating list: every vertex `v` has a STRICT neighbor `u ∈ L` (`Adj u v`). -/
+def IsTotalDomList {α : Type} (Adj : α → α → Prop) (L : List α) : Prop :=
+  ∀ v : α, ∃ u ∈ L, Adj u v
+
+/-- Exact total domination number `γ_t(G) = k`. -/
+def HasTotalDomNumber {α : Type} (Adj : α → α → Prop) (k : Nat) : Prop :=
+  (∃ L : List α, L.length = k ∧ IsTotalDomList Adj L) ∧
+  (∀ L : List α, IsTotalDomList Adj L → k ≤ L.length)
+
+/-- Helper constructor for 2-disc states `(d0, d1)`. -/
+def mkState2_s50 {p : Nat} (a b : Fin p) : State p 2 := fun i =>
+  if i.val = 0 then a else b
+
+theorem mkState2_s50_sier_same {p : Nat} {a1 a2 b : Fin p} (hne : a1 ≠ a2) :
+    SierpinskiAdj (mkState2_s50 a1 b) (mkState2_s50 a2 b) :=
+  ⟨⟨0, by decide⟩,
+   fun h => hne h,
+   fun i hi => by
+     have : i.val ≠ 0 := by dsimp only at hi; omega
+     dsimp only [mkState2_s50]; rw [ite_eq_right this, ite_eq_right this],
+   fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+
+theorem mkState2_s50_sier_swap {p : Nat} {a b : Fin p} (hne : a ≠ b) :
+    SierpinskiAdj (mkState2_s50 a b) (mkState2_s50 b a) :=
+  ⟨⟨1, by decide⟩,
+   fun h => by dsimp only [mkState2_s50] at h; exact hne h.symm,
+   fun i hi => by have := i.isLt; dsimp only at hi; omega,
+   fun j hj => by
+     have hj0 : j.val = 0 := by dsimp only at hj; omega
+     dsimp only [mkState2_s50]; rw [ite_eq_left hj0, ite_eq_left hj0]; exact ⟨rfl, rfl⟩⟩
+
+theorem mkState2_s50_hanoi_same {p : Nat} {a1 a2 b : Fin p} (hne : a1 ≠ a2) :
+    HanoiAdj (mkState2_s50 a1 b) (mkState2_s50 a2 b) :=
+  ⟨⟨0, by decide⟩,
+   fun h => hne h,
+   fun i hi => by
+     have : i.val ≠ 0 := fun e => hi (Fin.ext e)
+     dsimp only [mkState2_s50]; rw [ite_eq_right this, ite_eq_right this],
+   fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+
+theorem mkState2_s50_hanoi_disc1 {p : Nat} {a b1 b2 : Fin p} (hne : b1 ≠ b2) (hab1 : a ≠ b1) (hab2 : a ≠ b2) :
+    HanoiAdj (mkState2_s50 a b1) (mkState2_s50 a b2) :=
+  ⟨⟨1, by decide⟩,
+   fun h => by dsimp only [mkState2_s50] at h; exact hne h,
+   fun i hi => by
+     have hi0 : i.val = 0 := by have := i.isLt; have : i.val ≠ 1 := fun e => hi (Fin.ext e); omega
+     dsimp only [mkState2_s50]; rw [ite_eq_left hi0, ite_eq_left hi0],
+   fun j hj => by
+     have hj0 : j.val = 0 := by dsimp only at hj; omega
+     dsimp only [mkState2_s50]; rw [ite_eq_left hj0]; exact ⟨hab1, hab2⟩⟩
+
+/-- **Exact Total Domination of `S_p^1` and `H_p^1` (`2 ≤ p`)**: `γ_t(S_p^1) = γ_t(H_p^1) = 2`. -/
+theorem sierpinski_n1_total_dom_exact {p : Nat} (hp : 2 ≤ p) :
+    HasTotalDomNumber (SierpinskiAdj (p := p) (n := 1)) 2 := by
+  let a0 : Fin p := ⟨0, by omega⟩
+  let a1 : Fin p := ⟨1, by omega⟩
+  have h01 : a0 ≠ a1 := fun e => by have := congrArg Fin.val e; dsimp only [a0, a1] at this; omega
+  have hall_adj : ∀ u v : State p 1, u ≠ v → SierpinskiAdj u v := fun u v hne =>
+    ⟨⟨0, by decide⟩,
+     fun h => hne (funext fun i => by have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; exact h),
+     fun i hi => by have := i.isLt; dsimp only at hi; omega,
+     fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+  constructor
+  · refine ⟨[extState a0, extState a1], rfl, fun v => ?_⟩
+    by_cases hv : v = extState a0
+    · refine ⟨extState a1, by simp, hall_adj _ _ ?_⟩
+      intro heq; rw [hv] at heq; exact h01.symm (congrFun heq ⟨0, by decide⟩)
+    · exact ⟨extState a0, by simp, hall_adj _ _ (Ne.symm hv)⟩
+  · intro L hL
+    cases L with
+    | nil =>
+        obtain ⟨u, hu, _⟩ := hL (extState a0)
+        exact absurd hu (by simp)
+    | cons x xs =>
+        cases xs with
+        | nil =>
+            obtain ⟨u, hu, hadj⟩ := hL x
+            simp only [List.mem_singleton] at hu
+            subst hu
+            obtain ⟨k, hk_ne, _, _⟩ := hadj
+            exact absurd rfl hk_ne
+        | cons _ _ => simp
+
+theorem hanoi_n1_total_dom_exact {p : Nat} (hp : 2 ≤ p) :
+    HasTotalDomNumber (HanoiAdj (p := p) (n := 1)) 2 := by
+  let a0 : Fin p := ⟨0, by omega⟩
+  let a1 : Fin p := ⟨1, by omega⟩
+  have h01 : a0 ≠ a1 := fun e => by have := congrArg Fin.val e; dsimp only [a0, a1] at this; omega
+  have hall_adj : ∀ u v : State p 1, u ≠ v → HanoiAdj u v := fun u v hne =>
+    ⟨⟨0, by decide⟩,
+     fun h => hne (funext fun i => by have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; exact h),
+     fun i hi => by have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); exact absurd this hi,
+     fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+  constructor
+  · refine ⟨[extState a0, extState a1], rfl, fun v => ?_⟩
+    by_cases hv : v = extState a0
+    · refine ⟨extState a1, by simp, hall_adj _ _ ?_⟩
+      intro heq; rw [hv] at heq; exact h01.symm (congrFun heq ⟨0, by decide⟩)
+    · exact ⟨extState a0, by simp, hall_adj _ _ (Ne.symm hv)⟩
+  · intro L hL
+    cases L with
+    | nil =>
+        obtain ⟨u, hu, _⟩ := hL (extState a0)
+        exact absurd hu (by simp)
+    | cons x xs =>
+        cases xs with
+        | nil =>
+            obtain ⟨u, hu, hadj⟩ := hL x
+            simp only [List.mem_singleton] at hu
+            subst hu
+            obtain ⟨k, hk_ne, _, _⟩ := hadj
+            exact absurd rfl hk_ne
+        | cons _ _ => simp
+
+/-- Helper: in `S_p^2`, every neighbor of `extState a` lies in subcopy `a` (`u 1 = a`). -/
+theorem sierpinski_n2_adj_ext_top {p : Nat} {a : Fin p} {u : State p 2}
+    (hadj : SierpinskiAdj u (extState a)) : u ⟨1, by decide⟩ = a := by
+  obtain ⟨k, hk_ne, hk_gt, hk_lt⟩ := hadj
+  have : k.val = 0 ∨ k.val = 1 := by have := k.isLt; omega
+  rcases this with hk0 | hk1
+  · exact hk_gt ⟨1, by decide⟩ (by dsimp only; omega)
+  · exfalso
+    have hlt0 := hk_lt ⟨0, by decide⟩ (by dsimp only; omega)
+    have h1 : extState (n := 2) a ⟨0, by decide⟩ = a := rfl
+    have h2 : extState (n := 2) a k = a := rfl
+    exact hk_ne ((hlt0.2.symm.trans h1).trans h2.symm)
+
+/-- Helper: in `H_p^2`, every neighbor of `extState a` lies in subcopy `a` (`u 1 = a`). -/
+theorem hanoi_n2_adj_ext_top {p : Nat} {a : Fin p} {u : State p 2}
+    (hadj : HanoiAdj u (extState a)) : u ⟨1, by decide⟩ = a := by
+  obtain ⟨k, _, hk_eq, hk_lt⟩ := hadj
+  have : k.val = 0 ∨ k.val = 1 := by have := k.isLt; omega
+  rcases this with hk0 | hk1
+  · exact hk_eq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+  · exfalso
+    have hlt0 := hk_lt ⟨0, by decide⟩ (by dsimp only; omega)
+    have h1 : extState (n := 2) a ⟨0, by decide⟩ = extState (n := 2) a k := rfl
+    have h0eq : u ⟨0, by decide⟩ = extState (n := 2) a ⟨0, by decide⟩ :=
+      hk_eq ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+    exact hlt0.2 (h0eq.trans h1)
+
+/-- **Complete Exact Total Domination Number of `S_p^2`** (`2 ≤ p`):
+    `γ_t(S_p^2) = p` if `p` even, and `γ_t(S_p^2) = p + 1` if `p` odd. -/
+theorem sierpinski_n2_total_dom_exact {p : Nat} (hp : 2 ≤ p) :
+    HasTotalDomNumber (SierpinskiAdj (p := p) (n := 2)) (if p % 2 = 0 then p else p + 1) := by
+  have hlb_p : ∀ L : List (State p 2), IsTotalDomList (SierpinskiAdj (p := p) (n := 2)) L → p ≤ L.length := fun L hL => by
+    have hsub : ∀ a ∈ List.finRange p, a ∈ L.map (fun u => u ⟨1, by decide⟩) := fun a _ => by
+      obtain ⟨u, hu, hadj⟩ := hL (extState a)
+      exact List.mem_map.mpr ⟨u, hu, sierpinski_n2_adj_ext_top hadj⟩
+    have hle := nodup_length_le_of_subset (List.finRange p) (L.map (fun u => u ⟨1, by decide⟩))
+      (List.nodup_finRange p) hsub
+    rw [List.length_finRange, List.length_map] at hle
+    exact hle
+  -- Constructive paired-bridge total dominating list of length `p` (even) or `p + 1` (odd).
+  let pairs : List (State p 2) :=
+    (List.range (p / 2)).flatMap (fun i =>
+      if h : 2 * i + 1 < p then
+        [mkState2_s50 ⟨2 * i + 1, h⟩ ⟨2 * i, by omega⟩, mkState2_s50 ⟨2 * i, by omega⟩ ⟨2 * i + 1, h⟩]
+      else [])
+  have hpairs_len : pairs.length = 2 * (p / 2) := by
+    have hgen : ∀ m : Nat, 2 * m ≤ p →
+        ((List.range m).flatMap (fun i =>
+          if h : 2 * i + 1 < p then
+            [mkState2_s50 ⟨2 * i + 1, h⟩ ⟨2 * i, by omega⟩, mkState2_s50 ⟨2 * i, by omega⟩ ⟨2 * i + 1, h⟩]
+          else [])).length = 2 * m := fun m => by
+      induction m with
+      | zero => intro _; simp
+      | succ m ih =>
+          intro hm
+          rw [List.range_succ, List.flatMap_append, List.flatMap_singleton, List.length_append, ih (by omega)]
+          rw [dite_eq_left (by omega : 2 * m + 1 < p)]; simp; omega
+    exact hgen (p / 2) (by omega)
+  have hpairs_cov : ∀ v : State p 2, (v ⟨1, by decide⟩).val < 2 * (p / 2) →
+      ∃ u ∈ pairs, SierpinskiAdj u v := fun v hv1 => by
+    let idx := (v ⟨1, by decide⟩).val / 2
+    have hidx_lt : idx < p / 2 := by dsimp only [idx]; omega
+    have h21 : 2 * idx + 1 < p := by dsimp only [idx]; omega
+    let a0 : Fin p := ⟨2 * idx, by omega⟩
+    let a1 : Fin p := ⟨2 * idx + 1, h21⟩
+    have ha01 : a0 ≠ a1 := fun e => by have := congrArg Fin.val e; dsimp only [a0, a1] at this; omega
+    have hmem0 : mkState2_s50 a1 a0 ∈ pairs := by
+      refine List.mem_flatMap.mpr ⟨idx, List.mem_range.mpr hidx_lt, ?_⟩
+      rw [dite_eq_left h21]; simp [a0, a1]
+    have hmem1 : mkState2_s50 a0 a1 ∈ pairs := by
+      refine List.mem_flatMap.mpr ⟨idx, List.mem_range.mpr hidx_lt, ?_⟩
+      rw [dite_eq_left h21]; simp [a0, a1]
+    have hveq : v = mkState2_s50 (v ⟨0, by decide⟩) (v ⟨1, by decide⟩) := funext fun i => by
+      cases hv : i.val with
+      | zero => have : i = ⟨0, by decide⟩ := Fin.ext hv; rw [this]; rfl
+      | succ m =>
+          have hi1 : i.val = 1 := by have := i.isLt; omega
+          have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]; rfl
+    by_cases hpar : (v ⟨1, by decide⟩).val % 2 = 0
+    · have hv1eq : v ⟨1, by decide⟩ = a0 := Fin.ext (by dsimp only [a0, idx]; omega)
+      by_cases hv0 : v ⟨0, by decide⟩ = a1
+      · refine ⟨mkState2_s50 a0 a1, hmem1, ?_⟩
+        rw [hveq, hv0, hv1eq]; exact mkState2_s50_sier_swap ha01
+      · refine ⟨mkState2_s50 a1 a0, hmem0, ?_⟩
+        rw [hveq, hv1eq]; exact mkState2_s50_sier_same (Ne.symm hv0)
+    · have hv1eq : v ⟨1, by decide⟩ = a1 := Fin.ext (by dsimp only [a1, idx]; omega)
+      by_cases hv0 : v ⟨0, by decide⟩ = a0
+      · refine ⟨mkState2_s50 a1 a0, hmem0, ?_⟩
+        rw [hveq, hv0, hv1eq]; exact mkState2_s50_sier_swap ha01.symm
+      · refine ⟨mkState2_s50 a0 a1, hmem1, ?_⟩
+        rw [hveq, hv1eq]; exact mkState2_s50_sier_same (Ne.symm hv0)
+  by_cases heven : p % 2 = 0
+  · rw [ite_eq_left heven]
+    refine ⟨⟨pairs, by omega, fun v => hpairs_cov v (by have := (v ⟨1, by decide⟩).isLt; omega)⟩, hlb_p⟩
+  · rw [ite_eq_right heven]
+    have hodd : p % 2 = 1 := by omega
+    have hp3 : 3 ≤ p := by omega
+    let e0 : Fin p := ⟨0, by omega⟩
+    let elast : Fin p := ⟨p - 1, by omega⟩
+    have hne_last : e0 ≠ elast := fun e => by have := congrArg Fin.val e; dsimp only [e0, elast] at this; omega
+    let Lodd : List (State p 2) := mkState2_s50 e0 elast :: mkState2_s50 elast e0 :: pairs
+    constructor
+    · refine ⟨Lodd, by simp only [Lodd, List.length_cons, hpairs_len]; omega, fun v => ?_⟩
+      by_cases hlt : (v ⟨1, by decide⟩).val < 2 * (p / 2)
+      · obtain ⟨u, hu, hadj⟩ := hpairs_cov v hlt
+        exact ⟨u, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hu), hadj⟩
+      · have hv1eq : v ⟨1, by decide⟩ = elast := Fin.ext (by have := (v ⟨1, by decide⟩).isLt; dsimp only [elast]; omega)
+        have hveq : v = mkState2_s50 (v ⟨0, by decide⟩) (v ⟨1, by decide⟩) := funext fun i => by
+          cases hv : i.val with
+          | zero => have : i = ⟨0, by decide⟩ := Fin.ext hv; rw [this]; rfl
+          | succ m =>
+              have hi1 : i.val = 1 := by have := i.isLt; omega
+              have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]; rfl
+        by_cases hv0 : v ⟨0, by decide⟩ = e0
+        · refine ⟨mkState2_s50 elast e0, by simp [Lodd], ?_⟩
+          rw [hveq, hv0, hv1eq]; exact mkState2_s50_sier_swap hne_last.symm
+        · refine ⟨mkState2_s50 e0 elast, by simp [Lodd], ?_⟩
+          rw [hveq, hv1eq]; exact mkState2_s50_sier_same (Ne.symm hv0)
+    · -- Odd-`p` lower bound: `L.length = p` induces a fixed-point-free involution on `Fin p`, contradiction!
+      intro L hL
+      have hge := hlb_p L hL
+      by_cases hgt : p + 1 ≤ L.length
+      · exact hgt
+      · exfalso
+        have hLlen : L.length = p := by omega
+        have hsub : ∀ a ∈ List.finRange p, a ∈ L.map (fun u => u ⟨1, by decide⟩) := fun a _ => by
+          obtain ⟨u, hu, hadj⟩ := hL (extState a)
+          exact List.mem_map.mpr ⟨u, hu, sierpinski_n2_adj_ext_top hadj⟩
+        -- `L.map (· ⟨1, _⟩)` has length `p` and contains all `p` pegs, hence is nodup!
+        have hmap_nd : (L.map (fun u => u ⟨1, by decide⟩)).Nodup := by
+          obtain ⟨hnd, _⟩ := nodup_and_subset_of_length_le_s28 (List.nodup_finRange p) hsub
+            (by rw [List.length_map, List.length_finRange, hLlen]; exact Nat.le_refl _)
+          exact hnd
+        -- Thus `u ↦ u ⟨1, _⟩` is injective on `L` (at most 1 vertex of `L` per subcopy!).
+        have huniq : ∀ u ∈ L, ∀ w ∈ L, u ⟨1, by decide⟩ = w ⟨1, by decide⟩ → u = w := by
+          have hgen : ∀ l : List (State p 2), (l.map (fun x => x ⟨1, by decide⟩)).Nodup →
+              ∀ u ∈ l, ∀ w ∈ l, u ⟨1, by decide⟩ = w ⟨1, by decide⟩ → u = w := fun l => by
+            induction l with
+            | nil => intro _ _ hu; exact absurd hu (by simp)
+            | cons x xs ih =>
+                intro hnd u hu w hw heq
+                have hc := List.nodup_cons.mp hnd
+                cases List.mem_cons.mp hu with
+                | inl hux =>
+                    subst hux
+                    cases List.mem_cons.mp hw with
+                    | inl hwx => exact hwx.symm
+                    | inr hwx =>
+                        have hmem : u ⟨1, by decide⟩ ∈ xs.map (fun x => x ⟨1, by decide⟩) := by
+                          rw [heq]; exact List.mem_map.mpr ⟨w, hwx, rfl⟩
+                        exact absurd hmem hc.1
+                | inr hux =>
+                    cases List.mem_cons.mp hw with
+                    | inl hwx =>
+                        subst hwx
+                        have hmem : w ⟨1, by decide⟩ ∈ xs.map (fun x => x ⟨1, by decide⟩) := by
+                          rw [← heq]; exact List.mem_map.mpr ⟨u, hux, rfl⟩
+                        exact absurd hmem hc.1
+                    | inr hwx => exact ih hc.2 u hux w hwx heq
+          exact hgen L hmap_nd
+        -- Define `rep a ∈ L` in subcopy `a`; its neighbor in `L` must be in a DIFFERENT subcopy via bridge `(b, a) ~ (a, b)`!
+        have hex_rep : ∀ a : Fin p, ∃ u ∈ L, u ⟨1, by decide⟩ = a := fun a => by
+          obtain ⟨u, hu, hadj⟩ := hL (extState a)
+          exact ⟨u, hu, sierpinski_n2_adj_ext_top hadj⟩
+        let rep : Fin p → State p 2 := fun a => Classical.choose (hex_rep a)
+        have hrep_mem : ∀ a, rep a ∈ L := fun a => (Classical.choose_spec (hex_rep a)).1
+        have hrep_top : ∀ a, rep a ⟨1, by decide⟩ = a := fun a => (Classical.choose_spec (hex_rep a)).2
+        let f : Fin p → Fin p := fun a => rep a ⟨0, by decide⟩
+        have hf_inv : ∀ a ∈ List.finRange p, f a ∈ List.finRange p ∧ f (f a) = a ∧ f a ≠ a := fun a _ => by
+          obtain ⟨w, hw, hadj⟩ := hL (rep a)
+          have hne_top : w ⟨1, by decide⟩ ≠ a := fun heq => by
+            have hweq : w = rep a := huniq w hw (rep a) (hrep_mem a) (heq.trans (hrep_top a).symm)
+            subst hweq; obtain ⟨k, hk_ne, _, _⟩ := hadj; exact hk_ne rfl
+          -- Since `w` and `rep a` are adjacent in `S_p^2` with different disc 1, they form a bridge!
+          obtain ⟨k, _, hgt, hk_lt⟩ := hadj
+          have hk1 : k = ⟨1, by decide⟩ := by
+            apply Fin.ext
+            by_cases h0 : k.val = 0
+            · exfalso
+              have : w ⟨1, by decide⟩ = rep a ⟨1, by decide⟩ := hgt ⟨1, by decide⟩ (by dsimp only; omega)
+              exact hne_top (this.trans (hrep_top a))
+            · have := k.isLt; dsimp only; omega
+          subst hk1
+          have hlt0 := hk_lt ⟨0, by decide⟩ (by decide)
+          -- `w 0 = rep a 1 = a` and `rep a 0 = w 1`!
+          have hfa_eq : f a = w ⟨1, by decide⟩ := hlt0.2
+          have hw_eq_rep : w = rep (f a) := huniq w hw (rep (f a)) (hrep_mem (f a)) (hfa_eq.symm.trans (hrep_top (f a)).symm)
+          have hffa : f (f a) = a := by
+            dsimp only [f]; rw [← hw_eq_rep]; exact hlt0.1.trans (hrep_top a)
+          have hfa_ne : f a ≠ a := by rw [hfa_eq]; exact hne_top
+          exact ⟨List.mem_finRange _, hffa, hfa_ne⟩
+        have heven_p := fpf_involution_length_even p (List.finRange p) f (by simp) (List.nodup_finRange p) hf_inv
+        rw [List.length_finRange] at heven_p; omega
+
+/-- **Complete Exact Total Domination Number of `H_p^2`** (`2 ≤ p`):
+    `γ_t(H_2^2) = 4`, `γ_t(H_3^2) = 4`, and `γ_t(H_p^2) = p` for ALL `4 ≤ p` (both even and odd!). -/
+theorem hanoi_n2_total_dom_exact {p : Nat} (hp : 2 ≤ p) :
+    HasTotalDomNumber (HanoiAdj (p := p) (n := 2)) (if p ≤ 3 then 4 else p) := by
+  by_cases hp2 : p = 2
+  · subst hp2
+    rw [ite_eq_left (by decide : 2 ≤ 3)]
+    -- In `H_2^2 ≅ 2 K_2`, every vertex has a unique neighbor (flip disc 0), so all 4 vertices are required!
+    have hflip_adj : ∀ u : State 2 2,
+        let f := fun i : Fin 2 => if i.val = 0 then (⟨1 - (u ⟨0, by decide⟩).val, by omega⟩ : Fin 2) else u ⟨1, by decide⟩
+        HanoiAdj f u ∧ ∀ w : State 2 2, HanoiAdj w u → w = f := fun u => by
+      let f : State 2 2 := fun i => if i.val = 0 then ⟨1 - (u ⟨0, by decide⟩).val, by omega⟩ else u ⟨1, by decide⟩
+      refine ⟨⟨⟨0, by decide⟩, ?_, ?_, ?_⟩, ?_⟩
+      · intro h; have := congrArg Fin.val h; simp only [ite_true] at this; have := (u ⟨0, by decide⟩).isLt; omega
+      · intro i hi; have hi1 : i.val = 1 := by have := i.isLt; have : i.val ≠ 0 := fun e => hi (Fin.ext e); omega
+        dsimp only [f]; rw [ite_eq_right (by omega : i.val ≠ 0)]
+        have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]
+      · intro j hj; exact absurd hj (Nat.not_lt_zero _)
+      · intro w ⟨k, hk_ne, hk_eq, hk_lt⟩
+        have hk0 : k = ⟨0, by decide⟩ := by
+          apply Fin.ext
+          by_cases h0 : k.val = 0
+          · exact h0
+          · exfalso
+            have hk1val : k.val = 1 := by have := k.isLt; omega
+            have hk1 : k = ⟨1, by decide⟩ := Fin.ext hk1val
+            subst hk1
+            have hlt0 := hk_lt ⟨0, by decide⟩ (by decide)
+            have h0lt := (w ⟨0, by decide⟩).isLt
+            have h1lt := (w ⟨1, by decide⟩).isLt
+            have hu1lt := (u ⟨1, by decide⟩).isLt
+            have hne1 : (w ⟨0, by decide⟩).val ≠ (w ⟨1, by decide⟩).val := fun e => hlt0.1 (Fin.ext e)
+            have hne2 : (w ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => hlt0.2 (Fin.ext e)
+            have hne3 : (w ⟨1, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => hk_ne (Fin.ext e)
+            omega
+        subst hk0
+        funext i
+        cases hv : i.val with
+        | zero =>
+            have : i = ⟨0, by decide⟩ := Fin.ext hv; rw [this]
+            apply Fin.ext; simp only [ite_true]
+            have h1 := (w ⟨0, by decide⟩).isLt; have h2 := (u ⟨0, by decide⟩).isLt
+            have hne : (w ⟨0, by decide⟩).val ≠ (u ⟨0, by decide⟩).val := fun e => hk_ne (Fin.ext e)
+            omega
+        | succ m =>
+            have hi1 : i.val = 1 := by have := i.isLt; omega
+            have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]
+            exact hk_eq ⟨1, by decide⟩ (by decide)
+    constructor
+    · refine ⟨allStates 2 2, by simp [allStates_length], fun v => ?_⟩
+      exact ⟨_, allStates_complete 2 _, (hflip_adj v).1⟩
+    · intro L hL
+      have hsub : ∀ u ∈ allStates 2 2, u ∈ L := fun u _ => by
+        let f : State 2 2 := fun i => if i.val = 0 then ⟨1 - (u ⟨0, by decide⟩).val, by omega⟩ else u ⟨1, by decide⟩
+        obtain ⟨w, hw, hadj⟩ := hL f
+        have hwf := (hflip_adj f).2 w hadj
+        have hff : (fun i : Fin 2 => if i.val = 0 then (⟨1 - (f ⟨0, by decide⟩).val, by omega⟩ : Fin 2) else f ⟨1, by decide⟩) = u := by
+          funext i
+          cases hv : i.val with
+          | zero =>
+              have : i = ⟨0, by decide⟩ := Fin.ext hv; rw [this]
+              apply Fin.ext; simp only [f, ite_true]; have := (u ⟨0, by decide⟩).isLt; omega
+          | succ m =>
+              have hi1 : i.val = 1 := by have := i.isLt; omega
+              have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]; rfl
+        rw [hff] at hwf; exact hwf ▸ hw
+      have hle := nodup_length_le_of_subset (allStates 2 2) L (allStates_nodup 2) hsub
+      rw [allStates_length] at hle; exact hle
+  · by_cases hp3 : p = 3
+    · subst hp3
+      rw [ite_eq_left (by decide : 3 ≤ 3)]
+      -- Transfer from `S_3^2` via `sierToHanoi3`!
+      have hs := sierpinski_n2_total_dom_exact (p := 3) (by decide)
+      simp only [show (3 % 2 = 0) = False by decide, ite_false] at hs
+      constructor
+      · obtain ⟨L, hLlen, hLdom⟩ := hs.1
+        refine ⟨L.map sierToHanoi3, by rw [List.length_map, hLlen], fun v => ?_⟩
+        obtain ⟨u, hu, hadj⟩ := hLdom (sierToHanoi3 v)
+        refine ⟨sierToHanoi3 u, List.mem_map.mpr ⟨u, hu, rfl⟩, ?_⟩
+        have h := (hanoi3_iso_sierpinski3 u (sierToHanoi3 v)).mp hadj
+        rwa [sierToHanoi3_invol] at h
+      · intro L hL
+        have hSdom : IsTotalDomList (SierpinskiAdj (p := 3) (n := 2)) (L.map sierToHanoi3) := fun v => by
+          obtain ⟨u, hu, hadj⟩ := hL (sierToHanoi3 v)
+          refine ⟨sierToHanoi3 u, List.mem_map.mpr ⟨u, hu, rfl⟩, ?_⟩
+          have h' : HanoiAdj (sierToHanoi3 (sierToHanoi3 u)) (sierToHanoi3 v) := by
+            rw [sierToHanoi3_invol]; exact hadj
+          exact (hanoi3_iso_sierpinski3 (sierToHanoi3 u) v).mpr h'
+        have hge := hs.2 (L.map sierToHanoi3) hSdom
+        rw [List.length_map] at hge; exact hge
+    · have hp4 : 4 ≤ p := by omega
+      rw [ite_eq_right (by omega : ¬(p ≤ 3))]
+      let a0 : Fin p := ⟨0, by omega⟩
+      let a1 : Fin p := ⟨1, by omega⟩
+      let a2 : Fin p := ⟨2, by omega⟩
+      let a3 : Fin p := ⟨3, by omega⟩
+      let tail : List (State p 2) :=
+        (List.range (p - 2)).map (fun i => if h : i + 2 < p then mkState2_s50 a0 ⟨i + 2, h⟩ else mkState2_s50 a0 a2)
+      let L : List (State p 2) := mkState2_s50 a2 a0 :: mkState2_s50 a2 a1 :: tail
+      constructor
+      · refine ⟨L, by simp only [L, tail, List.length_cons, List.length_map, List.length_range]; omega, fun v => ?_⟩
+        have hveq : v = mkState2_s50 (v ⟨0, by decide⟩) (v ⟨1, by decide⟩) := funext fun i => by
+          cases hv : i.val with
+          | zero => have : i = ⟨0, by decide⟩ := Fin.ext hv; rw [this]; rfl
+          | succ m =>
+              have hi1 : i.val = 1 := by have := i.isLt; omega
+              have : i = ⟨1, by decide⟩ := Fin.ext hi1; rw [this]; rfl
+        have h20 : a2 ≠ a0 := fun e => by have := congrArg Fin.val e; dsimp only [a0, a2] at this; omega
+        have h21 : a2 ≠ a1 := fun e => by have := congrArg Fin.val e; dsimp only [a1, a2] at this; omega
+        have h01 : a0 ≠ a1 := fun e => by have := congrArg Fin.val e; dsimp only [a0, a1] at this; omega
+        by_cases hv1_0 : (v ⟨1, by decide⟩).val = 0
+        · have hv1eq : v ⟨1, by decide⟩ = a0 := Fin.ext hv1_0
+          by_cases hv0 : v ⟨0, by decide⟩ = a2
+          · refine ⟨mkState2_s50 a2 a1, by simp [L], ?_⟩
+            rw [hveq, hv0, hv1eq]; exact mkState2_s50_hanoi_disc1 h01.symm h21 h20
+          · refine ⟨mkState2_s50 a2 a0, by simp [L], ?_⟩
+            rw [hveq, hv1eq]; exact mkState2_s50_hanoi_same (Ne.symm hv0)
+        · by_cases hv1_1 : (v ⟨1, by decide⟩).val = 1
+          · have hv1eq : v ⟨1, by decide⟩ = a1 := Fin.ext hv1_1
+            by_cases hv0 : v ⟨0, by decide⟩ = a2
+            · refine ⟨mkState2_s50 a2 a0, by simp [L], ?_⟩
+              rw [hveq, hv0, hv1eq]; exact mkState2_s50_hanoi_disc1 h01 h20 h21
+            · refine ⟨mkState2_s50 a2 a1, by simp [L], ?_⟩
+              rw [hveq, hv1eq]; exact mkState2_s50_hanoi_same (Ne.symm hv0)
+          · have hv1_ge2 : 2 ≤ (v ⟨1, by decide⟩).val := by omega
+            have hmem_v1 : mkState2_s50 a0 (v ⟨1, by decide⟩) ∈ L := by
+              refine List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨(v ⟨1, by decide⟩).val - 2,
+                List.mem_range.mpr (by have := (v ⟨1, by decide⟩).isLt; omega), ?_⟩))
+              have hlt : (v ⟨1, by decide⟩).val - 2 + 2 < p := by have := (v ⟨1, by decide⟩).isLt; omega
+              rw [dite_eq_left hlt]
+              have : (⟨(v ⟨1, by decide⟩).val - 2 + 2, hlt⟩ : Fin p) = v ⟨1, by decide⟩ := Fin.ext (by dsimp only; omega)
+              rw [this]
+            by_cases hv0 : v ⟨0, by decide⟩ = a0
+            · -- Pick a different `b ∈ {2, 3}` distinct from `v 1`!
+              by_cases hv1_2 : (v ⟨1, by decide⟩).val = 2
+              · have hmem3 : mkState2_s50 a0 a3 ∈ L := by
+                  refine List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨1,
+                    List.mem_range.mpr (by omega), ?_⟩))
+                  rw [dite_eq_left (by omega : 1 + 2 < p)]
+                refine ⟨mkState2_s50 a0 a3, hmem3, ?_⟩
+                rw [hveq, hv0]
+                exact mkState2_s50_hanoi_disc1 (fun e => by have := congrArg Fin.val e; dsimp only [a3] at this; omega)
+                  (fun e => by have := congrArg Fin.val e; dsimp only [a0, a3] at this; omega)
+                  (fun e => by have := congrArg Fin.val e; dsimp only [a0] at this; omega)
+              · have hmem2 : mkState2_s50 a0 a2 ∈ L := by
+                  refine List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨0,
+                    List.mem_range.mpr (by omega), ?_⟩))
+                  rw [dite_eq_left (by omega : 0 + 2 < p)]
+                refine ⟨mkState2_s50 a0 a2, hmem2, ?_⟩
+                rw [hveq, hv0]
+                exact mkState2_s50_hanoi_disc1 (fun e => by have := congrArg Fin.val e; dsimp only [a2] at this; omega)
+                  h20.symm (fun e => by have := congrArg Fin.val e; dsimp only [a0] at this; omega)
+            · refine ⟨mkState2_s50 a0 (v ⟨1, by decide⟩), hmem_v1, ?_⟩
+              rw [hveq]; exact mkState2_s50_hanoi_same (Ne.symm hv0)
+      · intro L' hL'
+        have hsub : ∀ a ∈ List.finRange p, a ∈ L'.map (fun u => u ⟨1, by decide⟩) := fun a _ => by
+          obtain ⟨u, hu, hadj⟩ := hL' (extState a)
+          exact List.mem_map.mpr ⟨u, hu, hanoi_n2_adj_ext_top hadj⟩
+        have hle := nodup_length_le_of_subset (List.finRange p) (L'.map (fun u => u ⟨1, by decide⟩))
+          (List.nodup_finRange p) hsub
+        rw [List.length_finRange, List.length_map] at hle
+        exact hle
+
+/-- **Total Domination Separation Trichotomy on `n = 2`** (`2 ≤ p`):
+    - `p = 2`: `γ_t(H_2^2) = 4 > 2 = γ_t(S_2^2)`
+    - `p = 3` or even `p ≥ 4`: `γ_t(H_p^2) = γ_t(S_p^2)`
+    - odd `p ≥ 5`: `γ_t(H_p^2) = p < p + 1 = γ_t(S_p^2)` (strict separation despite `γ(H_p^2) = γ(S_p^2) = p`!). -/
+theorem total_dom_n2_trichotomy {p : Nat} (hp : 2 ≤ p) :
+    (p = 2 ∧ HasTotalDomNumber (HanoiAdj (p := 2) (n := 2)) 4 ∧ HasTotalDomNumber (SierpinskiAdj (p := 2) (n := 2)) 2) ∨
+    ((p = 3 ∨ (4 ≤ p ∧ p % 2 = 0)) ∧ ∃ k, HasTotalDomNumber (HanoiAdj (p := p) (n := 2)) k ∧
+      HasTotalDomNumber (SierpinskiAdj (p := p) (n := 2)) k) ∨
+    (5 ≤ p ∧ p % 2 = 1 ∧ HasTotalDomNumber (HanoiAdj (p := p) (n := 2)) p ∧
+      HasTotalDomNumber (SierpinskiAdj (p := p) (n := 2)) (p + 1)) := by
+  by_cases hp2 : p = 2
+  · subst hp2
+    exact Or.inl ⟨rfl, hanoi_n2_total_dom_exact (by decide), sierpinski_n2_total_dom_exact (by decide)⟩
+  · by_cases hp3 : p = 3
+    · subst hp3
+      refine Or.inr (Or.inl ⟨Or.inl rfl, 4, ?_, ?_⟩)
+      · exact hanoi_n2_total_dom_exact (by decide)
+      · exact sierpinski_n2_total_dom_exact (by decide)
+    · by_cases heven : p % 2 = 0
+      · refine Or.inr (Or.inl ⟨Or.inr ⟨by omega, heven⟩, p, ?_, ?_⟩)
+        · have h := hanoi_n2_total_dom_exact hp; rwa [ite_eq_right (by omega : ¬(p ≤ 3))] at h
+        · have h := sierpinski_n2_total_dom_exact hp; rwa [ite_eq_left heven] at h
+      · refine Or.inr (Or.inr ⟨by omega, by omega, ?_, ?_⟩)
+        · have h := hanoi_n2_total_dom_exact hp; rwa [ite_eq_right (by omega : ¬(p ≤ 3))] at h
+        · have h := sierpinski_n2_total_dom_exact hp; rwa [ite_eq_right heven] at h
+
+/-! ### Part 2: Complete Regularity, Vertex-Transitivity, & Bipartiteness Classifications (`1 ≤ p, 1 ≤ n`) -/
+
+/-- A graph (with degree function `degFn`) is regular iff all vertices have equal degree. -/
+def IsRegularGraph {α : Type} (degFn : α → Nat) : Prop :=
+  ∀ u v : α, degFn u = degFn v
+
+/-- A graph is vertex-transitive iff for every `u, v` there is an automorphism mapping `u` to `v`. -/
+def IsVertexTransitive {α : Type} (Adj : α → α → Prop) : Prop :=
+  ∀ u v : α, ∃ f : α → α, IsGraphAut Adj f ∧ f u = v
+
+/-- A graph is bipartite iff it admits a proper 2-coloring. -/
+def IsBipartite {α : Type} (Adj : α → α → Prop) : Prop :=
+  ∃ c : α → Fin 2, IsProperColoring Adj 2 c
+
+/-- Helper: any graph automorphism preserves degree. -/
+theorem graphAut_preserves_deg {p n : Nat} {Adj : State p n → State p n → Prop}
+    {adjB : State p n → State p n → Bool}
+    (hiff : ∀ u v, adjB u v = true ↔ Adj u v)
+    {f : State p n → State p n} (hf : IsGraphAut Adj f) (u : State p n) :
+    degOf adjB (f u) = degOf adjB u := by
+  unfold degOf
+  let Nu := (allStates p n).filter (adjB u)
+  let Nfu := (allStates p n).filter (adjB (f u))
+  have h1 : (Nu.map f).Nodup := nodup_map_inj f hf.1.1 (nodup_filter_fin _ _ (allStates_nodup n))
+  have hsub1 : ∀ w ∈ Nu.map f, w ∈ Nfu := fun w hw => by
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hw
+    have hadj : Adj u x := (hiff u x).mp (List.mem_filter.mp hx).2
+    exact List.mem_filter.mpr ⟨allStates_complete n _, (hiff (f u) (f x)).mpr ((hf.2 u x).mp hadj)⟩
+  have hle1 := nodup_length_le_of_subset _ _ h1 hsub1
+  rw [List.length_map] at hle1
+  let g := bijInv hf.1
+  have h2 : (Nfu.map g).Nodup := nodup_map_inj g (bijInv_bijective hf.1).1 (nodup_filter_fin _ _ (allStates_nodup n))
+  have hsub2 : ∀ w ∈ Nfu.map g, w ∈ Nu := fun w hw => by
+    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hw
+    have hadj : Adj (f u) y := (hiff (f u) y).mp (List.mem_filter.mp hy).2
+    have hadj' : Adj (f u) (f (g y)) := by rw [bijInv_right hf.1]; exact hadj
+    exact List.mem_filter.mpr ⟨allStates_complete n _, (hiff u (g y)).mpr ((hf.2 u (g y)).mpr hadj')⟩
+  have hle2 := nodup_length_le_of_subset _ _ h2 hsub2
+  rw [List.length_map] at hle2
+  dsimp only [Nu, Nfu] at hle1 hle2
+  omega
+
+/-- **Complete Regularity Classification of `S_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `S_p^n` is regular iff `p = 1 ∨ n = 1`. -/
+theorem sierpinski_regular_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsRegularGraph (degOf (sierAdjB (p := p) (n := n))) ↔ p = 1 ∨ n = 1 := by
+  constructor
+  · intro hreg
+    by_cases hp1 : p = 1
+    · exact Or.inl hp1
+    · by_cases hn1 : n = 1
+      · exact Or.inr hn1
+      · exfalso
+        let a0 : Fin p := ⟨0, by omega⟩
+        let a1 : Fin p := ⟨1, by omega⟩
+        let u0 : State p n := setDisc (extState a0) ⟨0, by omega⟩ a1
+        have hnot : ¬∃ a : Fin p, u0 = extState a := fun ⟨a, ha⟩ => by
+          have h0 := congrFun ha ⟨0, by omega⟩
+          have h1 := congrFun ha ⟨1, by omega⟩
+          dsimp only [u0, extState] at h0 h1
+          rw [setDisc_self] at h0
+          rw [setDisc_ne _ (fun e => Nat.succ_ne_zero 0 (congrArg Fin.val e)) _] at h1
+          have : a1.val = a0.val := congrArg Fin.val (h0.trans h1.symm)
+          dsimp only [a0, a1] at this; omega
+        have hd1 := extState_sier_deg (p := p) (n := n) hn a0
+        have hd2 := sier_nonext_deg_ge (by omega : 2 ≤ n) u0 hnot
+        have heq := hreg (extState a0) u0
+        omega
+  · rintro (rfl | rfl)
+    · intro u v
+      have huv : u = v := funext fun i => Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+      rw [huv]
+    · intro u v
+      have hu : u = extState (u ⟨0, by decide⟩) := funext fun i => by
+        have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; rfl
+      have hv : v = extState (v ⟨0, by decide⟩) := funext fun i => by
+        have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; rfl
+      rw [hu, hv, extState_sier_deg (by decide), extState_sier_deg (by decide)]
+
+/-- **Complete Vertex-Transitivity Classification of `S_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `S_p^n` is vertex-transitive iff `p = 1 ∨ n = 1`. -/
+theorem sierpinski_vertex_transitive_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsVertexTransitive (SierpinskiAdj (p := p) (n := n)) ↔ p = 1 ∨ n = 1 := by
+  constructor
+  · intro hvt
+    refine (sierpinski_regular_iff hp hn).mp (fun u v => ?_)
+    obtain ⟨f, hf, hfu⟩ := hvt u v
+    rw [← hfu]
+    exact (graphAut_preserves_deg sierAdjB_iff hf u).symm
+  · rintro (rfl | rfl)
+    · intro u v
+      have huv : u = v := funext fun i => Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+      exact ⟨id, ⟨⟨fun _ _ h => h, fun y => ⟨y, rfl⟩⟩, fun _ _ => Iff.rfl⟩, huv⟩
+    · intro u v
+      let a := u ⟨0, by decide⟩
+      let b := v ⟨0, by decide⟩
+      let π : Fin p → Fin p := fun x => if x = a then b else if x = b then a else x
+      have hπ_inv : ∀ x, π (π x) = x := fun x => by
+        dsimp only [π]
+        by_cases hxa : x = a
+        · subst hxa; rw [ite_eq_left rfl]; by_cases hba : b = a
+          · rw [ite_eq_left hba, hba]
+          · rw [ite_eq_right hba, ite_eq_left rfl]
+        · by_cases hxb : x = b
+          · subst hxb; rw [ite_eq_right hxa, ite_eq_left rfl, ite_eq_left rfl]
+          · rw [ite_eq_right hxa, ite_eq_right hxb, ite_eq_right hxa, ite_eq_right hxb]
+      have hπ_bij : IsBijective π := ⟨fun x y h => by rw [← hπ_inv x, ← hπ_inv y, h], fun y => ⟨π y, hπ_inv y⟩⟩
+      refine ⟨liftPerm π, liftPerm_sier_aut hπ_bij, funext fun i => ?_⟩
+      have hi0 : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+      rw [hi0]; dsimp only [liftPerm, π, a, b]; rw [ite_eq_left rfl]
+
+/-- **Complete Regularity Classification of `H_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `H_p^n` is regular iff `p ≤ 2 ∨ n = 1`. -/
+theorem hanoi_regular_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsRegularGraph (degOf (hanoiAdjB_s37 (p := p) (n := n))) ↔ p ≤ 2 ∨ n = 1 := by
+  constructor
+  · intro hreg
+    by_cases hp2 : p ≤ 2
+    · exact Or.inl hp2
+    · by_cases hn1 : n = 1
+      · exact Or.inr hn1
+      · exfalso
+        have hmin := (hanoi_min_deg_exact (p := p) (n := n) (by omega) hn).1
+        have hmax := (hanoi_max_deg_exact (p := p) (n := n) (by omega) hn).1
+        obtain ⟨u, hu⟩ := hmin
+        obtain ⟨v, hv⟩ := hmax
+        have heq := hreg u v
+        unfold hanoiMaxDeg at hv
+        let r := min n (p - 1)
+        have hle_r : r ≤ p - 1 := by dsimp only [r]; omega
+        have h2r : 2 ≤ r := by dsimp only [r]; omega
+        have hstrict : p - 1 < r * p - r * (r + 1) / 2 := by
+          have h1 : 2 * (p - 1) + r * (r + 1) < 2 * (r * p) := by
+            have hstep1 : r * (r + 1) ≤ r * p := Nat.mul_le_mul_left r (by omega)
+            have hstep2 : 2 * (p - 1) < r * p := by
+              have : 2 * p ≤ r * p := Nat.mul_le_mul_right p h2r
+              omega
+            omega
+          omega
+        change degOf (hanoiAdjB_s37 (p := p) (n := n)) u = degOf (hanoiAdjB_s37 (p := p) (n := n)) v at heq
+        have hv_eq : degOf (hanoiAdjB_s37 (p := p) (n := n)) v = r * p - r * (r + 1) / 2 := hv
+        omega
+  · rintro (hp2 | rfl)
+    · by_cases hp1 : p = 1
+      · subst hp1; intro u v
+        have huv : u = v := funext fun i => Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+        rw [huv]
+      · have hp2eq : p = 2 := by omega
+        subst hp2eq
+        have hdeg1 : ∀ u : State 2 n, degOf (hanoiAdjB_s37 (p := 2) (n := n)) u = 1 := fun u => by
+          have hlb := (hanoi_min_deg_exact (p := 2) (n := n) (by decide) hn).2 u
+          have hub := (hanoi_max_deg_exact (p := 2) (n := n) (by decide) hn).2 u
+          unfold hanoiMaxDeg at hub
+          have hmin1 : min n (2 - 1) = 1 := by omega
+          rw [hmin1] at hub; simp at hub; omega
+        intro u v; rw [hdeg1 u, hdeg1 v]
+    · intro u v
+      have hu : u = extState (u ⟨0, by decide⟩) := funext fun i => by
+        have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; rfl
+      have hv : v = extState (v ⟨0, by decide⟩) := funext fun i => by
+        have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; rfl
+      rw [hu, hv, extState_hanoi_deg (by decide), extState_hanoi_deg (by decide)]
+
+/-- **Complete Vertex-Transitivity Classification of `H_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `H_p^n` is vertex-transitive iff `p ≤ 2 ∨ n = 1`. -/
+theorem hanoi_vertex_transitive_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsVertexTransitive (HanoiAdj (p := p) (n := n)) ↔ p ≤ 2 ∨ n = 1 := by
+  constructor
+  · intro hvt
+    refine (hanoi_regular_iff hp hn).mp (fun u v => ?_)
+    obtain ⟨f, hf, hfu⟩ := hvt u v
+    rw [← hfu]
+    exact (graphAut_preserves_deg hanoiAdjB_s37_iff hf u).symm
+  · rintro (hp2 | rfl)
+    · by_cases hp1 : p = 1
+      · subst hp1; intro u v
+        have huv : u = v := funext fun i => Fin.ext (by have := (u i).isLt; have := (v i).isLt; omega)
+        exact ⟨id, ⟨⟨fun _ _ h => h, fun y => ⟨y, rfl⟩⟩, fun _ _ => Iff.rfl⟩, huv⟩
+      · have hp2eq : p = 2 := by omega
+        subst hp2eq
+        -- In `H_2^n`, `HanoiAdj x y` iff they differ ONLY at disc 0; coordinatewise xor `f` is an automorphism!
+        intro u v
+        let flip : Fin 2 → Fin 2 := fun c => ⟨1 - c.val, by omega⟩
+        have hflip_inv : ∀ c : Fin 2, flip (flip c) = c := fun c => Fin.ext (by dsimp only [flip]; have := c.isLt; omega)
+        let f : State 2 n → State 2 n := fun w i => if u i = v i then w i else flip (w i)
+        have hf_inv : ∀ w, f (f w) = w := fun w => funext fun i => by
+          dsimp only [f]; split
+          · rfl
+          · exact hflip_inv (w i)
+        have hbij : IsBijective f := ⟨fun x y h => by rw [← hf_inv x, ← hf_inv y, h], fun y => ⟨f y, hf_inv y⟩⟩
+        have hfu : f u = v := funext fun i => by
+          dsimp only [f]
+          by_cases h : u i = v i
+          · rw [ite_eq_left h, h]
+          · rw [ite_eq_right h]; apply Fin.ext; dsimp only [flip]
+            have h1 := (u i).isLt; have h2 := (v i).isLt
+            have hne : (u i).val ≠ (v i).val := fun e => h (Fin.ext e)
+            omega
+        have hadj_iff_0 : ∀ x y : State 2 n, HanoiAdj x y ↔
+            x ⟨0, hn⟩ ≠ y ⟨0, hn⟩ ∧ ∀ i : Fin n, i ≠ ⟨0, hn⟩ → x i = y i := fun x y => by
+          constructor
+          · intro ⟨k, hk_ne, hk_eq, hk_lt⟩
+            have hk0 : k = ⟨0, hn⟩ := by
+              apply Fin.ext
+              by_cases h0 : k.val = 0
+              · exact h0
+              · exfalso
+                have hlt0 := hk_lt ⟨0, hn⟩ (by dsimp only; omega)
+                have h1 := (x ⟨0, hn⟩).isLt; have h2 := (x k).isLt; have h3 := (y k).isLt
+                have ha : (x ⟨0, hn⟩).val ≠ (x k).val := fun e => hlt0.1 (Fin.ext e)
+                have hb : (x ⟨0, hn⟩).val ≠ (y k).val := fun e => hlt0.2 (Fin.ext e)
+                have hc : (x k).val ≠ (y k).val := fun e => hk_ne (Fin.ext e)
+                omega
+            subst hk0; exact ⟨hk_ne, hk_eq⟩
+          · intro ⟨h0ne, hrest⟩
+            exact ⟨⟨0, hn⟩, h0ne, hrest, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+        refine ⟨f, ⟨hbij, fun x y => ?_⟩, hfu⟩
+        rw [hadj_iff_0 x y, hadj_iff_0 (f x) (f y)]
+        have hcoord : ∀ i : Fin n, (f x i = f y i) ↔ (x i = y i) := fun i => by
+          dsimp only [f]; split
+          · exact Iff.rfl
+          · exact ⟨fun h => by rw [← hflip_inv (x i), ← hflip_inv (y i), h], fun h => congrArg flip h⟩
+        exact ⟨fun ⟨h0, hr⟩ => ⟨fun e => h0 ((hcoord ⟨0, hn⟩).mp e), fun i hi => (hcoord i).mpr (hr i hi)⟩,
+               fun ⟨h0, hr⟩ => ⟨fun e => h0 ((hcoord ⟨0, hn⟩).mpr e), fun i hi => (hcoord i).mp (hr i hi)⟩⟩
+    · intro u v
+      let a := u ⟨0, by decide⟩
+      let b := v ⟨0, by decide⟩
+      let π : Fin p → Fin p := fun x => if x = a then b else if x = b then a else x
+      have hπ_inv : ∀ x, π (π x) = x := fun x => by
+        dsimp only [π]
+        by_cases hxa : x = a
+        · subst hxa; rw [ite_eq_left rfl]; by_cases hba : b = a
+          · rw [ite_eq_left hba, hba]
+          · rw [ite_eq_right hba, ite_eq_left rfl]
+        · by_cases hxb : x = b
+          · subst hxb; rw [ite_eq_right hxa, ite_eq_left rfl, ite_eq_left rfl]
+          · rw [ite_eq_right hxa, ite_eq_right hxb, ite_eq_right hxa, ite_eq_right hxb]
+      have hπ_bij : IsBijective π := ⟨fun x y h => by rw [← hπ_inv x, ← hπ_inv y, h], fun y => ⟨π y, hπ_inv y⟩⟩
+      refine ⟨liftPerm π, liftPerm_hanoi_aut hπ_bij, funext fun i => ?_⟩
+      have hi0 : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+      rw [hi0]; dsimp only [liftPerm, π, a, b]; rw [ite_eq_left rfl]
+
+/-- **Complete Bipartiteness Classification of `S_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `S_p^n` is bipartite iff `p ≤ 2`. -/
+theorem sierpinski_bipartite_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsBipartite (SierpinskiAdj (p := p) (n := n)) ↔ p ≤ 2 := by
+  constructor
+  · intro ⟨c, hc⟩
+    exact (chromatic_sierpinski_exact hp hn).2 2 c hc
+  · intro hp2
+    obtain ⟨c, hc⟩ := (chromatic_sierpinski_exact hp hn).1
+    exact ⟨fun u => ⟨(c u).val, by have := (c u).isLt; omega⟩,
+           fun u v hadj heq => hc u v hadj (Fin.ext (congrArg (Fin.val (n := 2)) heq))⟩
+
+/-- **Complete Bipartiteness Classification of `H_p^n`** (`1 ≤ p, 1 ≤ n`):
+    `H_p^n` is bipartite iff `p ≤ 2`. -/
+theorem hanoi_bipartite_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    IsBipartite (HanoiAdj (p := p) (n := n)) ↔ p ≤ 2 := by
+  constructor
+  · intro ⟨c, hc⟩
+    exact (chromatic_hanoi_exact hp hn).2 2 c hc
+  · intro hp2
+    obtain ⟨c, hc⟩ := (chromatic_hanoi_exact hp hn).1
+    exact ⟨fun u => ⟨(c u).val, by have := (c u).isLt; omega⟩,
+           fun u v hadj heq => hc u v hadj (Fin.ext (congrArg (Fin.val (n := 2)) heq))⟩
+
 end HanoiSierpinski

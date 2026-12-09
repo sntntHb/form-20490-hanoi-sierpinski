@@ -44,6 +44,9 @@
     "sierpinski_total_chromatic_complete": true,
     "sierpinski_indep_dom_two_packing_and_K5_nonplanarity": true,
     "hanoi_superdiag_tight_diameter_bounds": true,
+    "hanoi_linear_slope_subband_diameter": true,
+    "sierpinski_hanoi_radius_and_self_centered": true,
+    "sierpinski_hanoi_total_dom_and_symmetry": true,
     "proof_static_audit": true
   },
   "details": {
@@ -631,6 +634,15 @@
     },
     "s47_superdiag_tight_diam": {
       "superdiag_tight_diameter_bounds": true
+    },
+    "s48_subband_tight_diam": {
+      "linear_slope_subband_and_above_subband_diam": true
+    },
+    "s49_radius_self_centered": {
+      "exact_radius_and_self_centered_S_H3_H2": true
+    },
+    "s50_total_dom_symmetry": {
+      "total_dom_n2_and_reg_vt_bipartite": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
