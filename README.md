@@ -1,7 +1,7 @@
 # FORM-20490: Hanoi & Sierpiński Graphs in Pure Lean 4.36.0
 
 [![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25009602.svg)](https://doi.org/10.5281/zenodo.25009602)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25014074.svg)](https://doi.org/10.5281/zenodo.25014074)
 
 Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **49,363 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **7,758 environment declarations (`2,574` non-internal)** verified using only `[propext, Classical.choice, Quot.sound]`) together with a 36-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
 
@@ -109,6 +109,7 @@ Both checks require only standard Lean 4 (`leanprover/lean4:v4.36.0`, no Mathlib
 
 ## Citation
 
+- Version `v11.0.0` DOI: [`10.5281/zenodo.25014074`](https://doi.org/10.5281/zenodo.25014074) ([Zenodo record](https://zenodo.org/records/25014074))
 - Version `v10.0.0` DOI: [`10.5281/zenodo.25009602`](https://doi.org/10.5281/zenodo.25009602) ([Zenodo record](https://zenodo.org/records/25009602))
 - Version `v7.0.0` DOI: [`10.5281/zenodo.24735811`](https://doi.org/10.5281/zenodo.24735811) ([Zenodo record](https://zenodo.org/records/24735811))
 - Version `v6.0.0` DOI: [`10.5281/zenodo.24734076`](https://doi.org/10.5281/zenodo.24734076) ([Zenodo record](https://zenodo.org/records/24734076))
