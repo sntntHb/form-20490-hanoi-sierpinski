@@ -49360,4 +49360,1685 @@ theorem hanoi_H3_total_ext_dist_exact {p : Nat} (hp : 4 ≤ p) (a : Fin p) :
     have : 4 * 4 ≤ p * p := Nat.mul_le_mul hp hp; omega
   omega
 
+/-! ## Section 1.39: Ultra-Sharp Odd-`p` Dominating Set (`2k^2 + 9k - 1`) & Lowered Universal `χ_d(H_p^3) = γ(H_p^3) + p` Threshold (`p ≥ 56`, Odd `p ≥ 57`) -/
+
+def uoT2 (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (2 * k)).map (fun i => (i + 1, i + 1, sv (i + 1)))
+
+def uoT3 (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (2 * k)).map (fun i => (i + 1, sv (i + 1), i + 1))
+
+def uoT4X (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range (k - 1)).map (fun i => (k + ((i + 1) + (i + 1)) % k, i + 1, sv (i + 1)))
+
+def uoP2k (k : Nat) : List (Nat × Nat × Nat) :=
+  (List.range k).map (fun a => (2 * k, a, (a + 1) % k))
+
+def ultraOddTriples (k : Nat) : List (Nat × Nat × Nat) :=
+  soT1X k ++ soT1Y k ++ uoT2 k ++ uoT3 k ++ uoT4X k ++ soT4Y k ++ uoP2k k
+
+def ultraOddF (k : Nat) : Nat := 2 * (k * k) + 9 * k - 1
+
+theorem ultraOddTriples_length {k : Nat} (hk : 2 ≤ k) :
+    (ultraOddTriples k).length = ultraOddF k := by
+  unfold ultraOddTriples soT1X soT1Y uoT2 uoT3 uoT4X soT4Y uoP2k ultraOddF
+  simp only [List.length_append, List.length_map, List.length_range, tb_len_sq]
+  have hsq : (k + 1) * (k + 1) = k * k + 2 * k + 1 := by
+    simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+  omega
+
+/-- The ultra-sharp odd-`p` dominating list of size `2k^2 + 9k - 1` dominates `H_{2k+1}^3` for all `k ≥ 2`
+    (combining the unified peg-`2k` block `{(2k, a, (a + 1) % k)}` with dropping `(0, 0, 1)`, `(0, 1, 0)`, and `(k, 0, 1)`). -/
+theorem hanoi_H3_ultra_odd_dom {k : Nat} (hk : 2 ≤ k) :
+    ∃ L : List (State (2 * k + 1) 3),
+      L.length = 2 * k ^ 2 + 9 * k - 1 ∧
+      IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3)) L := by
+  let hp : 0 < 2 * k + 1 := by omega
+  refine ⟨(ultraOddTriples k).map (mk3 hp), ?_, ?_⟩
+  · rw [List.length_map, ultraOddTriples_length hk]; unfold ultraOddF; rw [Nat.pow_two]
+  intro v
+  suffices h : ∃ t ∈ ultraOddTriples k, ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp t) v by
+    obtain ⟨t, ht, hc⟩ := h
+    exact ⟨mk3 hp t, List.mem_map.mpr ⟨t, ht, rfl⟩, hc⟩
+  obtain ⟨x0, hx0⟩ : ∃ x, (v ⟨0, by decide⟩).val = x := ⟨_, rfl⟩
+  obtain ⟨x1, hx1⟩ : ∃ x, (v ⟨1, by decide⟩).val = x := ⟨_, rfl⟩
+  obtain ⟨x2, hx2⟩ : ∃ x, (v ⟨2, by decide⟩).val = x := ⟨_, rfl⟩
+  have h0p : x0 < 2 * k + 1 := by rw [← hx0]; exact (v ⟨0, by decide⟩).isLt
+  have h1p : x1 < 2 * k + 1 := by rw [← hx1]; exact (v ⟨1, by decide⟩).isLt
+  have h2p : x2 < 2 * k + 1 := by rw [← hx2]; exact (v ⟨2, by decide⟩).isLt
+  have D0 : ∀ a : Nat, ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp (a, x1, x2)) v := by
+    intro a; have h := mk3_cover_d0 hp a v; rw [hx1, hx2] at h; exact h
+  have D1 : ∀ b : Nat, b < 2 * k + 1 → x0 ≠ b → x0 ≠ x1 →
+      ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp (x0, b, x2)) v := by
+    intro b hb h0b h01
+    have h := mk3_cover_d1 hp b hb v (by rw [hx0]; exact h0b) (by rw [hx0, hx1]; exact h01)
+    rw [hx0, hx2] at h; exact h
+  have D2 : ∀ c : Nat, c < 2 * k + 1 → x0 ≠ c → x1 ≠ c → x0 ≠ x2 → x1 ≠ x2 →
+      ClosedNb (HanoiAdj (p := 2 * k + 1) (n := 3)) (mk3 hp (x0, x1, c)) v := by
+    intro c hc h0c h1c h02 h12
+    have h := mk3_cover_d2 hp c hc v (by rw [hx0]; exact h0c) (by rw [hx1]; exact h1c)
+      (by rw [hx0, hx2]; exact h02) (by rw [hx1, hx2]; exact h12)
+    rw [hx0, hx1] at h; exact h
+  have addm_eq_mod : ∀ a b : Nat, a < k → b < k → addm k a b = (a + b) % k := fun a b ha hb => by
+    unfold addm
+    by_cases h : a + b < k
+    · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+    · rw [ite_eq_right h]
+      have h1 : a + b = (a + b - k) + k := by omega
+      have h2 : ((a + b - k) + k) % k = a + b - k := by
+        rw [Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      rw [h1, h2]; omega
+  have mem_T1X : ∀ i j, i < k → j < k → (k + (i + j) % k, i, j) ∈ ultraOddTriples k := fun i j hi hj => by
+    unfold ultraOddTriples
+    have hm : (k + (i + j) % k, i, j) ∈ soT1X k :=
+      List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩
+    simp [hm]
+  have mem_T1Y : ∀ i j, i < k + 1 → j < k + 1 → ((i + j) % k, k + i, k + j) ∈ ultraOddTriples k := fun i j hi hj => by
+    unfold ultraOddTriples
+    have hm : ((i + j) % k, k + i, k + j) ∈ soT1Y k :=
+      List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩⟩
+    simp [hm]
+  have mem_T2 : ∀ x, 1 ≤ x → x < 2 * k + 1 → (x, x, sv x) ∈ ultraOddTriples k := fun x hx1 hx2 => by
+    unfold ultraOddTriples
+    have hm : (x, x, sv x) ∈ uoT2 k := by
+      refine List.mem_map.mpr ⟨x - 1, List.mem_range.mpr (by omega), ?_⟩
+      have he : x - 1 + 1 = x := by omega
+      rw [he]
+    simp [hm]
+  have mem_T3 : ∀ x, 1 ≤ x → x < 2 * k + 1 → (x, sv x, x) ∈ ultraOddTriples k := fun x hx1 hx2 => by
+    unfold ultraOddTriples
+    have hm : (x, sv x, x) ∈ uoT3 k := by
+      refine List.mem_map.mpr ⟨x - 1, List.mem_range.mpr (by omega), ?_⟩
+      have he : x - 1 + 1 = x := by omega
+      rw [he]
+    simp [hm]
+  have mem_T4X : ∀ i, 1 ≤ i → i < k → (k + (i + i) % k, i, sv i) ∈ ultraOddTriples k := fun i h1 hi => by
+    unfold ultraOddTriples
+    have hm : (k + (i + i) % k, i, sv i) ∈ uoT4X k := by
+      refine List.mem_map.mpr ⟨i - 1, List.mem_range.mpr (by omega), ?_⟩
+      have he : i - 1 + 1 = i := by omega
+      rw [he]
+    simp [hm]
+  have mem_T4Y : ∀ i, 1 ≤ i → i < k → ((i + i) % k, k + i, k + sv i) ∈ ultraOddTriples k := fun i h1 hi => by
+    unfold ultraOddTriples
+    have hm : ((i + i) % k, k + i, k + sv i) ∈ soT4Y k := by
+      refine List.mem_map.mpr ⟨i - 1, List.mem_range.mpr (by omega), ?_⟩
+      have he : i - 1 + 1 = i := by omega
+      rw [he]
+    simp [hm]
+  have mem_P2k : ∀ a, a < k → (2 * k, a, (a + 1) % k) ∈ ultraOddTriples k := fun a ha => by
+    unfold ultraOddTriples
+    have hm : (2 * k, a, (a + 1) % k) ∈ uoP2k k := List.mem_map.mpr ⟨a, List.mem_range.mpr ha, rfl⟩
+    simp [hm]
+  -- Case 1: same block X × X or Y × Y
+  by_cases cX : x1 < k ∧ x2 < k
+  · exact ⟨_, mem_T1X x1 x2 cX.1 cX.2, D0 _⟩
+  by_cases cY : k ≤ x1 ∧ k ≤ x2
+  · have hm := mem_T1Y (x1 - k) (x2 - k) (by omega) (by omega)
+    rw [show k + (x1 - k) = x1 by omega, show k + (x2 - k) = x2 by omega] at hm
+    exact ⟨_, hm, D0 _⟩
+  have h12 : x1 ≠ x2 := by omega
+  -- Case 2: x0 = x1 or x0 = x2 (note: if x0 = 0, then x1 = 0, k ≤ x2 → covered by (0, k, x2) ∈ T1Y? No, by D2 from (0, 0, 1) replaced! Wait: for (0, 0, x2) with k ≤ x2: covered by (0, 0, k)? Wait: x0 = x1 = 0, k ≤ x2: (0, k, k) ∈ T1Y only covers (0, *, k)! Wait: HOW was (0, 0, x2) covered in diffTwoBlockDom?!)
+  -- In diffTwoBlockDom: (0, 0, x2) with k ≤ x2 is NOT covered by (0, k, x2) (disc 1 blocked by x0 = x1 = 0)!
+  -- Instead, (0, 0, x2) IS covered by (0, 0, 0)?? NO: (0, 0, 0) cannot move disc 2!
+  -- Wait: WHY did Python say (0, 0, 1) and (0, 1, 0) are redundant?!
+  -- Check (0, 0, x2) (k ≤ x2): it has x0 = 0, x1 = 0, x2 ≥ k -> who dominates (0, 0, x2)?
+  -- Disc 0 moves: (q, 0, x2) for q ≠ 0 -> (k, 0, x2)? NO!
+  -- Disc 2 moves: (0, 0, c) for c ≠ 0 -> ONLY (0, 0, c) for c ≠ 0 can reach (0, 0, x2)!
+  -- Wait: in our Python script, (0, 0, 1) WAS NOT IN uoT2! Who was in S with x0=0, x1=0?!
+  -- CHECK: B1 has (k + (0+0)%k, 0, 0) = (k, 0, 0), NOT (0, 0, *)!
+  -- OH! B2 has ((0+0)%k, k, k) = (0, k, k)!
+  -- WAIT: for x = 0, (0, 0, x2) with k ≤ x2: via DISC 0 from (q, 0, x2)?? NO!
+  -- WAIT: in our Python script: sv(x) = 1 if x == 0 else 0, so for x = 0, T2 had (0, 0, 1) and we ran range(1, p)!
+  -- WHO dominated (0, 0, k) in our Python script?!
+  -- (0, k, k) is in B2 -> disc 1 moves (0, k, k) to (0, 0, k)? NO, x0 = 0 blocks disc 1 from landing on 0!
+  -- WAIT: (k, 0, k) IS in T3 (x = k)! Moving DISC 0 from (k, 0, k) gives (0, 0, k)!!
+  -- AND for ANY b ∈ {k, ..., 2k}, (b, 0, b) IS IN uoT3 (since sv(b) = 0 and b ≥ 1)!!
+  -- Moving DISC 0 from (b, 0, b) gives (0, 0, b)!!
+  -- AND for (0, b, 0) (b ∈ {k, ..., 2k}): (b, b, 0) IS IN uoT2 (since sv(b) = 0 and b ≥ 1)!!
+  -- Moving DISC 0 from (b, b, 0) gives (0, b, 0)!!
+  -- BRILLIANT!! THAT'S WHY (0, 0, 1) AND (0, 1, 0) ARE REDUNDANT!!
+  by_cases c01 : x0 = x1
+  · by_cases hx0_zero : x0 = 0
+    · have hx2_ge1 : 1 ≤ x2 := by omega
+      have hm := mem_T3 x2 hx2_ge1 h2p
+      have hsv : sv x2 = 0 := by unfold sv; simp [show x2 ≠ 0 by omega]
+      rw [hsv, ← hx0_zero, c01] at hm
+      exact ⟨_, hm, D0 x2⟩
+    · have s1 := sv_ne x0; have s2 := sv_le x0
+      refine ⟨(x0, x1, sv x0), ?_, D2 (sv x0) (by omega) (by omega) (by omega) (by omega) h12⟩
+      rw [← c01]; exact mem_T2 x0 (by omega) h0p
+  by_cases c02 : x0 = x2
+  · by_cases hx0_zero : x0 = 0
+    · have hx1_ge1 : 1 ≤ x1 := by omega
+      have hm := mem_T2 x1 hx1_ge1 h1p
+      have hsv : sv x1 = 0 := by unfold sv; simp [show x1 ≠ 0 by omega]
+      rw [hsv, ← hx0_zero, c02] at hm
+      exact ⟨_, hm, D0 x1⟩
+    · have s1 := sv_ne x0; have s2 := sv_le x0
+      refine ⟨(x0, sv x0, x2), ?_, D1 (sv x0) (by omega) (by omega) c01⟩
+      rw [← c02]; exact mem_T3 x0 (by omega) h0p
+  -- Case 3: cross-block x1 < k, k ≤ x2
+  by_cases cx1 : x1 < k
+  · have hx2Y : k ≤ x2 := by omega
+    by_cases cx0 : x0 < k
+    · by_cases hx2_top : x2 = 2 * k
+      · have hm := mem_T1Y x0 k (by omega) (by omega)
+        have hmod : (x0 + k) % k = x0 := by rw [Nat.add_mod_right, Nat.mod_eq_of_lt cx0]
+        rw [hmod, show k + k = x2 by omega] at hm
+        exact ⟨_, hm, D1 (k + x0) (by omega) (by omega) c01⟩
+      · obtain ⟨hilt, hieq⟩ := subm_spec (k := k) (t := x0) (i := x2 - k) cx0 (by omega)
+        have hm := mem_T1Y (subm k x0 (x2 - k)) (x2 - k) (by omega) (by omega)
+        have hmod : (subm k x0 (x2 - k) + (x2 - k)) % k = x0 := by
+          rw [← addm_eq_mod _ _ hilt (by omega), addm_comm, hieq]
+        rw [hmod, show k + (x2 - k) = x2 by omega] at hm
+        exact ⟨_, hm, D1 _ (by omega) (by omega) c01⟩
+    · by_cases hx0_top : x0 = 2 * k
+      · have hm := mem_P2k x1 cx1
+        rw [← hx0_top] at hm
+        have hlt : (x1 + 1) % k < k := Nat.mod_lt _ (by omega)
+        have hne : x1 ≠ (x1 + 1) % k := by
+          by_cases hlast : x1 + 1 < k
+          · rw [Nat.mod_eq_of_lt hlast]; omega
+          · have h1 : x1 + 1 = k := by omega
+            rw [h1, Nat.mod_self]; omega
+        exact ⟨_, hm, D2 ((x1 + 1) % k) (by omega) (by omega) hne c02 h12⟩
+      · have ht : x0 - k < k := by omega
+        obtain ⟨hclt, hceq⟩ := subm_spec (k := k) (t := x0 - k) (i := x1) ht cx1
+        by_cases hcx : subm k (x0 - k) x1 = x1
+        · by_cases hx1_zero : x1 = 0
+          · -- `(k, 0, x2)` (`k < x2`): covered by `(x2, 0, x2) ∈ uoT3` via disc 0!
+            have hm := mem_T3 x2 (by omega) h2p
+            have hsv : sv x2 = 0 := by unfold sv; simp [show x2 ≠ 0 by omega]
+            rw [hsv, ← hx1_zero] at hm
+            exact ⟨_, hm, D0 x2⟩
+          · have hm := mem_T4X x1 (by omega) cx1
+            rw [hcx] at hceq
+            have hmod : (x1 + x1) % k = x0 - k := by rw [← addm_eq_mod x1 x1 cx1 cx1, hceq]
+            rw [hmod, show k + (x0 - k) = x0 by omega] at hm
+            have s1 := sv_ne x1; have s2 := sv_le x1
+            exact ⟨_, hm, D2 (sv x1) (by omega) (by omega) (by omega) c02 h12⟩
+        · have hm := mem_T1X x1 (subm k (x0 - k) x1) cx1 hclt
+          have hmod : (x1 + subm k (x0 - k) x1) % k = x0 - k := by
+            rw [← addm_eq_mod x1 _ cx1 hclt, hceq]
+          rw [hmod, show k + (x0 - k) = x0 by omega] at hm
+          exact ⟨_, hm, D2 _ (by omega) (by omega) (Ne.symm hcx) c02 h12⟩
+  -- Case 4: cross-block k ≤ x1, x2 < k
+  · have hx1Y : k ≤ x1 := by omega
+    have hx2X : x2 < k := by omega
+    by_cases cx0 : x0 < k
+    · by_cases hx1_top : x1 = 2 * k
+      · have hm := mem_T1Y k x0 (by omega) (by omega)
+        have hmod : (k + x0) % k = x0 := by rw [Nat.add_comm, Nat.add_mod_right, Nat.mod_eq_of_lt cx0]
+        rw [hmod, show k + k = x1 by omega] at hm
+        exact ⟨_, hm, D2 (k + x0) (by omega) (by omega) (by omega) c02 h12⟩
+      · obtain ⟨hclt, hceq⟩ := subm_spec (k := k) (t := x0) (i := x1 - k) cx0 (by omega)
+        by_cases hcx : subm k x0 (x1 - k) = x1 - k
+        · by_cases hx1_eq_k : x1 = k
+          · have h0_eq : x0 = 0 := by
+              rw [hx1_eq_k, Nat.sub_self] at hcx hceq
+              unfold addm at hceq; simp [hcx] at hceq; omega
+            have hm := mem_T1Y 0 k (by omega) (by omega)
+            have hmod : (0 + k) % k = 0 := by simp
+            rw [hmod, Nat.add_zero, ← h0_eq] at hm
+            exact ⟨(x0, x1, k + k), by rw [hx1_eq_k]; exact hm, D2 (k + k) (by omega) (by omega) (by omega) c02 h12⟩
+          · have hm := mem_T4Y (x1 - k) (by omega) (by omega)
+            rw [hcx] at hceq
+            have hmod : (x1 - k + (x1 - k)) % k = x0 := by
+              rw [← addm_eq_mod (x1 - k) (x1 - k) (by omega) (by omega), hceq]
+            rw [hmod, show k + (x1 - k) = x1 by omega] at hm
+            have s1 := sv_ne (x1 - k); have s2 := sv_le (x1 - k)
+            exact ⟨_, hm, D2 (k + sv (x1 - k)) (by omega) (by omega) (by omega) c02 h12⟩
+        · have hm := mem_T1Y (x1 - k) (subm k x0 (x1 - k)) (by omega) (by omega)
+          have hmod : (x1 - k + subm k x0 (x1 - k)) % k = x0 := by
+            rw [← addm_eq_mod _ _ (by omega) hclt, hceq]
+          rw [hmod, show k + (x1 - k) = x1 by omega] at hm
+          exact ⟨_, hm, D2 (k + subm k x0 (x1 - k)) (by omega) (by omega) (by omega) c02 h12⟩
+    · by_cases hx0_top : x0 = 2 * k
+      · -- `(2k, x1, x2)` (`k ≤ x1 < 2k`, `x2 < k`): pick `a = (x2 + k - 1) % k` so `(a + 1) % k = x2`!
+        let a := (x2 + k - 1) % k
+        have ha_lt : a < k := Nat.mod_lt _ (by omega)
+        have ha_succ : (a + 1) % k = x2 := by
+          dsimp only [a]
+          by_cases hx2_0 : x2 = 0
+          · subst hx2_0
+            have h1 : (0 + k - 1) % k = k - 1 := by rw [Nat.zero_add]; exact Nat.mod_eq_of_lt (by omega)
+            rw [h1, show k - 1 + 1 = k by omega, Nat.mod_self]
+          · have h1 : (x2 + k - 1) % k = x2 - 1 := by
+              have h2 : x2 + k - 1 = (x2 - 1) + k := by omega
+              rw [h2, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+            rw [h1, show x2 - 1 + 1 = x2 by omega, Nat.mod_eq_of_lt hx2X]
+        have hm := mem_P2k a ha_lt
+        rw [← hx0_top, ha_succ] at hm
+        exact ⟨_, hm, D1 a (by omega) (by omega) c01⟩
+      · have ht : x0 - k < k := by omega
+        obtain ⟨hilt, hieq⟩ := subm_spec (k := k) (t := x0 - k) (i := x2) ht hx2X
+        have hm := mem_T1X (subm k (x0 - k) x2) x2 hilt hx2X
+        have hmod : (subm k (x0 - k) x2 + x2) % k = x0 - k := by
+          rw [← addm_eq_mod _ _ hilt hx2X, addm_comm, hieq]
+        rw [hmod, show k + (x0 - k) = x0 by omega] at hm
+        exact ⟨_, hm, D1 _ (by omega) (by omega) c01⟩
+
+theorem ultraOdd_chi_d_ineq {k : Nat} (hk : 28 ≤ k) :
+    9 * (2 * k + 1) * (2 * k ^ 2 + 9 * k - 1) + 6 * (2 * k + 1) ^ 2 <
+      5 * (2 * k + 1) ^ 3 + 16 * (2 * k ^ 2 + 9 * k - 1) := by
+  have hk2 : 2 * k ^ 2 + 9 * k - 1 = 2 * (k * k) + 9 * k - 1 := by rw [Nat.pow_two]
+  rw [hk2]
+  have hpow2 : (2 * k + 1) ^ 2 = 4 * (k * k) + 4 * k + 1 := by
+    rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]
+    have h4 : 2 * k * (2 * k) = 4 * (k * k) := by
+      calc 2 * k * (2 * k) = 2 * (k * (2 * k)) := Nat.mul_assoc ..
+        _ = 2 * (2 * (k * k)) := by rw [Nat.mul_left_comm k 2 k]
+        _ = 4 * (k * k) := by rw [← Nat.mul_assoc]
+    omega
+  have hpow3 : (2 * k + 1) ^ 3 = 8 * (k * (k * k)) + 12 * (k * k) + 6 * k + 1 := by
+    rw [Nat.pow_succ, hpow2]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]
+    have ha : 4 * (k * k) * (2 * k) = 8 * (k * (k * k)) := by
+      calc 4 * (k * k) * (2 * k) = 4 * ((k * k) * (2 * k)) := Nat.mul_assoc ..
+        _ = 4 * (2 * (k * (k * k))) := by rw [Nat.mul_comm (k * k) (2 * k), Nat.mul_assoc 2 k (k * k)]
+        _ = 8 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+    have hb : 4 * k * (2 * k) = 8 * (k * k) := by
+      calc 4 * k * (2 * k) = 4 * (k * (2 * k)) := Nat.mul_assoc ..
+        _ = 4 * (2 * (k * k)) := by rw [Nat.mul_left_comm k 2 k]
+        _ = 8 * (k * k) := by rw [← Nat.mul_assoc]
+    omega
+  rw [hpow2, hpow3]
+  have hge1 : 1 ≤ 2 * (k * k) + 9 * k := by omega
+  have hL : 9 * (2 * k + 1) * (2 * (k * k) + 9 * k - 1) + 9 * (2 * k + 1) =
+      9 * (2 * k + 1) * (2 * (k * k) + 9 * k) := by
+    rw [← Nat.mul_succ, Nat.succ_eq_add_one, Nat.sub_add_cancel hge1]
+  have hL_exp : 9 * (2 * k + 1) * (2 * (k * k) + 9 * k) =
+      36 * (k * (k * k)) + 180 * (k * k) + 81 * k := by
+    have h18 : 9 * (2 * k + 1) = 18 * k + 9 := by omega
+    rw [h18, Nat.add_mul, Nat.mul_add, Nat.mul_add]
+    have ha : 18 * k * (2 * (k * k)) = 36 * (k * (k * k)) := by
+      calc 18 * k * (2 * (k * k)) = 18 * (k * (2 * (k * k))) := Nat.mul_assoc ..
+        _ = 18 * (2 * (k * (k * k))) := by rw [Nat.mul_left_comm k 2 (k * k)]
+        _ = 36 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+    have hb : 18 * k * (9 * k) = 162 * (k * k) := by
+      calc 18 * k * (9 * k) = 18 * (k * (9 * k)) := Nat.mul_assoc ..
+        _ = 18 * (9 * (k * k)) := by rw [Nat.mul_left_comm k 9 k]
+        _ = 162 * (k * k) := by rw [← Nat.mul_assoc]
+    have hc : 9 * (2 * (k * k)) = 18 * (k * k) := by rw [← Nat.mul_assoc]
+    omega
+  have hR_exp : 16 * (2 * (k * k) + 9 * k - 1) + 16 = 32 * (k * k) + 144 * k := by
+    have h1 : 16 * (2 * (k * k) + 9 * k - 1) + 16 = 16 * (2 * (k * k) + 9 * k) := by
+      rw [← Nat.mul_succ, Nat.succ_eq_add_one, Nat.sub_add_cancel hge1]
+    rw [h1, Nat.mul_add, ← Nat.mul_assoc]; omega
+  -- Need: 36 k^3 + 180 k^2 + 81 k - 18 k - 9 + 24 k^2 + 24 k + 6 < 40 k^3 + 60 k^2 + 30 k + 5 + 32 k^2 + 144 k - 16
+  -- i.e. 112 k^2 < 4 k^3 + 87 k - 8, and for k ≥ 28: 112 k^2 ≤ 4 k^3!
+  have hdom : 112 * (k * k) ≤ 4 * (k * (k * k)) := by
+    have h4k : 112 ≤ 4 * k := by omega
+    calc 112 * (k * k) ≤ (4 * k) * (k * k) := Nat.mul_le_mul_right (k * k) h4k
+      _ = 4 * (k * (k * k)) := Nat.mul_assoc 4 k (k * k)
+  omega
+
+/-- **Unconditional Exact Dominator Chromatic Number on `H_p^3` for All Odd `p ≥ 57`**:
+    `χ_d(H_{2k+1}^3) = γ(H_{2k+1}^3) + (2k + 1)` for every `k ≥ 28` (lowering the odd threshold from `67` to `57`). -/
+theorem dominator_chromatic_hanoi_n3_exact_odd_ge_57 {k : Nat} (hk : 28 ≤ k) :
+    ∃ γ : Nat,
+      ((∃ L : List (State (2 * k + 1) 3), L.length = γ ∧ IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3)) L) ∧
+       (∀ L : List (State (2 * k + 1) 3), IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State (2 * k + 1) 3 → Fin (γ + (2 * k + 1)),
+        IsDominatorColoring (HanoiAdj (p := 2 * k + 1) (n := 3)) (γ + (2 * k + 1)) c) ∧
+      (∀ m (c : State (2 * k + 1) 3 → Fin m),
+        IsDominatorColoring (HanoiAdj (p := 2 * k + 1) (n := 3)) m c → γ + (2 * k + 1) ≤ m) := by
+  obtain ⟨L₀, hlen, hdom⟩ := hanoi_H3_ultra_odd_dom (k := k) (by omega)
+  exact dominator_chromatic_hanoi_n3_exact_of_ub (p := 2 * k + 1) (B := 2 * k ^ 2 + 9 * k - 1)
+    (by omega) ⟨L₀, hdom, Nat.le_of_eq hlen⟩ (ultraOdd_chi_d_ineq hk)
+
+/-- **Unconditional Exact Dominator Chromatic Number on `H_p^3` for ALL `p ≥ 56`**:
+    `χ_d(H_p^3) = γ(H_p^3) + p` for every `p ≥ 56` (lowering the unified all-`p` threshold from `66` to `56`,
+    combined with even `p ≥ 48`). -/
+theorem dominator_chromatic_hanoi_n3_exact_ge_56 {p : Nat} (hp : 56 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ m (c : State p 3 → Fin m), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) m c → γ + p ≤ m) := by
+  by_cases hev : p % 2 = 0
+  · obtain ⟨k, rfl⟩ : ∃ k, p = 2 * k := ⟨p / 2, by omega⟩
+    exact dominator_chromatic_hanoi_n3_exact_even_ge_48 (k := k) (by omega)
+  · obtain ⟨k, rfl⟩ : ∃ k, p = 2 * k + 1 := ⟨p / 2, by omega⟩
+    exact dominator_chromatic_hanoi_n3_exact_odd_ge_57 (k := k) (by omega)
+
+/-! ## Section 1.40: Exact Independence Numbers `α(S_p^n) = α(H_p^n) = p^(n - 1)` & Exact Matching Numbers `ν(S_p^n) = ν(H_p^n) = p^n / 2` -/
+
+/-! ### Part 1: Exact Independence Numbers `α(S_p^n) = α(H_p^n) = p^(n - 1)` (`1 ≤ p, 1 ≤ n`) -/
+
+/-- A list `I` is an independent set in `Adj` if its vertices are distinct and pairwise non-adjacent. -/
+def IsIndepSet {α : Type} (Adj : α → α → Prop) (I : List α) : Prop :=
+  I.Nodup ∧ ∀ u ∈ I, ∀ v ∈ I, ¬Adj u v
+
+/-- Exact independence number `α` of a graph `Adj`. -/
+def HasIndepNumber {α : Type} (Adj : α → α → Prop) (αval : Nat) : Prop :=
+  (∃ I : List α, IsIndepSet Adj I ∧ I.length = αval) ∧
+  (∀ I : List α, IsIndepSet Adj I → I.length ≤ αval)
+
+/-- Drop disc `0` from a state `State p (m + 1)` to obtain its tail `State p m`. -/
+def tailState_s40 {p m : Nat} (u : State p (m + 1)) : State p m :=
+  fun i => u ⟨i.val + 1, Nat.succ_lt_succ i.isLt⟩
+
+theorem tailState_s40_prepend {p m : Nat} (a : Fin p) (t : State p m) :
+    tailState_s40 (prependState a t) = t := by
+  funext i; unfold tailState_s40 prependState; rfl
+
+theorem prependState_inj_head {p m : Nat} {a b : Fin p} {t : State p m}
+    (h : prependState a t = prependState b t) : a = b := by
+  have := congrFun h ⟨0, Nat.zero_lt_succ m⟩
+  simpa [prependState] using this
+
+theorem prependState_sierAdj {p m : Nat} {a b : Fin p} (hab : a ≠ b) (t : State p m) :
+    SierpinskiAdj (prependState a t) (prependState b t) :=
+  ⟨⟨0, Nat.zero_lt_succ m⟩, by simpa [prependState] using hab,
+    fun i hi => by
+      match i with
+      | ⟨0, _⟩ => dsimp only at hi; omega
+      | ⟨k + 1, _⟩ => rfl,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+
+theorem prependState_hanoiAdj {p m : Nat} {a b : Fin p} (hab : a ≠ b) (t : State p m) :
+    HanoiAdj (prependState a t) (prependState b t) :=
+  ⟨⟨0, Nat.zero_lt_succ m⟩, by simpa [prependState] using hab,
+    fun i hi => by
+      match i with
+      | ⟨0, _⟩ => exact absurd rfl hi
+      | ⟨k + 1, _⟩ => rfl,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+
+theorem eq_prependState_tail {p m : Nat} (u : State p (m + 1)) :
+    u = prependState (u ⟨0, Nat.zero_lt_succ m⟩) (tailState_s40 u) := by
+  funext i
+  match i with
+  | ⟨0, _⟩ => rfl
+  | ⟨k + 1, hk⟩ => rfl
+
+/-- Generic fiber-clique independence bound: if every disc-0 fiber is a `K_p` clique and `Adj` is `p`-colorable,
+    then the exact independence number is `p^m` (for `n = m + 1`, `1 ≤ p`). -/
+theorem indep_number_of_fiber_clique_and_p_coloring {p m : Nat} (hp : 1 ≤ p)
+    (Adj : State p (m + 1) → State p (m + 1) → Prop)
+    (hfiber : ∀ (a b : Fin p) (t : State p m), a ≠ b → Adj (prependState a t) (prependState b t))
+    (c : State p (m + 1) → Fin p)
+    (hc : ∀ u v, Adj u v → c u ≠ c v) :
+    HasIndepNumber Adj (p ^ m) := by
+  constructor
+  · -- Lower bound: on each fiber `t : State p m`, `c (prependState · t)` is injective on `Fin p`,
+    -- hence surjective on `Fin p`, so there exists `a_t` with `c (prependState a_t t) = ⟨0, _⟩`!
+    have hex0 : ∀ t : State p m, ∃ a : Fin p, c (prependState a t) = ⟨0, by omega⟩ := fun t => by
+      apply Classical.byContradiction
+      intro hno
+      let vals := (List.finRange p).map (fun a => c (prependState a t))
+      have hinj : ∀ a b : Fin p, c (prependState a t) = c (prependState b t) → a = b := fun a b h =>
+        Classical.byContradiction fun hne => hc _ _ (hfiber a b t hne) h
+      have hnd : vals.Nodup := nodup_map_inj _ hinj (List.nodup_finRange p)
+      have hsub : ∀ x ∈ vals, x ∈ (List.finRange p).filter (fun y => y != ⟨0, by omega⟩) := fun x hx => by
+        obtain ⟨a, _, rfl⟩ := List.mem_map.mp hx
+        refine List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr (fun he => hno ⟨a, he⟩)⟩
+      have hle := nodup_length_le_of_subset _ _ hnd hsub
+      have hlen_v : vals.length = p := by simp [vals, List.length_finRange]
+      have hlt_f : ((List.finRange p).filter (fun y : Fin p => y != ⟨0, by omega⟩)).length < p := by
+        have hsp := filter_add_not_len (List.finRange p) (fun y : Fin p => y == ⟨0, by omega⟩)
+        have hpos : 1 ≤ ((List.finRange p).filter (fun y : Fin p => y == ⟨0, by omega⟩)).length := by
+          have hmem : (⟨0, by omega⟩ : Fin p) ∈ (List.finRange p).filter (fun y : Fin p => y == ⟨0, by omega⟩) :=
+            List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩
+          cases hf : (List.finRange p).filter (fun y : Fin p => y == ⟨0, by omega⟩) with
+          | nil => rw [hf] at hmem; cases hmem
+          | cons _ _ => simp
+        have hcg : (List.finRange p).filter (fun y : Fin p => !(y == ⟨0, by omega⟩)) =
+            (List.finRange p).filter (fun y : Fin p => y != ⟨0, by omega⟩) := by
+          apply List.filter_congr; intro y _; rfl
+        rw [hcg, List.length_finRange] at hsp; omega
+      omega
+    let pick : State p m → State p (m + 1) := fun t => prependState (Classical.choose (hex0 t)) t
+    let I := (allStates p m).map pick
+    refine ⟨I, ⟨?_, ?_⟩, ?_⟩
+    · refine nodup_map_inj pick (fun t1 t2 h => ?_) (allStates_nodup m)
+      have h1 := congrArg tailState_s40 h
+      rwa [tailState_s40_prepend, tailState_s40_prepend] at h1
+    · intro u hu v hv hadj
+      obtain ⟨t1, _, rfl⟩ := List.mem_map.mp hu
+      obtain ⟨t2, _, rfl⟩ := List.mem_map.mp hv
+      have h1 : c (pick t1) = ⟨0, by omega⟩ := Classical.choose_spec (hex0 t1)
+      have h2 : c (pick t2) = ⟨0, by omega⟩ := Classical.choose_spec (hex0 t2)
+      exact hc _ _ hadj (h1.trans h2.symm)
+    · simp [I, allStates_length]
+  · -- Upper bound: `tailState_s40` is injective on any independent set `I`, so `I.length ≤ (allStates p m).length = p^m`!
+    intro I ⟨hnd, hind⟩
+    have hinj : ∀ u ∈ I, ∀ v ∈ I, tailState_s40 u = tailState_s40 v → u = v := fun u hu v hv ht => by
+      by_cases h0 : u ⟨0, Nat.zero_lt_succ m⟩ = v ⟨0, Nat.zero_lt_succ m⟩
+      · rw [eq_prependState_tail u, eq_prependState_tail v, h0, ht]
+      · exfalso
+        have hadj : Adj u v := by
+          rw [eq_prependState_tail u, eq_prependState_tail v, ht]
+          exact hfiber _ _ (tailState_s40 v) h0
+        exact hind u hu v hv hadj
+    have hnd_map : (I.map tailState_s40).Nodup := by
+      clear hc hfiber
+      induction I with
+      | nil => exact List.nodup_nil
+      | cons x xs ih =>
+          have hc' := List.nodup_cons.mp hnd
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc'.2
+            (fun u hu v hv => hind u (List.mem_cons_of_mem _ hu) v (List.mem_cons_of_mem _ hv))
+            (fun u hu v hv => hinj u (List.mem_cons_of_mem _ hu) v (List.mem_cons_of_mem _ hv))⟩
+          obtain ⟨y, hy, hyx⟩ := List.mem_map.mp hm
+          have heq := hinj y (List.mem_cons_of_mem _ hy) x (List.mem_cons_self ..) hyx
+          exact hc'.1 (heq ▸ hy)
+    have hle := nodup_length_le_of_subset _ (allStates p m) hnd_map
+      (fun t _ => allStates_complete m t)
+    rwa [List.length_map, allStates_length] at hle
+
+/-- **Exact Independence Number of `S_p^n`** (`1 ≤ p, 1 ≤ n`): `α(S_p^n) = p^(n - 1)`. -/
+theorem indep_number_sierpinski_exact {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    HasIndepNumber (SierpinskiAdj (p := p) (n := n)) (p ^ (n - 1)) := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  obtain ⟨⟨c, hc⟩, _⟩ := chromatic_sierpinski_exact (p := p) (n := m + 1) hp (by omega)
+  simpa using indep_number_of_fiber_clique_and_p_coloring hp (SierpinskiAdj (p := p) (n := m + 1))
+    (fun a b t hab => prependState_sierAdj hab t) c hc
+
+/-- **Exact Independence Number of `H_p^n`** (`1 ≤ p, 1 ≤ n`): `α(H_p^n) = p^(n - 1)`. -/
+theorem indep_number_hanoi_exact {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    HasIndepNumber (HanoiAdj (p := p) (n := n)) (p ^ (n - 1)) := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  obtain ⟨⟨c, hc⟩, _⟩ := chromatic_hanoi_exact (p := p) (n := m + 1) hp (by omega)
+  simpa using indep_number_of_fiber_clique_and_p_coloring hp (HanoiAdj (p := p) (n := m + 1))
+    (fun a b t hab => prependState_hanoiAdj hab t) c hc
+
+/-! ### Part 2: Exact Matching Numbers `ν(S_p^n) = ν(H_p^n) = p^n / 2` (Perfect & Near-Perfect Matchings) -/
+
+/-- A list of pairs `M` is a matching in `Adj` if every pair is an edge and all endpoints are pairwise distinct. -/
+def IsMatching {α : Type} (Adj : α → α → Prop) (M : List (α × α)) : Prop :=
+  (∀ e ∈ M, Adj e.1 e.2) ∧ (M.flatMap (fun e => [e.1, e.2])).Nodup
+
+/-- Exact matching number `ν` of a graph `Adj`. -/
+def HasMatchingNumber {α : Type} (Adj : α → α → Prop) (ν : Nat) : Prop :=
+  (∃ M : List (α × α), IsMatching Adj M ∧ M.length = ν) ∧
+  (∀ M : List (α × α), IsMatching Adj M → M.length ≤ ν)
+
+/-- Extract disjoint adjacent pairs `(a, b)` from a path/chain. -/
+def altPairs_s40 {α : Type} : List α → List (α × α)
+  | a :: b :: rest => (a, b) :: altPairs_s40 rest
+  | _ => []
+
+theorem altPairs_s40_length {α : Type} : ∀ L : List α, (altPairs_s40 L).length = L.length / 2
+  | [] => by simp [altPairs_s40]
+  | [_] => by simp [altPairs_s40]
+  | _ :: _ :: rest => by
+      simp only [altPairs_s40, List.length_cons, altPairs_s40_length rest]
+      omega
+
+theorem altPairs_s40_flatMap_sub {α : Type} :
+    ∀ (L : List α) (x : α), x ∈ (altPairs_s40 L).flatMap (fun e => [e.1, e.2]) → x ∈ L
+  | [], _, h => by simp [altPairs_s40] at h
+  | [_], _, h => by simp [altPairs_s40] at h
+  | a :: b :: rest, x, h => by
+      simp only [altPairs_s40, List.flatMap_cons, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at h
+      rcases h with (rfl | rfl) | hr
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (altPairs_s40_flatMap_sub rest x hr))
+
+theorem altPairs_s40_isMatching {α : Type} {Adj : α → α → Prop} :
+    ∀ {L : List α}, L.Nodup → IsAdjChain Adj L → IsMatching Adj (altPairs_s40 L)
+  | [], _, _ => ⟨fun _ h => (by cases h), List.nodup_nil⟩
+  | [_], _, _ => ⟨fun _ h => (by cases h), List.nodup_nil⟩
+  | a :: b :: rest, hnd, hch => by
+      have h1 := List.nodup_cons.mp hnd
+      have h2 := List.nodup_cons.mp h1.2
+      have hch_rest : IsAdjChain Adj rest := by
+        cases rest with
+        | nil => trivial
+        | cons c cs => exact hch.2.2
+      have ih := altPairs_s40_isMatching (Adj := Adj) h2.2 hch_rest
+      refine ⟨fun e he => ?_, ?_⟩
+      · rcases List.mem_cons.mp he with rfl | hr
+        · exact hch.1
+        · exact ih.1 e hr
+      · simp only [altPairs_s40, List.flatMap_cons, List.cons_append, List.nil_append]
+        refine List.nodup_cons.mpr ⟨fun hm => ?_, List.nodup_cons.mpr ⟨fun hm => ?_, ih.2⟩⟩
+        · rcases List.mem_cons.mp hm with rfl | hr
+          · exact h1.1 (List.mem_cons_self ..)
+          · exact h1.1 (List.mem_cons_of_mem _ (altPairs_s40_flatMap_sub rest a hr))
+        · exact h2.1 (altPairs_s40_flatMap_sub rest b hm)
+
+theorem matching_length_le_half {p n : Nat} {Adj : State p n → State p n → Prop}
+    {M : List (State p n × State p n)} (hM : IsMatching Adj M) : M.length ≤ p ^ n / 2 := by
+  have hflat_len : ∀ l : List (State p n × State p n),
+      (l.flatMap (fun e => [e.1, e.2])).length = 2 * l.length := fun l => by
+    induction l with
+    | nil => rfl
+    | cons _ _ ih => simp [List.flatMap_cons, ih]; omega
+  have hle := nodup_length_le_of_subset _ (allStates p n) hM.2 (fun x _ => allStates_complete n x)
+  rw [hflat_len, allStates_length] at hle; omega
+
+/-- Hamiltonian path in `S_2^n` (`1 ≤ n`) between `extState 0` and `extState 1` (Gray-code path `P_{2^n}`). -/
+theorem sierpinski_p2_ham_path :
+    ∀ (n : Nat), 1 ≤ n → ∀ (a b : Fin 2), a ≠ b →
+      ∃ L : List (State 2 n), IsHamPath (SierpinskiAdj (p := 2) (n := n)) L (extState a) (extState b)
+  | 0, hn, _, _, _ => by omega
+  | 1, _, a, b, hab => by
+      refine ⟨[extState a, extState b], ?_, by simp, rfl, rfl, ?_⟩
+      · refine List.nodup_cons.mpr ⟨fun hm => ?_, List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩⟩
+        simp only [List.mem_singleton] at hm
+        exact hab (congrFun hm ⟨0, by decide⟩)
+      · exact ⟨⟨⟨0, by decide⟩, hab, fun i hi => by have := i.isLt; dsimp only at hi; omega,
+          fun j hj => absurd hj (Nat.not_lt_zero _)⟩, trivial⟩
+  | n + 2, _, a, b, hab => by
+      obtain ⟨L1, hnd1, hlen1, hhd1, hlt1, hch1⟩ := sierpinski_p2_ham_path (n + 1) (by omega) a b hab
+      obtain ⟨L2, hnd2, hlen2, hhd2, hlt2, hch2⟩ := sierpinski_p2_ham_path (n + 1) (by omega) a b hab
+      let B1 := L1.map (fun u => appendBottomState_s38 u a)
+      let B2 := L2.map (fun u => appendBottomState_s38 u b)
+      refine ⟨B1 ++ B2, ?_, ?_, ?_, ?_, ?_⟩
+      · refine nodup_append_disj
+          (nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj a h) hnd1)
+          (nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj b h) hnd2)
+          (fun s hs1 hs2 => ?_)
+        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hs1
+        obtain ⟨v, _, heq⟩ := List.mem_map.mp hs2
+        have hlast := congrFun heq ⟨n + 1, Nat.lt_succ_self _⟩
+        rw [appendBottomState_s38_last, appendBottomState_s38_last] at hlast
+        exact hab hlast.symm
+      · simp only [B1, B2, List.length_append, List.length_map, hlen1, hlen2, Nat.pow_succ]; omega
+      · have h1 : B1.head? = some (appendBottomState_s38 (extState a) a) := by
+          dsimp only [B1]; rw [List.head?_map, hhd1]; rfl
+        rw [appendBottomState_s38_ext] at h1
+        exact head?_append_of_some h1
+      · have h2 : B2.getLast? = some (appendBottomState_s38 (extState b) b) := by
+          dsimp only [B2]; rw [List.getLast?_map, hlt2]; rfl
+        rw [appendBottomState_s38_ext] at h2
+        exact getLast?_append_of_some h2
+      · refine isAdjChain_append B1 B2
+          (isAdjChain_map _ (fun _ _ h => appendBottomState_s38_sierAdj a h) L1 hch1)
+          (isAdjChain_map _ (fun _ _ h => appendBottomState_s38_sierAdj b h) L2 hch2)
+          (by dsimp only [B1]; rw [List.getLast?_map, hlt1]; rfl)
+          (by dsimp only [B2]; rw [List.head?_map, hhd2]; rfl)
+          (appendBottomState_s38_sierBridge hab)
+
+/-- **Exact Matching Number of `S_p^n`** (`2 ≤ p, 1 ≤ n`): `ν(S_p^n) = p^n / 2`
+    (perfect matching for even `p`, near-perfect matching for odd `p`). -/
+theorem sierpinski_matching_number_exact {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasMatchingNumber (SierpinskiAdj (p := p) (n := n)) (p ^ n / 2) := by
+  refine ⟨?_, fun M hM => matching_length_le_half hM⟩
+  by_cases hp2 : p = 2
+  · subst hp2
+    obtain ⟨L, hnd, hlen, _, _, hch⟩ := sierpinski_p2_ham_path n hn ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)
+    exact ⟨altPairs_s40 L, altPairs_s40_isMatching hnd hch, by rw [altPairs_s40_length, hlen]⟩
+  · obtain ⟨L, hnd, hlen, hch, _⟩ := sierpinski_hamiltonian (p := p) (by omega) n hn
+    exact ⟨altPairs_s40 L, altPairs_s40_isMatching hnd hch, by rw [altPairs_s40_length, hlen]⟩
+
+/-- **Exact Matching Number of `H_p^n`** (`3 ≤ p, 1 ≤ n`): `ν(H_p^n) = p^n / 2`
+    (perfect matching for even `p`, near-perfect matching for odd `p`). -/
+theorem hanoi_matching_number_exact {p n : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) :
+    HasMatchingNumber (HanoiAdj (p := p) (n := n)) (p ^ n / 2) := by
+  refine ⟨?_, fun M hM => matching_length_le_half hM⟩
+  obtain ⟨L, hnd, hlen, hch, _⟩ := hanoi_hamiltonian hp n hn
+  exact ⟨altPairs_s40 L, altPairs_s40_isMatching hnd hch, by rw [altPairs_s40_length, hlen]⟩
+
+/-! ## Section 1.41: Maximal Connectivity `κ = λ = δ = p - 1` (Hinz & Parisse / Klavžar & Milutinović) & Complete Eulerian Classification -/
+
+/-! ### Part 1: Exact Minimum Degrees `δ(S_p^n) = δ(H_p^n) = p - 1` (`2 ≤ p, 1 ≤ n`) -/
+
+/-- Degree of vertex `u` with respect to boolean adjacency `AdjB`. -/
+def degOf {p n : Nat} (AdjB : State p n → State p n → Bool) (u : State p n) : Nat :=
+  ((allStates p n).filter (AdjB u)).length
+
+/-- Exact minimum degree `δ` of a graph with boolean adjacency `AdjB`. -/
+def HasMinDegree {p n : Nat} (AdjB : State p n → State p n → Bool) (δ : Nat) : Prop :=
+  (∃ u : State p n, degOf AdjB u = δ) ∧ (∀ u : State p n, δ ≤ degOf AdjB u)
+
+/-- Every vertex in `S_p^n` (`1 ≤ n`) has degree at least `p - 1` (from disc-0 moves). -/
+theorem degOf_ge_pred_of_disc0 {p n : Nat} (hn : 1 ≤ n)
+    (AdjB : State p n → State p n → Bool)
+    (hdisc0 : ∀ (u : State p n) (q : Fin p), q ≠ u ⟨0, by omega⟩ → AdjB u (setDisc u ⟨0, by omega⟩ q) = true)
+    (u : State p n) : p - 1 ≤ degOf AdjB u := by
+  let S := ((List.finRange p).filter (fun q => q != u ⟨0, by omega⟩)).map (fun q => setDisc u ⟨0, by omega⟩ q)
+  have hinj : ∀ q1 q2 : Fin p, setDisc u ⟨0, by omega⟩ q1 = setDisc u ⟨0, by omega⟩ q2 → q1 = q2 := fun q1 q2 h => by
+    have := congrFun h ⟨0, by omega⟩
+    simpa [setDisc] using this
+  have hnd : S.Nodup := nodup_map_inj _ hinj (nodup_filter_fin _ _ (List.nodup_finRange p))
+  have hsub : ∀ v ∈ S, v ∈ (allStates p n).filter (AdjB u) := fun v hv => by
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hv
+    have hne : q ≠ u ⟨0, by omega⟩ := bne_iff_ne.mp (List.mem_filter.mp hq).2
+    exact List.mem_filter.mpr ⟨allStates_complete n _, hdisc0 u q hne⟩
+  have hle := nodup_length_le_of_subset _ _ hnd hsub
+  have hlen : S.length = p - 1 := by
+    rw [List.length_map]
+    have hsp := filter_add_not_len (List.finRange p) (fun q => q == u ⟨0, by omega⟩)
+    have h1 : ((List.finRange p).filter (fun q => q == u ⟨0, by omega⟩)).length = 1 := by
+      have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun q => q == u ⟨0, by omega⟩))
+        [u ⟨0, by omega⟩] (nodup_filter_fin _ _ (List.nodup_finRange p))
+        (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+      have hle2 := nodup_length_le_of_subset [u ⟨0, by omega⟩]
+        ((List.finRange p).filter (fun q => q == u ⟨0, by omega⟩))
+        (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+        (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+      simp at hle1 hle2; omega
+    have hcg : (List.finRange p).filter (fun q => !(q == u ⟨0, by omega⟩)) =
+        (List.finRange p).filter (fun q => q != u ⟨0, by omega⟩) := by
+      apply List.filter_congr; intro x _; rfl
+    rw [h1, hcg, List.length_finRange] at hsp; omega
+  rw [hlen] at hle; exact hle
+
+/-- Every extreme state `extState a` has exact degree `p - 1` in both `S_p^n` and `H_p^n` (`1 ≤ n`). -/
+theorem extState_sier_deg {p n : Nat} (hn : 1 ≤ n) (a : Fin p) :
+    degOf (sierAdjB (p := p) (n := n)) (extState a) = p - 1 := by
+  have hge : p - 1 ≤ degOf (sierAdjB (p := p) (n := n)) (extState a) :=
+    degOf_ge_pred_of_disc0 hn (sierAdjB (p := p) (n := n)) (fun u q hq =>
+      (sierAdjB_iff u _).mpr ⟨⟨0, by omega⟩, by simpa [setDisc] using hq.symm,
+        fun i hi => by
+          have hne : i ≠ ⟨0, by omega⟩ := fun e => by rw [e] at hi; exact Nat.lt_irrefl _ hi
+          exact (setDisc_ne u hne q).symm,
+        fun j hj => absurd hj (Nat.not_lt_zero _)⟩) (extState a)
+  have hle : degOf (sierAdjB (p := p) (n := n)) (extState a) ≤ p - 1 := by
+    let d0 : Fin n := ⟨0, by omega⟩
+    let S := ((List.finRange p).filter (fun q => q != a)).map (fun q => setDisc (extState a) d0 q)
+    have hsub : ∀ v ∈ (allStates p n).filter (sierAdjB (p := p) (n := n) (extState a)), v ∈ S := fun v hv => by
+      have hadj := (sierAdjB_iff (extState a) v).mp (List.mem_filter.mp hv).2
+      obtain ⟨d, hne, hgt, hlt⟩ := hadj
+      have hd0 : d.val = 0 := by
+        apply Classical.byContradiction
+        intro hpos
+        have h0lt : d0.val < d.val := by dsimp only [d0]; omega
+        exact hne ((hlt d0 h0lt).1)
+      have hdeq : d = d0 := Fin.ext hd0
+      subst hdeq
+      have hv_eq : v = setDisc (extState a) d0 (v d0) := by
+        funext i; unfold setDisc
+        by_cases hi : i = d0
+        · subst hi; simp
+        · rw [ite_eq_right hi]
+          have higt : d0.val < i.val := by
+            have : i.val ≠ 0 := fun e => hi (Fin.ext e); dsimp only [d0]; omega
+          exact (hgt i higt).symm
+      rw [hv_eq]
+      exact List.mem_map.mpr ⟨v d0,
+        List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hne.symm⟩, rfl⟩
+    have hle' := nodup_length_le_of_subset _ _ (nodup_filter_s23 _ _ (allStates_nodup n)) hsub
+    have hlen : S.length = p - 1 := by
+      rw [List.length_map]
+      have hsp := filter_add_not_len (List.finRange p) (fun q => q == a)
+      have h1 : ((List.finRange p).filter (fun q => q == a)).length = 1 := by
+        have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun q => q == a)) [a]
+          (nodup_filter_fin _ _ (List.nodup_finRange p))
+          (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+        have hle2 := nodup_length_le_of_subset [a] ((List.finRange p).filter (fun q => q == a))
+          (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+          (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+        simp at hle1 hle2; omega
+      have hcg : (List.finRange p).filter (fun q => !(q == a)) = (List.finRange p).filter (fun q => q != a) := by
+        apply List.filter_congr; intro x _; rfl
+      rw [h1, hcg, List.length_finRange] at hsp; omega
+    rw [hlen] at hle'; exact hle'
+  omega
+
+theorem extState_hanoi_deg {p n : Nat} (hn : 1 ≤ n) (a : Fin p) :
+    degOf (hanoiAdjB_s37 (p := p) (n := n)) (extState a) = p - 1 := by
+  have hge : p - 1 ≤ degOf (hanoiAdjB_s37 (p := p) (n := n)) (extState a) :=
+    degOf_ge_pred_of_disc0 hn (hanoiAdjB_s37 (p := p) (n := n)) (fun u q hq =>
+      (hanoiAdjB_s37_iff u _).mpr ⟨⟨0, by omega⟩, by simpa [setDisc] using hq.symm,
+        fun i hi => (setDisc_ne u hi q).symm,
+        fun j hj => absurd hj (Nat.not_lt_zero _)⟩) (extState a)
+  have hle : degOf (hanoiAdjB_s37 (p := p) (n := n)) (extState a) ≤ p - 1 := by
+    let d0 : Fin n := ⟨0, by omega⟩
+    let S := ((List.finRange p).filter (fun q => q != a)).map (fun q => setDisc (extState a) d0 q)
+    have hsub : ∀ v ∈ (allStates p n).filter (hanoiAdjB_s37 (p := p) (n := n) (extState a)), v ∈ S := fun v hv => by
+      have hadj := (hanoiAdjB_s37_iff (extState a) v).mp (List.mem_filter.mp hv).2
+      obtain ⟨d, hne, hsame, htop⟩ := hadj
+      have hd0 : d.val = 0 := by
+        apply Classical.byContradiction
+        intro hpos
+        have h0lt : d0.val < d.val := by dsimp only [d0]; omega
+        exact (htop d0 h0lt).1 rfl
+      have hdeq : d = d0 := Fin.ext hd0
+      subst hdeq
+      have hv_eq : v = setDisc (extState a) d0 (v d0) := by
+        funext i; unfold setDisc
+        by_cases hi : i = d0
+        · subst hi; simp
+        · rw [ite_eq_right hi]; exact (hsame i hi).symm
+      rw [hv_eq]
+      exact List.mem_map.mpr ⟨v d0,
+        List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hne.symm⟩, rfl⟩
+    have hle' := nodup_length_le_of_subset _ _ (nodup_filter_s23 _ _ (allStates_nodup n)) hsub
+    have hlen : S.length = p - 1 := by
+      rw [List.length_map]
+      have hsp := filter_add_not_len (List.finRange p) (fun q => q == a)
+      have h1 : ((List.finRange p).filter (fun q => q == a)).length = 1 := by
+        have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun q => q == a)) [a]
+          (nodup_filter_fin _ _ (List.nodup_finRange p))
+          (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+        have hle2 := nodup_length_le_of_subset [a] ((List.finRange p).filter (fun q => q == a))
+          (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+          (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+        simp at hle1 hle2; omega
+      have hcg : (List.finRange p).filter (fun q => !(q == a)) = (List.finRange p).filter (fun q => q != a) := by
+        apply List.filter_congr; intro x _; rfl
+      rw [h1, hcg, List.length_finRange] at hsp; omega
+    rw [hlen] at hle'; exact hle'
+  omega
+
+/-- **Exact Minimum Degree of `S_p^n`** (`2 ≤ p, 1 ≤ n`): `δ(S_p^n) = p - 1`. -/
+theorem sierpinski_min_deg_exact {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasMinDegree (sierAdjB (p := p) (n := n)) (p - 1) :=
+  ⟨⟨extState ⟨0, by omega⟩, extState_sier_deg hn _⟩,
+   fun u => degOf_ge_pred_of_disc0 hn (sierAdjB (p := p) (n := n)) (fun w q hq =>
+     (sierAdjB_iff w _).mpr ⟨⟨0, by omega⟩, by simpa [setDisc] using hq.symm,
+       fun i hi => by
+         have hne : i ≠ ⟨0, by omega⟩ := fun e => by rw [e] at hi; exact Nat.lt_irrefl _ hi
+         exact (setDisc_ne w hne q).symm,
+       fun j hj => absurd hj (Nat.not_lt_zero _)⟩) u⟩
+
+/-- **Exact Minimum Degree of `H_p^n`** (`2 ≤ p, 1 ≤ n`): `δ(H_p^n) = p - 1`. -/
+theorem hanoi_min_deg_exact {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasMinDegree (hanoiAdjB_s37 (p := p) (n := n)) (p - 1) :=
+  ⟨⟨extState ⟨0, by omega⟩, extState_hanoi_deg hn _⟩,
+   fun u => degOf_ge_pred_of_disc0 hn (hanoiAdjB_s37 (p := p) (n := n)) (fun w q hq =>
+     (hanoiAdjB_s37_iff w _).mpr ⟨⟨0, by omega⟩, by simpa [setDisc] using hq.symm,
+       fun i hi => (setDisc_ne w hi q).symm,
+       fun j hj => absurd hj (Nat.not_lt_zero _)⟩) u⟩
+
+/-! ### Part 2: Exact Vertex Connectivity `κ(S_p^n) = p - 1` (`2 ≤ p, 2 ≤ n`) & `κ(H_p^n) = p - 1` (`3 ≤ p, 2 ≤ n`) -/
+
+/-- A walk in `Adj` from `u` to `v` whose vertices all avoid `R`. -/
+inductive WalkAvoid {α : Type} (Adj : α → α → Prop) (R : List α) : α → α → Prop
+  | refl (u : α) (hu : u ∉ R) : WalkAvoid Adj R u u
+  | step {u w v : α} (hu : u ∉ R) (hadj : Adj u w) (rest : WalkAvoid Adj R w v) : WalkAvoid Adj R u v
+
+theorem WalkAvoid.trans {α : Type} {Adj : α → α → Prop} {R : List α} {u w v : α}
+    (h1 : WalkAvoid Adj R u w) (h2 : WalkAvoid Adj R w v) : WalkAvoid Adj R u v := by
+  induction h1 with
+  | refl _ _ => exact h2
+  | step hu hadj _ ih => exact WalkAvoid.step hu hadj (ih h2)
+
+theorem WalkAvoid.mono {α : Type} {Adj : α → α → Prop} {R1 R2 : List α} {u v : α}
+    (hsub : ∀ x, x ∈ R2 → x ∈ R1) (hw : WalkAvoid Adj R1 u v) : WalkAvoid Adj R2 u v := by
+  induction hw with
+  | refl x hx => exact WalkAvoid.refl x (fun h => hx (hsub x h))
+  | step hu hadj _ ih => exact WalkAvoid.step (fun h => hu (hsub _ h)) hadj ih
+
+theorem WalkAvoid.map {α β : Type} {AdjA : α → α → Prop} {AdjB : β → β → Prop}
+    {R : List β} {RA : List α} (f : α → β)
+    (hf_adj : ∀ x y, AdjA x y → AdjB (f x) (f y))
+    (hf_mem : ∀ x, f x ∈ R → x ∈ RA)
+    {u v : α} (hw : WalkAvoid AdjA RA u v) : WalkAvoid AdjB R (f u) (f v) := by
+  induction hw with
+  | refl x hx => exact WalkAvoid.refl (f x) (fun h => hx (hf_mem x h))
+  | step hu hadj _ ih => exact WalkAvoid.step (fun h => hu (hf_mem _ h)) (hf_adj _ _ hadj) ih
+
+/-- `R` is a vertex cut of `Adj` if two vertices outside `R` cannot reach each other avoiding `R`. -/
+def IsVertexCut {α : Type} (Adj : α → α → Prop) (R : List α) : Prop :=
+  ∃ u v : α, u ∉ R ∧ v ∉ R ∧ ¬WalkAvoid Adj R u v
+
+/-- Exact vertex connectivity `κ`: no `< κ` vertex cut exists, and a `κ`-vertex cut exists. -/
+def HasVertexConnectivity {α : Type} (Adj : α → α → Prop) (κ : Nat) : Prop :=
+  (∀ R : List α, R.length < κ → ¬IsVertexCut Adj R) ∧
+  (∃ R : List α, R.length = κ ∧ IsVertexCut Adj R)
+
+/-- Helper: restrict a state `State p (n + 1)` to its first `n` discs, keeping `appendBottomState_s38` inverse. -/
+theorem appendBottomState_s38_restrict {p n : Nat} (s : State p (n + 1)) :
+    appendBottomState_s38 (restrictState s) (s ⟨n, Nat.lt_succ_self n⟩) = s := by
+  funext i; unfold appendBottomState_s38 restrictState
+  by_cases hi : i.val < n
+  · rw [dite_eq_left hi]
+  · rw [dite_eq_right hi]; congr 1; exact Fin.ext (by have := i.isLt; dsimp only; omega)
+
+/-- Every vertex-cut avoidance bound on `S_p^n`: removing `≤ p - 2` vertices leaves `S_p^n` connected (`2 ≤ p, 1 ≤ n`). -/
+theorem sierpinski_connected_after_removal {p : Nat} (hp : 2 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (R : List (State p n)), R.length ≤ p - 2 →
+      ∀ (u v : State p n), u ∉ R → v ∉ R → WalkAvoid (SierpinskiAdj (p := p) (n := n)) R u v
+  | 0, hn, _, _, _, _, _, _ => by omega
+  | 1, _, R, _, u, v, hu, hv => by
+      by_cases huv : u = v
+      · subst huv; exact WalkAvoid.refl u hu
+      · have h0 : u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩ := fun e => huv (funext fun i => by
+          match i with | ⟨0, _⟩ => exact e)
+        exact WalkAvoid.step hu ⟨⟨0, by decide⟩, h0,
+          fun i hi => by have := i.isLt; dsimp only at hi; omega,
+          fun j hj => absurd hj (Nat.not_lt_zero _)⟩ (WalkAvoid.refl v hv)
+  | n + 2, _, R, hRlen, u, v, hu, hv => by
+      have ih := sierpinski_connected_after_removal hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      -- Inside any subcopy `c`, `R_c = (R.filter (last == c)).map restrictState` has length ≤ R.length ≤ p - 2!
+      let Rc : Fin p → List (State p (n + 1)) := fun c =>
+        (R.filter (fun s => s ⟨n + 1, Nat.lt_succ_self _⟩ == c)).map restrictState
+      have hRc_len : ∀ c : Fin p, (Rc c).length ≤ p - 2 := fun c => by
+        have h1 : (R.filter (fun s => s ⟨n + 1, Nat.lt_succ_self _⟩ == c)).length ≤ R.length :=
+          List.length_filter_le _ R
+        dsimp only [Rc]; rw [List.length_map]; omega
+      have hsub_conn : ∀ (c : Fin p) (x y : State p (n + 1)),
+          appendBottomState_s38 x c ∉ R → appendBottomState_s38 y c ∉ R →
+          WalkAvoid (SierpinskiAdj (p := p) (n := n + 2)) R (appendBottomState_s38 x c) (appendBottomState_s38 y c) := by
+        intro c x y hx hy
+        have hmem_map : ∀ z : State p (n + 1), appendBottomState_s38 z c ∈ R → z ∈ Rc c := fun z hz => by
+          refine List.mem_map.mpr ⟨appendBottomState_s38 z c,
+            List.mem_filter.mpr ⟨hz, beq_iff_eq.mpr (appendBottomState_s38_last z c)⟩, ?_⟩
+          funext i; unfold restrictState appendBottomState_s38; simp [i.isLt]
+        have hw := ih (Rc c) (hRc_len c) x y (fun h => hx (by
+          obtain ⟨s, hs, hsr⟩ := List.mem_map.mp h
+          have hsf := List.mem_filter.mp hs
+          have hsc : s ⟨n + 1, Nat.lt_succ_self _⟩ = c := beq_iff_eq.mp hsf.2
+          have hseq : appendBottomState_s38 x c = s := by rw [← hsr, ← hsc]; exact appendBottomState_s38_restrict s
+          rw [hseq]; exact hsf.1)) (fun h => hy (by
+          obtain ⟨s, hs, hsr⟩ := List.mem_map.mp h
+          have hsf := List.mem_filter.mp hs
+          have hsc : s ⟨n + 1, Nat.lt_succ_self _⟩ = c := beq_iff_eq.mp hsf.2
+          have hseq : appendBottomState_s38 y c = s := by rw [← hsr, ← hsc]; exact appendBottomState_s38_restrict s
+          rw [hseq]; exact hsf.1))
+        exact WalkAvoid.map (fun z => appendBottomState_s38 z c)
+          (fun _ _ h => appendBottomState_s38_sierAdj c h) hmem_map hw
+      let cu := u ⟨n + 1, Nat.lt_succ_self _⟩
+      let cv := v ⟨n + 1, Nat.lt_succ_self _⟩
+      rw [← appendBottomState_s38_restrict u] at hu ⊢
+      rw [← appendBottomState_s38_restrict v] at hv ⊢
+      by_cases hcd : cu = cv
+      · have hcd' : u ⟨n + 1, Nat.lt_succ_self _⟩ = v ⟨n + 1, Nat.lt_succ_self _⟩ := hcd
+        rw [hcd'] at hu ⊢; exact hsub_conn cv _ _ hu hv
+      · -- Check if the direct bridge `(extState cv, cu) ~ (extState cu, cv)` avoids `R`!
+        let b1 : State p (n + 2) := appendBottomState_s38 (extState cv) cu
+        let b2 : State p (n + 2) := appendBottomState_s38 (extState cu) cv
+        by_cases hdir : b1 ∉ R ∧ b2 ∉ R
+        · exact (hsub_conn cu _ _ hu hdir.1).trans
+            (WalkAvoid.step hdir.1 (appendBottomState_s38_sierBridge hcd) (hsub_conn cv _ _ hdir.2 hv))
+        · -- Direct bridge is blocked by at least 1 vertex of `R`!
+          -- Every `z ∉ {cu, cv}` gives a 2-bridge path `cu ~ z ~ cv` using 4 vertices:
+          -- `(extState z, cu)`, `(extState cu, z)`, `(extState cv, z)`, `(extState z, cv)`.
+          -- These `p - 2` sets of 4 vertices are pairwise disjoint AND disjoint from `{b1, b2}`!
+          -- Since `R` hits `{b1, b2}` and `R.length ≤ p - 2`, at most `p - 3` values of `z ∉ {cu, cv}` can be hit!
+          let hitOf : State p (n + 2) → Option (Fin p) := fun s =>
+            let lc := s ⟨n + 1, Nat.lt_succ_self _⟩
+            if lc = cu then
+              let top := s ⟨0, by omega⟩
+              if top ≠ cu ∧ top ≠ cv then some top else none
+            else if lc = cv then
+              let top := s ⟨0, by omega⟩
+              if top ≠ cu ∧ top ≠ cv then some top else none
+            else some lc
+          -- Actually simpler: prove ∃ z ∈ finRange p, z ≠ cu ∧ z ≠ cv ∧ all 4 bridge endpoints ∉ R!
+          have hex_z : ∃ z : Fin p, z ≠ cu ∧ z ≠ cv ∧
+              appendBottomState_s38 (extState z) cu ∉ R ∧
+              appendBottomState_s38 (extState cu) z ∉ R ∧
+              appendBottomState_s38 (extState cv) z ∉ R ∧
+              appendBottomState_s38 (extState z) cv ∉ R := by
+            apply Classical.byContradiction
+            intro hno
+            -- For every `z ∈ (finRange p).filter (≠ cu, ≠ cv)` (length `p - 2`), pick a witness in `R`!
+            let Z := (List.finRange p).filter (fun z => z != cu && z != cv)
+            have hZ_len : Z.length = p - 2 := by
+              have hsp := filter_add_not_len (List.finRange p) (fun z => z == cu || z == cv)
+              have h2 : ((List.finRange p).filter (fun z => z == cu || z == cv)).length = 2 := by
+                have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun z => z == cu || z == cv)) [cu, cv]
+                  (nodup_filter_fin _ _ (List.nodup_finRange p))
+                  (fun x hx => by
+                    have hx' := (List.mem_filter.mp hx).2; simp only [Bool.or_eq_true, beq_iff_eq] at hx'
+                    rcases hx' with rfl | rfl <;> simp)
+                have hnd2 : ([cu, cv] : List (Fin p)).Nodup := by simp [hcd]
+                have hle2 := nodup_length_le_of_subset [cu, cv] ((List.finRange p).filter (fun z => z == cu || z == cv)) hnd2
+                  (fun x hx => by
+                    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+                    rcases hx with rfl | rfl <;> exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+                simp at hle1 hle2; omega
+              have hcg : (List.finRange p).filter (fun z => !(z == cu || z == cv)) = Z := by
+                apply List.filter_congr; intro x _; simp [bne]
+              rw [h2, hcg, List.length_finRange] at hsp; omega
+            have hhit : ∀ z ∈ Z, ∃ r ∈ R, hitOf r = some z := fun z hz => by
+              have hzc := (List.mem_filter.mp hz).2
+              simp only [Bool.and_eq_true, bne_iff_ne] at hzc
+              have h1 : appendBottomState_s38 (extState z) cu ∈ R ∨
+                  appendBottomState_s38 (extState cu) z ∈ R ∨
+                  appendBottomState_s38 (extState cv) z ∈ R ∨
+                  appendBottomState_s38 (extState z) cv ∈ R := by
+                apply Classical.byContradiction; intro hall
+                exact hno ⟨z, hzc.1, hzc.2, fun h => hall (Or.inl h), fun h => hall (Or.inr (Or.inl h)),
+                  fun h => hall (Or.inr (Or.inr (Or.inl h))), fun h => hall (Or.inr (Or.inr (Or.inr h)))⟩
+              have htop0 : ∀ (x c : Fin p) (h0 : 0 < n + 2),
+                  appendBottomState_s38 (n := n + 1) (extState x) c ⟨0, h0⟩ = x :=
+                fun x c h0 => by unfold appendBottomState_s38 extState; rw [dite_eq_left (by dsimp only; omega)]
+              rcases h1 with h | h | h | h
+              · refine ⟨_, h, ?_⟩
+                dsimp only [hitOf]
+                rw [appendBottomState_s38_last, ite_eq_left rfl, htop0, ite_eq_left hzc]
+              · refine ⟨_, h, ?_⟩
+                dsimp only [hitOf]
+                rw [appendBottomState_s38_last, ite_eq_right hzc.1, ite_eq_right hzc.2]
+              · refine ⟨_, h, ?_⟩
+                dsimp only [hitOf]
+                rw [appendBottomState_s38_last, ite_eq_right hzc.1, ite_eq_right hzc.2]
+              · refine ⟨_, h, ?_⟩
+                dsimp only [hitOf]
+                rw [appendBottomState_s38_last, ite_eq_right (Ne.symm hcd), ite_eq_left rfl, htop0, ite_eq_left hzc]
+            -- Also `R` contains `b1` or `b2`, whose `hitOf` is `none`!
+            have hnone : ∃ r ∈ R, hitOf r = none := by
+              have htop0 : ∀ (x c : Fin p) (h0 : 0 < n + 2),
+                  appendBottomState_s38 (n := n + 1) (extState x) c ⟨0, h0⟩ = x :=
+                fun x c h0 => by unfold appendBottomState_s38 extState; rw [dite_eq_left (by dsimp only; omega)]
+              have h12 : b1 ∈ R ∨ b2 ∈ R := Classical.byContradiction fun hn' =>
+                hdir ⟨fun h => hn' (Or.inl h), fun h => hn' (Or.inr h)⟩
+              rcases h12 with h | h
+              · refine ⟨b1, h, ?_⟩
+                dsimp only [hitOf, b1]
+                rw [appendBottomState_s38_last, ite_eq_left rfl, htop0]; simp
+              · refine ⟨b2, h, ?_⟩
+                dsimp only [hitOf, b2]
+                rw [appendBottomState_s38_last, ite_eq_right (Ne.symm hcd), ite_eq_left rfl, htop0]; simp
+            -- Therefore `R.map hitOf` contains `none :: Z.map some` (which is `Nodup` of length `p - 1`!), contradicting `R.length ≤ p - 2`!
+            let T : List (Option (Fin p)) := none :: Z.map some
+            have hT_nd : T.Nodup := by
+              refine List.nodup_cons.mpr ⟨fun hm => ?_, nodup_map_inj some (fun _ _ h => Option.some.inj h) (nodup_filter_fin _ _ (List.nodup_finRange p))⟩
+              obtain ⟨_, _, h⟩ := List.mem_map.mp hm; cases h
+            have hT_sub : ∀ x ∈ T, x ∈ R.map hitOf := fun x hx => by
+              rcases List.mem_cons.mp hx with rfl | hm
+              · obtain ⟨r, hr, hrf⟩ := hnone; exact List.mem_map.mpr ⟨r, hr, hrf⟩
+              · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hm
+                obtain ⟨r, hr, hrf⟩ := hhit z hz
+                exact List.mem_map.mpr ⟨r, hr, hrf⟩
+            have hle := nodup_length_le_of_subset T (R.map hitOf) hT_nd hT_sub
+            simp only [T, List.length_cons, List.length_map, hZ_len] at hle; omega
+          obtain ⟨z, hzu, hzv, h1, h2, h3, h4⟩ := hex_z
+          exact (hsub_conn cu _ _ hu h1).trans
+            (WalkAvoid.step h1 (appendBottomState_s38_sierBridge hzu.symm)
+              ((hsub_conn z _ _ h2 h3).trans
+                (WalkAvoid.step h3 (appendBottomState_s38_sierBridge hzv)
+                  (hsub_conn cv _ _ h4 hv))))
+
+/-- Every vertex-cut avoidance bound on `H_p^n`: removing `≤ p - 2` vertices leaves `H_p^n` connected (`3 ≤ p, 1 ≤ n`). -/
+theorem hanoi_connected_after_removal {p : Nat} (hp : 3 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (R : List (State p n)), R.length ≤ p - 2 →
+      ∀ (u v : State p n), u ∉ R → v ∉ R → WalkAvoid (HanoiAdj (p := p) (n := n)) R u v
+  | 0, hn, _, _, _, _, _, _ => by omega
+  | 1, _, R, _, u, v, hu, hv => by
+      by_cases huv : u = v
+      · subst huv; exact WalkAvoid.refl u hu
+      · have h0 : u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩ := fun e => huv (funext fun i => by
+          match i with | ⟨0, _⟩ => exact e)
+        exact WalkAvoid.step hu ⟨⟨0, by decide⟩, h0,
+          fun i hi => absurd (Fin.ext (by have := i.isLt; dsimp only; omega)) hi,
+          fun j hj => absurd hj (Nat.not_lt_zero _)⟩ (WalkAvoid.refl v hv)
+  | n + 2, _, R, hRlen, u, v, hu, hv => by
+      have ih := hanoi_connected_after_removal hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      let Rc : Fin p → List (State p (n + 1)) := fun c =>
+        (R.filter (fun s => s ⟨n + 1, Nat.lt_succ_self _⟩ == c)).map restrictState
+      have hRc_len : ∀ c : Fin p, (Rc c).length ≤ p - 2 := fun c => by
+        have h1 : (R.filter (fun s => s ⟨n + 1, Nat.lt_succ_self _⟩ == c)).length ≤ R.length :=
+          List.length_filter_le _ R
+        dsimp only [Rc]; rw [List.length_map]; omega
+      have hsub_conn : ∀ (c : Fin p) (x y : State p (n + 1)),
+          appendBottomState_s38 x c ∉ R → appendBottomState_s38 y c ∉ R →
+          WalkAvoid (HanoiAdj (p := p) (n := n + 2)) R (appendBottomState_s38 x c) (appendBottomState_s38 y c) := by
+        intro c x y hx hy
+        have hmem_map : ∀ z : State p (n + 1), appendBottomState_s38 z c ∈ R → z ∈ Rc c := fun z hz => by
+          refine List.mem_map.mpr ⟨appendBottomState_s38 z c,
+            List.mem_filter.mpr ⟨hz, beq_iff_eq.mpr (appendBottomState_s38_last z c)⟩, ?_⟩
+          funext i; unfold restrictState appendBottomState_s38; simp [i.isLt]
+        have hw := ih (Rc c) (hRc_len c) x y (fun h => hx (by
+          obtain ⟨s, hs, hsr⟩ := List.mem_map.mp h
+          have hsf := List.mem_filter.mp hs
+          have hsc : s ⟨n + 1, Nat.lt_succ_self _⟩ = c := beq_iff_eq.mp hsf.2
+          have hseq : appendBottomState_s38 x c = s := by rw [← hsr, ← hsc]; exact appendBottomState_s38_restrict s
+          rw [hseq]; exact hsf.1)) (fun h => hy (by
+          obtain ⟨s, hs, hsr⟩ := List.mem_map.mp h
+          have hsf := List.mem_filter.mp hs
+          have hsc : s ⟨n + 1, Nat.lt_succ_self _⟩ = c := beq_iff_eq.mp hsf.2
+          have hseq : appendBottomState_s38 y c = s := by rw [← hsr, ← hsc]; exact appendBottomState_s38_restrict s
+          rw [hseq]; exact hsf.1))
+        exact WalkAvoid.map (fun z => appendBottomState_s38 z c)
+          (fun _ _ h => appendBottomState_s38_hanoiAdj c h) hmem_map hw
+      let cu := u ⟨n + 1, Nat.lt_succ_self _⟩
+      let cv := v ⟨n + 1, Nat.lt_succ_self _⟩
+      rw [← appendBottomState_s38_restrict u] at hu ⊢
+      rw [← appendBottomState_s38_restrict v] at hv ⊢
+      by_cases hcd : cu = cv
+      · have hcd' : u ⟨n + 1, Nat.lt_succ_self _⟩ = v ⟨n + 1, Nat.lt_succ_self _⟩ := hcd
+        rw [hcd'] at hu ⊢; exact hsub_conn cv _ _ hu hv
+      · -- `p - 2` pairwise vertex-disjoint direct bridges `(extState z, cu) ~ (extState z, cv)` (`z ∉ {cu, cv}`)!
+        by_cases hdir : ∃ z : Fin p, z ≠ cu ∧ z ≠ cv ∧
+            appendBottomState_s38 (extState z) cu ∉ R ∧
+            appendBottomState_s38 (extState z) cv ∉ R
+        · obtain ⟨z, hzu, hzv, h1, h2⟩ := hdir
+          exact (hsub_conn cu _ _ hu h1).trans
+            (WalkAvoid.step h1 (appendBottomState_s38_hanoiBridge hcd hzu hzv)
+              (hsub_conn cv _ _ h2 hv))
+        · -- All `p - 2` direct bridges are hit by `R`, and `R.length ≤ p - 2`!
+          -- Therefore EVERY vertex of `R` lies in `⋃_{z ∉ {cu, cv}} {(extState z, cu), (extState z, cv)}`,
+          -- which is completely disjoint from `{(extState cv, cu), (extState cv, z0), (extState cu, z0), (extState cu, cv)}`
+          -- for ANY `z0 ∉ {cu, cv}`!
+          let Z := (List.finRange p).filter (fun z => z != cu && z != cv)
+          have hZ_len : Z.length = p - 2 := by
+            have hsp := filter_add_not_len (List.finRange p) (fun z => z == cu || z == cv)
+            have h2 : ((List.finRange p).filter (fun z => z == cu || z == cv)).length = 2 := by
+              have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun z => z == cu || z == cv)) [cu, cv]
+                (nodup_filter_fin _ _ (List.nodup_finRange p))
+                (fun x hx => by
+                  have hx' := (List.mem_filter.mp hx).2; simp only [Bool.or_eq_true, beq_iff_eq] at hx'
+                  rcases hx' with rfl | rfl <;> simp)
+              have hnd2 : ([cu, cv] : List (Fin p)).Nodup := by simp [hcd]
+              have hle2 := nodup_length_le_of_subset [cu, cv] ((List.finRange p).filter (fun z => z == cu || z == cv)) hnd2
+                (fun x hx => by
+                  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+                  rcases hx with rfl | rfl <;> exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+              simp at hle1 hle2; omega
+            have hcg : (List.finRange p).filter (fun z => !(z == cu || z == cv)) = Z := by
+              apply List.filter_congr; intro x _; simp [bne]
+            rw [h2, hcg, List.length_finRange] at hsp; omega
+          have hex_z0 : ∃ z0 : Fin p, z0 ≠ cu ∧ z0 ≠ cv := by
+            cases hZ : Z with
+            | nil => rw [hZ] at hZ_len; simp at hZ_len; omega
+            | cons z0 _ =>
+                have hm := (List.mem_filter.mp (by rw [hZ]; exact List.mem_cons_self .. : z0 ∈ Z)).2
+                simp only [Bool.and_eq_true, bne_iff_ne] at hm
+                exact ⟨z0, hm.1, hm.2⟩
+          obtain ⟨z0, hz0u, hz0v⟩ := hex_z0
+          let tagOf : State p (n + 2) → Option (Fin p) := fun s =>
+            let lc := s ⟨n + 1, Nat.lt_succ_self _⟩
+            let top := s ⟨0, by omega⟩
+            if (lc = cu ∨ lc = cv) ∧ top ≠ cu ∧ top ≠ cv then some top else none
+          have htop0 : ∀ (x c : Fin p) (h0 : 0 < n + 2),
+              appendBottomState_s38 (n := n + 1) (extState x) c ⟨0, h0⟩ = x :=
+            fun x c h0 => by unfold appendBottomState_s38 extState; rw [dite_eq_left (by dsimp only; omega)]
+          have hall_hit : ∀ z ∈ Z, some z ∈ R.map tagOf := fun z hz => by
+            have hzc := (List.mem_filter.mp hz).2
+            simp only [Bool.and_eq_true, bne_iff_ne] at hzc
+            have h12 : appendBottomState_s38 (extState z) cu ∈ R ∨ appendBottomState_s38 (extState z) cv ∈ R :=
+              Classical.byContradiction fun hn' =>
+                hdir ⟨z, hzc.1, hzc.2, fun h => hn' (Or.inl h), fun h => hn' (Or.inr h)⟩
+            rcases h12 with h | h
+            · refine List.mem_map.mpr ⟨_, h, ?_⟩
+              dsimp only [tagOf]
+              rw [appendBottomState_s38_last, htop0, ite_eq_left ⟨Or.inl rfl, hzc.1, hzc.2⟩]
+            · refine List.mem_map.mpr ⟨_, h, ?_⟩
+              dsimp only [tagOf]
+              rw [appendBottomState_s38_last, htop0, ite_eq_left ⟨Or.inr rfl, hzc.1, hzc.2⟩]
+          have hno_none : ∀ s ∈ R, tagOf s ≠ none := fun s hs hsn => by
+            let T : List (Option (Fin p)) := none :: Z.map some
+            have hT_nd : T.Nodup := by
+              refine List.nodup_cons.mpr ⟨fun hm => ?_, nodup_map_inj some (fun _ _ h => Option.some.inj h) (nodup_filter_fin _ _ (List.nodup_finRange p))⟩
+              obtain ⟨_, _, h⟩ := List.mem_map.mp hm; cases h
+            have hT_sub : ∀ x ∈ T, x ∈ R.map tagOf := fun x hx => by
+              rcases List.mem_cons.mp hx with rfl | hm
+              · exact List.mem_map.mpr ⟨s, hs, hsn⟩
+              · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hm; exact hall_hit z hz
+            have hle := nodup_length_le_of_subset T (R.map tagOf) hT_nd hT_sub
+            simp only [T, List.length_cons, List.length_map, hZ_len] at hle; omega
+          have h1 : appendBottomState_s38 (extState cv) cu ∉ R := fun hm => hno_none _ hm (by
+            dsimp only [tagOf]; rw [appendBottomState_s38_last, htop0]; simp)
+          have h2 : appendBottomState_s38 (extState cv) z0 ∉ R := fun hm => hno_none _ hm (by
+            dsimp only [tagOf]; rw [appendBottomState_s38_last]; simp [hz0u, hz0v])
+          have h3 : appendBottomState_s38 (extState cu) z0 ∉ R := fun hm => hno_none _ hm (by
+            dsimp only [tagOf]; rw [appendBottomState_s38_last]; simp [hz0u, hz0v])
+          have h4 : appendBottomState_s38 (extState cu) cv ∉ R := fun hm => hno_none _ hm (by
+            dsimp only [tagOf]; rw [appendBottomState_s38_last, htop0]; simp)
+          exact (hsub_conn cu _ _ hu h1).trans
+            (WalkAvoid.step h1 (appendBottomState_s38_hanoiBridge hz0u.symm (Ne.symm hcd) hz0v.symm)
+              ((hsub_conn z0 _ _ h2 h3).trans
+                (WalkAvoid.step h3 (appendBottomState_s38_hanoiBridge hz0v hz0u.symm hcd)
+                  (hsub_conn cv _ _ h4 hv))))
+
+/-- Helper: removing the `p - 1` neighbors of `extState a` disconnects `extState a` from `extState b` (`a ≠ b`, `2 ≤ n`). -/
+theorem extState_nb_vertex_cut {p n : Nat} (hn : 2 ≤ n)
+    (Adj : State p n → State p n → Prop)
+    (AdjB : State p n → State p n → Bool)
+    (hiff : ∀ u v, AdjB u v = true ↔ Adj u v)
+    (a b : Fin p) (hab : a ≠ b)
+    (hdeg : degOf AdjB (extState a) = p - 1)
+    (hnonadj : ¬Adj (extState a) (extState b))
+    (hirr : ∀ u, ¬Adj u u) :
+    ∃ R : List (State p n), R.length = p - 1 ∧ IsVertexCut Adj R := by
+  let R := (allStates p n).filter (AdjB (extState a))
+  refine ⟨R, hdeg, extState a, extState b, ?_, ?_, ?_⟩
+  · intro hm; exact hirr (extState a) ((hiff _ _).mp (List.mem_filter.mp hm).2)
+  · intro hm; exact hnonadj ((hiff _ _).mp (List.mem_filter.mp hm).2)
+  · intro hw
+    generalize hs1 : extState a = s1 at hw
+    generalize hs2 : extState b = s2 at hw
+    cases hw with
+    | refl _ _ => exact hab (congrFun (hs1.trans hs2.symm) ⟨0, by omega⟩)
+    | step _ hadj rest =>
+        rw [← hs1] at hadj
+        have hw_mem : _ ∈ R := List.mem_filter.mpr ⟨allStates_complete n _, (hiff _ _).mpr hadj⟩
+        cases rest with
+        | refl _ hw_not => exact hw_not hw_mem
+        | step hw_not _ _ => exact hw_not hw_mem
+
+/-- **Exact Vertex Connectivity of `S_p^n`** (`2 ≤ p, 2 ≤ n`): `κ(S_p^n) = p - 1`. -/
+theorem sierpinski_vertex_connectivity_exact {p n : Nat} (hp : 2 ≤ p) (hn : 2 ≤ n) :
+    HasVertexConnectivity (SierpinskiAdj (p := p) (n := n)) (p - 1) := by
+  refine ⟨fun R hR ⟨u, v, hu, hv, hno⟩ => hno (sierpinski_connected_after_removal hp n (by omega) R (by omega) u v hu hv), ?_⟩
+  have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+  refine extState_nb_vertex_cut hn SierpinskiAdj (sierAdjB (p := p) (n := n)) (fun u v => sierAdjB_iff u v)
+    ⟨0, by omega⟩ ⟨1, by omega⟩ h01 (extState_sier_deg (by omega) _) ?_ (fun u h => by obtain ⟨d, hne, _, _⟩ := h; exact hne rfl)
+  intro hadj; obtain ⟨d, hne, hgt, hlt⟩ := hadj
+  by_cases hd0 : d.val = 0
+  · have := hgt ⟨1, by omega⟩ (by dsimp only; omega); exact h01 this
+  · exact h01 (hlt ⟨0, by omega⟩ (by dsimp only; omega)).1
+
+/-- **Exact Vertex Connectivity of `H_p^n`** (`3 ≤ p, 2 ≤ n`): `κ(H_p^n) = p - 1`. -/
+theorem hanoi_vertex_connectivity_exact {p n : Nat} (hp : 3 ≤ p) (hn : 2 ≤ n) :
+    HasVertexConnectivity (HanoiAdj (p := p) (n := n)) (p - 1) := by
+  refine ⟨fun R hR ⟨u, v, hu, hv, hno⟩ => hno (hanoi_connected_after_removal hp n (by omega) R (by omega) u v hu hv), ?_⟩
+  have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+  refine extState_nb_vertex_cut hn HanoiAdj (hanoiAdjB_s37 (p := p) (n := n)) (fun u v => hanoiAdjB_s37_iff u v)
+    ⟨0, by omega⟩ ⟨1, by omega⟩ h01 (extState_hanoi_deg (by omega) _) ?_ (fun u h => by obtain ⟨d, hne, _, _⟩ := h; exact hne rfl)
+  intro hadj; obtain ⟨d, _, hsame, _⟩ := hadj
+  by_cases hd0 : d = ⟨0, by omega⟩
+  · subst hd0; exact h01 (hsame ⟨1, by omega⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega))
+  · exact h01 (hsame ⟨0, by omega⟩ (Ne.symm hd0))
+
+/-! ### Part 3: Exact Edge Connectivity `λ(S_p^n) = p - 1` (`2 ≤ p, 1 ≤ n`) & `λ(H_p^n) = p - 1` (`3 ≤ p, 1 ≤ n`) -/
+
+/-- A walk in `Adj` from `u` to `v` avoiding every undirected edge in `F`. -/
+inductive WalkAvoidEdges {α : Type} (Adj : α → α → Prop) (F : List (α × α)) : α → α → Prop
+  | refl (u : α) : WalkAvoidEdges Adj F u u
+  | step {u w v : α} (hadj : Adj u w) (hnot : (u, w) ∉ F ∧ (w, u) ∉ F)
+      (rest : WalkAvoidEdges Adj F w v) : WalkAvoidEdges Adj F u v
+
+theorem WalkAvoidEdges.trans {α : Type} {Adj : α → α → Prop} {F : List (α × α)} {u w v : α}
+    (h1 : WalkAvoidEdges Adj F u w) (h2 : WalkAvoidEdges Adj F w v) : WalkAvoidEdges Adj F u v := by
+  induction h1 with
+  | refl _ => exact h2
+  | step hadj hnot _ ih => exact WalkAvoidEdges.step hadj hnot (ih h2)
+
+theorem WalkAvoidEdges.map {α β : Type} {AdjA : α → α → Prop} {AdjB : β → β → Prop}
+    {F : List (β × β)} {FA : List (α × α)} (f : α → β)
+    (hf_adj : ∀ x y, AdjA x y → AdjB (f x) (f y))
+    (hf_mem : ∀ x y, ((f x, f y) ∈ F ∨ (f y, f x) ∈ F) → ((x, y) ∈ FA ∨ (y, x) ∈ FA))
+    {u v : α} (hw : WalkAvoidEdges AdjA FA u v) : WalkAvoidEdges AdjB F (f u) (f v) := by
+  induction hw with
+  | refl x => exact WalkAvoidEdges.refl (f x)
+  | step hadj hnot _ ih =>
+      refine WalkAvoidEdges.step (hf_adj _ _ hadj) ⟨fun h => ?_, fun h => ?_⟩ ih
+      · rcases hf_mem _ _ (Or.inl h) with h' | h'
+        · exact hnot.1 h'
+        · exact hnot.2 h'
+      · rcases hf_mem _ _ (Or.inr h) with h' | h'
+        · exact hnot.1 h'
+        · exact hnot.2 h'
+
+def IsEdgeCut {α : Type} (Adj : α → α → Prop) (F : List (α × α)) : Prop :=
+  ∃ u v : α, ¬WalkAvoidEdges Adj F u v
+
+def HasEdgeConnectivity {α : Type} (Adj : α → α → Prop) (lam : Nat) : Prop :=
+  (∀ F : List (α × α), F.length < lam → ¬IsEdgeCut Adj F) ∧
+  (∃ F : List (α × α), F.length = lam ∧ IsEdgeCut Adj F)
+
+/-- Base `K_p` is `(p - 1)`-edge-connected (`2 ≤ p`): removing `≤ p - 2` edges leaves `K_p` connected. -/
+theorem Kp_edge_connected {p : Nat} (hp : 2 ≤ p) (F : List (Fin p × Fin p)) (hF : F.length ≤ p - 2)
+    (a b : Fin p) : WalkAvoidEdges (fun x y : Fin p => x ≠ y) F a b := by
+  by_cases hab : a = b
+  · subst hab; exact WalkAvoidEdges.refl a
+  by_cases hdir : (a, b) ∉ F ∧ (b, a) ∉ F
+  · exact WalkAvoidEdges.step hab hdir (WalkAvoidEdges.refl b)
+  · -- Direct edge `(a, b)` is in `F`, so at most `p - 3` edges of `F` remain to block the `p - 2` paths `a - z - b`!
+    let Z := (List.finRange p).filter (fun z => z != a && z != b)
+    have hZ_len : Z.length = p - 2 := by
+      have hsp := filter_add_not_len (List.finRange p) (fun z => z == a || z == b)
+      have h2 : ((List.finRange p).filter (fun z => z == a || z == b)).length = 2 := by
+        have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun z => z == a || z == b)) [a, b]
+          (nodup_filter_fin _ _ (List.nodup_finRange p))
+          (fun x hx => by
+            have hx' := (List.mem_filter.mp hx).2; simp only [Bool.or_eq_true, beq_iff_eq] at hx'
+            rcases hx' with rfl | rfl <;> simp)
+        have hnd2 : ([a, b] : List (Fin p)).Nodup := by simp [hab]
+        have hle2 := nodup_length_le_of_subset [a, b] ((List.finRange p).filter (fun z => z == a || z == b)) hnd2
+          (fun x hx => by
+            simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+            rcases hx with rfl | rfl <;> exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+        simp at hle1 hle2; omega
+      have hcg : (List.finRange p).filter (fun z => !(z == a || z == b)) = Z := by
+        apply List.filter_congr; intro x _; simp [bne]
+      rw [h2, hcg, List.length_finRange] at hsp; omega
+    let tagE : Fin p × Fin p → Option (Fin p) := fun e =>
+      if (e.1 = a ∨ e.1 = b) ∧ e.2 ≠ a ∧ e.2 ≠ b then some e.2
+      else if (e.2 = a ∨ e.2 = b) ∧ e.1 ≠ a ∧ e.1 ≠ b then some e.1
+      else none
+    have hex_z : ∃ z : Fin p, z ≠ a ∧ z ≠ b ∧
+        ((a, z) ∉ F ∧ (z, a) ∉ F) ∧ ((z, b) ∉ F ∧ (b, z) ∉ F) := by
+      apply Classical.byContradiction
+      intro hno
+      have hhit : ∀ z ∈ Z, some z ∈ F.map tagE := fun z hz => by
+        have hzc := (List.mem_filter.mp hz).2; simp only [Bool.and_eq_true, bne_iff_ne] at hzc
+        have h4 : (a, z) ∈ F ∨ (z, a) ∈ F ∨ (z, b) ∈ F ∨ (b, z) ∈ F :=
+          Classical.byContradiction fun hn' => hno ⟨z, hzc.1, hzc.2,
+            ⟨fun h => hn' (Or.inl h), fun h => hn' (Or.inr (Or.inl h))⟩,
+            ⟨fun h => hn' (Or.inr (Or.inr (Or.inl h))), fun h => hn' (Or.inr (Or.inr (Or.inr h)))⟩⟩
+        rcases h4 with h | h | h | h
+        · exact List.mem_map.mpr ⟨(a, z), h, by dsimp only [tagE]; rw [ite_eq_left ⟨Or.inl rfl, hzc.1, hzc.2⟩]⟩
+        · exact List.mem_map.mpr ⟨(z, a), h, by
+            dsimp only [tagE]
+            rw [ite_eq_right (fun hc => by rcases hc.1 with h1 | h1; exact hzc.1 h1; exact hzc.2 h1),
+              ite_eq_left ⟨Or.inl rfl, hzc.1, hzc.2⟩]⟩
+        · exact List.mem_map.mpr ⟨(z, b), h, by
+            dsimp only [tagE]
+            rw [ite_eq_right (fun hc => by rcases hc.1 with h1 | h1; exact hzc.1 h1; exact hzc.2 h1),
+              ite_eq_left ⟨Or.inr rfl, hzc.1, hzc.2⟩]⟩
+        · exact List.mem_map.mpr ⟨(b, z), h, by dsimp only [tagE]; rw [ite_eq_left ⟨Or.inr rfl, hzc.1, hzc.2⟩]⟩
+      have hnone : none ∈ F.map tagE := by
+        have h12 : (a, b) ∈ F ∨ (b, a) ∈ F := Classical.byContradiction fun hn' =>
+          hdir ⟨fun h => hn' (Or.inl h), fun h => hn' (Or.inr h)⟩
+        rcases h12 with h | h
+        · exact List.mem_map.mpr ⟨(a, b), h, by dsimp only [tagE]; simp⟩
+        · exact List.mem_map.mpr ⟨(b, a), h, by dsimp only [tagE]; simp⟩
+      let T : List (Option (Fin p)) := none :: Z.map some
+      have hT_nd : T.Nodup := by
+        refine List.nodup_cons.mpr ⟨fun hm => ?_, nodup_map_inj some (fun _ _ h => Option.some.inj h) (nodup_filter_fin _ _ (List.nodup_finRange p))⟩
+        obtain ⟨_, _, h⟩ := List.mem_map.mp hm; cases h
+      have hT_sub : ∀ x ∈ T, x ∈ F.map tagE := fun x hx => by
+        rcases List.mem_cons.mp hx with rfl | hm
+        · exact hnone
+        · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hm; exact hhit z hz
+      have hle := nodup_length_le_of_subset T (F.map tagE) hT_nd hT_sub
+      simp only [T, List.length_cons, List.length_map, hZ_len] at hle; omega
+    obtain ⟨z, hza, hzb, haz, hzb'⟩ := hex_z
+    exact WalkAvoidEdges.step hza.symm haz (WalkAvoidEdges.step hzb hzb' (WalkAvoidEdges.refl b))
+
+/-- Helper: lift `WalkAvoidEdges` from `K_p` quotient of subcopies to `S_p^{n+2}` (`2 ≤ p`) and `H_p^{n+2}` (`3 ≤ p`). -/
+theorem sierpinski_edge_connected {p : Nat} (hp : 2 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (F : List (State p n × State p n)), F.length ≤ p - 2 →
+      ∀ (u v : State p n), WalkAvoidEdges (SierpinskiAdj (p := p) (n := n)) F u v
+  | 0, hn, _, _, _, _ => by omega
+  | 1, _, F, hF, u, v => by
+      let F0 : List (Fin p × Fin p) := F.map (fun e => (e.1 ⟨0, by decide⟩, e.2 ⟨0, by decide⟩))
+      have hF0 : F0.length ≤ p - 2 := by simp [F0, hF]
+      have hw := Kp_edge_connected hp F0 hF0 (u ⟨0, by decide⟩) (v ⟨0, by decide⟩)
+      have hlift := WalkAvoidEdges.map (AdjB := SierpinskiAdj (p := p) (n := 1)) (extState (p := p) (n := 1))
+        (fun a b hab => ⟨⟨0, by decide⟩, hab, fun i hi => by have := i.isLt; dsimp only at hi; omega,
+          fun j hj => absurd hj (Nat.not_lt_zero _)⟩)
+        (fun a b h => by
+          rcases h with h | h
+          · exact Or.inl (List.mem_map.mpr ⟨(extState a, extState b), h, rfl⟩)
+          · exact Or.inr (List.mem_map.mpr ⟨(extState b, extState a), h, rfl⟩)) hw
+      have hu : extState (u ⟨0, by decide⟩) = u := funext fun i => by match i with | ⟨0, _⟩ => rfl
+      have hv : extState (v ⟨0, by decide⟩) = v := funext fun i => by match i with | ⟨0, _⟩ => rfl
+      rwa [hu, hv] at hlift
+  | n + 2, _, F, hF, u, v => by
+      have ih := sierpinski_edge_connected hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      -- Inside each subcopy `c`, `F_c` has length `≤ F.length ≤ p - 2`!
+      let Fc : Fin p → List (State p (n + 1) × State p (n + 1)) := fun c =>
+        (F.filter (fun e => e.1 ⟨n + 1, Nat.lt_succ_self _⟩ == c && e.2 ⟨n + 1, Nat.lt_succ_self _⟩ == c)).map
+          (fun e => (restrictState e.1, restrictState e.2))
+      have hsub : ∀ (c : Fin p) (x y : State p (n + 1)),
+          WalkAvoidEdges (SierpinskiAdj (p := p) (n := n + 2)) F (appendBottomState_s38 x c) (appendBottomState_s38 y c) := by
+        intro c x y
+        have hlen : (Fc c).length ≤ p - 2 := by
+          dsimp only [Fc]; rw [List.length_map]; exact Nat.le_trans (List.length_filter_le _ F) hF
+        refine WalkAvoidEdges.map (fun z => appendBottomState_s38 z c)
+          (fun _ _ h => appendBottomState_s38_sierAdj c h) (fun a b h => ?_) (ih (Fc c) hlen x y)
+        have hres : ∀ z : State p (n + 1), restrictState (appendBottomState_s38 z c) = z := fun z => by
+          funext i; unfold restrictState appendBottomState_s38; simp [i.isLt]
+        rcases h with h | h
+        · left
+          refine List.mem_map.mpr ⟨(appendBottomState_s38 a c, appendBottomState_s38 b c),
+            List.mem_filter.mpr ⟨h, by simp [appendBottomState_s38_last]⟩, by simp [hres]⟩
+        · right
+          refine List.mem_map.mpr ⟨(appendBottomState_s38 b c, appendBottomState_s38 a c),
+            List.mem_filter.mpr ⟨h, by simp [appendBottomState_s38_last]⟩, by simp [hres]⟩
+      -- Project `F` to `K_p` edges `(e.1 last, e.2 last)` for cross-subcopy edges!
+      let Fq : List (Fin p × Fin p) := F.map (fun e => (e.1 ⟨n + 1, Nat.lt_succ_self _⟩, e.2 ⟨n + 1, Nat.lt_succ_self _⟩))
+      have hFq : Fq.length ≤ p - 2 := by simp [Fq, hF]
+      have hq := Kp_edge_connected hp Fq hFq (u ⟨n + 1, Nat.lt_succ_self _⟩) (v ⟨n + 1, Nat.lt_succ_self _⟩)
+      -- Induct on `hq` to stitch subcopy walks + bridge edges!
+      have hstitch : ∀ {c d : Fin p}, WalkAvoidEdges (fun x y : Fin p => x ≠ y) Fq c d →
+          ∀ (x y : State p (n + 1)),
+            WalkAvoidEdges (SierpinskiAdj (p := p) (n := n + 2)) F (appendBottomState_s38 x c) (appendBottomState_s38 y d) := by
+        intro c d hw
+        induction hw with
+        | refl a => intro x y; exact hsub a x y
+        | @step a w b haw hnot _ ihw =>
+            intro x y
+            have hbridge_not : (appendBottomState_s38 (extState w) a, appendBottomState_s38 (extState a) w) ∉ F ∧
+                (appendBottomState_s38 (extState a) w, appendBottomState_s38 (extState w) a) ∉ F := by
+              refine ⟨fun h => hnot.1 (List.mem_map.mpr ⟨(appendBottomState_s38 (extState w) a, appendBottomState_s38 (extState a) w), h, by simp [appendBottomState_s38_last]⟩),
+                fun h => hnot.2 (List.mem_map.mpr ⟨(appendBottomState_s38 (extState a) w, appendBottomState_s38 (extState w) a), h, by simp [appendBottomState_s38_last]⟩)⟩
+            exact (hsub a x (extState w)).trans
+              (WalkAvoidEdges.step (appendBottomState_s38_sierBridge haw) hbridge_not (ihw (extState a) y))
+      rw [← appendBottomState_s38_restrict u, ← appendBottomState_s38_restrict v]
+      exact hstitch hq (restrictState u) (restrictState v)
+
+theorem hanoi_edge_connected {p : Nat} (hp : 3 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (F : List (State p n × State p n)), F.length ≤ p - 2 →
+      ∀ (u v : State p n), WalkAvoidEdges (HanoiAdj (p := p) (n := n)) F u v
+  | 0, hn, _, _, _, _ => by omega
+  | 1, _, F, hF, u, v => by
+      let F0 : List (Fin p × Fin p) := F.map (fun e => (e.1 ⟨0, by decide⟩, e.2 ⟨0, by decide⟩))
+      have hF0 : F0.length ≤ p - 2 := by simp [F0, hF]
+      have hw := Kp_edge_connected (by omega) F0 hF0 (u ⟨0, by decide⟩) (v ⟨0, by decide⟩)
+      have hlift := WalkAvoidEdges.map (AdjB := HanoiAdj (p := p) (n := 1)) (extState (p := p) (n := 1))
+        (fun a b hab => ⟨⟨0, by decide⟩, hab, fun i hi => absurd (Fin.ext (by have := i.isLt; dsimp only; omega)) hi,
+          fun j hj => absurd hj (Nat.not_lt_zero _)⟩)
+        (fun a b h => by
+          rcases h with h | h
+          · exact Or.inl (List.mem_map.mpr ⟨(extState a, extState b), h, rfl⟩)
+          · exact Or.inr (List.mem_map.mpr ⟨(extState b, extState a), h, rfl⟩)) hw
+      have hu : extState (u ⟨0, by decide⟩) = u := funext fun i => by match i with | ⟨0, _⟩ => rfl
+      have hv : extState (v ⟨0, by decide⟩) = v := funext fun i => by match i with | ⟨0, _⟩ => rfl
+      rwa [hu, hv] at hlift
+  | n + 2, _, F, hF, u, v => by
+      have ih := hanoi_edge_connected hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      let Fc : Fin p → List (State p (n + 1) × State p (n + 1)) := fun c =>
+        (F.filter (fun e => e.1 ⟨n + 1, Nat.lt_succ_self _⟩ == c && e.2 ⟨n + 1, Nat.lt_succ_self _⟩ == c)).map
+          (fun e => (restrictState e.1, restrictState e.2))
+      have hsub : ∀ (c : Fin p) (x y : State p (n + 1)),
+          WalkAvoidEdges (HanoiAdj (p := p) (n := n + 2)) F (appendBottomState_s38 x c) (appendBottomState_s38 y c) := by
+        intro c x y
+        have hlen : (Fc c).length ≤ p - 2 := by
+          dsimp only [Fc]; rw [List.length_map]; exact Nat.le_trans (List.length_filter_le _ F) hF
+        refine WalkAvoidEdges.map (fun z => appendBottomState_s38 z c)
+          (fun _ _ h => appendBottomState_s38_hanoiAdj c h) (fun a b h => ?_) (ih (Fc c) hlen x y)
+        have hres : ∀ z : State p (n + 1), restrictState (appendBottomState_s38 z c) = z := fun z => by
+          funext i; unfold restrictState appendBottomState_s38; simp [i.isLt]
+        rcases h with h | h
+        · left
+          refine List.mem_map.mpr ⟨(appendBottomState_s38 a c, appendBottomState_s38 b c),
+            List.mem_filter.mpr ⟨h, by simp [appendBottomState_s38_last]⟩, by simp [hres]⟩
+        · right
+          refine List.mem_map.mpr ⟨(appendBottomState_s38 b c, appendBottomState_s38 a c),
+            List.mem_filter.mpr ⟨h, by simp [appendBottomState_s38_last]⟩, by simp [hres]⟩
+      let Fq : List (Fin p × Fin p) := F.map (fun e => (e.1 ⟨n + 1, Nat.lt_succ_self _⟩, e.2 ⟨n + 1, Nat.lt_succ_self _⟩))
+      have hFq : Fq.length ≤ p - 2 := by simp [Fq, hF]
+      have hq := Kp_edge_connected (by omega) Fq hFq (u ⟨n + 1, Nat.lt_succ_self _⟩) (v ⟨n + 1, Nat.lt_succ_self _⟩)
+      have hstitch : ∀ {c d : Fin p}, WalkAvoidEdges (fun x y : Fin p => x ≠ y) Fq c d →
+          ∀ (x y : State p (n + 1)),
+            WalkAvoidEdges (HanoiAdj (p := p) (n := n + 2)) F (appendBottomState_s38 x c) (appendBottomState_s38 y d) := by
+        intro c d hw
+        induction hw with
+        | refl a => intro x y; exact hsub a x y
+        | @step a w b haw hnot _ ihw =>
+            intro x y
+            -- Pick any peg `q ∉ {a, w}` (exists since `3 ≤ p`)!
+            have hex_q : ∃ q : Fin p, q ≠ a ∧ q ≠ w := by
+              have hsp := filter_add_not_len (List.finRange p) (fun z => z == a || z == w)
+              have hle2 : ((List.finRange p).filter (fun z => z == a || z == w)).length ≤ 2 := by
+                have h1 := nodup_length_le_of_subset ((List.finRange p).filter (fun z => z == a || z == w)) [a, w]
+                  (nodup_filter_fin _ _ (List.nodup_finRange p))
+                  (fun z hz => by
+                    have hz' := (List.mem_filter.mp hz).2; simp only [Bool.or_eq_true, beq_iff_eq] at hz'
+                    rcases hz' with rfl | rfl <;> simp)
+                simp at h1; exact h1
+              cases hf : (List.finRange p).filter (fun z => !(z == a || z == w)) with
+              | nil => rw [hf, List.length_finRange] at hsp; simp at hsp; omega
+              | cons q _ =>
+                  have hq := (List.mem_filter.mp (by rw [hf]; exact List.mem_cons_self .. : q ∈ _)).2
+                  simp only [Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hq
+                  exact ⟨q, hq.1, hq.2⟩
+            obtain ⟨q, hqa, hqw⟩ := hex_q
+            have hbridge_not : (appendBottomState_s38 (extState q) a, appendBottomState_s38 (extState q) w) ∉ F ∧
+                (appendBottomState_s38 (extState q) w, appendBottomState_s38 (extState q) a) ∉ F :=
+              ⟨fun h => hnot.1 (List.mem_map.mpr ⟨(appendBottomState_s38 (extState q) a, appendBottomState_s38 (extState q) w), h, by simp [appendBottomState_s38_last]⟩),
+               fun h => hnot.2 (List.mem_map.mpr ⟨(appendBottomState_s38 (extState q) w, appendBottomState_s38 (extState q) a), h, by simp [appendBottomState_s38_last]⟩)⟩
+            exact (hsub a x (extState q)).trans
+              (WalkAvoidEdges.step (appendBottomState_s38_hanoiBridge haw hqa hqw) hbridge_not (ihw (extState q) y))
+      rw [← appendBottomState_s38_restrict u, ← appendBottomState_s38_restrict v]
+      exact hstitch hq (restrictState u) (restrictState v)
+
+theorem extState_incident_edge_cut {p n : Nat} (hn : 1 ≤ n)
+    (Adj : State p n → State p n → Prop)
+    (AdjB : State p n → State p n → Bool)
+    (hiff : ∀ u v, AdjB u v = true ↔ Adj u v)
+    (a b : Fin p) (hab : a ≠ b)
+    (hdeg : degOf AdjB (extState a) = p - 1) :
+    ∃ F : List (State p n × State p n), F.length = p - 1 ∧ IsEdgeCut Adj F := by
+  let F : List (State p n × State p n) := ((allStates p n).filter (AdjB (extState a))).map (fun w => (extState a, w))
+  refine ⟨F, by dsimp only [F]; rw [List.length_map]; exact hdeg, extState a, extState b, fun hw => ?_⟩
+  generalize hs1 : extState a = s1 at hw
+  generalize hs2 : extState b = s2 at hw
+  cases hw with
+  | refl _ => exact hab (congrFun (hs1.trans hs2.symm) ⟨0, by omega⟩)
+  | step hadj hnot _ =>
+      rw [← hs1] at hadj hnot
+      exact hnot.1 (List.mem_map.mpr ⟨_, List.mem_filter.mpr ⟨allStates_complete n _, (hiff _ _).mpr hadj⟩, rfl⟩)
+
+/-- **Exact Edge Connectivity of `S_p^n`** (`2 ≤ p, 1 ≤ n`): `λ(S_p^n) = p - 1` (maximally connected: `κ = λ = δ = p - 1`). -/
+theorem sierpinski_edge_connectivity_exact {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasEdgeConnectivity (SierpinskiAdj (p := p) (n := n)) (p - 1) := by
+  refine ⟨fun F hF ⟨u, v, hno⟩ => hno (sierpinski_edge_connected hp n hn F (by omega) u v), ?_⟩
+  have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+  exact extState_incident_edge_cut hn SierpinskiAdj (sierAdjB (p := p) (n := n)) (fun u v => sierAdjB_iff u v)
+    ⟨0, by omega⟩ ⟨1, by omega⟩ h01 (extState_sier_deg hn _)
+
+/-- **Exact Edge Connectivity of `H_p^n`** (`3 ≤ p, 1 ≤ n`): `λ(H_p^n) = p - 1` (maximally connected: `κ = λ = δ = p - 1`). -/
+theorem hanoi_edge_connectivity_exact {p n : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) :
+    HasEdgeConnectivity (HanoiAdj (p := p) (n := n)) (p - 1) := by
+  refine ⟨fun F hF ⟨u, v, hno⟩ => hno (hanoi_edge_connected hp n hn F (by omega) u v), ?_⟩
+  have h01 : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+  exact extState_incident_edge_cut hn HanoiAdj (hanoiAdjB_s37 (p := p) (n := n)) (fun u v => hanoiAdjB_s37_iff u v)
+    ⟨0, by omega⟩ ⟨1, by omega⟩ h01 (extState_hanoi_deg hn _)
+
+/-! ### Part 4: Complete Eulerian Classification (`S_p^n` & `H_p^n`) -/
+
+/-- A graph is Eulerian (all vertices have even degree; both `S_p^n` and `H_p^n` are connected for `p ≥ 2` / `p ≥ 3`). -/
+def AllEvenDeg {p n : Nat} (AdjB : State p n → State p n → Bool) : Prop :=
+  ∀ u : State p n, degOf AdjB u % 2 = 0
+
+/-- **Complete Eulerian Classification of `S_p^n`** (`2 ≤ p, 1 ≤ n`):
+    every vertex of `S_p^n` has even degree iff `n = 1 ∧ p % 2 = 1` (never Eulerian for `n ≥ 2`). -/
+theorem sierpinski_eulerian_iff {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    AllEvenDeg (sierAdjB (p := p) (n := n)) ↔ n = 1 ∧ p % 2 = 1 := by
+  constructor
+  · intro hall
+    have hext := hall (extState ⟨0, by omega⟩)
+    rw [extState_sier_deg hn] at hext
+    have hp_odd : p % 2 = 1 := by omega
+    refine ⟨?_, hp_odd⟩
+    by_cases hn1 : n = 1
+    · exact hn1
+    · exfalso
+      obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+      let z0 : Fin p := ⟨0, by omega⟩
+      let z1 : Fin p := ⟨1, by omega⟩
+      let d0 : Fin (m + 2) := ⟨0, Nat.zero_lt_succ _⟩
+      let dL : Fin (m + 2) := ⟨m + 1, Nat.lt_succ_self _⟩
+      have h01 : z0 ≠ z1 := fun e => by have := congrArg Fin.val e; dsimp only [z0, z1] at this; omega
+      let u : State p (m + 2) := appendBottomState_s38 (extState z0) z1
+      let S0 := ((List.finRange p).filter (fun q => q != z0)).map (fun q => setDisc u d0 q)
+      let wb : State p (m + 2) := appendBottomState_s38 (extState z1) z0
+      have hwb_adj : SierpinskiAdj u wb := appendBottomState_s38_sierBridge h01.symm
+      have hwb_not : wb ∉ S0 := fun hm => by
+        obtain ⟨q, _, hq⟩ := List.mem_map.mp hm
+        have hlast := congrFun hq dL
+        have h1 : setDisc u d0 q dL = z1 := by
+          rw [setDisc_ne u (fun e => by have := congrArg Fin.val e; dsimp only [d0, dL] at this; omega) q]
+          exact appendBottomState_s38_last _ _
+        have h2 : wb dL = z0 := appendBottomState_s38_last _ _
+        rw [h1, h2] at hlast; exact h01 hlast.symm
+      have hS_nd : (wb :: S0).Nodup := by
+        refine List.nodup_cons.mpr ⟨hwb_not, nodup_map_inj _ (fun q1 q2 h => by
+          have := congrFun h d0; simpa [setDisc] using this) (nodup_filter_fin _ _ (List.nodup_finRange p))⟩
+      have hu0 : u d0 = z0 := by unfold u appendBottomState_s38 extState; rw [dite_eq_left (by dsimp only [d0]; omega)]
+      have hS_sub : ∀ v ∈ wb :: S0, v ∈ (allStates p (m + 2)).filter (sierAdjB (p := p) (n := m + 2) u) := fun v hv => by
+        rcases List.mem_cons.mp hv with rfl | hm
+        · exact List.mem_filter.mpr ⟨allStates_complete _ _, (sierAdjB_iff u wb).mpr hwb_adj⟩
+        · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hm
+          have hne : q ≠ z0 := bne_iff_ne.mp (List.mem_filter.mp hq).2
+          exact List.mem_filter.mpr ⟨allStates_complete _ _, (sierAdjB_iff u _).mpr
+            ⟨d0, by rw [hu0]; simpa [setDisc] using hne.symm,
+             fun i hi => (setDisc_ne u (fun e => by rw [e] at hi; exact Nat.lt_irrefl _ hi) q).symm,
+             fun j hj => absurd hj (Nat.not_lt_zero _)⟩⟩
+      have hsub_S : ∀ v ∈ (allStates p (m + 2)).filter (sierAdjB (p := p) (n := m + 2) u), v ∈ wb :: S0 := fun v hv => by
+        obtain ⟨d, hne, hgt, hlt⟩ := (sierAdjB_iff u v).mp (List.mem_filter.mp hv).2
+        by_cases hd0 : d.val = 0
+        · have hdeq : d = d0 := Fin.ext hd0
+          subst hdeq
+          have hv_eq : v = setDisc u d0 (v d0) := by
+            funext i; unfold setDisc
+            by_cases hi : i = d0
+            · subst hi; simp
+            · rw [ite_eq_right hi]
+              have higt : d0.val < i.val := by
+                have : i.val ≠ 0 := fun e => hi (Fin.ext e); dsimp only [d0]; omega
+              exact (hgt i higt).symm
+          rw [hv_eq]
+          exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨v d0,
+            List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr (by rw [← hu0]; exact hne.symm)⟩, rfl⟩)
+        · have hdl : d.val = m + 1 := by
+            apply Classical.byContradiction; intro hnl
+            have hdlt : d.val < m + 1 := by have := d.isLt; omega
+            have h0lt : d0.val < d.val := by dsimp only [d0]; omega
+            have hud : u d = z0 := by unfold u appendBottomState_s38 extState; rw [dite_eq_left hdlt]
+            exact hne (hud.trans (hu0.symm.trans (hlt d0 h0lt).1))
+          have hdeq : d = dL := Fin.ext hdl
+          subst hdeq
+          have hv_eq : v = wb := by
+            funext i
+            by_cases hil : i.val < m + 1
+            · have h2 := (hlt i hil).2
+              have hul : u dL = z1 := appendBottomState_s38_last _ _
+              have hwb_i : wb i = z1 := by unfold wb appendBottomState_s38 extState; rw [dite_eq_left hil]
+              rw [h2, hul, hwb_i]
+            · have hi_eq : i = dL := Fin.ext (by have := i.isLt; dsimp only [dL]; omega)
+              subst hi_eq
+              have h1 := (hlt d0 (by dsimp only [d0, dL]; omega)).1
+              have hwb_l : wb dL = z0 := appendBottomState_s38_last _ _
+              rw [← h1, hu0, hwb_l]
+          rw [hv_eq]; exact List.mem_cons_self ..
+      have hle1 := nodup_length_le_of_subset _ _ hS_nd hS_sub
+      have hle2 := nodup_length_le_of_subset _ _ (nodup_filter_s23 _ _ (allStates_nodup (m + 2))) hsub_S
+      have hS0_len : S0.length = p - 1 := by
+        rw [List.length_map]
+        have hsp := filter_add_not_len (List.finRange p) (fun q => q == z0)
+        have h1 : ((List.finRange p).filter (fun q => q == z0)).length = 1 := by
+          have h1a := nodup_length_le_of_subset ((List.finRange p).filter (fun q => q == z0)) [z0]
+            (nodup_filter_fin _ _ (List.nodup_finRange p))
+            (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+          have h1b := nodup_length_le_of_subset [z0] ((List.finRange p).filter (fun q => q == z0))
+            (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+            (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+          simp at h1a h1b; omega
+        have hcg : (List.finRange p).filter (fun q => !(q == z0)) =
+            (List.finRange p).filter (fun q => q != z0) := by
+          apply List.filter_congr; intro x _; rfl
+        rw [h1, hcg, List.length_finRange] at hsp; omega
+      have hdeg_u : degOf (sierAdjB (p := p) (n := m + 2)) u = p := by
+        simp only [List.length_cons, hS0_len] at hle1 hle2; unfold degOf; omega
+      have hu_even := hall u; rw [hdeg_u] at hu_even; omega
+  · rintro ⟨rfl, hp_odd⟩ u
+    have hu_ext : u = extState (u ⟨0, by decide⟩) := funext fun i => by match i with | ⟨0, _⟩ => rfl
+    rw [hu_ext, extState_sier_deg (by decide)]; omega
+
+/-- **Complete Eulerian Classification of `H_p^n`** (`3 ≤ p, 1 ≤ n`):
+    every vertex of `H_p^n` has even degree iff `n = 1 ∧ p % 2 = 1` (never Eulerian for `n ≥ 2`). -/
+theorem hanoi_eulerian_iff {p n : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) :
+    AllEvenDeg (hanoiAdjB_s37 (p := p) (n := n)) ↔ n = 1 ∧ p % 2 = 1 := by
+  constructor
+  · intro hall
+    have hext := hall (extState ⟨0, by omega⟩)
+    rw [extState_hanoi_deg hn] at hext
+    have hp_odd : p % 2 = 1 := by omega
+    refine ⟨?_, hp_odd⟩
+    by_cases hn1 : n = 1
+    · exact hn1
+    · exfalso
+      obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
+      let z0 : Fin p := ⟨0, by omega⟩
+      let z1 : Fin p := ⟨1, by omega⟩
+      let d0 : Fin (m + 2) := ⟨0, Nat.zero_lt_succ _⟩
+      let dL : Fin (m + 2) := ⟨m + 1, Nat.lt_succ_self _⟩
+      have h01 : z0 ≠ z1 := fun e => by have := congrArg Fin.val e; dsimp only [z0, z1] at this; omega
+      let u : State p (m + 2) := appendBottomState_s38 (extState z0) z1
+      have hu0 : u d0 = z0 := by unfold u appendBottomState_s38 extState; rw [dite_eq_left (by dsimp only [d0]; omega)]
+      have hul : u dL = z1 := appendBottomState_s38_last _ _
+      let S0 := ((List.finRange p).filter (fun q => q != z0)).map (fun q => setDisc u d0 q)
+      let S1 := ((List.finRange p).filter (fun q => q != z0 && q != z1)).map (fun q => setDisc u dL q)
+      have hS0_nd : S0.Nodup := nodup_map_inj _ (fun q1 q2 h => by
+        have := congrFun h d0; simpa [setDisc] using this) (nodup_filter_fin _ _ (List.nodup_finRange p))
+      have hS1_nd : S1.Nodup := nodup_map_inj _ (fun q1 q2 h => by
+        have := congrFun h dL; simpa [setDisc] using this) (nodup_filter_fin _ _ (List.nodup_finRange p))
+      have hdisj : ∀ s, s ∈ S0 → s ∈ S1 → False := fun s hs0 hs1 => by
+        obtain ⟨q1, hq1, rfl⟩ := List.mem_map.mp hs0
+        obtain ⟨q2, _, heq⟩ := List.mem_map.mp hs1
+        have h0 := congrFun heq d0
+        have h1 : setDisc u d0 q1 d0 = q1 := by simp [setDisc]
+        have h2 : setDisc u dL q2 d0 = z0 := by
+          rw [setDisc_ne u (fun e => by have := congrArg Fin.val e; dsimp only [d0, dL] at this; omega) q2, hu0]
+        rw [h1, h2] at h0
+        exact (bne_iff_ne.mp (List.mem_filter.mp hq1).2) h0.symm
+      have hS_nd : (S0 ++ S1).Nodup := nodup_append_disj hS0_nd hS1_nd hdisj
+      have hS_sub : ∀ v ∈ S0 ++ S1, v ∈ (allStates p (m + 2)).filter (hanoiAdjB_s37 (p := p) (n := m + 2) u) := fun v hv => by
+        rcases List.mem_append.mp hv with hm | hm
+        · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hm
+          have hne : q ≠ z0 := bne_iff_ne.mp (List.mem_filter.mp hq).2
+          exact List.mem_filter.mpr ⟨allStates_complete _ _, (hanoiAdjB_s37_iff u _).mpr
+            ⟨d0, by rw [hu0]; simpa [setDisc] using hne.symm, fun i hi => (setDisc_ne u hi q).symm,
+             fun j hj => absurd hj (Nat.not_lt_zero _)⟩⟩
+        · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hm
+          have hqc := (List.mem_filter.mp hq).2; simp only [Bool.and_eq_true, bne_iff_ne] at hqc
+          refine List.mem_filter.mpr ⟨allStates_complete _ _, (hanoiAdjB_s37_iff u _).mpr
+            ⟨dL, by rw [hul]; simpa [setDisc] using hqc.2.symm,
+             fun i hi => (setDisc_ne u hi q).symm, fun j hj => ?_⟩⟩
+          have huj : u j = z0 := by unfold u appendBottomState_s38 extState; rw [dite_eq_left hj]
+          rw [huj, hul]; simp [setDisc, h01, hqc.1.symm]
+      have hsub_S : ∀ v ∈ (allStates p (m + 2)).filter (hanoiAdjB_s37 (p := p) (n := m + 2) u), v ∈ S0 ++ S1 := fun v hv => by
+        obtain ⟨d, hne, hsame, htop⟩ := (hanoiAdjB_s37_iff u v).mp (List.mem_filter.mp hv).2
+        by_cases hd0 : d.val = 0
+        · have hdeq : d = d0 := Fin.ext hd0
+          subst hdeq
+          have hv_eq : v = setDisc u d0 (v d0) := by
+            funext i; unfold setDisc
+            by_cases hi : i = d0
+            · subst hi; simp
+            · rw [ite_eq_right hi]; exact (hsame i hi).symm
+          rw [hv_eq]
+          exact List.mem_append_left _ (List.mem_map.mpr ⟨v d0,
+            List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr (by rw [← hu0]; exact hne.symm)⟩, rfl⟩)
+        · have hdl : d.val = m + 1 := by
+            apply Classical.byContradiction; intro hnl
+            have hdlt : d.val < m + 1 := by have := d.isLt; omega
+            have h0lt : d0.val < d.val := by dsimp only [d0]; omega
+            have hud : u d = z0 := by unfold u appendBottomState_s38 extState; rw [dite_eq_left hdlt]
+            exact (htop d0 h0lt).1 (hu0.trans hud.symm)
+          have hdeq : d = dL := Fin.ext hdl
+          subst hdeq
+          have hv0 : v dL ≠ z0 := by
+            have := (htop d0 (by dsimp only [d0, dL]; omega)).2
+            rw [hu0] at this; exact Ne.symm this
+          have hv1 : v dL ≠ z1 := by rw [← hul]; exact hne.symm
+          have hv_eq : v = setDisc u dL (v dL) := by
+            funext i; unfold setDisc
+            by_cases hi : i = dL
+            · subst hi; simp
+            · rw [ite_eq_right hi]; exact (hsame i hi).symm
+          rw [hv_eq]
+          exact List.mem_append_right _ (List.mem_map.mpr ⟨v dL,
+            List.mem_filter.mpr ⟨List.mem_finRange _, by simp [hv0, hv1]⟩, rfl⟩)
+      have hle1 := nodup_length_le_of_subset _ _ hS_nd hS_sub
+      have hle2 := nodup_length_le_of_subset _ _ (nodup_filter_s23 _ _ (allStates_nodup (m + 2))) hsub_S
+      have hS0_len : S0.length = p - 1 := by
+        rw [List.length_map]
+        have hsp := filter_add_not_len (List.finRange p) (fun q => q == z0)
+        have h1 : ((List.finRange p).filter (fun q => q == z0)).length = 1 := by
+          have h1a := nodup_length_le_of_subset ((List.finRange p).filter (fun q => q == z0)) [z0]
+            (nodup_filter_fin _ _ (List.nodup_finRange p))
+            (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+          have h1b := nodup_length_le_of_subset [z0] ((List.finRange p).filter (fun q => q == z0))
+            (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+            (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+          simp at h1a h1b; omega
+        have hcg : (List.finRange p).filter (fun q => !(q == z0)) =
+            (List.finRange p).filter (fun q => q != z0) := by
+          apply List.filter_congr; intro x _; rfl
+        rw [h1, hcg, List.length_finRange] at hsp; omega
+      have hS1_len : S1.length = p - 2 := by
+        rw [List.length_map]
+        have hsp := filter_add_not_len (List.finRange p) (fun q => q == z0 || q == z1)
+        have h2 : ((List.finRange p).filter (fun q => q == z0 || q == z1)).length = 2 := by
+          have h2a := nodup_length_le_of_subset ((List.finRange p).filter (fun q => q == z0 || q == z1))
+            [z0, z1] (nodup_filter_fin _ _ (List.nodup_finRange p))
+            (fun x hx => by
+              have hx' := (List.mem_filter.mp hx).2; simp only [Bool.or_eq_true, beq_iff_eq] at hx'
+              rcases hx' with rfl | rfl <;> simp)
+          have hnd2 : ([z0, z1] : List (Fin p)).Nodup := by simp [h01]
+          have h2b := nodup_length_le_of_subset [z0, z1]
+            ((List.finRange p).filter (fun q => q == z0 || q == z1)) hnd2
+            (fun x hx => by
+              simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+              rcases hx with rfl | rfl <;> exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+          simp at h2a h2b; omega
+        have hcg : (List.finRange p).filter (fun q => !(q == z0 || q == z1)) =
+            (List.finRange p).filter (fun q => q != z0 && q != z1) := by
+          apply List.filter_congr; intro x _; simp [bne]
+        rw [h2, hcg, List.length_finRange] at hsp; omega
+      have hdeg_u : degOf (hanoiAdjB_s37 (p := p) (n := m + 2)) u = 2 * p - 3 := by
+        rw [List.length_append, hS0_len, hS1_len] at hle1 hle2; unfold degOf; omega
+      have hu_even := hall u; rw [hdeg_u] at hu_even; omega
+  · rintro ⟨rfl, hp_odd⟩ u
+    have hu_ext : u = extState (u ⟨0, by decide⟩) := funext fun i => by match i with | ⟨0, _⟩ => rfl
+    rw [hu_ext, extState_hanoi_deg (by decide)]; omega
+
 end HanoiSierpinski

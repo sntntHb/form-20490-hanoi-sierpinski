@@ -3,7 +3,7 @@
 [![Verify Lean 4 Proof & Adversarial Traces](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml/badge.svg)](https://github.com/sntntHb/form-20490-hanoi-sierpinski/actions/workflows/verify.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25014074.svg)](https://doi.org/10.5281/zenodo.25014074)
 
-Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **49,363 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **7,758 environment declarations (`2,574` non-internal)** verified using only `[propext, Classical.choice, Quot.sound]`) together with a 36-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
+Self-contained **pure core Lean 4.36.0** formalization ([`Proof.lean`](Proof.lean), **51,044 lines**, **zero external imports**, **zero `sorry` / `admit` / `axiom` / `native_decide`**, **8,143 environment declarations (`2,673` non-internal)** verified using only `[propext, Classical.choice, Quot.sound]`) together with a 39-criterion adversarial trace verifier ([`verify_adversarial_traces.py`](verify_adversarial_traces.py)) addressing open problems from:
 
 > Andreas M. Hinz, *"Open Problems for Hanoi and Sierpiński Graphs"*, *Electronic Notes in Discrete Mathematics* **63** (2017), 23–31. `doi:10.1016/j.endm.2017.10.058`
 
@@ -88,15 +88,24 @@ Submitted to Unsolved Science (`FORM-20490`) via [PR #3293](https://github.com/O
     - **Universal Hamiltonicity & Exact Total/Average Distance Formulas (`Section 1.38`)**:
       - **`sierpinski_ham_path_ext`, `sierpinski_hamiltonian`, `hanoi_ham_path_ext`, & `hanoi_hamiltonian`**: Constructive universal Hamiltonian paths between every pair of distinct extreme states and Hamiltonian cycles for BOTH **$S_p^n$** and **$H_p^n$** across ALL $p \ge 3, n \ge 1$.
       - **`sierpinski_total_ext_dist_exact`, `hanoi_n2_wiener_exact`, & `hanoi_H3_total_ext_dist_exact`**: Exact total extreme-vertex distance $\sum_{u \in S_p^n} d(u, \mathrm{ext}_a) = (p - 1) p^{n-1} (2^n - 1)$ ($p \ge 2, n \ge 1$), exact ordered Wiener index $\sum_{u, v \in H_p^2} d(u, v) = 2 p (p - 1)(p^2 + 3)$ ($p \ge 3$), and exact $H_p^3$ total extreme-vertex distance $\sum_{u \in H_p^3} d(u, \mathrm{ext}_a) = (p - 1)(3 p^2 + 7 p + 1)$ ($p \ge 4$).
+14. **Ultra-Sharp Odd-$p$ Dominator Chromatic Threshold ($p \ge 56$), Exact Independence & Matching Numbers, Maximal Connectivity, & Eulerian Classification (`v12.0.0`, Sections 1.39–1.41)**:
+    - **Ultra-Sharp Odd-$p$ Dominating Set & Unified $\chi_d(H_p^3) = \gamma(H_p^3) + p$ for All $p \ge 56$ (`Section 1.39`)**:
+      - **`hanoi_H3_ultra_odd_dom`, `dominator_chromatic_hanoi_n3_exact_odd_ge_57`, & `dominator_chromatic_hanoi_n3_exact_ge_56`**: Unified peg-$2k$ cyclic block `{(2k, a, (a+1) % k)}` plus dropping 3 redundant vertices yields dominating set `ultraOddTriples` of size $2k^2 + 9k - 1$ for all $k \ge 2$, lowering the unconditional odd-$p$ threshold for exact $\chi_d(H_p^3) = \gamma(H_p^3) + p$ from $p \ge 67$ down to **$p \ge 57$** and the unified all-$p$ threshold from $p \ge 66$ down to **$p \ge 56$** (combined with even $p \ge 48$).
+    - **Exact Independence Numbers & Exact Matching Numbers (`Section 1.40`)**:
+      - **`indep_number_sierpinski_exact` & `indep_number_hanoi_exact`**: Exact independence numbers **$\alpha(S_p^n) = \alpha(H_p^n) = p^{n-1}$** for ALL $p \ge 1, n \ge 1$ via disc-0 fiber cliques and $p$-colorability.
+      - **`sierpinski_matching_number_exact` & `hanoi_matching_number_exact`**: Exact matching numbers **$\nu(S_p^n) = \lfloor p^n / 2 \rfloor$** (all $p \ge 2, n \ge 1$) and **$\nu(H_p^n) = \lfloor p^n / 2 \rfloor$** (all $p \ge 3, n \ge 1$) — establishing perfect matchings for every even $p$ and near-perfect matchings for every odd $p$.
+    - **Maximal Connectivity $\kappa = \lambda = \delta = p - 1$ & Complete Eulerian Classification (`Section 1.41`)**:
+      - **`sierpinski_min_deg_exact`, `hanoi_min_deg_exact`, `sierpinski_vertex_connectivity_exact`, `hanoi_vertex_connectivity_exact`, `sierpinski_edge_connectivity_exact`, & `hanoi_edge_connectivity_exact`**: Proves exact minimum degree **$\delta(S_p^n) = \delta(H_p^n) = p - 1$** ($p \ge 2, n \ge 1$), maximal vertex connectivity **$\kappa(S_p^n) = p - 1$** ($p \ge 2, n \ge 1$) and **$\kappa(H_p^n) = p - 1$** ($p \ge 3, n \ge 1$), and maximal edge connectivity **$\lambda(S_p^n) = p - 1$** ($p \ge 2, n \ge 1$) and **$\lambda(H_p^n) = p - 1$** ($p \ge 3, n \ge 1$) via subcopy-induction rerouting across $p - 1$ internally disjoint connecting paths.
+      - **`sierpinski_eulerian_iff` & `hanoi_eulerian_iff`**: Complete Eulerian classification for both families ($p \ge 2, n \ge 1$): every vertex has even degree iff **$n = 1 \land p$ odd**.
 
 ## Open Frontier Beyond This Repository
 
-The following narrowed classic open questions from Hinz (2017) remain open beyond this `v11.0.0` formalization:
+The following narrowed classic open questions from Hinz (2017) remain open beyond this `v12.0.0` formalization:
 - Frame–Stewart distance optimality for $p \ge 5$ pegs beyond $n \le p(p - 1)/2$ (open since Frame & Stewart 1939/1941; $p = 3$ and $p = 4$ are completely solved for all $n \ge 1$, while `hanoi_ext_dist_simplicial_sandwich` establishes matching slope-$2^{m+1}$ upper and lower bounds at every simplicial degree $m \ge 0$ for all $1 \le n \le \binom{p+m-1}{m+1}$);
 - Exact general diameter $\mathrm{diam}(H_p^n)$ for $p \ge 4$ and $n > p$ outside $(4, 5)$ and $(4, 6)$ (whereas $1 \le n \le p$, $n = 2$, $p = 3$, ALL $1 \le n \le 6$ for $p = 4$, exact extreme eccentricity $\varepsilon_{H_p^n}(\mathrm{ext}_a) = 4n - 2p + 1$ across the full band $p \le n \le 2p - 2$, and linear diameter bounds $4n - 2p + 1 \le \mathrm{diam}(H_p^n) \le 8n - 4p - 5$ across $p + 1 \le n \le 2p - 2$ are completely solved);
 - Closed-form $\gamma(H_p^n)$ for general $(p, n)$ with $p \ge 4, n \ge 3$ beyond $(4, 3)$ (with exact asymptotic constant $\gamma(H_p^3) = \frac{1}{2}p^2 + O(p)$ and $\gamma(H_5^3) \in \{18, 19\}$ proved here);
 - General exact metric dimension $\dim(H_p^n)$ for $p \ge 4, n \ge 3$ beyond $H_4^3$ (with exact asymptotic order $\dim(H_p^3) = \Theta(p)$ via $\lceil (p - 1)/3 \rceil \le \dim(H_p^3) \le 2p$, universal $p - 1 \le n \cdot \dim(H_p^n)$ and $p^n \le |R| + D^{|R|}$, and $\dim(H_5^3) \in \{5, 6\}$ proved here);
-- General exact dominator chromatic number $\chi_d(H_p^n)$ for $p \ge 4, n \ge 3$ outside the solved regimes ($H_4^3$, even $p \ge 48$ with $n = 3$, and all $p \ge 66$ with $n = 3$, plus $\chi_d(H_5^3) \in \{22, 23, 24\}$, all $S_p^n$, all $H_3^n$, and all $H_p^n$ with $n \le 2$).
+- General exact dominator chromatic number $\chi_d(H_p^n)$ for $p \ge 4, n \ge 3$ outside the solved regimes ($H_4^3$, even $p \ge 48$ with $n = 3$, odd $p \ge 57$ with $n = 3$, and all $p \ge 56$ with $n = 3$, plus $\chi_d(H_5^3) \in \{22, 23, 24\}$, all $S_p^n$, all $H_3^n$, and all $H_p^n$ with $n \le 2$).
 
 ## Local Verification
 

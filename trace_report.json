@@ -35,6 +35,9 @@
     "hanoi_H53_dom18_chi22_and_even48": true,
     "sierpinski_hanoi_clique_edges_chromatic_index": true,
     "sierpinski_hanoi_hamiltonian_and_exact_wiener": true,
+    "hanoi_H3_ultra_odd_dom_and_chi_d_56": true,
+    "sierpinski_hanoi_indep_and_matching_numbers": true,
+    "sierpinski_hanoi_maximal_connectivity_and_eulerian": true,
     "proof_static_audit": true
   },
   "details": {
@@ -593,6 +596,16 @@
     "s38_ham_and_wiener": {
       "hamiltonicity_p3_4_n1_3": true,
       "exact_dist_sums_Spn_Hp2_Hp3": true
+    },
+    "s39_ultra_odd_chi56": {
+      "ultra_odd_dom_k2_to_5": true,
+      "ultra_odd_chi_d_ge_57": true
+    },
+    "s40_indep_and_matching": {
+      "indep_and_matching_verified_p2_to_4_n1_to_3": true
+    },
+    "s41_conn_and_eulerian": {
+      "connectivity_and_eulerian_verified_p2_to_4_n1_to_3": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

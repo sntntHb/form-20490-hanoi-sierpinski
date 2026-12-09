@@ -1407,7 +1407,131 @@ def main():
     s38_checks = {"hamiltonicity_p3_4_n1_3": ham_ok, "exact_dist_sums_Spn_Hp2_Hp3": dist_sum_ok}
     res["sierpinski_hanoi_hamiltonian_and_exact_wiener"] = ham_ok and dist_sum_ok
 
-    # 32. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 32. Section 1.39: Ultra-sharp odd-p dominating set ultraOddTriples (size 2k^2 + 9k - 1),
+    #     lowering odd-p chi_d(H_p^3) = gamma + p to p >= 57 and all-p to p >= 56.
+    def ultra_odd_triples(k_val):
+        sv_f = lambda x: 1 if x == 0 else 0
+        out_l = []
+        for i in range(k_val):
+            for j in range(k_val):
+                out_l.append((k_val + (i + j) % k_val, i, j))
+        for i in range(k_val + 1):
+            for j in range(k_val + 1):
+                out_l.append(((i + j) % k_val, k_val + i, k_val + j))
+        for i in range(2 * k_val):
+            out_l.append((i + 1, i + 1, sv_f(i + 1)))
+        for i in range(2 * k_val):
+            out_l.append((i + 1, sv_f(i + 1), i + 1))
+        for i in range(k_val - 1):
+            out_l.append((k_val + ((i + 1) + (i + 1)) % k_val, i + 1, sv_f(i + 1)))
+        for i in range(1, k_val):
+            out_l.append(((i + i) % k_val, k_val + i, k_val + sv_f(i)))
+        for a in range(k_val):
+            out_l.append((2 * k_val, a, (a + 1) % k_val))
+        return out_l
+
+    uo_dom_ok = all(
+        len(ultra_odd_triples(k_val)) == 2 * k_val * k_val + 9 * k_val - 1
+        and dominates(ultra_odd_triples(k_val), 2 * k_val + 1, 3, "hanoi")
+        for k_val in range(2, 6)
+    )
+    uo_ineq_ok = all(
+        9 * (2 * k_val + 1) * (2 * k_val * k_val + 9 * k_val - 1) + 6 * (2 * k_val + 1) ** 2
+        < 5 * (2 * k_val + 1) ** 3 + 16 * (2 * k_val * k_val + 9 * k_val - 1)
+        for k_val in range(28, 80)
+    )
+    s39_checks = {"ultra_odd_dom_k2_to_5": uo_dom_ok, "ultra_odd_chi_d_ge_57": uo_ineq_ok}
+    res["hanoi_H3_ultra_odd_dom_and_chi_d_56"] = uo_dom_ok and uo_ineq_ok
+
+    # 33. Section 1.40: Exact independence numbers alpha(S_p^n)=alpha(H_p^n)=p^(n-1)
+    #     and exact matching numbers nu(S_p^n)=nu(H_p^n)=floor(p^n/2).
+    indep_match_ok = True
+    for p_val in (2, 3, 4):
+        for n_val in (1, 2, 3):
+            verts = list(_product(range(p_val), repeat=n_val))
+            # Check color class 0 is an independent set of size p^(n-1):
+            # v[0] == 0 for S_p^n; sum(v) % p == 0 for H_p^n.
+            s_c0 = [v for v in verts if v[0] == 0]
+            h_c0 = [v for v in verts if sum(v) % p_val == 0]
+            if len(s_c0) != p_val ** (n_val - 1) or len(h_c0) != p_val ** (n_val - 1):
+                indep_match_ok = False
+            s_c0_set, h_c0_set = set(s_c0), set(h_c0)
+            for v in s_c0:
+                if any(w in s_c0_set and w != v for w in sier_closed_nb(v, p_val)):
+                    indep_match_ok = False
+            for v in h_c0:
+                if any(w in h_c0_set and w != v for w in hanoi_closed_nb(v, p_val)):
+                    indep_match_ok = False
+            # Check matching of size floor(p^n / 2) via alternate edges of Hamiltonian path
+            if p_val >= 3:
+                for mode in ("sierpinski", "hanoi"):
+                    hp_v = check_ham_path_s38(p_val, n_val, 0, 1, mode)
+                    pairs = [(hp_v[2 * i], hp_v[2 * i + 1]) for i in range(len(hp_v) // 2)]
+                    if len(pairs) != (p_val ** n_val) // 2:
+                        indep_match_ok = False
+                    nb_fn = sier_closed_nb if mode == "sierpinski" else hanoi_closed_nb
+                    used_v = set()
+                    for (a_v, b_v) in pairs:
+                        if b_v not in nb_fn(a_v, p_val) or a_v == b_v or a_v in used_v or b_v in used_v:
+                            indep_match_ok = False
+                        used_v.add(a_v)
+                        used_v.add(b_v)
+    s40_checks = {"indep_and_matching_verified_p2_to_4_n1_to_3": indep_match_ok}
+    res["sierpinski_hanoi_indep_and_matching_numbers"] = indep_match_ok
+
+    # 34. Section 1.41: Maximal connectivity kappa = lambda = delta = p - 1
+    #     and complete Eulerian classification (AllEvenDeg <-> n = 1 and p odd).
+    conn_eul_ok = True
+    rng41 = random.Random(41)
+    for p_val in (2, 3, 4):
+        for n_val in (1, 2, 3):
+            verts = list(_product(range(p_val), repeat=n_val))
+            for mode in ("sierpinski", "hanoi"):
+                nb_fn = sier_closed_nb if mode == "sierpinski" else hanoi_closed_nb
+                degs = [len(nb_fn(v, p_val)) - 1 for v in verts]
+                if min(degs) != p_val - 1:
+                    conn_eul_ok = False
+                all_even = all(d % 2 == 0 for d in degs)
+                if all_even != (n_val == 1 and p_val % 2 == 1):
+                    conn_eul_ok = False
+                # Check vertex connectivity >= p - 1 (S_p^n for p >= 2; H_p^n for p >= 3)
+                conn_domain = (mode == "sierpinski" and p_val >= 2) or (mode == "hanoi" and p_val >= 3)
+                if conn_domain and len(verts) > p_val - 1:
+                    for _ in range(20):
+                        rem = set(rng41.sample(verts, p_val - 2))
+                        alive = [v for v in verts if v not in rem]
+                        seen = {alive[0]}
+                        dq = deque([alive[0]])
+                        while dq:
+                            u = dq.popleft()
+                            for w in nb_fn(u, p_val):
+                                if w not in rem and w not in seen:
+                                    seen.add(w)
+                                    dq.append(w)
+                        if len(seen) != len(alive):
+                            conn_eul_ok = False
+                # Check edge connectivity >= p - 1
+                edges = [(u, w) for u in verts for w in nb_fn(u, p_val) if u < w]
+                if conn_domain and len(edges) >= p_val - 2:
+                    for _ in range(20):
+                        rem_e = set(rng41.sample(edges, p_val - 2))
+                        seen = {verts[0]}
+                        dq = deque([verts[0]])
+                        while dq:
+                            u = dq.popleft()
+                            for w in nb_fn(u, p_val):
+                                if w == u:
+                                    continue
+                                e = (u, w) if u < w else (w, u)
+                                if e not in rem_e and w not in seen:
+                                    seen.add(w)
+                                    dq.append(w)
+                        if len(seen) != len(verts):
+                            conn_eul_ok = False
+    s41_checks = {"connectivity_and_eulerian_verified_p2_to_4_n1_to_3": conn_eul_ok}
+    res["sierpinski_hanoi_maximal_connectivity_and_eulerian"] = conn_eul_ok
+
+    # 35. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -1549,6 +1673,21 @@ def main():
         "sierpinski_total_ext_dist_exact",
         "hanoi_n2_wiener_exact",
         "hanoi_H3_total_ext_dist_exact",
+        "hanoi_H3_ultra_odd_dom",
+        "dominator_chromatic_hanoi_n3_exact_odd_ge_57",
+        "dominator_chromatic_hanoi_n3_exact_ge_56",
+        "indep_number_sierpinski_exact",
+        "indep_number_hanoi_exact",
+        "sierpinski_matching_number_exact",
+        "hanoi_matching_number_exact",
+        "sierpinski_min_deg_exact",
+        "hanoi_min_deg_exact",
+        "sierpinski_vertex_connectivity_exact",
+        "hanoi_vertex_connectivity_exact",
+        "sierpinski_edge_connectivity_exact",
+        "hanoi_edge_connectivity_exact",
+        "sierpinski_eulerian_iff",
+        "hanoi_eulerian_iff",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -1575,6 +1714,9 @@ def main():
                        "s36_dom18_chi22_even48": s36_checks,
                        "s37_clique_edges_chi_prime": s37_checks,
                        "s38_ham_and_wiener": s38_checks,
+                       "s39_ultra_odd_chi56": s39_checks,
+                       "s40_indep_and_matching": s40_checks,
+                       "s41_conn_and_eulerian": s41_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
