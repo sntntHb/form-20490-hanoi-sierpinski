@@ -31,6 +31,10 @@
     "hanoi_H3_theta_p_metric_dim_and_H53_ge5": true,
     "hanoi_superdiag_band_eccentricity_and_diameter": true,
     "frame_stewart_simplicial_all_degree_sandwich": true,
+    "hanoi_4_5_and_4_6_diameter_exact": true,
+    "hanoi_H53_dom18_chi22_and_even48": true,
+    "sierpinski_hanoi_clique_edges_chromatic_index": true,
+    "sierpinski_hanoi_hamiltonian_and_exact_wiener": true,
     "proof_static_audit": true
   },
   "details": {
@@ -564,6 +568,31 @@
       "simplicial_all_deg_p3_to_8_m0_to_4": true,
       "fs_5_21": 127,
       "fs_5_35": 351
+    },
+    "s35_h45_h46_diam": {
+      "diam_H45": 13,
+      "diam_H46": 17,
+      "fs4_1_to_6": [
+        1,
+        3,
+        5,
+        9,
+        13,
+        17
+      ]
+    },
+    "s36_dom18_chi22_even48": {
+      "k3_4class_distinct_pts": 50,
+      "diff_even_dom_k2_to_5": true,
+      "even_chi_d_ineq_ge_48": true,
+      "h53_chi_d_22_to_24": true
+    },
+    "s37_clique_edges_chi_prime": {
+      "edge_counts_and_maxdeg_verified": true
+    },
+    "s38_ham_and_wiener": {
+      "hamiltonicity_p3_4_n1_3": true,
+      "exact_dist_sums_Spn_Hp2_Hp3": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

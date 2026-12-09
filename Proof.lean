@@ -34609,4 +34609,14755 @@ theorem hanoi_5_35_ext_dist_bounds (a b : Fin 5) (hab : a ≠ b) :
   rw [h24] at hub
   exact ⟨d, hd, by omega, by omega⟩
 
+/-! ## Section 1.35: Exact Super-Diagonal Diameters `diam(H_4^5) = 13`, `diam(H_4^6) = 17`, & Complete `p = 4` Quadratic Diameter -/
+
+/-! ### Part 1: Peg-Permutation Walk Transport & Exact `diam(H_4^5) = 13` -/
+
+def permState_s35 {p n : Nat} (π : Fin p → Fin p) (u : State p n) : State p n :=
+  fun i => π (u i)
+
+theorem hanoiAdj_perm_s35 {p n : Nat} (π : Fin p → Fin p)
+    (hinj : ∀ a b, π a = π b → a = b) {u v : State p n}
+    (h : HanoiAdj u v) : HanoiAdj (permState_s35 π u) (permState_s35 π v) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨d, fun e => hne (hinj _ _ e), fun i hi => congrArg π (hsame i hi), fun j hj => ?_⟩
+  exact ⟨fun e => (htop j hj).1 (hinj _ _ e), fun e => (htop j hj).2 (hinj _ _ e)⟩
+
+theorem walk_perm_s35 {p n : Nat} (π : Fin p → Fin p)
+    (hinj : ∀ a b, π a = π b → a = b) :
+    ∀ {u v : State p n} {k : Nat}, Walk (HanoiAdj (p := p) (n := n)) u v k →
+      Walk (HanoiAdj (p := p) (n := n)) (permState_s35 π u) (permState_s35 π v) k
+  | _, _, 0, Walk.nil _ => Walk.nil _
+  | _, _, _ + 1, Walk.cons h hr => Walk.cons (hanoiAdj_perm_s35 π hinj h) (walk_perm_s35 π hinj hr)
+
+def swap23Nat (x : Nat) : Nat :=
+  match x with
+  | 2 => 3
+  | 3 => 2
+  | y => y
+
+theorem swap23Nat_lt4 (x : Nat) (hx : x < 4) : swap23Nat x < 4 := by
+  match x with
+  | 0 => decide
+  | 1 => decide
+  | 2 => decide
+  | 3 => decide
+  | n + 4 => omega
+
+def swap23_peg (x : Fin 4) : Fin 4 :=
+  ⟨swap23Nat x.val, swap23Nat_lt4 x.val x.isLt⟩
+
+theorem swap23_peg_invol : ∀ x : Fin 4, swap23_peg (swap23_peg x) = x := by decide
+
+theorem swap23_peg_inj (a b : Fin 4) (h : swap23_peg a = swap23_peg b) : a = b := by
+  have := congrArg swap23_peg h
+  rwa [swap23_peg_invol, swap23_peg_invol] at this
+
+def pegBij4 (a b : Fin 4) : Fin 4 → Fin 4 := fun x =>
+  match x.val with
+  | 0 => a
+  | 1 => b
+  | 2 =>
+    if a.val ≠ 0 ∧ b.val ≠ 0 then ⟨0, by decide⟩
+    else if a.val ≠ 1 ∧ b.val ≠ 1 then ⟨1, by decide⟩
+    else ⟨2, by decide⟩
+  | _ =>
+    if a.val ≠ 3 ∧ b.val ≠ 3 then ⟨3, by decide⟩
+    else if a.val ≠ 2 ∧ b.val ≠ 2 then ⟨2, by decide⟩
+    else ⟨1, by decide⟩
+
+theorem pegBij4_0 (a b : Fin 4) : pegBij4 a b ⟨0, by decide⟩ = a := rfl
+theorem pegBij4_1 (a b : Fin 4) : pegBij4 a b ⟨1, by decide⟩ = b := rfl
+
+theorem pegBij4_inj (a b : Fin 4) (hab : a ≠ b) :
+    ∀ x y : Fin 4, pegBij4 a b x = pegBij4 a b y → x = y := by
+  revert a b hab; decide
+
+theorem pegBij4_surj (a b : Fin 4) (hab : a ≠ b) :
+    ∀ y : Fin 4, ∃ x : Fin 4, pegBij4 a b x = y := by
+  revert a b hab; decide
+
+noncomputable def pegBij4Inv (a b : Fin 4) (hab : a ≠ b) (y : Fin 4) : Fin 4 :=
+  Classical.choose (pegBij4_surj a b hab y)
+
+theorem pegBij4_pegBij4Inv (a b : Fin 4) (hab : a ≠ b) (y : Fin 4) :
+    pegBij4 a b (pegBij4Inv a b hab y) = y :=
+  Classical.choose_spec (pegBij4_surj a b hab y)
+
+def legalMove4 (x0 x1 x2 x3 d q : Nat) : Bool :=
+  (q < 4) &&
+  match d with
+  | 0 => x0 != q
+  | 1 => x1 != q && x0 != x1 && x0 != q
+  | 2 => x2 != q && x0 != x2 && x0 != q && x1 != x2 && x1 != q
+  | 3 => x3 != q && x0 != x3 && x0 != q && x1 != x3 && x1 != q && x2 != x3 && x2 != q
+  | _ => false
+
+theorem legalMove4_sound (u : State 4 4) (d q : Nat)
+    (h : legalMove4 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val d q = true) :
+    ∃ (hd : d < 4) (hq : q < 4),
+      HanoiAdj (p := 4) (n := 4) u (setDisc u ⟨d, hd⟩ ⟨q, hq⟩) := by
+  unfold legalMove4 at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hq, hm⟩ := h
+  match d with
+  | 0 =>
+      simp only [bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨0, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      simp only [setDisc, ↓reduceIte]; intro e; exact hm (congrArg Fin.val e)
+  | 1 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨1, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => dsimp only at hj; omega
+        | ⟨2, _⟩ => dsimp only at hj; omega
+        | ⟨3, _⟩ => dsimp only at hj; omega
+  | 2 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨2, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => dsimp only at hj; omega
+        | ⟨3, _⟩ => dsimp only at hj; omega
+  | 3 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨3, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => dsimp only at hj; omega
+  | _ + 4 => simp at hm
+
+def d44_2233_s0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 4
+  | 0, 2, 1 => 4
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 4
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 4
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 4
+  | 1, 1, 0 => 4
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 5
+  | 1, 1, 3 => 4
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 2
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 4
+  | 1, 3, 1 => 4
+  | 1, 3, 2 => 5
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 5
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 5
+  | 2, 2, 2 => 6
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 6
+  | _, _, _ => 0
+def d44_2233_s1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 4
+  | 0, 0, 2 => 5
+  | 0, 0, 3 => 4
+  | 0, 1, 0 => 4
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 4
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 2
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 4
+  | 0, 3, 1 => 4
+  | 0, 3, 2 => 5
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 4
+  | 1, 2, 1 => 4
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 4
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 5
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 5
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 6
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 6
+  | _, _, _ => 0
+def d44_2233_s2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 4
+  | 0, 0, 2 => 5
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 4
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 5
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 4
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 4
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 5
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 5
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 7
+  | 2, 2, 1 => 7
+  | 2, 2, 2 => 8
+  | 2, 2, 3 => 7
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 7
+  | 2, 3, 3 => 7
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d44_2233_s3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 4
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 4
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 4
+  | 0, 1, 2 => 4
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 2
+  | 0, 2, 1 => 2
+  | 0, 2, 2 => 1
+  | 0, 2, 3 => 2
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 4
+  | 0, 3, 3 => 4
+  | 1, 0, 0 => 4
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 4
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 4
+  | 1, 1, 2 => 4
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 2
+  | 1, 2, 1 => 2
+  | 1, 2, 2 => 1
+  | 1, 2, 3 => 2
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 4
+  | 1, 3, 3 => 4
+  | 2, 0, 0 => 4
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 4
+  | 2, 0, 3 => 4
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 4
+  | 2, 1, 2 => 4
+  | 2, 1, 3 => 4
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 5
+  | 2, 2, 3 => 5
+  | 2, 3, 0 => 4
+  | 2, 3, 1 => 4
+  | 2, 3, 2 => 5
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 2
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 2
+  | 3, 1, 0 => 2
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 2
+  | 3, 2, 0 => 1
+  | 3, 2, 1 => 1
+  | 3, 2, 2 => 0
+  | 3, 2, 3 => 1
+  | 3, 3, 0 => 2
+  | 3, 3, 1 => 2
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def d44_2233 (x0 x1 x2 x3 : Nat) : Nat :=
+  match x3 with
+  | 0 => d44_2233_s0 x2 x1 x0
+  | 1 => d44_2233_s1 x2 x1 x0
+  | 2 => d44_2233_s2 x2 x1 x0
+  | _ => d44_2233_s3 x2 x1 x0
+def mv44_2233_s0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (0, 2)
+  | 0, 2, 1 => (0, 2)
+  | 0, 2, 2 => (2, 1)
+  | 0, 2, 3 => (0, 2)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (3, 3)
+  | 1, 1, 2 => (3, 3)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (0, 2)
+  | 1, 2, 1 => (0, 2)
+  | 1, 2, 2 => (3, 3)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (1, 1)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (3, 3)
+  | 2, 1, 2 => (3, 3)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (0, 1)
+  | 2, 2, 1 => (3, 3)
+  | 2, 2, 2 => (3, 3)
+  | 2, 2, 3 => (0, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (1, 2)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (1, 2)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (0, 2)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (0, 2)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv44_2233_s1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 3)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (3, 3)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (0, 0)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (3, 3)
+  | 0, 2, 1 => (0, 2)
+  | 0, 2, 2 => (3, 3)
+  | 0, 2, 3 => (0, 2)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (0, 2)
+  | 1, 2, 1 => (0, 2)
+  | 1, 2, 2 => (2, 0)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (3, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (3, 3)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 3)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (3, 3)
+  | 2, 2, 1 => (0, 0)
+  | 2, 2, 2 => (3, 3)
+  | 2, 2, 3 => (0, 0)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (1, 2)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (1, 2)
+  | 3, 2, 0 => (0, 2)
+  | 3, 2, 1 => (0, 2)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (0, 2)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv44_2233_s2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 3)
+  | 0, 0, 1 => (3, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (3, 3)
+  | 0, 1, 1 => (3, 3)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (0, 0)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (3, 3)
+  | 1, 0, 1 => (3, 3)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (0, 1)
+  | 1, 1, 0 => (3, 3)
+  | 1, 1, 1 => (3, 3)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (1, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (1, 3)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (3, 0)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (3, 1)
+  | 3, 3, 1 => (3, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (3, 1)
+  | _, _, _ => (0, 0)
+def mv44_2233_s3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (0, 2)
+  | 0, 2, 1 => (0, 2)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 2)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 2)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (1, 2)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (1, 2)
+  | 3, 2, 0 => (0, 2)
+  | 3, 2, 1 => (0, 2)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 2)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv44_2233 (x0 x1 x2 x3 : Nat) : Nat × Nat :=
+  match x3 with
+  | 0 => mv44_2233_s0 x2 x1 x0
+  | 1 => mv44_2233_s1 x2 x1 x0
+  | 2 => mv44_2233_s2 x2 x1 x0
+  | _ => mv44_2233_s3 x2 x1 x0
+
+def mid44_2233 : State 4 4 := fun i =>
+  if i.val < 2 then ⟨2, by decide⟩ else ⟨3, by decide⟩
+
+theorem setDisc_val_eq_if {p n : Nat} (u : State p n) (d : Fin n) (q : Fin p) (i : Fin n) :
+    (setDisc u d q i).val = if d.val = i.val then q.val else (u i).val := by
+  dsimp only [setDisc]
+  by_cases h : d.val = i.val
+  · have hi : i = d := Fin.ext h.symm
+    rw [ite_eq_left hi, ite_eq_left h]
+  · have hi : i ≠ d := fun e => h (congrArg Fin.val e).symm
+    rw [ite_eq_right hi, ite_eq_right h]
+
+def step44Ok (x0 x1 x2 x3 : Fin 4) : Bool :=
+  let d := d44_2233 x0.val x1.val x2.val x3.val
+  let avgOk := decide (d + d44_2233 (swap23Nat x0.val) (swap23Nat x1.val) (swap23Nat x2.val) (swap23Nat x3.val) ≤ 12)
+  if d == 0 then
+    avgOk && (x0.val == 2 && x1.val == 2 && x2.val == 3 && x3.val == 3)
+  else
+    let p := mv44_2233 x0.val x1.val x2.val x3.val
+    let disc := p.1; let q := p.2
+    let nx0 := if disc == 0 then q else x0.val
+    let nx1 := if disc == 1 then q else x1.val
+    let nx2 := if disc == 2 then q else x2.val
+    let nx3 := if disc == 3 then q else x3.val
+    avgOk && legalMove4 x0.val x1.val x2.val x3.val disc q && (d44_2233 nx0 nx1 nx2 nx3 + 1 == d)
+
+theorem step44Ok_all : ∀ x0 x1 x2 x3 : Fin 4, step44Ok x0 x1 x2 x3 = true := by decide
+
+def d44S (u : State 4 4) : Nat :=
+  d44_2233 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val
+
+theorem d44S_avg (u : State 4 4) : d44S u + d44S (permState_s35 swap23_peg u) ≤ 12 := by
+  have h := step44Ok_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩)
+  dsimp only [step44Ok] at h
+  dsimp only [d44S, permState_s35, swap23_peg]
+  split at h <;> simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  · exact h.1
+  · exact h.1.1
+
+theorem d44S_walk : ∀ (k : Nat) (u : State 4 4), d44S u = k →
+    Walk (HanoiAdj (p := 4) (n := 4)) u mid44_2233 k
+  | 0, u, hu => by
+      have h := step44Ok_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩)
+      unfold step44Ok at h; dsimp only [d44S] at hu
+      simp only [hu, beq_self_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      have heq : u = mid44_2233 := by
+        funext i
+        match i with
+        | ⟨0, _⟩ => apply Fin.ext; exact h.2.1.1.1
+        | ⟨1, _⟩ => apply Fin.ext; exact h.2.1.1.2
+        | ⟨2, _⟩ => apply Fin.ext; exact h.2.1.2
+        | ⟨3, _⟩ => apply Fin.ext; exact h.2.2
+      rw [heq]; exact Walk.nil _
+  | k + 1, u, hu => by
+      have h := step44Ok_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩)
+      unfold step44Ok at h; dsimp only [d44S] at hu
+      have hne0 : (d44_2233 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val == 0) = false := by
+        rw [hu]; rfl
+      simp only [hne0, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨⟨_, hleg⟩, hdec⟩ := h
+      obtain ⟨hd, hq, hadj⟩ := legalMove4_sound u _ _ hleg
+      let disc := (mv44_2233 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val).1
+      let q := (mv44_2233 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val).2
+      have hnext : d44S (setDisc u ⟨disc, hd⟩ ⟨q, hq⟩) = k := by
+        dsimp only [d44S]
+        rw [setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if]
+        dsimp only [disc, q]; omega
+      exact Walk.cons hadj (d44S_walk k _ hnext)
+
+theorem mid44_2233_avoids01 : ∀ i : Fin 4,
+    mid44_2233 i ≠ ⟨0, by decide⟩ ∧ mid44_2233 i ≠ ⟨1, by decide⟩ := by decide
+
+theorem hanoi_4_5_walk_le_13 (u v : State 4 5) :
+    ∃ L, L ≤ 13 ∧ Walk (HanoiAdj (p := 4) (n := 5)) u v L := by
+  by_cases hbot : u ⟨4, by decide⟩ = v ⟨4, by decide⟩
+  · obtain ⟨L, hL, hw⟩ := hanoi_walk_le_of_eq_p 4 (by decide) (dropBottomState u) (dropBottomState v)
+    have hw' := appendBottomState_walk (u ⟨4, by decide⟩) hw
+    have hu_eq : appendBottomState (u ⟨4, by decide⟩) (dropBottomState u) = u :=
+      appendBottomState_dropBottomState_s28 u
+    have hv_eq : appendBottomState (u ⟨4, by decide⟩) (dropBottomState v) = v := by
+      rw [hbot]; exact appendBottomState_dropBottomState_s28 v
+    rw [hu_eq, hv_eq] at hw'
+    exact ⟨L, by omega, hw'⟩
+  · let a := u ⟨4, by decide⟩
+    let b := v ⟨4, by decide⟩
+    have hab : a ≠ b := hbot
+    let π := pegBij4 a b
+    let πinv := pegBij4Inv a b hab
+    let u' : State 4 4 := permState_s35 πinv (dropBottomState u)
+    let v' : State 4 4 := permState_s35 πinv (dropBottomState v)
+    have havg_u := d44S_avg u'
+    have havg_v := d44S_avg v'
+    have hchoice : d44S u' + d44S v' ≤ 12 ∨
+        d44S (permState_s35 swap23_peg u') + d44S (permState_s35 swap23_peg v') ≤ 12 := by omega
+    have hroute : ∀ (σ : Fin 4 → Fin 4) (k1 k2 : Nat),
+        (∀ x y, σ x = σ y → x = y) →
+        σ ⟨0, by decide⟩ = a → σ ⟨1, by decide⟩ = b →
+        Walk (HanoiAdj (p := 4) (n := 4)) (dropBottomState u) (permState_s35 σ mid44_2233) k1 →
+        Walk (HanoiAdj (p := 4) (n := 4)) (dropBottomState v) (permState_s35 σ mid44_2233) k2 →
+        k1 + k2 ≤ 12 →
+        ∃ L, L ≤ 13 ∧ Walk (HanoiAdj (p := 4) (n := 5)) u v L := by
+      intro σ k1 k2 hσinj hσ0 hσ1 hw1 hw2 hsum
+      have hmid_adj : HanoiAdj (p := 4) (n := 5)
+          (appendBottomState a (permState_s35 σ mid44_2233))
+          (appendBottomState b (permState_s35 σ mid44_2233)) := by
+        refine ⟨⟨4, by decide⟩, ?_, ?_, ?_⟩
+        · simp [appendBottomState]; exact hab
+        · intro i hi
+          have hlt : i.val < 4 := by have := i.isLt; have hne : i.val ≠ 4 := fun e => hi (Fin.ext e); omega
+          simp [appendBottomState, hlt]
+        · intro j hj
+          have hlt : j.val < 4 := hj
+          simp only [appendBottomState, hlt, ↓reduceDIte, Nat.lt_irrefl]
+          have h01 := mid44_2233_avoids01 ⟨j.val, hlt⟩
+          constructor
+          · intro e; rw [← hσ0] at e; exact h01.1 (hσinj _ _ e)
+          · intro e; rw [← hσ1] at e; exact h01.2 (hσinj _ _ e)
+      have hfull := Walk.trans (appendBottomState_walk a hw1)
+        (Walk.cons hmid_adj (Walk.symm (fun h => hanoiAdj_symm h) (appendBottomState_walk b hw2)))
+      rw [appendBottomState_dropBottomState_s28 u, appendBottomState_dropBottomState_s28 v] at hfull
+      exact ⟨k1 + (k2 + 1), by omega, hfull⟩
+    rcases hchoice with h1 | h2
+    · have hu_back : permState_s35 π u' = dropBottomState u := by
+        funext i; exact pegBij4_pegBij4Inv a b hab _
+      have hv_back : permState_s35 π v' = dropBottomState v := by
+        funext i; exact pegBij4_pegBij4Inv a b hab _
+      have hwu := walk_perm_s35 π (pegBij4_inj a b hab) (d44S_walk (d44S u') u' rfl)
+      have hwv := walk_perm_s35 π (pegBij4_inj a b hab) (d44S_walk (d44S v') v' rfl)
+      rw [hu_back] at hwu; rw [hv_back] at hwv
+      exact hroute π _ _ (pegBij4_inj a b hab) (pegBij4_0 a b) (pegBij4_1 a b) hwu hwv h1
+    · let σ : Fin 4 → Fin 4 := fun x => π (swap23_peg x)
+      have hσinj : ∀ x y, σ x = σ y → x = y := fun x y h =>
+        swap23_peg_inj _ _ (pegBij4_inj a b hab _ _ h)
+      have hσ0 : σ ⟨0, by decide⟩ = a := by dsimp only [σ, swap23_peg, swap23Nat]; exact pegBij4_0 a b
+      have hσ1 : σ ⟨1, by decide⟩ = b := by dsimp only [σ, swap23_peg, swap23Nat]; exact pegBij4_1 a b
+      have hu_back : permState_s35 σ (permState_s35 swap23_peg u') = dropBottomState u := by
+        funext i; dsimp only [permState_s35, σ]; rw [swap23_peg_invol]; exact pegBij4_pegBij4Inv a b hab _
+      have hv_back : permState_s35 σ (permState_s35 swap23_peg v') = dropBottomState v := by
+        funext i; dsimp only [permState_s35, σ]; rw [swap23_peg_invol]; exact pegBij4_pegBij4Inv a b hab _
+      have hwu := walk_perm_s35 σ hσinj (d44S_walk _ (permState_s35 swap23_peg u') rfl)
+      have hwv := walk_perm_s35 σ hσinj (d44S_walk _ (permState_s35 swap23_peg v') rfl)
+      rw [hu_back] at hwu; rw [hv_back] at hwv
+      exact hroute σ _ _ hσinj hσ0 hσ1 hwu hwv h2
+
+/-- Exact super-diagonal diameter of `H_4^5`: `diam(H_4^5) = 13`. -/
+theorem hanoi_4_5_diameter_exact :
+    (∀ u v : State 4 5, ∃ d, HasDist (HanoiAdj (p := 4) (n := 5)) u v d ∧ d ≤ 13) ∧
+    (∃ u v : State 4 5, HasDist (HanoiAdj (p := 4) (n := 5)) u v 13) := by
+  constructor
+  · intro u v
+    obtain ⟨L, hL, hw⟩ := hanoi_4_5_walk_le_13 u v
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨d, hd, Nat.le_trans hdle hL⟩
+  · obtain ⟨v, hv⟩ := (hanoi_4_5_ext_eccentricity_exact ⟨0, by decide⟩).2
+    exact ⟨v, extState ⟨0, by decide⟩, hv⟩
+
+/-! ### Part 2: Exact Super-Diagonal Diameter `diam(H_4^6) = 17` & Complete `p = 4` Quadratic Diameter -/
+
+def legalMove5 (x0 x1 x2 x3 x4 d q : Nat) : Bool :=
+  (q < 4) &&
+  match d with
+  | 0 => x0 != q
+  | 1 => x1 != q && x0 != x1 && x0 != q
+  | 2 => x2 != q && x0 != x2 && x0 != q && x1 != x2 && x1 != q
+  | 3 => x3 != q && x0 != x3 && x0 != q && x1 != x3 && x1 != q && x2 != x3 && x2 != q
+  | 4 => x4 != q && x0 != x4 && x0 != q && x1 != x4 && x1 != q && x2 != x4 && x2 != q && x3 != x4 && x3 != q
+  | _ => false
+
+theorem legalMove5_sound (u : State 4 5) (d q : Nat)
+    (h : legalMove5 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val d q = true) :
+    ∃ (hd : d < 5) (hq : q < 4),
+      HanoiAdj (p := 4) (n := 5) u (setDisc u ⟨d, hd⟩ ⟨q, hq⟩) := by
+  unfold legalMove5 at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hq, hm⟩ := h
+  match d with
+  | 0 =>
+      simp only [bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨0, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      simp only [setDisc, ↓reduceIte]; intro e; exact hm (congrArg Fin.val e)
+  | 1 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨1, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => dsimp only at hj; omega | ⟨2, _⟩ => dsimp only at hj; omega | ⟨3, _⟩ => dsimp only at hj; omega | ⟨4, _⟩ => dsimp only at hj; omega
+  | 2 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨2, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => dsimp only at hj; omega | ⟨3, _⟩ => dsimp only at hj; omega | ⟨4, _⟩ => dsimp only at hj; omega
+  | 3 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨3, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => dsimp only at hj; omega | ⟨4, _⟩ => dsimp only at hj; omega
+  | 4 =>
+      simp only [Bool.and_eq_true, bne_iff_ne] at hm
+      refine ⟨by decide, hq, ⟨4, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact hm.1.1.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.1.1.2 (congrArg Fin.val e), fun e => hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => hm.1.2 (congrArg Fin.val e), fun e => hm.2 (congrArg Fin.val e)⟩
+        | ⟨4, _⟩ => dsimp only at hj; omega
+  | _ + 5 => simp at hm
+
+def d45_A_s0_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 4
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s0_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 4
+  | 2, 0, 2 => 5
+  | 2, 0, 3 => 4
+  | 2, 1, 0 => 4
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 5
+  | 2, 1, 3 => 4
+  | 2, 2, 0 => 3
+  | 2, 2, 1 => 3
+  | 2, 2, 2 => 2
+  | 2, 2, 3 => 3
+  | 2, 3, 0 => 4
+  | 2, 3, 1 => 4
+  | 2, 3, 2 => 5
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_A_s0_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 9
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 8
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 9
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 9
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 9
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 9
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s0_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 4
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s1_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 4
+  | 2, 0, 2 => 5
+  | 2, 0, 3 => 4
+  | 2, 1, 0 => 4
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 5
+  | 2, 1, 3 => 4
+  | 2, 2, 0 => 3
+  | 2, 2, 1 => 3
+  | 2, 2, 2 => 2
+  | 2, 2, 3 => 3
+  | 2, 3, 0 => 4
+  | 2, 3, 1 => 4
+  | 2, 3, 2 => 5
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_A_s1_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 4
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s1_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 8
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 9
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 9
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 9
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 9
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 9
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s1_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 4
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s2_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s2_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_A_s2_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 9
+  | 0, 0, 2 => 9
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 9
+  | 0, 1, 1 => 9
+  | 0, 1, 2 => 10
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 9
+  | 0, 2, 1 => 10
+  | 0, 2, 2 => 10
+  | 0, 2, 3 => 9
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 9
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 9
+  | 1, 0, 1 => 9
+  | 1, 0, 2 => 10
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 9
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 9
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 10
+  | 1, 2, 1 => 9
+  | 1, 2, 2 => 10
+  | 1, 2, 3 => 9
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 9
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 9
+  | 2, 0, 1 => 10
+  | 2, 0, 2 => 10
+  | 2, 0, 3 => 10
+  | 2, 1, 0 => 10
+  | 2, 1, 1 => 9
+  | 2, 1, 2 => 10
+  | 2, 1, 3 => 10
+  | 2, 2, 0 => 11
+  | 2, 2, 1 => 11
+  | 2, 2, 2 => 12
+  | 2, 2, 3 => 11
+  | 2, 3, 0 => 10
+  | 2, 3, 1 => 10
+  | 2, 3, 2 => 11
+  | 2, 3, 3 => 10
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 9
+  | 3, 0, 2 => 9
+  | 3, 0, 3 => 9
+  | 3, 1, 0 => 9
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 9
+  | 3, 1, 3 => 9
+  | 3, 2, 0 => 10
+  | 3, 2, 1 => 10
+  | 3, 2, 2 => 11
+  | 3, 2, 3 => 10
+  | 3, 3, 0 => 9
+  | 3, 3, 1 => 9
+  | 3, 3, 2 => 10
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_A_s2_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 9
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 9
+  | 0, 1, 1 => 9
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 9
+  | 0, 2, 3 => 9
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 9
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 9
+  | 1, 0, 1 => 9
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 9
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 9
+  | 1, 2, 3 => 9
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 9
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 9
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 9
+  | 2, 1, 0 => 9
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 9
+  | 2, 2, 0 => 10
+  | 2, 2, 1 => 10
+  | 2, 2, 2 => 11
+  | 2, 2, 3 => 10
+  | 2, 3, 0 => 10
+  | 2, 3, 1 => 10
+  | 2, 3, 2 => 10
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 9
+  | 3, 0, 2 => 9
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 9
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 9
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 9
+  | 3, 2, 1 => 9
+  | 3, 2, 2 => 10
+  | 3, 2, 3 => 9
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 9
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_A_s3_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 4
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 5
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 4
+  | 0, 3, 2 => 5
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 4
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 5
+  | 1, 3, 0 => 4
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 5
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 4
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 4
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 4
+  | 2, 1, 2 => 4
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 2
+  | 2, 2, 1 => 2
+  | 2, 2, 2 => 1
+  | 2, 2, 3 => 2
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 4
+  | 2, 3, 3 => 4
+  | 3, 0, 0 => 5
+  | 3, 0, 1 => 4
+  | 3, 0, 2 => 5
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 4
+  | 3, 1, 1 => 5
+  | 3, 1, 2 => 5
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 6
+  | 3, 2, 3 => 6
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 6
+  | _, _, _ => 0
+def d45_A_s3_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 4
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 5
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 4
+  | 0, 3, 2 => 5
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 4
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 5
+  | 1, 3, 0 => 4
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 5
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 4
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 4
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 4
+  | 2, 1, 2 => 4
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 2
+  | 2, 2, 1 => 2
+  | 2, 2, 2 => 1
+  | 2, 2, 3 => 2
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 4
+  | 2, 3, 3 => 4
+  | 3, 0, 0 => 5
+  | 3, 0, 1 => 4
+  | 3, 0, 2 => 5
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 4
+  | 3, 1, 1 => 5
+  | 3, 1, 2 => 5
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 6
+  | 3, 2, 3 => 6
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 6
+  | _, _, _ => 0
+def d45_A_s3_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 7
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_A_s3_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 4
+  | 0, 0, 2 => 5
+  | 0, 0, 3 => 4
+  | 0, 1, 0 => 4
+  | 0, 1, 1 => 4
+  | 0, 1, 2 => 4
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 5
+  | 0, 2, 1 => 4
+  | 0, 2, 2 => 5
+  | 0, 2, 3 => 4
+  | 0, 3, 0 => 4
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 4
+  | 0, 3, 3 => 4
+  | 1, 0, 0 => 4
+  | 1, 0, 1 => 4
+  | 1, 0, 2 => 4
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 4
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 5
+  | 1, 1, 3 => 4
+  | 1, 2, 0 => 4
+  | 1, 2, 1 => 5
+  | 1, 2, 2 => 5
+  | 1, 2, 3 => 4
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 4
+  | 1, 3, 2 => 4
+  | 1, 3, 3 => 4
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 2
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 2
+  | 2, 1, 0 => 2
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 2
+  | 2, 2, 0 => 1
+  | 2, 2, 1 => 1
+  | 2, 2, 2 => 0
+  | 2, 2, 3 => 1
+  | 2, 3, 0 => 2
+  | 2, 3, 1 => 2
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 4
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 4
+  | 3, 0, 3 => 4
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 4
+  | 3, 1, 2 => 4
+  | 3, 1, 3 => 4
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 5
+  | 3, 2, 3 => 5
+  | 3, 3, 0 => 4
+  | 3, 3, 1 => 4
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 5
+  | _, _, _ => 0
+def d45_A (x0 x1 x2 x3 x4 : Nat) : Nat :=
+  match x4, x3 with
+  | 0, 0 => d45_A_s0_0 x2 x1 x0
+  | 0, 1 => d45_A_s0_1 x2 x1 x0
+  | 0, 2 => d45_A_s0_2 x2 x1 x0
+  | 0, 3 => d45_A_s0_3 x2 x1 x0
+  | 1, 0 => d45_A_s1_0 x2 x1 x0
+  | 1, 1 => d45_A_s1_1 x2 x1 x0
+  | 1, 2 => d45_A_s1_2 x2 x1 x0
+  | 1, 3 => d45_A_s1_3 x2 x1 x0
+  | 2, 0 => d45_A_s2_0 x2 x1 x0
+  | 2, 1 => d45_A_s2_1 x2 x1 x0
+  | 2, 2 => d45_A_s2_2 x2 x1 x0
+  | 2, 3 => d45_A_s2_3 x2 x1 x0
+  | 3, 0 => d45_A_s3_0 x2 x1 x0
+  | 3, 1 => d45_A_s3_1 x2 x1 x0
+  | 3, 2 => d45_A_s3_2 x2 x1 x0
+  | 3, 3 => d45_A_s3_3 x2 x1 x0
+  | _, _ => d45_A_s0_0 x2 x1 x0
+def mv45_A_s0_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (0, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (0, 0)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (0, 2)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s0_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (4, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (4, 3)
+  | 1, 2, 2 => (4, 3)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (0, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (4, 3)
+  | 2, 1, 2 => (4, 3)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (0, 2)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s0_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (3, 3)
+  | 0, 0, 2 => (0, 3)
+  | 0, 0, 3 => (3, 1)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (2, 1)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (0, 3)
+  | 0, 3, 2 => (0, 3)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (3, 3)
+  | 1, 0, 1 => (3, 3)
+  | 1, 0, 2 => (1, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (4, 3)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (0, 1)
+  | 1, 2, 1 => (4, 3)
+  | 1, 2, 2 => (4, 3)
+  | 1, 2, 3 => (0, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (3, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (1, 1)
+  | 2, 0, 3 => (1, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (4, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (4, 3)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (0, 3)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (3, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (3, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (3, 1)
+  | 3, 3, 1 => (3, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (3, 1)
+  | _, _, _ => (0, 0)
+def mv45_A_s0_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (3, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (3, 1)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (3, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (0, 0)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (3, 1)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s1_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (4, 3)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (4, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (4, 3)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (4, 3)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (4, 3)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (0, 0)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (4, 3)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s1_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (0, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (0, 0)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (0, 2)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (3, 0)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (3, 0)
+  | 2, 3, 3 => (3, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (3, 0)
+  | 3, 2, 3 => (3, 0)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (3, 0)
+  | 3, 3, 3 => (3, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s1_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (3, 3)
+  | 0, 0, 2 => (4, 3)
+  | 0, 0, 3 => (3, 1)
+  | 0, 1, 0 => (3, 3)
+  | 0, 1, 1 => (3, 3)
+  | 0, 1, 2 => (1, 0)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (4, 3)
+  | 0, 2, 1 => (0, 0)
+  | 0, 2, 2 => (4, 3)
+  | 0, 2, 3 => (0, 0)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (0, 3)
+  | 0, 3, 2 => (1, 0)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (3, 3)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (1, 3)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (3, 3)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (0, 3)
+  | 1, 1, 3 => (3, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 1)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 3)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (0, 3)
+  | 1, 3, 3 => (3, 0)
+  | 2, 0, 0 => (4, 3)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (4, 3)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (4, 3)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (0, 3)
+  | 2, 3, 2 => (0, 3)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (3, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 1)
+  | 3, 0, 3 => (1, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (3, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (3, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 3)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (3, 1)
+  | 3, 3, 1 => (3, 0)
+  | 3, 3, 2 => (0, 1)
+  | 3, 3, 3 => (3, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s1_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (3, 0)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (3, 0)
+  | 1, 2, 2 => (3, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (0, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (3, 0)
+  | 2, 1, 2 => (3, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (0, 2)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (3, 0)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s2_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (4, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (4, 3)
+  | 0, 1, 1 => (4, 3)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (4, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (4, 1)
+  | 1, 0, 0 => (4, 3)
+  | 1, 0, 1 => (4, 3)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (4, 3)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (4, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (4, 1)
+  | 3, 3, 1 => (0, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (4, 1)
+  | _, _, _ => (0, 0)
+def mv45_A_s2_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (4, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (4, 3)
+  | 0, 1, 1 => (4, 3)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (2, 1)
+  | 1, 0, 0 => (4, 3)
+  | 1, 0, 1 => (4, 3)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (4, 3)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (4, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (4, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (4, 0)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (0, 1)
+  | 3, 3, 1 => (4, 0)
+  | 3, 3, 2 => (0, 1)
+  | 3, 3, 3 => (4, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s2_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (3, 1)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 3)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (1, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (3, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 3)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (3, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (3, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (3, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (3, 1)
+  | 3, 3, 1 => (3, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (3, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s2_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (0, 3)
+  | 0, 0, 2 => (3, 1)
+  | 0, 0, 3 => (4, 1)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (1, 0)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (3, 1)
+  | 0, 2, 1 => (0, 0)
+  | 0, 2, 2 => (3, 1)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (4, 1)
+  | 0, 3, 1 => (0, 3)
+  | 0, 3, 2 => (0, 3)
+  | 0, 3, 3 => (4, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (1, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (3, 0)
+  | 1, 1, 3 => (4, 0)
+  | 1, 2, 0 => (0, 1)
+  | 1, 2, 1 => (3, 0)
+  | 1, 2, 2 => (3, 0)
+  | 1, 2, 3 => (0, 1)
+  | 1, 3, 0 => (0, 3)
+  | 1, 3, 1 => (4, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (4, 0)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (3, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (3, 0)
+  | 2, 2, 2 => (3, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (0, 3)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (4, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (4, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (4, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (4, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (4, 1)
+  | 3, 3, 1 => (4, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (4, 1)
+  | _, _, _ => (0, 0)
+def mv45_A_s3_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (3, 3)
+  | 1, 1, 2 => (3, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (3, 3)
+  | 1, 2, 2 => (3, 3)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (0, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (3, 3)
+  | 2, 1, 2 => (3, 3)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (0, 2)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (3, 3)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s3_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 3)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (3, 3)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (3, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (3, 3)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (3, 3)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (3, 3)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (0, 0)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (3, 3)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (3, 3)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A_s3_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 3)
+  | 0, 0, 1 => (3, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (3, 3)
+  | 0, 1, 1 => (3, 3)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (3, 3)
+  | 1, 0, 1 => (3, 3)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (3, 3)
+  | 1, 1, 1 => (3, 3)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (3, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (3, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (3, 1)
+  | 3, 3, 1 => (3, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (3, 1)
+  | _, _, _ => (0, 0)
+def mv45_A_s3_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 3)
+  | 0, 1, 3 => (2, 2)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (0, 1)
+  | 0, 3, 1 => (2, 2)
+  | 0, 3, 2 => (0, 1)
+  | 0, 3, 3 => (2, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 3)
+  | 1, 0, 2 => (0, 3)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (2, 2)
+  | 1, 3, 1 => (0, 0)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (2, 2)
+  | 2, 0, 0 => (0, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (1, 2)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (0, 0)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (1, 2)
+  | 2, 2, 0 => (0, 2)
+  | 2, 2, 1 => (0, 2)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (0, 2)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_A (x0 x1 x2 x3 x4 : Nat) : Nat × Nat :=
+  match x4, x3 with
+  | 0, 0 => mv45_A_s0_0 x2 x1 x0
+  | 0, 1 => mv45_A_s0_1 x2 x1 x0
+  | 0, 2 => mv45_A_s0_2 x2 x1 x0
+  | 0, 3 => mv45_A_s0_3 x2 x1 x0
+  | 1, 0 => mv45_A_s1_0 x2 x1 x0
+  | 1, 1 => mv45_A_s1_1 x2 x1 x0
+  | 1, 2 => mv45_A_s1_2 x2 x1 x0
+  | 1, 3 => mv45_A_s1_3 x2 x1 x0
+  | 2, 0 => mv45_A_s2_0 x2 x1 x0
+  | 2, 1 => mv45_A_s2_1 x2 x1 x0
+  | 2, 2 => mv45_A_s2_2 x2 x1 x0
+  | 2, 3 => mv45_A_s2_3 x2 x1 x0
+  | 3, 0 => mv45_A_s3_0 x2 x1 x0
+  | 3, 1 => mv45_A_s3_1 x2 x1 x0
+  | 3, 2 => mv45_A_s3_2 x2 x1 x0
+  | 3, 3 => mv45_A_s3_3 x2 x1 x0
+  | _, _ => mv45_A_s0_0 x2 x1 x0
+
+def mid45_A : State 4 5 := fun i =>
+  match i.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨2, by decide⟩
+  | 2 => ⟨2, by decide⟩
+  | 3 => ⟨3, by decide⟩
+  | _ => ⟨3, by decide⟩
+
+def step45Ok_A (x0 x1 x2 x3 x4 : Fin 4) : Bool :=
+  let d := d45_A x0.val x1.val x2.val x3.val x4.val
+  if d == 0 then
+    x0.val == 2 && x1.val == 2 && x2.val == 2 && x3.val == 3 && x4.val == 3
+  else
+    let p := mv45_A x0.val x1.val x2.val x3.val x4.val
+    let disc := p.1; let q := p.2
+    let nx0 := if disc == 0 then q else x0.val
+    let nx1 := if disc == 1 then q else x1.val
+    let nx2 := if disc == 2 then q else x2.val
+    let nx3 := if disc == 3 then q else x3.val
+    let nx4 := if disc == 4 then q else x4.val
+    legalMove5 x0.val x1.val x2.val x3.val x4.val disc q && (d45_A nx0 nx1 nx2 nx3 nx4 + 1 == d)
+
+theorem step45Ok_A_0 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_A x0 x1 x2 x3 ⟨0, by decide⟩ = true := by decide
+theorem step45Ok_A_1 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_A x0 x1 x2 x3 ⟨1, by decide⟩ = true := by decide
+theorem step45Ok_A_2 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_A x0 x1 x2 x3 ⟨2, by decide⟩ = true := by decide
+theorem step45Ok_A_3 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_A x0 x1 x2 x3 ⟨3, by decide⟩ = true := by decide
+
+theorem step45Ok_A_all (x0 x1 x2 x3 x4 : Fin 4) : step45Ok_A x0 x1 x2 x3 x4 = true := by
+  match x4 with
+  | ⟨0, _⟩ => exact step45Ok_A_0 x0 x1 x2 x3
+  | ⟨1, _⟩ => exact step45Ok_A_1 x0 x1 x2 x3
+  | ⟨2, _⟩ => exact step45Ok_A_2 x0 x1 x2 x3
+  | ⟨3, _⟩ => exact step45Ok_A_3 x0 x1 x2 x3
+
+def d45S_A (u : State 4 5) : Nat :=
+  d45_A (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val
+
+theorem d45S_A_walk : ∀ (k : Nat) (u : State 4 5), d45S_A u = k →
+    Walk (HanoiAdj (p := 4) (n := 5)) u mid45_A k
+  | 0, u, hu => by
+      have h := step45Ok_A_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩)
+      unfold step45Ok_A at h; dsimp only [d45S_A] at hu
+      simp only [hu, beq_self_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      have heq : u = mid45_A := by
+        funext i
+        match i with
+        | ⟨0, _⟩ => apply Fin.ext; exact h.1.1.1.1
+        | ⟨1, _⟩ => apply Fin.ext; exact h.1.1.1.2
+        | ⟨2, _⟩ => apply Fin.ext; exact h.1.1.2
+        | ⟨3, _⟩ => apply Fin.ext; exact h.1.2
+        | ⟨4, _⟩ => apply Fin.ext; exact h.2
+      rw [heq]; exact Walk.nil _
+  | k + 1, u, hu => by
+      have h := step45Ok_A_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩)
+      unfold step45Ok_A at h; dsimp only [d45S_A] at hu
+      have hne0 : (d45_A (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val == 0) = false := by
+        rw [hu]; rfl
+      simp only [hne0, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨hleg, hdec⟩ := h
+      obtain ⟨hd, hq, hadj⟩ := legalMove5_sound u _ _ hleg
+      let disc := (mv45_A (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val).1
+      let q := (mv45_A (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val).2
+      have hnext : d45S_A (setDisc u ⟨disc, hd⟩ ⟨q, hq⟩) = k := by
+        dsimp only [d45S_A]
+        rw [setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if]
+        dsimp only [disc, q]; omega
+      exact Walk.cons hadj (d45S_A_walk k _ hnext)
+
+theorem mid45_A_avoids01 : ∀ i : Fin 5,
+    mid45_A i ≠ ⟨0, by decide⟩ ∧ mid45_A i ≠ ⟨1, by decide⟩ := by decide
+
+def d45_B_s0_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 9
+  | 0, 0, 1 => 9
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 9
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 8
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 7
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_B_s0_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 8
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 8
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 9
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 7
+  | 2, 2, 2 => 8
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_B_s0_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 4
+  | 0, 2, 1 => 4
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 4
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 4
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 4
+  | 1, 1, 0 => 4
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 5
+  | 1, 1, 3 => 4
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 2
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 4
+  | 1, 3, 1 => 4
+  | 1, 3, 2 => 5
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 5
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 5
+  | 2, 2, 2 => 6
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 6
+  | _, _, _ => 0
+def d45_B_s0_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 9
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 9
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_B_s1_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 8
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 8
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 9
+  | 2, 2, 0 => 7
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 8
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_B_s1_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 9
+  | 1, 0, 2 => 8
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 9
+  | 1, 1, 1 => 9
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 7
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 7
+  | _, _, _ => 0
+def d45_B_s1_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 4
+  | 0, 0, 2 => 5
+  | 0, 0, 3 => 4
+  | 0, 1, 0 => 4
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 4
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 2
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 4
+  | 0, 3, 1 => 4
+  | 0, 3, 2 => 5
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 4
+  | 1, 2, 1 => 4
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 4
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 5
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 5
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 6
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 6
+  | _, _, _ => 0
+def d45_B_s1_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 9
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 8
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 9
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_B_s2_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 9
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 9
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 10
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 9
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 9
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 9
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 9
+  | 3, 3, 2 => 9
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_B_s2_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 9
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 9
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 10
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 9
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 9
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 9
+  | 3, 3, 0 => 9
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 9
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_B_s2_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 9
+  | 0, 1, 1 => 9
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 9
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 10
+  | 0, 2, 3 => 9
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 9
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 9
+  | 1, 0, 1 => 9
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 9
+  | 1, 2, 2 => 10
+  | 1, 2, 3 => 9
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 9
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 9
+  | 2, 0, 1 => 10
+  | 2, 0, 2 => 10
+  | 2, 0, 3 => 10
+  | 2, 1, 0 => 10
+  | 2, 1, 1 => 9
+  | 2, 1, 2 => 10
+  | 2, 1, 3 => 10
+  | 2, 2, 0 => 11
+  | 2, 2, 1 => 11
+  | 2, 2, 2 => 12
+  | 2, 2, 3 => 11
+  | 2, 3, 0 => 10
+  | 2, 3, 1 => 10
+  | 2, 3, 2 => 11
+  | 2, 3, 3 => 10
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 9
+  | 3, 0, 2 => 9
+  | 3, 0, 3 => 9
+  | 3, 1, 0 => 9
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 9
+  | 3, 1, 3 => 9
+  | 3, 2, 0 => 10
+  | 3, 2, 1 => 10
+  | 3, 2, 2 => 11
+  | 3, 2, 3 => 10
+  | 3, 3, 0 => 10
+  | 3, 3, 1 => 10
+  | 3, 3, 2 => 10
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_B_s2_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 9
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 9
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 9
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 9
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 9
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 9
+  | 2, 1, 0 => 9
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 9
+  | 2, 2, 0 => 10
+  | 2, 2, 1 => 10
+  | 2, 2, 2 => 11
+  | 2, 2, 3 => 10
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 10
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 9
+  | 3, 0, 1 => 10
+  | 3, 0, 2 => 10
+  | 3, 0, 3 => 10
+  | 3, 1, 0 => 10
+  | 3, 1, 1 => 9
+  | 3, 1, 2 => 10
+  | 3, 1, 3 => 10
+  | 3, 2, 0 => 10
+  | 3, 2, 1 => 10
+  | 3, 2, 2 => 10
+  | 3, 2, 3 => 11
+  | 3, 3, 0 => 10
+  | 3, 3, 1 => 10
+  | 3, 3, 2 => 11
+  | 3, 3, 3 => 10
+  | _, _, _ => 0
+def d45_B_s3_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 5
+  | 1, 1, 3 => 4
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 5
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 5
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 4
+  | 1, 3, 2 => 5
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 7
+  | 2, 2, 3 => 7
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 7
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 5
+  | 3, 0, 1 => 4
+  | 3, 0, 2 => 5
+  | 3, 0, 3 => 4
+  | 3, 1, 0 => 4
+  | 3, 1, 1 => 4
+  | 3, 1, 2 => 4
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 5
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 4
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 4
+  | 3, 3, 3 => 4
+  | _, _, _ => 0
+def d45_B_s3_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 5
+  | 0, 0, 3 => 4
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 5
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 5
+  | 0, 3, 0 => 4
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 5
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 7
+  | 2, 2, 3 => 7
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 7
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 4
+  | 3, 0, 1 => 4
+  | 3, 0, 2 => 4
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 4
+  | 3, 1, 1 => 5
+  | 3, 1, 2 => 5
+  | 3, 1, 3 => 4
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 5
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 4
+  | 3, 3, 2 => 4
+  | 3, 3, 3 => 4
+  | _, _, _ => 0
+def d45_B_s3_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 4
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 4
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 4
+  | 0, 1, 2 => 4
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 2
+  | 0, 2, 1 => 2
+  | 0, 2, 2 => 1
+  | 0, 2, 3 => 2
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 4
+  | 0, 3, 3 => 4
+  | 1, 0, 0 => 4
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 4
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 4
+  | 1, 1, 2 => 4
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 2
+  | 1, 2, 1 => 2
+  | 1, 2, 2 => 1
+  | 1, 2, 3 => 2
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 4
+  | 1, 3, 3 => 4
+  | 2, 0, 0 => 4
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 4
+  | 2, 0, 3 => 4
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 4
+  | 2, 1, 2 => 4
+  | 2, 1, 3 => 4
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 5
+  | 2, 2, 3 => 5
+  | 2, 3, 0 => 4
+  | 2, 3, 1 => 4
+  | 2, 3, 2 => 5
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 2
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 2
+  | 3, 1, 0 => 2
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 2
+  | 3, 2, 0 => 1
+  | 3, 2, 1 => 1
+  | 3, 2, 2 => 0
+  | 3, 2, 3 => 1
+  | 3, 3, 0 => 2
+  | 3, 3, 1 => 2
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def d45_B_s3_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 4
+  | 0, 0, 2 => 5
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 4
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 5
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 4
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 4
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 5
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 5
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 7
+  | 2, 2, 1 => 7
+  | 2, 2, 2 => 8
+  | 2, 2, 3 => 7
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 7
+  | 2, 3, 3 => 7
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_B (x0 x1 x2 x3 x4 : Nat) : Nat :=
+  match x4, x3 with
+  | 0, 0 => d45_B_s0_0 x2 x1 x0
+  | 0, 1 => d45_B_s0_1 x2 x1 x0
+  | 0, 2 => d45_B_s0_2 x2 x1 x0
+  | 0, 3 => d45_B_s0_3 x2 x1 x0
+  | 1, 0 => d45_B_s1_0 x2 x1 x0
+  | 1, 1 => d45_B_s1_1 x2 x1 x0
+  | 1, 2 => d45_B_s1_2 x2 x1 x0
+  | 1, 3 => d45_B_s1_3 x2 x1 x0
+  | 2, 0 => d45_B_s2_0 x2 x1 x0
+  | 2, 1 => d45_B_s2_1 x2 x1 x0
+  | 2, 2 => d45_B_s2_2 x2 x1 x0
+  | 2, 3 => d45_B_s2_3 x2 x1 x0
+  | 3, 0 => d45_B_s3_0 x2 x1 x0
+  | 3, 1 => d45_B_s3_1 x2 x1 x0
+  | 3, 2 => d45_B_s3_2 x2 x1 x0
+  | 3, 3 => d45_B_s3_3 x2 x1 x0
+  | _, _ => d45_B_s0_0 x2 x1 x0
+def mv45_B_s0_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 2)
+  | 0, 0, 1 => (1, 3)
+  | 0, 0, 2 => (1, 3)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (1, 3)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (0, 3)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 1)
+  | 0, 2, 3 => (2, 1)
+  | 0, 3, 0 => (0, 3)
+  | 0, 3, 1 => (0, 3)
+  | 0, 3, 2 => (2, 1)
+  | 0, 3, 3 => (2, 1)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 3)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 3)
+  | 1, 1, 3 => (3, 2)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 1)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (3, 2)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (3, 2)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 3)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (1, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (1, 0)
+  | 2, 2, 0 => (1, 3)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (0, 3)
+  | 2, 3, 2 => (0, 3)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (1, 1)
+  | 3, 1, 0 => (0, 3)
+  | 3, 1, 1 => (3, 2)
+  | 3, 1, 2 => (0, 3)
+  | 3, 1, 3 => (3, 2)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (0, 1)
+  | 3, 3, 1 => (3, 2)
+  | 3, 3, 2 => (0, 1)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s0_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (0, 3)
+  | 0, 0, 2 => (0, 3)
+  | 0, 0, 3 => (3, 2)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (1, 3)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (2, 1)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 2)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (3, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (0, 2)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (4, 3)
+  | 1, 1, 3 => (0, 2)
+  | 1, 2, 0 => (0, 2)
+  | 1, 2, 1 => (4, 3)
+  | 1, 2, 2 => (4, 3)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (1, 1)
+  | 2, 0, 3 => (1, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (4, 3)
+  | 2, 1, 2 => (4, 3)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (0, 1)
+  | 2, 2, 1 => (4, 3)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (0, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (3, 2)
+  | 3, 0, 1 => (0, 3)
+  | 3, 0, 2 => (0, 3)
+  | 3, 0, 3 => (3, 2)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (1, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (3, 2)
+  | 3, 3, 1 => (0, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s0_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (0, 2)
+  | 0, 2, 1 => (0, 2)
+  | 0, 2, 2 => (2, 1)
+  | 0, 2, 3 => (0, 2)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (4, 3)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (0, 2)
+  | 1, 2, 1 => (0, 2)
+  | 1, 2, 2 => (4, 3)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (1, 2)
+  | 2, 0, 2 => (1, 1)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (4, 3)
+  | 2, 1, 2 => (4, 3)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (0, 1)
+  | 2, 2, 1 => (4, 3)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (0, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (1, 2)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (1, 2)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (1, 2)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (0, 2)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (0, 2)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_B_s0_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (3, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (3, 2)
+  | 0, 1, 1 => (3, 2)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (0, 0)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (3, 2)
+  | 1, 0, 1 => (3, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (0, 1)
+  | 1, 1, 0 => (3, 2)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (1, 3)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (1, 3)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (1, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_B_s1_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (0, 2)
+  | 0, 0, 2 => (4, 3)
+  | 0, 0, 3 => (0, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (4, 3)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (4, 3)
+  | 0, 2, 3 => (2, 1)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (0, 3)
+  | 0, 3, 2 => (2, 1)
+  | 0, 3, 3 => (2, 1)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 3)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 3)
+  | 1, 1, 3 => (3, 2)
+  | 1, 2, 0 => (1, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 1)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (3, 2)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (3, 2)
+  | 2, 0, 0 => (4, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (4, 3)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (1, 0)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (4, 3)
+  | 2, 2, 1 => (0, 0)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (0, 0)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (0, 3)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (1, 1)
+  | 3, 1, 0 => (0, 3)
+  | 3, 1, 1 => (3, 2)
+  | 3, 1, 2 => (0, 3)
+  | 3, 1, 3 => (3, 2)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 1)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (0, 1)
+  | 3, 3, 1 => (3, 2)
+  | 3, 3, 2 => (0, 1)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s1_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (0, 3)
+  | 0, 0, 2 => (0, 3)
+  | 0, 0, 3 => (3, 2)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (0, 0)
+  | 0, 1, 2 => (1, 3)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 2)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (3, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (1, 3)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 3)
+  | 1, 1, 1 => (0, 2)
+  | 1, 1, 2 => (1, 3)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 3)
+  | 1, 2, 2 => (2, 0)
+  | 1, 2, 3 => (2, 0)
+  | 1, 3, 0 => (0, 3)
+  | 1, 3, 1 => (0, 3)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (1, 3)
+  | 2, 0, 2 => (1, 3)
+  | 2, 0, 3 => (1, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 3)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (1, 3)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (0, 1)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (0, 3)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 3)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (3, 2)
+  | 3, 0, 1 => (0, 3)
+  | 3, 0, 2 => (0, 3)
+  | 3, 0, 3 => (3, 2)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (1, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (3, 2)
+  | 3, 3, 1 => (0, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s1_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (4, 3)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (0, 0)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (4, 3)
+  | 0, 2, 1 => (0, 2)
+  | 0, 2, 2 => (4, 3)
+  | 0, 2, 3 => (0, 2)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (0, 2)
+  | 1, 2, 1 => (0, 2)
+  | 1, 2, 2 => (2, 0)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (4, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (4, 3)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (1, 2)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 3)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (4, 3)
+  | 2, 2, 1 => (0, 0)
+  | 2, 2, 2 => (4, 3)
+  | 2, 2, 3 => (0, 0)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (1, 2)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (1, 2)
+  | 3, 2, 0 => (0, 2)
+  | 3, 2, 1 => (0, 2)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (0, 2)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_B_s1_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (3, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (3, 2)
+  | 0, 1, 1 => (3, 2)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (0, 0)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (3, 2)
+  | 1, 0, 1 => (3, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (0, 1)
+  | 1, 1, 0 => (3, 2)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (2, 0)
+  | 1, 2, 3 => (2, 0)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (1, 3)
+  | 2, 0, 2 => (1, 1)
+  | 2, 0, 3 => (1, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (0, 3)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (1, 1)
+  | 3, 0, 3 => (1, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (0, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s2_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (4, 3)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (4, 3)
+  | 0, 1, 1 => (4, 3)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (4, 3)
+  | 1, 0, 1 => (4, 3)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (0, 1)
+  | 1, 1, 0 => (4, 3)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 1)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 1)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (1, 1)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (0, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 3)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (4, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (4, 1)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (4, 1)
+  | _, _, _ => (0, 0)
+def mv45_B_s2_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 3)
+  | 0, 0, 1 => (4, 3)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (0, 0)
+  | 0, 1, 0 => (4, 3)
+  | 0, 1, 1 => (4, 3)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (0, 0)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (4, 3)
+  | 1, 0, 1 => (4, 3)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (4, 3)
+  | 1, 1, 1 => (4, 3)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (0, 3)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (4, 0)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (0, 1)
+  | 3, 3, 0 => (0, 3)
+  | 3, 3, 1 => (4, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (4, 0)
+  | _, _, _ => (0, 0)
+def mv45_B_s2_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (3, 1)
+  | 0, 1, 0 => (3, 3)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (1, 0)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (3, 3)
+  | 1, 0, 2 => (1, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 1)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (3, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (3, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (3, 0)
+  | _, _, _ => (0, 0)
+def mv45_B_s2_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (3, 1)
+  | 0, 0, 3 => (4, 1)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (1, 3)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 3)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (4, 1)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (4, 1)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (1, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (4, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 3)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (4, 0)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (4, 0)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (3, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (3, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (4, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (4, 1)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (4, 1)
+  | 3, 3, 1 => (4, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (4, 1)
+  | _, _, _ => (0, 0)
+def mv45_B_s3_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (2, 1)
+  | 0, 3, 3 => (2, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 3)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 3)
+  | 1, 1, 3 => (3, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (3, 2)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (3, 2)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 1)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (1, 1)
+  | 3, 1, 0 => (0, 3)
+  | 3, 1, 1 => (3, 2)
+  | 3, 1, 2 => (0, 3)
+  | 3, 1, 3 => (3, 2)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 1)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (0, 1)
+  | 3, 3, 1 => (3, 2)
+  | 3, 3, 2 => (0, 1)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s3_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (0, 3)
+  | 0, 0, 2 => (0, 3)
+  | 0, 0, 3 => (3, 2)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 2)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (3, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 0)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (3, 2)
+  | 3, 0, 1 => (0, 3)
+  | 3, 0, 2 => (0, 3)
+  | 3, 0, 3 => (3, 2)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (1, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (3, 2)
+  | 3, 3, 1 => (0, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_B_s3_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (1, 2)
+  | 0, 1, 0 => (1, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (1, 2)
+  | 0, 2, 0 => (0, 2)
+  | 0, 2, 1 => (0, 2)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 2)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (1, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 2)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 2)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (0, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (1, 2)
+  | 3, 1, 0 => (1, 2)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (0, 0)
+  | 3, 1, 3 => (1, 2)
+  | 3, 2, 0 => (0, 2)
+  | 3, 2, 1 => (0, 2)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 2)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_B_s3_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (3, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (3, 2)
+  | 0, 1, 1 => (3, 2)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (0, 0)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (3, 2)
+  | 1, 0, 1 => (3, 2)
+  | 1, 0, 2 => (0, 1)
+  | 1, 0, 3 => (0, 1)
+  | 1, 1, 0 => (3, 2)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (1, 3)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (3, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (1, 3)
+  | 2, 2, 1 => (1, 3)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (0, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (1, 2)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (1, 2)
+  | 3, 3, 1 => (1, 2)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_B (x0 x1 x2 x3 x4 : Nat) : Nat × Nat :=
+  match x4, x3 with
+  | 0, 0 => mv45_B_s0_0 x2 x1 x0
+  | 0, 1 => mv45_B_s0_1 x2 x1 x0
+  | 0, 2 => mv45_B_s0_2 x2 x1 x0
+  | 0, 3 => mv45_B_s0_3 x2 x1 x0
+  | 1, 0 => mv45_B_s1_0 x2 x1 x0
+  | 1, 1 => mv45_B_s1_1 x2 x1 x0
+  | 1, 2 => mv45_B_s1_2 x2 x1 x0
+  | 1, 3 => mv45_B_s1_3 x2 x1 x0
+  | 2, 0 => mv45_B_s2_0 x2 x1 x0
+  | 2, 1 => mv45_B_s2_1 x2 x1 x0
+  | 2, 2 => mv45_B_s2_2 x2 x1 x0
+  | 2, 3 => mv45_B_s2_3 x2 x1 x0
+  | 3, 0 => mv45_B_s3_0 x2 x1 x0
+  | 3, 1 => mv45_B_s3_1 x2 x1 x0
+  | 3, 2 => mv45_B_s3_2 x2 x1 x0
+  | 3, 3 => mv45_B_s3_3 x2 x1 x0
+  | _, _ => mv45_B_s0_0 x2 x1 x0
+
+def mid45_B : State 4 5 := fun i =>
+  match i.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨2, by decide⟩
+  | 2 => ⟨3, by decide⟩
+  | 3 => ⟨2, by decide⟩
+  | _ => ⟨3, by decide⟩
+
+def step45Ok_B (x0 x1 x2 x3 x4 : Fin 4) : Bool :=
+  let d := d45_B x0.val x1.val x2.val x3.val x4.val
+  if d == 0 then
+    x0.val == 2 && x1.val == 2 && x2.val == 3 && x3.val == 2 && x4.val == 3
+  else
+    let p := mv45_B x0.val x1.val x2.val x3.val x4.val
+    let disc := p.1; let q := p.2
+    let nx0 := if disc == 0 then q else x0.val
+    let nx1 := if disc == 1 then q else x1.val
+    let nx2 := if disc == 2 then q else x2.val
+    let nx3 := if disc == 3 then q else x3.val
+    let nx4 := if disc == 4 then q else x4.val
+    legalMove5 x0.val x1.val x2.val x3.val x4.val disc q && (d45_B nx0 nx1 nx2 nx3 nx4 + 1 == d)
+
+theorem step45Ok_B_0 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_B x0 x1 x2 x3 ⟨0, by decide⟩ = true := by decide
+theorem step45Ok_B_1 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_B x0 x1 x2 x3 ⟨1, by decide⟩ = true := by decide
+theorem step45Ok_B_2 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_B x0 x1 x2 x3 ⟨2, by decide⟩ = true := by decide
+theorem step45Ok_B_3 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_B x0 x1 x2 x3 ⟨3, by decide⟩ = true := by decide
+
+theorem step45Ok_B_all (x0 x1 x2 x3 x4 : Fin 4) : step45Ok_B x0 x1 x2 x3 x4 = true := by
+  match x4 with
+  | ⟨0, _⟩ => exact step45Ok_B_0 x0 x1 x2 x3
+  | ⟨1, _⟩ => exact step45Ok_B_1 x0 x1 x2 x3
+  | ⟨2, _⟩ => exact step45Ok_B_2 x0 x1 x2 x3
+  | ⟨3, _⟩ => exact step45Ok_B_3 x0 x1 x2 x3
+
+def d45S_B (u : State 4 5) : Nat :=
+  d45_B (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val
+
+theorem d45S_B_walk : ∀ (k : Nat) (u : State 4 5), d45S_B u = k →
+    Walk (HanoiAdj (p := 4) (n := 5)) u mid45_B k
+  | 0, u, hu => by
+      have h := step45Ok_B_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩)
+      unfold step45Ok_B at h; dsimp only [d45S_B] at hu
+      simp only [hu, beq_self_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      have heq : u = mid45_B := by
+        funext i
+        match i with
+        | ⟨0, _⟩ => apply Fin.ext; exact h.1.1.1.1
+        | ⟨1, _⟩ => apply Fin.ext; exact h.1.1.1.2
+        | ⟨2, _⟩ => apply Fin.ext; exact h.1.1.2
+        | ⟨3, _⟩ => apply Fin.ext; exact h.1.2
+        | ⟨4, _⟩ => apply Fin.ext; exact h.2
+      rw [heq]; exact Walk.nil _
+  | k + 1, u, hu => by
+      have h := step45Ok_B_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩)
+      unfold step45Ok_B at h; dsimp only [d45S_B] at hu
+      have hne0 : (d45_B (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val == 0) = false := by
+        rw [hu]; rfl
+      simp only [hne0, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨hleg, hdec⟩ := h
+      obtain ⟨hd, hq, hadj⟩ := legalMove5_sound u _ _ hleg
+      let disc := (mv45_B (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val).1
+      let q := (mv45_B (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val).2
+      have hnext : d45S_B (setDisc u ⟨disc, hd⟩ ⟨q, hq⟩) = k := by
+        dsimp only [d45S_B]
+        rw [setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if]
+        dsimp only [disc, q]; omega
+      exact Walk.cons hadj (d45S_B_walk k _ hnext)
+
+theorem mid45_B_avoids01 : ∀ i : Fin 5,
+    mid45_B i ≠ ⟨0, by decide⟩ ∧ mid45_B i ≠ ⟨1, by decide⟩ := by decide
+
+def d45_C_s0_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 9
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 9
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 9
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 9
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 4
+  | _, _, _ => 0
+def d45_C_s0_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 8
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 7
+  | 2, 2, 1 => 7
+  | 2, 2, 2 => 8
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 5
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 5
+  | 3, 1, 2 => 5
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 6
+  | 3, 2, 3 => 6
+  | 3, 3, 0 => 4
+  | 3, 3, 1 => 4
+  | 3, 3, 2 => 4
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def d45_C_s0_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 9
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 9
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 9
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 9
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 4
+  | _, _, _ => 0
+def d45_C_s0_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 9
+  | 0, 0, 1 => 9
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 9
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 8
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 9
+  | 0, 3, 0 => 9
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 8
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 7
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 9
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 9
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 9
+  | 3, 0, 1 => 9
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 9
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_C_s1_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 7
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 8
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 7
+  | 2, 2, 1 => 7
+  | 2, 2, 2 => 8
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 5
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 5
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 5
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 6
+  | 3, 2, 3 => 6
+  | 3, 3, 0 => 4
+  | 3, 3, 1 => 4
+  | 3, 3, 2 => 4
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def d45_C_s1_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 9
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 9
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 9
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 9
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 4
+  | _, _, _ => 0
+def d45_C_s1_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 8
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 9
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 9
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 9
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 9
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 4
+  | _, _, _ => 0
+def d45_C_s1_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 8
+  | 0, 1, 3 => 8
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 7
+  | 1, 0, 0 => 7
+  | 1, 0, 1 => 8
+  | 1, 0, 2 => 8
+  | 1, 0, 3 => 8
+  | 1, 1, 0 => 9
+  | 1, 1, 1 => 9
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 9
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 9
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 9
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 9
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 9
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 8
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 9
+  | 3, 1, 1 => 9
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 9
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_C_s2_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 5
+  | 0, 1, 1 => 4
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 5
+  | 0, 2, 1 => 4
+  | 0, 2, 2 => 5
+  | 0, 2, 3 => 5
+  | 0, 3, 0 => 6
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 5
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 5
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 4
+  | 2, 0, 2 => 5
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 5
+  | 2, 1, 1 => 4
+  | 2, 1, 2 => 5
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 5
+  | 2, 2, 2 => 6
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 6
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 4
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 4
+  | 3, 0, 3 => 4
+  | 3, 1, 0 => 4
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 4
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 4
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 4
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 2
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 2
+  | _, _, _ => 0
+def d45_C_s2_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 5
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 5
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 4
+  | 1, 0, 1 => 5
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 4
+  | 1, 2, 1 => 5
+  | 1, 2, 2 => 5
+  | 1, 2, 3 => 5
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 6
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 4
+  | 2, 0, 1 => 5
+  | 2, 0, 2 => 5
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 4
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 5
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 5
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 6
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 6
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 4
+  | 3, 0, 2 => 4
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 4
+  | 3, 1, 2 => 4
+  | 3, 1, 3 => 4
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 4
+  | 3, 2, 2 => 4
+  | 3, 2, 3 => 4
+  | 3, 3, 0 => 2
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 2
+  | _, _, _ => 0
+def d45_C_s2_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 4
+  | 0, 0, 1 => 4
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 4
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 2
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 4
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 4
+  | 0, 2, 3 => 4
+  | 0, 3, 0 => 4
+  | 0, 3, 1 => 4
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 4
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 2
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 4
+  | 1, 1, 1 => 4
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 4
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 4
+  | 1, 2, 2 => 4
+  | 1, 2, 3 => 4
+  | 1, 3, 0 => 4
+  | 1, 3, 1 => 4
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 4
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 4
+  | 2, 0, 3 => 4
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 4
+  | 2, 1, 3 => 4
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 5
+  | 2, 2, 3 => 5
+  | 2, 3, 0 => 4
+  | 2, 3, 1 => 4
+  | 2, 3, 2 => 5
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 2
+  | 3, 0, 1 => 2
+  | 3, 0, 2 => 1
+  | 3, 0, 3 => 2
+  | 3, 1, 0 => 2
+  | 3, 1, 1 => 2
+  | 3, 1, 2 => 1
+  | 3, 1, 3 => 2
+  | 3, 2, 0 => 2
+  | 3, 2, 1 => 2
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 1
+  | 3, 3, 1 => 1
+  | 3, 3, 2 => 0
+  | 3, 3, 3 => 1
+  | _, _, _ => 0
+def d45_C_s2_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 5
+  | 0, 0, 1 => 5
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 6
+  | 0, 1, 0 => 4
+  | 0, 1, 1 => 4
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 5
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 5
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 6
+  | 1, 0, 0 => 4
+  | 1, 0, 1 => 4
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 5
+  | 1, 1, 1 => 5
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 6
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 5
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 5
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 6
+  | 2, 0, 0 => 5
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 5
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 7
+  | 2, 2, 3 => 7
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 7
+  | 2, 3, 3 => 7
+  | 3, 0, 0 => 5
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 5
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 7
+  | 3, 2, 1 => 7
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 7
+  | 3, 3, 0 => 7
+  | 3, 3, 1 => 7
+  | 3, 3, 2 => 7
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def d45_C_s3_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 5
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 7
+  | 0, 2, 1 => 7
+  | 0, 2, 2 => 8
+  | 0, 2, 3 => 7
+  | 0, 3, 0 => 7
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 7
+  | 0, 3, 3 => 8
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 7
+  | 1, 0, 2 => 7
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 7
+  | 1, 1, 1 => 6
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 8
+  | 1, 2, 1 => 8
+  | 1, 2, 2 => 9
+  | 1, 2, 3 => 8
+  | 1, 3, 0 => 8
+  | 1, 3, 1 => 8
+  | 1, 3, 2 => 8
+  | 1, 3, 3 => 9
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 7
+  | 2, 1, 1 => 6
+  | 2, 1, 2 => 7
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 8
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 7
+  | 3, 1, 1 => 6
+  | 3, 1, 2 => 7
+  | 3, 1, 3 => 7
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 8
+  | 3, 3, 1 => 9
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_C_s3_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 6
+  | 0, 0, 1 => 7
+  | 0, 0, 2 => 7
+  | 0, 0, 3 => 7
+  | 0, 1, 0 => 7
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 7
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 8
+  | 0, 2, 1 => 8
+  | 0, 2, 2 => 9
+  | 0, 2, 3 => 8
+  | 0, 3, 0 => 8
+  | 0, 3, 1 => 8
+  | 0, 3, 2 => 8
+  | 0, 3, 3 => 9
+  | 1, 0, 0 => 5
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 7
+  | 1, 1, 3 => 7
+  | 1, 2, 0 => 7
+  | 1, 2, 1 => 7
+  | 1, 2, 2 => 8
+  | 1, 2, 3 => 7
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 7
+  | 1, 3, 2 => 7
+  | 1, 3, 3 => 8
+  | 2, 0, 0 => 6
+  | 2, 0, 1 => 7
+  | 2, 0, 2 => 7
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 8
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 8
+  | 2, 3, 0 => 8
+  | 2, 3, 1 => 8
+  | 2, 3, 2 => 8
+  | 2, 3, 3 => 9
+  | 3, 0, 0 => 6
+  | 3, 0, 1 => 7
+  | 3, 0, 2 => 7
+  | 3, 0, 3 => 7
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 8
+  | 3, 2, 1 => 8
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 8
+  | 3, 3, 0 => 9
+  | 3, 3, 1 => 8
+  | 3, 3, 2 => 8
+  | 3, 3, 3 => 9
+  | _, _, _ => 0
+def d45_C_s3_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 9
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 9
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 9
+  | 0, 2, 3 => 9
+  | 0, 3, 0 => 9
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 9
+  | 0, 3, 3 => 10
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 9
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 9
+  | 1, 2, 2 => 9
+  | 1, 2, 3 => 9
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 9
+  | 1, 3, 2 => 9
+  | 1, 3, 3 => 10
+  | 2, 0, 0 => 8
+  | 2, 0, 1 => 9
+  | 2, 0, 2 => 9
+  | 2, 0, 3 => 9
+  | 2, 1, 0 => 9
+  | 2, 1, 1 => 8
+  | 2, 1, 2 => 9
+  | 2, 1, 3 => 9
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 10
+  | 2, 3, 0 => 10
+  | 2, 3, 1 => 10
+  | 2, 3, 2 => 10
+  | 2, 3, 3 => 11
+  | 3, 0, 0 => 7
+  | 3, 0, 1 => 8
+  | 3, 0, 2 => 8
+  | 3, 0, 3 => 8
+  | 3, 1, 0 => 8
+  | 3, 1, 1 => 7
+  | 3, 1, 2 => 8
+  | 3, 1, 3 => 8
+  | 3, 2, 0 => 9
+  | 3, 2, 1 => 9
+  | 3, 2, 2 => 10
+  | 3, 2, 3 => 9
+  | 3, 3, 0 => 9
+  | 3, 3, 1 => 9
+  | 3, 3, 2 => 9
+  | 3, 3, 3 => 10
+  | _, _, _ => 0
+def d45_C_s3_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 7
+  | 0, 0, 1 => 8
+  | 0, 0, 2 => 8
+  | 0, 0, 3 => 8
+  | 0, 1, 0 => 9
+  | 0, 1, 1 => 8
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 9
+  | 0, 2, 0 => 9
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 10
+  | 0, 2, 3 => 9
+  | 0, 3, 0 => 10
+  | 0, 3, 1 => 9
+  | 0, 3, 2 => 9
+  | 0, 3, 3 => 10
+  | 1, 0, 0 => 8
+  | 1, 0, 1 => 9
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 9
+  | 1, 1, 0 => 8
+  | 1, 1, 1 => 7
+  | 1, 1, 2 => 8
+  | 1, 1, 3 => 8
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 9
+  | 1, 2, 2 => 10
+  | 1, 2, 3 => 9
+  | 1, 3, 0 => 9
+  | 1, 3, 1 => 10
+  | 1, 3, 2 => 9
+  | 1, 3, 3 => 10
+  | 2, 0, 0 => 7
+  | 2, 0, 1 => 8
+  | 2, 0, 2 => 8
+  | 2, 0, 3 => 8
+  | 2, 1, 0 => 8
+  | 2, 1, 1 => 7
+  | 2, 1, 2 => 8
+  | 2, 1, 3 => 8
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 10
+  | 3, 0, 0 => 8
+  | 3, 0, 1 => 9
+  | 3, 0, 2 => 9
+  | 3, 0, 3 => 9
+  | 3, 1, 0 => 9
+  | 3, 1, 1 => 8
+  | 3, 1, 2 => 9
+  | 3, 1, 3 => 9
+  | 3, 2, 0 => 10
+  | 3, 2, 1 => 10
+  | 3, 2, 2 => 11
+  | 3, 2, 3 => 10
+  | 3, 3, 0 => 10
+  | 3, 3, 1 => 10
+  | 3, 3, 2 => 10
+  | 3, 3, 3 => 11
+  | _, _, _ => 0
+def d45_C (x0 x1 x2 x3 x4 : Nat) : Nat :=
+  match x4, x3 with
+  | 0, 0 => d45_C_s0_0 x2 x1 x0
+  | 0, 1 => d45_C_s0_1 x2 x1 x0
+  | 0, 2 => d45_C_s0_2 x2 x1 x0
+  | 0, 3 => d45_C_s0_3 x2 x1 x0
+  | 1, 0 => d45_C_s1_0 x2 x1 x0
+  | 1, 1 => d45_C_s1_1 x2 x1 x0
+  | 1, 2 => d45_C_s1_2 x2 x1 x0
+  | 1, 3 => d45_C_s1_3 x2 x1 x0
+  | 2, 0 => d45_C_s2_0 x2 x1 x0
+  | 2, 1 => d45_C_s2_1 x2 x1 x0
+  | 2, 2 => d45_C_s2_2 x2 x1 x0
+  | 2, 3 => d45_C_s2_3 x2 x1 x0
+  | 3, 0 => d45_C_s3_0 x2 x1 x0
+  | 3, 1 => d45_C_s3_1 x2 x1 x0
+  | 3, 2 => d45_C_s3_2 x2 x1 x0
+  | 3, 3 => d45_C_s3_3 x2 x1 x0
+  | _, _ => d45_C_s0_0 x2 x1 x0
+def mv45_C_s0_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (0, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 2)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 3)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (3, 3)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (3, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (3, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (3, 1)
+  | 2, 3, 3 => (3, 1)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (3, 1)
+  | 3, 2, 3 => (3, 1)
+  | 3, 3, 0 => (0, 3)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (0, 3)
+  | 3, 3, 3 => (3, 1)
+  | _, _, _ => (0, 0)
+def mv45_C_s0_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (4, 2)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (4, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (4, 2)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (4, 2)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 1)
+  | 2, 2, 3 => (0, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (0, 1)
+  | 2, 3, 3 => (0, 1)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (4, 2)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (4, 2)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 1)
+  | 3, 2, 3 => (0, 1)
+  | 3, 3, 0 => (0, 3)
+  | 3, 3, 1 => (4, 2)
+  | 3, 3, 2 => (0, 3)
+  | 3, 3, 3 => (4, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s0_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (3, 1)
+  | 0, 1, 0 => (0, 2)
+  | 0, 1, 1 => (3, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (3, 3)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 2)
+  | 1, 1, 0 => (3, 3)
+  | 1, 1, 1 => (3, 3)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (3, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (3, 1)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (0, 3)
+  | 3, 3, 3 => (3, 1)
+  | _, _, _ => (0, 0)
+def mv45_C_s0_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (3, 2)
+  | 0, 0, 2 => (3, 1)
+  | 0, 0, 3 => (1, 1)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (3, 1)
+  | 0, 2, 1 => (0, 0)
+  | 0, 2, 2 => (3, 1)
+  | 0, 2, 3 => (0, 0)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (0, 2)
+  | 0, 3, 2 => (2, 1)
+  | 0, 3, 3 => (2, 1)
+  | 1, 0, 0 => (0, 1)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (1, 1)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (4, 2)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (4, 2)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (0, 1)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (4, 2)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (0, 1)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (3, 1)
+  | 2, 2, 1 => (3, 0)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (0, 0)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 1)
+  | 3, 0, 3 => (1, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (4, 2)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (4, 2)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (4, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s1_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 2)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (4, 2)
+  | 0, 1, 0 => (0, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (4, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (4, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 0)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (4, 2)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (4, 2)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (4, 2)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (0, 3)
+  | 3, 3, 3 => (4, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s1_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 3)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (3, 3)
+  | 0, 0, 3 => (0, 0)
+  | 0, 1, 0 => (0, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (3, 3)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (3, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (3, 0)
+  | 2, 2, 3 => (3, 0)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (3, 0)
+  | 2, 3, 3 => (3, 0)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (3, 0)
+  | 3, 2, 3 => (3, 0)
+  | 3, 3, 0 => (0, 3)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (0, 3)
+  | 3, 3, 3 => (3, 0)
+  | _, _, _ => (0, 0)
+def mv45_C_s1_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 3)
+  | 0, 0, 1 => (3, 3)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (0, 0)
+  | 0, 1, 0 => (3, 3)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 1)
+  | 1, 0, 0 => (3, 3)
+  | 1, 0, 1 => (0, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (3, 0)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (3, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (3, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (3, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (0, 3)
+  | 3, 3, 1 => (0, 3)
+  | 3, 3, 2 => (0, 3)
+  | 3, 3, 3 => (3, 0)
+  | _, _, _ => (0, 0)
+def mv45_C_s1_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 2)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (4, 2)
+  | 0, 1, 0 => (1, 3)
+  | 0, 1, 1 => (0, 0)
+  | 0, 1, 2 => (1, 0)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (1, 3)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (0, 0)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (4, 2)
+  | 0, 3, 1 => (0, 0)
+  | 0, 3, 2 => (0, 0)
+  | 0, 3, 3 => (4, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 0)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (3, 2)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (3, 0)
+  | 1, 1, 3 => (1, 0)
+  | 1, 2, 0 => (0, 2)
+  | 1, 2, 1 => (3, 0)
+  | 1, 2, 2 => (3, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (0, 3)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (2, 0)
+  | 1, 3, 3 => (2, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (3, 0)
+  | 2, 1, 2 => (3, 0)
+  | 2, 1, 3 => (1, 0)
+  | 2, 2, 0 => (3, 1)
+  | 2, 2, 1 => (3, 0)
+  | 2, 2, 2 => (3, 0)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (0, 3)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (4, 2)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (4, 2)
+  | 3, 1, 0 => (0, 3)
+  | 3, 1, 1 => (0, 3)
+  | 3, 1, 2 => (1, 0)
+  | 3, 1, 3 => (1, 0)
+  | 3, 2, 0 => (0, 3)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 3)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (4, 2)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 0)
+  | 3, 3, 3 => (4, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s2_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 1)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (0, 1)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (2, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (1, 3)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (1, 1)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (3, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (1, 3)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (0, 1)
+  | 1, 3, 1 => (3, 2)
+  | 1, 3, 2 => (0, 1)
+  | 1, 3, 3 => (3, 2)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 1)
+  | 2, 0, 3 => (0, 1)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 1)
+  | 2, 2, 3 => (0, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (0, 1)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (0, 1)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (0, 1)
+  | 3, 0, 3 => (0, 1)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (3, 2)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (3, 2)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 1)
+  | 3, 2, 3 => (0, 1)
+  | 3, 3, 0 => (0, 1)
+  | 3, 3, 1 => (3, 2)
+  | 3, 3, 2 => (0, 1)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s2_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (3, 2)
+  | 0, 1, 0 => (0, 2)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (3, 2)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (3, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 0)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 0)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (1, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (1, 2)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (3, 2)
+  | 3, 0, 1 => (1, 3)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (3, 2)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 0)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (0, 0)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (3, 2)
+  | 3, 3, 1 => (0, 0)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (3, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s2_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (0, 2)
+  | 0, 0, 1 => (1, 2)
+  | 0, 0, 2 => (1, 1)
+  | 0, 0, 3 => (0, 2)
+  | 0, 1, 0 => (0, 2)
+  | 0, 1, 1 => (0, 2)
+  | 0, 1, 2 => (2, 3)
+  | 0, 1, 3 => (0, 2)
+  | 0, 2, 0 => (0, 1)
+  | 0, 2, 1 => (2, 3)
+  | 0, 2, 2 => (2, 3)
+  | 0, 2, 3 => (0, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 2)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 2)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 2)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 2)
+  | 1, 1, 0 => (1, 2)
+  | 1, 1, 1 => (0, 2)
+  | 1, 1, 2 => (1, 0)
+  | 1, 1, 3 => (0, 2)
+  | 1, 2, 0 => (2, 3)
+  | 1, 2, 1 => (0, 0)
+  | 1, 2, 2 => (2, 3)
+  | 1, 2, 3 => (0, 0)
+  | 1, 3, 0 => (1, 2)
+  | 1, 3, 1 => (0, 2)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 2)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 0)
+  | 2, 1, 3 => (0, 0)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (0, 0)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 0)
+  | 3, 0, 0 => (0, 2)
+  | 3, 0, 1 => (0, 2)
+  | 3, 0, 2 => (1, 3)
+  | 3, 0, 3 => (0, 2)
+  | 3, 1, 0 => (1, 3)
+  | 3, 1, 1 => (0, 2)
+  | 3, 1, 2 => (1, 3)
+  | 3, 1, 3 => (0, 2)
+  | 3, 2, 0 => (1, 3)
+  | 3, 2, 1 => (1, 3)
+  | 3, 2, 2 => (0, 0)
+  | 3, 2, 3 => (0, 0)
+  | 3, 3, 0 => (0, 2)
+  | 3, 3, 1 => (0, 2)
+  | 3, 3, 2 => (0, 0)
+  | 3, 3, 3 => (0, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s2_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 2)
+  | 0, 0, 1 => (3, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (3, 2)
+  | 0, 1, 1 => (3, 2)
+  | 0, 1, 2 => (0, 0)
+  | 0, 1, 3 => (0, 0)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (3, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 0)
+  | 1, 0, 0 => (3, 2)
+  | 1, 0, 1 => (3, 2)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (3, 2)
+  | 1, 1, 1 => (3, 2)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 1)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 1)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (2, 0)
+  | 2, 2, 0 => (3, 1)
+  | 2, 2, 1 => (3, 0)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (0, 0)
+  | 2, 3, 0 => (1, 2)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (2, 0)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 0)
+  | 3, 3, 3 => (0, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s3_0 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 2)
+  | 0, 0, 1 => (4, 2)
+  | 0, 0, 2 => (0, 1)
+  | 0, 0, 3 => (0, 1)
+  | 0, 1, 0 => (4, 2)
+  | 0, 1, 1 => (4, 2)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (4, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 1)
+  | 1, 0, 0 => (4, 2)
+  | 1, 0, 1 => (4, 2)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (4, 2)
+  | 1, 1, 1 => (4, 2)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (0, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (4, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (4, 1)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (2, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (4, 1)
+  | 2, 2, 1 => (0, 0)
+  | 2, 2, 2 => (4, 1)
+  | 2, 2, 3 => (1, 1)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (2, 0)
+  | 2, 3, 2 => (1, 1)
+  | 2, 3, 3 => (0, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (2, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (1, 1)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 1)
+  | 3, 3, 3 => (0, 0)
+  | _, _, _ => (0, 0)
+def mv45_C_s3_1 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (4, 2)
+  | 0, 0, 1 => (4, 2)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (0, 0)
+  | 0, 1, 0 => (4, 2)
+  | 0, 1, 1 => (4, 2)
+  | 0, 1, 2 => (0, 1)
+  | 0, 1, 3 => (0, 1)
+  | 0, 2, 0 => (1, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (2, 1)
+  | 0, 2, 3 => (1, 1)
+  | 0, 3, 0 => (1, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 1)
+  | 0, 3, 3 => (0, 1)
+  | 1, 0, 0 => (4, 2)
+  | 1, 0, 1 => (4, 2)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (4, 2)
+  | 1, 1, 1 => (4, 2)
+  | 1, 1, 2 => (0, 0)
+  | 1, 1, 3 => (0, 0)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (1, 0)
+  | 1, 2, 2 => (4, 0)
+  | 1, 2, 3 => (1, 0)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 0)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (2, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (2, 1)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (4, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (0, 1)
+  | 2, 2, 1 => (4, 0)
+  | 2, 2, 2 => (0, 1)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (2, 1)
+  | 3, 0, 0 => (2, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (2, 1)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (2, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (2, 1)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 0)
+  | 3, 3, 3 => (0, 2)
+  | _, _, _ => (0, 0)
+def mv45_C_s3_2 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (0, 0)
+  | 0, 0, 3 => (3, 1)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 3)
+  | 0, 1, 2 => (1, 0)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (4, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (4, 1)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (3, 1)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 0)
+  | 0, 3, 3 => (3, 1)
+  | 1, 0, 0 => (2, 3)
+  | 1, 0, 1 => (0, 0)
+  | 1, 0, 2 => (2, 3)
+  | 1, 0, 3 => (0, 0)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (4, 0)
+  | 1, 2, 2 => (4, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (3, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (3, 0)
+  | 2, 0, 0 => (2, 3)
+  | 2, 0, 1 => (2, 3)
+  | 2, 0, 2 => (0, 0)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (2, 3)
+  | 2, 1, 1 => (2, 3)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (4, 1)
+  | 2, 2, 1 => (4, 0)
+  | 2, 2, 2 => (4, 1)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (2, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (2, 0)
+  | 3, 0, 0 => (3, 1)
+  | 3, 0, 1 => (0, 0)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (3, 1)
+  | 3, 1, 0 => (0, 1)
+  | 3, 1, 1 => (3, 0)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (1, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (0, 3)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 0)
+  | 3, 3, 3 => (3, 1)
+  | _, _, _ => (0, 0)
+def mv45_C_s3_3 (x2 x1 x0 : Nat) : Nat × Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => (3, 1)
+  | 0, 0, 1 => (0, 0)
+  | 0, 0, 2 => (3, 1)
+  | 0, 0, 3 => (0, 0)
+  | 0, 1, 0 => (0, 1)
+  | 0, 1, 1 => (2, 2)
+  | 0, 1, 2 => (1, 0)
+  | 0, 1, 3 => (1, 0)
+  | 0, 2, 0 => (3, 1)
+  | 0, 2, 1 => (1, 0)
+  | 0, 2, 2 => (3, 1)
+  | 0, 2, 3 => (1, 0)
+  | 0, 3, 0 => (1, 2)
+  | 0, 3, 1 => (1, 0)
+  | 0, 3, 2 => (1, 0)
+  | 0, 3, 3 => (0, 2)
+  | 1, 0, 0 => (2, 2)
+  | 1, 0, 1 => (0, 0)
+  | 1, 0, 2 => (0, 0)
+  | 1, 0, 3 => (2, 2)
+  | 1, 1, 0 => (0, 1)
+  | 1, 1, 1 => (3, 0)
+  | 1, 1, 2 => (0, 1)
+  | 1, 1, 3 => (0, 1)
+  | 1, 2, 0 => (1, 1)
+  | 1, 2, 1 => (3, 0)
+  | 1, 2, 2 => (3, 0)
+  | 1, 2, 3 => (1, 1)
+  | 1, 3, 0 => (1, 1)
+  | 1, 3, 1 => (1, 0)
+  | 1, 3, 2 => (1, 1)
+  | 1, 3, 3 => (0, 0)
+  | 2, 0, 0 => (3, 1)
+  | 2, 0, 1 => (0, 0)
+  | 2, 0, 2 => (3, 1)
+  | 2, 0, 3 => (0, 0)
+  | 2, 1, 0 => (0, 1)
+  | 2, 1, 1 => (3, 0)
+  | 2, 1, 2 => (0, 1)
+  | 2, 1, 3 => (0, 1)
+  | 2, 2, 0 => (1, 1)
+  | 2, 2, 1 => (1, 0)
+  | 2, 2, 2 => (3, 1)
+  | 2, 2, 3 => (1, 0)
+  | 2, 3, 0 => (1, 1)
+  | 2, 3, 1 => (1, 0)
+  | 2, 3, 2 => (1, 0)
+  | 2, 3, 3 => (0, 2)
+  | 3, 0, 0 => (2, 2)
+  | 3, 0, 1 => (2, 2)
+  | 3, 0, 2 => (0, 0)
+  | 3, 0, 3 => (0, 0)
+  | 3, 1, 0 => (2, 2)
+  | 3, 1, 1 => (2, 2)
+  | 3, 1, 2 => (0, 1)
+  | 3, 1, 3 => (0, 1)
+  | 3, 2, 0 => (2, 1)
+  | 3, 2, 1 => (1, 0)
+  | 3, 2, 2 => (2, 0)
+  | 3, 2, 3 => (1, 0)
+  | 3, 3, 0 => (1, 1)
+  | 3, 3, 1 => (1, 0)
+  | 3, 3, 2 => (1, 0)
+  | 3, 3, 3 => (0, 1)
+  | _, _, _ => (0, 0)
+def mv45_C (x0 x1 x2 x3 x4 : Nat) : Nat × Nat :=
+  match x4, x3 with
+  | 0, 0 => mv45_C_s0_0 x2 x1 x0
+  | 0, 1 => mv45_C_s0_1 x2 x1 x0
+  | 0, 2 => mv45_C_s0_2 x2 x1 x0
+  | 0, 3 => mv45_C_s0_3 x2 x1 x0
+  | 1, 0 => mv45_C_s1_0 x2 x1 x0
+  | 1, 1 => mv45_C_s1_1 x2 x1 x0
+  | 1, 2 => mv45_C_s1_2 x2 x1 x0
+  | 1, 3 => mv45_C_s1_3 x2 x1 x0
+  | 2, 0 => mv45_C_s2_0 x2 x1 x0
+  | 2, 1 => mv45_C_s2_1 x2 x1 x0
+  | 2, 2 => mv45_C_s2_2 x2 x1 x0
+  | 2, 3 => mv45_C_s2_3 x2 x1 x0
+  | 3, 0 => mv45_C_s3_0 x2 x1 x0
+  | 3, 1 => mv45_C_s3_1 x2 x1 x0
+  | 3, 2 => mv45_C_s3_2 x2 x1 x0
+  | 3, 3 => mv45_C_s3_3 x2 x1 x0
+  | _, _ => mv45_C_s0_0 x2 x1 x0
+
+def mid45_C : State 4 5 := fun i =>
+  match i.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨3, by decide⟩
+  | 2 => ⟨3, by decide⟩
+  | 3 => ⟨2, by decide⟩
+  | _ => ⟨2, by decide⟩
+
+def step45Ok_C (x0 x1 x2 x3 x4 : Fin 4) : Bool :=
+  let d := d45_C x0.val x1.val x2.val x3.val x4.val
+  if d == 0 then
+    x0.val == 2 && x1.val == 3 && x2.val == 3 && x3.val == 2 && x4.val == 2
+  else
+    let p := mv45_C x0.val x1.val x2.val x3.val x4.val
+    let disc := p.1; let q := p.2
+    let nx0 := if disc == 0 then q else x0.val
+    let nx1 := if disc == 1 then q else x1.val
+    let nx2 := if disc == 2 then q else x2.val
+    let nx3 := if disc == 3 then q else x3.val
+    let nx4 := if disc == 4 then q else x4.val
+    legalMove5 x0.val x1.val x2.val x3.val x4.val disc q && (d45_C nx0 nx1 nx2 nx3 nx4 + 1 == d)
+
+theorem step45Ok_C_0 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_C x0 x1 x2 x3 ⟨0, by decide⟩ = true := by decide
+theorem step45Ok_C_1 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_C x0 x1 x2 x3 ⟨1, by decide⟩ = true := by decide
+theorem step45Ok_C_2 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_C x0 x1 x2 x3 ⟨2, by decide⟩ = true := by decide
+theorem step45Ok_C_3 : ∀ x0 x1 x2 x3 : Fin 4, step45Ok_C x0 x1 x2 x3 ⟨3, by decide⟩ = true := by decide
+
+theorem step45Ok_C_all (x0 x1 x2 x3 x4 : Fin 4) : step45Ok_C x0 x1 x2 x3 x4 = true := by
+  match x4 with
+  | ⟨0, _⟩ => exact step45Ok_C_0 x0 x1 x2 x3
+  | ⟨1, _⟩ => exact step45Ok_C_1 x0 x1 x2 x3
+  | ⟨2, _⟩ => exact step45Ok_C_2 x0 x1 x2 x3
+  | ⟨3, _⟩ => exact step45Ok_C_3 x0 x1 x2 x3
+
+def d45S_C (u : State 4 5) : Nat :=
+  d45_C (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val
+
+theorem d45S_C_walk : ∀ (k : Nat) (u : State 4 5), d45S_C u = k →
+    Walk (HanoiAdj (p := 4) (n := 5)) u mid45_C k
+  | 0, u, hu => by
+      have h := step45Ok_C_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩)
+      unfold step45Ok_C at h; dsimp only [d45S_C] at hu
+      simp only [hu, beq_self_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      have heq : u = mid45_C := by
+        funext i
+        match i with
+        | ⟨0, _⟩ => apply Fin.ext; exact h.1.1.1.1
+        | ⟨1, _⟩ => apply Fin.ext; exact h.1.1.1.2
+        | ⟨2, _⟩ => apply Fin.ext; exact h.1.1.2
+        | ⟨3, _⟩ => apply Fin.ext; exact h.1.2
+        | ⟨4, _⟩ => apply Fin.ext; exact h.2
+      rw [heq]; exact Walk.nil _
+  | k + 1, u, hu => by
+      have h := step45Ok_C_all (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩)
+      unfold step45Ok_C at h; dsimp only [d45S_C] at hu
+      have hne0 : (d45_C (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val == 0) = false := by
+        rw [hu]; rfl
+      simp only [hne0, Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨hleg, hdec⟩ := h
+      obtain ⟨hd, hq, hadj⟩ := legalMove5_sound u _ _ hleg
+      let disc := (mv45_C (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val).1
+      let q := (mv45_C (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val).2
+      have hnext : d45S_C (setDisc u ⟨disc, hd⟩ ⟨q, hq⟩) = k := by
+        dsimp only [d45S_C]
+        rw [setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if, setDisc_val_eq_if]
+        dsimp only [disc, q]; omega
+      exact Walk.cons hadj (d45S_C_walk k _ hnext)
+
+theorem mid45_C_avoids01 : ∀ i : Fin 5,
+    mid45_C i ≠ ⟨0, by decide⟩ ∧ mid45_C i ≠ ⟨1, by decide⟩ := by decide
+
+def pareto46 (i k : Nat) : Nat :=
+  match i, k with
+  | 0, 0 => 5
+  | 0, 1 => 12
+  | 0, 2 => 8
+  | 0, 3 => 12
+  | 0, 4 => 11
+  | 0, 5 => 5
+  | 1, 0 => 7
+  | 1, 1 => 10
+  | 1, 2 => 5
+  | 1, 3 => 10
+  | 1, 4 => 11
+  | 1, 5 => 7
+  | 2, 0 => 7
+  | 2, 1 => 11
+  | 2, 2 => 3
+  | 2, 3 => 11
+  | 2, 4 => 10
+  | 2, 5 => 7
+  | 3, 0 => 8
+  | 3, 1 => 8
+  | 3, 2 => 9
+  | 3, 3 => 9
+  | 3, 4 => 9
+  | 3, 5 => 9
+  | 4, 0 => 8
+  | 4, 1 => 9
+  | 4, 2 => 5
+  | 4, 3 => 11
+  | 4, 4 => 10
+  | 4, 5 => 7
+  | 5, 0 => 8
+  | 5, 1 => 10
+  | 5, 2 => 9
+  | 5, 3 => 6
+  | 5, 4 => 9
+  | 5, 5 => 9
+  | 6, 0 => 9
+  | 6, 1 => 8
+  | 6, 2 => 11
+  | 6, 3 => 5
+  | 6, 4 => 7
+  | 6, 5 => 10
+  | 7, 0 => 9
+  | 7, 1 => 9
+  | 7, 2 => 5
+  | 7, 3 => 10
+  | 7, 4 => 10
+  | 7, 5 => 8
+  | 8, 0 => 9
+  | 8, 1 => 9
+  | 8, 2 => 10
+  | 8, 3 => 5
+  | 8, 4 => 8
+  | 8, 5 => 10
+  | 9, 0 => 10
+  | 9, 1 => 7
+  | 9, 2 => 10
+  | 9, 3 => 5
+  | 9, 4 => 7
+  | 9, 5 => 11
+  | 10, 0 => 10
+  | 10, 1 => 8
+  | 10, 2 => 6
+  | 10, 3 => 9
+  | 10, 4 => 9
+  | 10, 5 => 9
+  | 11, 0 => 11
+  | 11, 1 => 7
+  | 11, 2 => 11
+  | 11, 3 => 3
+  | 11, 4 => 7
+  | 11, 5 => 10
+  | 12, 0 => 12
+  | 12, 1 => 5
+  | 12, 2 => 12
+  | 12, 3 => 8
+  | 12, 4 => 5
+  | 12, 5 => 11
+  | _, _ => 0
+
+def bestPareto46_s0_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 3
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s0_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 0
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 0
+  | 2, 1, 1 => 0
+  | 2, 1, 2 => 0
+  | 2, 1, 3 => 0
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 0
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 0
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s0_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 10
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 10
+  | 0, 2, 2 => 7
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 7
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 1
+  | 1, 1, 2 => 1
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 1
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 7
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 10
+  | 2, 0, 2 => 10
+  | 2, 0, 3 => 7
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 1
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 10
+  | 2, 2, 1 => 7
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 10
+  | 2, 3, 0 => 7
+  | 2, 3, 1 => 10
+  | 2, 3, 2 => 10
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 10
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 10
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s0_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 5
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 5
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 5
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 5
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 5
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 5
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 3
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 5
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 5
+  | 3, 0, 2 => 5
+  | 3, 0, 3 => 5
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 5
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 5
+  | _, _, _ => 0
+def bestPareto46_s1_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 0
+  | 2, 0, 1 => 0
+  | 2, 0, 2 => 0
+  | 2, 0, 3 => 0
+  | 2, 1, 0 => 0
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 0
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 0
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s1_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 3
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s1_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 1
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 1
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 7
+  | 0, 2, 0 => 1
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 7
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 10
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 10
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 7
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 1
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 10
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 10
+  | 2, 1, 3 => 7
+  | 2, 2, 0 => 7
+  | 2, 2, 1 => 10
+  | 2, 2, 2 => 10
+  | 2, 2, 3 => 10
+  | 2, 3, 0 => 10
+  | 2, 3, 1 => 7
+  | 2, 3, 2 => 10
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 10
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 10
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 7
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s1_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 5
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 5
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 5
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 5
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 5
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 5
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 3
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 3
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 5
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 3
+  | 2, 3, 3 => 5
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 5
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 5
+  | 3, 1, 3 => 5
+  | 3, 2, 0 => 5
+  | 3, 2, 1 => 5
+  | 3, 2, 2 => 3
+  | 3, 2, 3 => 5
+  | 3, 3, 0 => 5
+  | 3, 3, 1 => 5
+  | 3, 3, 2 => 5
+  | 3, 3, 3 => 5
+  | _, _, _ => 0
+def bestPareto46_s2_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 12
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s2_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 3
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 3
+  | 0, 1, 1 => 3
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 3
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 3
+  | 0, 3, 2 => 3
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 3
+  | 1, 0, 1 => 3
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 3
+  | 1, 1, 0 => 3
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 3
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 3
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 3
+  | 2, 0, 2 => 3
+  | 2, 0, 3 => 3
+  | 2, 1, 0 => 3
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 3
+  | 2, 1, 3 => 3
+  | 2, 2, 0 => 6
+  | 2, 2, 1 => 6
+  | 2, 2, 2 => 9
+  | 2, 2, 3 => 6
+  | 2, 3, 0 => 3
+  | 2, 3, 1 => 3
+  | 2, 3, 2 => 6
+  | 2, 3, 3 => 3
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 3
+  | 3, 0, 2 => 3
+  | 3, 0, 3 => 3
+  | 3, 1, 0 => 3
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 3
+  | 3, 1, 3 => 3
+  | 3, 2, 0 => 3
+  | 3, 2, 1 => 3
+  | 3, 2, 2 => 12
+  | 3, 2, 3 => 3
+  | 3, 3, 0 => 3
+  | 3, 3, 1 => 3
+  | 3, 3, 2 => 3
+  | 3, 3, 3 => 3
+  | _, _, _ => 0
+def bestPareto46_s2_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 6
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 9
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 6
+  | 0, 2, 1 => 9
+  | 0, 2, 2 => 12
+  | 0, 2, 3 => 12
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 12
+  | 0, 3, 3 => 12
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 9
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 6
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 9
+  | 1, 2, 1 => 6
+  | 1, 2, 2 => 12
+  | 1, 2, 3 => 12
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 12
+  | 1, 3, 3 => 12
+  | 2, 0, 0 => 12
+  | 2, 0, 1 => 12
+  | 2, 0, 2 => 12
+  | 2, 0, 3 => 12
+  | 2, 1, 0 => 12
+  | 2, 1, 1 => 12
+  | 2, 1, 2 => 12
+  | 2, 1, 3 => 12
+  | 2, 2, 0 => 12
+  | 2, 2, 1 => 12
+  | 2, 2, 2 => 12
+  | 2, 2, 3 => 12
+  | 2, 3, 0 => 12
+  | 2, 3, 1 => 12
+  | 2, 3, 2 => 12
+  | 2, 3, 3 => 12
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 12
+  | 3, 0, 2 => 12
+  | 3, 0, 3 => 12
+  | 3, 1, 0 => 12
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 12
+  | 3, 1, 3 => 12
+  | 3, 2, 0 => 12
+  | 3, 2, 1 => 12
+  | 3, 2, 2 => 12
+  | 3, 2, 3 => 12
+  | 3, 3, 0 => 12
+  | 3, 3, 1 => 12
+  | 3, 3, 2 => 12
+  | 3, 3, 3 => 12
+  | _, _, _ => 0
+def bestPareto46_s2_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 6
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 6
+  | 0, 1, 1 => 6
+  | 0, 1, 2 => 6
+  | 0, 1, 3 => 6
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 6
+  | 0, 2, 2 => 6
+  | 0, 2, 3 => 6
+  | 0, 3, 0 => 3
+  | 0, 3, 1 => 6
+  | 0, 3, 2 => 6
+  | 0, 3, 3 => 3
+  | 1, 0, 0 => 6
+  | 1, 0, 1 => 6
+  | 1, 0, 2 => 6
+  | 1, 0, 3 => 6
+  | 1, 1, 0 => 6
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 6
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 6
+  | 1, 2, 3 => 6
+  | 1, 3, 0 => 6
+  | 1, 3, 1 => 3
+  | 1, 3, 2 => 6
+  | 1, 3, 3 => 3
+  | 2, 0, 0 => 3
+  | 2, 0, 1 => 6
+  | 2, 0, 2 => 6
+  | 2, 0, 3 => 6
+  | 2, 1, 0 => 6
+  | 2, 1, 1 => 3
+  | 2, 1, 2 => 6
+  | 2, 1, 3 => 6
+  | 2, 2, 0 => 9
+  | 2, 2, 1 => 9
+  | 2, 2, 2 => 11
+  | 2, 2, 3 => 9
+  | 2, 3, 0 => 9
+  | 2, 3, 1 => 9
+  | 2, 3, 2 => 9
+  | 2, 3, 3 => 6
+  | 3, 0, 0 => 3
+  | 3, 0, 1 => 6
+  | 3, 0, 2 => 6
+  | 3, 0, 3 => 6
+  | 3, 1, 0 => 6
+  | 3, 1, 1 => 3
+  | 3, 1, 2 => 6
+  | 3, 1, 3 => 6
+  | 3, 2, 0 => 6
+  | 3, 2, 1 => 6
+  | 3, 2, 2 => 9
+  | 3, 2, 3 => 6
+  | 3, 3, 0 => 6
+  | 3, 3, 1 => 6
+  | 3, 3, 2 => 6
+  | 3, 3, 3 => 8
+  | _, _, _ => 0
+def bestPareto46_s3_0 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 3
+  | 0, 0, 1 => 0
+  | 0, 0, 2 => 3
+  | 0, 0, 3 => 3
+  | 0, 1, 0 => 0
+  | 0, 1, 1 => 0
+  | 0, 1, 2 => 0
+  | 0, 1, 3 => 0
+  | 0, 2, 0 => 3
+  | 0, 2, 1 => 0
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 3
+  | 0, 3, 0 => 0
+  | 0, 3, 1 => 0
+  | 0, 3, 2 => 0
+  | 0, 3, 3 => 0
+  | 1, 0, 0 => 0
+  | 1, 0, 1 => 1
+  | 1, 0, 2 => 3
+  | 1, 0, 3 => 0
+  | 1, 1, 0 => 1
+  | 1, 1, 1 => 1
+  | 1, 1, 2 => 1
+  | 1, 1, 3 => 1
+  | 1, 2, 0 => 3
+  | 1, 2, 1 => 1
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 1
+  | 1, 3, 0 => 0
+  | 1, 3, 1 => 1
+  | 1, 3, 2 => 1
+  | 1, 3, 3 => 0
+  | 2, 0, 0 => 0
+  | 2, 0, 1 => 0
+  | 2, 0, 2 => 0
+  | 2, 0, 3 => 0
+  | 2, 1, 0 => 0
+  | 2, 1, 1 => 0
+  | 2, 1, 2 => 0
+  | 2, 1, 3 => 0
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 0
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 0
+  | 2, 3, 1 => 0
+  | 2, 3, 2 => 0
+  | 2, 3, 3 => 0
+  | 3, 0, 0 => 0
+  | 3, 0, 1 => 0
+  | 3, 0, 2 => 0
+  | 3, 0, 3 => 0
+  | 3, 1, 0 => 0
+  | 3, 1, 1 => 0
+  | 3, 1, 2 => 0
+  | 3, 1, 3 => 0
+  | 3, 2, 0 => 1
+  | 3, 2, 1 => 0
+  | 3, 2, 2 => 1
+  | 3, 2, 3 => 1
+  | 3, 3, 0 => 1
+  | 3, 3, 1 => 0
+  | 3, 3, 2 => 1
+  | 3, 3, 3 => 1
+  | _, _, _ => 0
+def bestPareto46_s3_1 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 1
+  | 0, 0, 1 => 1
+  | 0, 0, 2 => 1
+  | 0, 0, 3 => 1
+  | 0, 1, 0 => 1
+  | 0, 1, 1 => 0
+  | 0, 1, 2 => 3
+  | 0, 1, 3 => 0
+  | 0, 2, 0 => 1
+  | 0, 2, 1 => 3
+  | 0, 2, 2 => 3
+  | 0, 2, 3 => 1
+  | 0, 3, 0 => 1
+  | 0, 3, 1 => 0
+  | 0, 3, 2 => 1
+  | 0, 3, 3 => 0
+  | 1, 0, 0 => 0
+  | 1, 0, 1 => 0
+  | 1, 0, 2 => 0
+  | 1, 0, 3 => 0
+  | 1, 1, 0 => 0
+  | 1, 1, 1 => 3
+  | 1, 1, 2 => 3
+  | 1, 1, 3 => 3
+  | 1, 2, 0 => 0
+  | 1, 2, 1 => 3
+  | 1, 2, 2 => 3
+  | 1, 2, 3 => 3
+  | 1, 3, 0 => 0
+  | 1, 3, 1 => 0
+  | 1, 3, 2 => 0
+  | 1, 3, 3 => 0
+  | 2, 0, 0 => 0
+  | 2, 0, 1 => 0
+  | 2, 0, 2 => 0
+  | 2, 0, 3 => 0
+  | 2, 1, 0 => 0
+  | 2, 1, 1 => 0
+  | 2, 1, 2 => 0
+  | 2, 1, 3 => 0
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 0
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 0
+  | 2, 3, 1 => 0
+  | 2, 3, 2 => 0
+  | 2, 3, 3 => 0
+  | 3, 0, 0 => 0
+  | 3, 0, 1 => 0
+  | 3, 0, 2 => 0
+  | 3, 0, 3 => 0
+  | 3, 1, 0 => 0
+  | 3, 1, 1 => 0
+  | 3, 1, 2 => 0
+  | 3, 1, 3 => 0
+  | 3, 2, 0 => 0
+  | 3, 2, 1 => 1
+  | 3, 2, 2 => 1
+  | 3, 2, 3 => 1
+  | 3, 3, 0 => 0
+  | 3, 3, 1 => 1
+  | 3, 3, 2 => 1
+  | 3, 3, 3 => 1
+  | _, _, _ => 0
+def bestPareto46_s3_2 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 1
+  | 0, 0, 1 => 0
+  | 0, 0, 2 => 1
+  | 0, 0, 3 => 1
+  | 0, 1, 0 => 0
+  | 0, 1, 1 => 0
+  | 0, 1, 2 => 1
+  | 0, 1, 3 => 1
+  | 0, 2, 0 => 1
+  | 0, 2, 1 => 1
+  | 0, 2, 2 => 1
+  | 0, 2, 3 => 1
+  | 0, 3, 0 => 1
+  | 0, 3, 1 => 1
+  | 0, 3, 2 => 1
+  | 0, 3, 3 => 1
+  | 1, 0, 0 => 0
+  | 1, 0, 1 => 0
+  | 1, 0, 2 => 1
+  | 1, 0, 3 => 1
+  | 1, 1, 0 => 0
+  | 1, 1, 1 => 1
+  | 1, 1, 2 => 1
+  | 1, 1, 3 => 1
+  | 1, 2, 0 => 1
+  | 1, 2, 1 => 1
+  | 1, 2, 2 => 1
+  | 1, 2, 3 => 1
+  | 1, 3, 0 => 1
+  | 1, 3, 1 => 1
+  | 1, 3, 2 => 1
+  | 1, 3, 3 => 1
+  | 2, 0, 0 => 1
+  | 2, 0, 1 => 1
+  | 2, 0, 2 => 1
+  | 2, 0, 3 => 1
+  | 2, 1, 0 => 1
+  | 2, 1, 1 => 1
+  | 2, 1, 2 => 1
+  | 2, 1, 3 => 1
+  | 2, 2, 0 => 4
+  | 2, 2, 1 => 4
+  | 2, 2, 2 => 7
+  | 2, 2, 3 => 4
+  | 2, 3, 0 => 1
+  | 2, 3, 1 => 1
+  | 2, 3, 2 => 4
+  | 2, 3, 3 => 1
+  | 3, 0, 0 => 1
+  | 3, 0, 1 => 1
+  | 3, 0, 2 => 1
+  | 3, 0, 3 => 1
+  | 3, 1, 0 => 1
+  | 3, 1, 1 => 1
+  | 3, 1, 2 => 1
+  | 3, 1, 3 => 1
+  | 3, 2, 0 => 1
+  | 3, 2, 1 => 1
+  | 3, 2, 2 => 4
+  | 3, 2, 3 => 1
+  | 3, 3, 0 => 1
+  | 3, 3, 1 => 1
+  | 3, 3, 2 => 1
+  | 3, 3, 3 => 2
+  | _, _, _ => 0
+def bestPareto46_s3_3 (x2 x1 x0 : Nat) : Nat :=
+  match x2, x1, x0 with
+  | 0, 0, 0 => 0
+  | 0, 0, 1 => 0
+  | 0, 0, 2 => 0
+  | 0, 0, 3 => 0
+  | 0, 1, 0 => 0
+  | 0, 1, 1 => 0
+  | 0, 1, 2 => 0
+  | 0, 1, 3 => 0
+  | 0, 2, 0 => 0
+  | 0, 2, 1 => 0
+  | 0, 2, 2 => 0
+  | 0, 2, 3 => 0
+  | 0, 3, 0 => 0
+  | 0, 3, 1 => 0
+  | 0, 3, 2 => 0
+  | 0, 3, 3 => 0
+  | 1, 0, 0 => 0
+  | 1, 0, 1 => 0
+  | 1, 0, 2 => 0
+  | 1, 0, 3 => 0
+  | 1, 1, 0 => 0
+  | 1, 1, 1 => 0
+  | 1, 1, 2 => 0
+  | 1, 1, 3 => 0
+  | 1, 2, 0 => 0
+  | 1, 2, 1 => 0
+  | 1, 2, 2 => 0
+  | 1, 2, 3 => 0
+  | 1, 3, 0 => 0
+  | 1, 3, 1 => 0
+  | 1, 3, 2 => 0
+  | 1, 3, 3 => 0
+  | 2, 0, 0 => 0
+  | 2, 0, 1 => 0
+  | 2, 0, 2 => 0
+  | 2, 0, 3 => 0
+  | 2, 1, 0 => 0
+  | 2, 1, 1 => 0
+  | 2, 1, 2 => 0
+  | 2, 1, 3 => 0
+  | 2, 2, 0 => 0
+  | 2, 2, 1 => 0
+  | 2, 2, 2 => 0
+  | 2, 2, 3 => 0
+  | 2, 3, 0 => 0
+  | 2, 3, 1 => 0
+  | 2, 3, 2 => 0
+  | 2, 3, 3 => 0
+  | 3, 0, 0 => 0
+  | 3, 0, 1 => 0
+  | 3, 0, 2 => 0
+  | 3, 0, 3 => 0
+  | 3, 1, 0 => 0
+  | 3, 1, 1 => 0
+  | 3, 1, 2 => 0
+  | 3, 1, 3 => 0
+  | 3, 2, 0 => 0
+  | 3, 2, 1 => 0
+  | 3, 2, 2 => 0
+  | 3, 2, 3 => 0
+  | 3, 3, 0 => 0
+  | 3, 3, 1 => 0
+  | 3, 3, 2 => 0
+  | 3, 3, 3 => 0
+  | _, _, _ => 0
+def bestPareto46 (x0 x1 x2 x3 x4 : Nat) : Nat :=
+  match x4, x3 with
+  | 0, 0 => bestPareto46_s0_0 x2 x1 x0
+  | 0, 1 => bestPareto46_s0_1 x2 x1 x0
+  | 0, 2 => bestPareto46_s0_2 x2 x1 x0
+  | 0, 3 => bestPareto46_s0_3 x2 x1 x0
+  | 1, 0 => bestPareto46_s1_0 x2 x1 x0
+  | 1, 1 => bestPareto46_s1_1 x2 x1 x0
+  | 1, 2 => bestPareto46_s1_2 x2 x1 x0
+  | 1, 3 => bestPareto46_s1_3 x2 x1 x0
+  | 2, 0 => bestPareto46_s2_0 x2 x1 x0
+  | 2, 1 => bestPareto46_s2_1 x2 x1 x0
+  | 2, 2 => bestPareto46_s2_2 x2 x1 x0
+  | 2, 3 => bestPareto46_s2_3 x2 x1 x0
+  | 3, 0 => bestPareto46_s3_0 x2 x1 x0
+  | 3, 1 => bestPareto46_s3_1 x2 x1 x0
+  | 3, 2 => bestPareto46_s3_2 x2 x1 x0
+  | 3, 3 => bestPareto46_s3_3 x2 x1 x0
+  | _, _ => bestPareto46_s0_0 x2 x1 x0
+
+def dist46Vec (u : State 4 5) (k : Nat) : Nat :=
+  match k with
+  | 0 => d45S_A u
+  | 1 => d45S_A (permState_s35 swap23_peg u)
+  | 2 => d45S_B u
+  | 3 => d45S_B (permState_s35 swap23_peg u)
+  | 4 => d45S_C u
+  | _ => d45S_C (permState_s35 swap23_peg u)
+
+def pareto46Ok (x0 x1 x2 x3 x4 : Fin 4) : Bool :=
+  let i := bestPareto46 x0.val x1.val x2.val x3.val x4.val
+  let s0 := swap23Nat x0.val; let s1 := swap23Nat x1.val; let s2 := swap23Nat x2.val
+  let s3 := swap23Nat x3.val; let s4 := swap23Nat x4.val
+  decide (i < 13) &&
+  decide (d45_A x0.val x1.val x2.val x3.val x4.val ≤ pareto46 i 0) &&
+  decide (d45_A s0 s1 s2 s3 s4 ≤ pareto46 i 1) &&
+  decide (d45_B x0.val x1.val x2.val x3.val x4.val ≤ pareto46 i 2) &&
+  decide (d45_B s0 s1 s2 s3 s4 ≤ pareto46 i 3) &&
+  decide (d45_C x0.val x1.val x2.val x3.val x4.val ≤ pareto46 i 4) &&
+  decide (d45_C s0 s1 s2 s3 s4 ≤ pareto46 i 5)
+
+theorem pareto46Ok_0 : ∀ x0 x1 x2 x3 : Fin 4, pareto46Ok x0 x1 x2 x3 ⟨0, by decide⟩ = true := by decide
+theorem pareto46Ok_1 : ∀ x0 x1 x2 x3 : Fin 4, pareto46Ok x0 x1 x2 x3 ⟨1, by decide⟩ = true := by decide
+theorem pareto46Ok_2 : ∀ x0 x1 x2 x3 : Fin 4, pareto46Ok x0 x1 x2 x3 ⟨2, by decide⟩ = true := by decide
+theorem pareto46Ok_3 : ∀ x0 x1 x2 x3 : Fin 4, pareto46Ok x0 x1 x2 x3 ⟨3, by decide⟩ = true := by decide
+
+theorem pareto46_dom (u : State 4 5) :
+    bestPareto46 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val < 13 ∧
+    ∀ k : Fin 6, dist46Vec u k.val ≤
+      pareto46 (bestPareto46 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val) k.val := by
+  have h : pareto46Ok (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) (u ⟨3, by decide⟩) (u ⟨4, by decide⟩) = true := by
+    match h4 : u ⟨4, by decide⟩ with
+    | ⟨0, _⟩ => exact pareto46Ok_0 _ _ _ _
+    | ⟨1, _⟩ => exact pareto46Ok_1 _ _ _ _
+    | ⟨2, _⟩ => exact pareto46Ok_2 _ _ _ _
+    | ⟨3, _⟩ => exact pareto46Ok_3 _ _ _ _
+  unfold pareto46Ok at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  refine ⟨h.1.1.1.1.1.1, fun k => ?_⟩
+  match k with
+  | ⟨0, _⟩ => exact h.1.1.1.1.1.2
+  | ⟨1, _⟩ => exact h.1.1.1.1.2
+  | ⟨2, _⟩ => exact h.1.1.1.2
+  | ⟨3, _⟩ => exact h.1.1.2
+  | ⟨4, _⟩ => exact h.1.2
+  | ⟨5, _⟩ => exact h.2
+
+theorem pareto46_pair : ∀ i j : Fin 13, ∃ k : Fin 6, pareto46 i.val k.val + pareto46 j.val k.val ≤ 16 := by decide
+
+theorem hanoi_4_6_walk_le_17 (u v : State 4 6) :
+    ∃ L, L ≤ 17 ∧ Walk (HanoiAdj (p := 4) (n := 6)) u v L := by
+  by_cases hbot : u ⟨5, by decide⟩ = v ⟨5, by decide⟩
+  · obtain ⟨L, hL, hw⟩ := hanoi_4_5_walk_le_13 (dropBottomState u) (dropBottomState v)
+    have hw' := appendBottomState_walk (u ⟨5, by decide⟩) hw
+    have hu_eq : appendBottomState (u ⟨5, by decide⟩) (dropBottomState u) = u :=
+      appendBottomState_dropBottomState_s28 u
+    have hv_eq : appendBottomState (u ⟨5, by decide⟩) (dropBottomState v) = v := by
+      rw [hbot]; exact appendBottomState_dropBottomState_s28 v
+    rw [hu_eq, hv_eq] at hw'
+    exact ⟨L, by omega, hw'⟩
+  · let a := u ⟨5, by decide⟩
+    let b := v ⟨5, by decide⟩
+    have hab : a ≠ b := hbot
+    let π := pegBij4 a b
+    let πinv := pegBij4Inv a b hab
+    let u' : State 4 5 := permState_s35 πinv (dropBottomState u)
+    let v' : State 4 5 := permState_s35 πinv (dropBottomState v)
+    have hpu := pareto46_dom u'
+    have hpv := pareto46_dom v'
+    obtain ⟨k, hk⟩ := pareto46_pair ⟨_, hpu.1⟩ ⟨_, hpv.1⟩
+    have hdu := hpu.2 k
+    have hdv := hpv.2 k
+    dsimp only at hk; have hsum : dist46Vec u' k.val + dist46Vec v' k.val ≤ 16 := by omega
+    have hstitch : ∀ (σ : Fin 4 → Fin 4) (m : State 4 5) (k1 k2 : Nat),
+        (∀ x y, σ x = σ y → x = y) →
+        σ ⟨0, by decide⟩ = a → σ ⟨1, by decide⟩ = b →
+        (∀ i : Fin 5, m i ≠ ⟨0, by decide⟩ ∧ m i ≠ ⟨1, by decide⟩) →
+        Walk (HanoiAdj (p := 4) (n := 5)) (dropBottomState u) (permState_s35 σ m) k1 →
+        Walk (HanoiAdj (p := 4) (n := 5)) (dropBottomState v) (permState_s35 σ m) k2 →
+        k1 + k2 ≤ 16 →
+        ∃ L, L ≤ 17 ∧ Walk (HanoiAdj (p := 4) (n := 6)) u v L := by
+      intro σ m k1 k2 hσinj hσ0 hσ1 hm hw1 hw2 hle
+      have hmid_adj : HanoiAdj (p := 4) (n := 6)
+          (appendBottomState a (permState_s35 σ m))
+          (appendBottomState b (permState_s35 σ m)) := by
+        refine ⟨⟨5, by decide⟩, ?_, ?_, ?_⟩
+        · simp [appendBottomState]; exact hab
+        · intro i hi
+          have hlt : i.val < 5 := by have := i.isLt; have hne : i.val ≠ 5 := fun e => hi (Fin.ext e); omega
+          simp [appendBottomState, hlt]
+        · intro j hj
+          have hlt : j.val < 5 := hj
+          simp only [appendBottomState, hlt, ↓reduceDIte, Nat.lt_irrefl]
+          have h01 := hm ⟨j.val, hlt⟩
+          constructor
+          · intro e; rw [← hσ0] at e; exact h01.1 (hσinj _ _ e)
+          · intro e; rw [← hσ1] at e; exact h01.2 (hσinj _ _ e)
+      have hfull := Walk.trans (appendBottomState_walk a hw1)
+        (Walk.cons hmid_adj (Walk.symm (fun h => hanoiAdj_symm h) (appendBottomState_walk b hw2)))
+      rw [appendBottomState_dropBottomState_s28 u, appendBottomState_dropBottomState_s28 v] at hfull
+      exact ⟨k1 + (k2 + 1), by omega, hfull⟩
+    have hu_id : permState_s35 π u' = dropBottomState u := by
+      funext i; exact pegBij4_pegBij4Inv a b hab _
+    have hv_id : permState_s35 π v' = dropBottomState v := by
+      funext i; exact pegBij4_pegBij4Inv a b hab _
+    let σ : Fin 4 → Fin 4 := fun x => π (swap23_peg x)
+    have hσinj : ∀ x y, σ x = σ y → x = y := fun x y h =>
+      swap23_peg_inj _ _ (pegBij4_inj a b hab _ _ h)
+    have hσ0 : σ ⟨0, by decide⟩ = a := by dsimp only [σ, swap23_peg, swap23Nat]; exact pegBij4_0 a b
+    have hσ1 : σ ⟨1, by decide⟩ = b := by dsimp only [σ, swap23_peg, swap23Nat]; exact pegBij4_1 a b
+    have hu_sw : permState_s35 σ (permState_s35 swap23_peg u') = dropBottomState u := by
+      funext i; dsimp only [permState_s35, σ]; rw [swap23_peg_invol]; exact pegBij4_pegBij4Inv a b hab _
+    have hv_sw : permState_s35 σ (permState_s35 swap23_peg v') = dropBottomState v := by
+      funext i; dsimp only [permState_s35, σ]; rw [swap23_peg_invol]; exact pegBij4_pegBij4Inv a b hab _
+    match k with
+    | ⟨0, _⟩ =>
+      dsimp only [dist46Vec] at hsum
+      have hwu := walk_perm_s35 π (pegBij4_inj a b hab) (d45S_A_walk _ u' rfl)
+      have hwv := walk_perm_s35 π (pegBij4_inj a b hab) (d45S_A_walk _ v' rfl)
+      rw [hu_id] at hwu; rw [hv_id] at hwv
+      exact hstitch π mid45_A _ _ (pegBij4_inj a b hab) (pegBij4_0 a b) (pegBij4_1 a b) mid45_A_avoids01 hwu hwv hsum
+    | ⟨1, _⟩ =>
+      dsimp only [dist46Vec] at hsum
+      have hwu := walk_perm_s35 σ hσinj (d45S_A_walk _ (permState_s35 swap23_peg u') rfl)
+      have hwv := walk_perm_s35 σ hσinj (d45S_A_walk _ (permState_s35 swap23_peg v') rfl)
+      rw [hu_sw] at hwu; rw [hv_sw] at hwv
+      exact hstitch σ mid45_A _ _ hσinj hσ0 hσ1 mid45_A_avoids01 hwu hwv hsum
+    | ⟨2, _⟩ =>
+      dsimp only [dist46Vec] at hsum
+      have hwu := walk_perm_s35 π (pegBij4_inj a b hab) (d45S_B_walk _ u' rfl)
+      have hwv := walk_perm_s35 π (pegBij4_inj a b hab) (d45S_B_walk _ v' rfl)
+      rw [hu_id] at hwu; rw [hv_id] at hwv
+      exact hstitch π mid45_B _ _ (pegBij4_inj a b hab) (pegBij4_0 a b) (pegBij4_1 a b) mid45_B_avoids01 hwu hwv hsum
+    | ⟨3, _⟩ =>
+      dsimp only [dist46Vec] at hsum
+      have hwu := walk_perm_s35 σ hσinj (d45S_B_walk _ (permState_s35 swap23_peg u') rfl)
+      have hwv := walk_perm_s35 σ hσinj (d45S_B_walk _ (permState_s35 swap23_peg v') rfl)
+      rw [hu_sw] at hwu; rw [hv_sw] at hwv
+      exact hstitch σ mid45_B _ _ hσinj hσ0 hσ1 mid45_B_avoids01 hwu hwv hsum
+    | ⟨4, _⟩ =>
+      dsimp only [dist46Vec] at hsum
+      have hwu := walk_perm_s35 π (pegBij4_inj a b hab) (d45S_C_walk _ u' rfl)
+      have hwv := walk_perm_s35 π (pegBij4_inj a b hab) (d45S_C_walk _ v' rfl)
+      rw [hu_id] at hwu; rw [hv_id] at hwv
+      exact hstitch π mid45_C _ _ (pegBij4_inj a b hab) (pegBij4_0 a b) (pegBij4_1 a b) mid45_C_avoids01 hwu hwv hsum
+    | ⟨5, _⟩ =>
+      dsimp only [dist46Vec] at hsum
+      have hwu := walk_perm_s35 σ hσinj (d45S_C_walk _ (permState_s35 swap23_peg u') rfl)
+      have hwv := walk_perm_s35 σ hσinj (d45S_C_walk _ (permState_s35 swap23_peg v') rfl)
+      rw [hu_sw] at hwu; rw [hv_sw] at hwv
+      exact hstitch σ mid45_C _ _ hσinj hσ0 hσ1 mid45_C_avoids01 hwu hwv hsum
+
+/-- Exact super-diagonal diameter of `H_4^6`: `diam(H_4^6) = 17`. -/
+theorem hanoi_4_6_diameter_exact :
+    (∀ u v : State 4 6, ∃ d, HasDist (HanoiAdj (p := 4) (n := 6)) u v d ∧ d ≤ 17) ∧
+    (∃ u v : State 4 6, HasDist (HanoiAdj (p := 4) (n := 6)) u v 17) := by
+  constructor
+  · intro u v
+    obtain ⟨L, hL, hw⟩ := hanoi_4_6_walk_le_17 u v
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨d, hd, Nat.le_trans hdle hL⟩
+  · obtain ⟨v, hv⟩ := (hanoi_4_6_ext_eccentricity_exact ⟨0, by decide⟩).2
+    exact ⟨v, extState ⟨0, by decide⟩, hv⟩
+
+/-- Unified exact diameter across the ENTIRE 4-peg quadratic regime `1 ≤ n ≤ 6 = C(4, 2)`:
+    `diam(H_4^n) = frameStewart 4 n` (`1, 3, 5, 9, 13, 17`). -/
+theorem hanoi_4_quadratic_diameter_exact {n : Nat} (hn1 : 1 ≤ n) (hn6 : n ≤ 6) :
+    (∀ u v : State 4 n, ∃ d, HasDist (HanoiAdj (p := 4) (n := n)) u v d ∧ d ≤ frameStewart 4 n) ∧
+    (∃ u v : State 4 n, HasDist (HanoiAdj (p := 4) (n := n)) u v (frameStewart 4 n)) := by
+  have hcases : n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 ∨ n = 6 := by omega
+  rcases hcases with rfl | rfl | rfl | rfl | rfl | rfl
+  · have hfs : frameStewart 4 1 = 1 := by decide
+    rw [hfs]; exact hanoi_diameter_exact_lt_p (p := 4) (n := 1) (by decide) (by decide)
+  · have hfs : frameStewart 4 2 = 3 := by decide
+    rw [hfs]; exact hanoi_diameter_exact_lt_p (p := 4) (n := 2) (by decide) (by decide)
+  · have hfs : frameStewart 4 3 = 5 := by decide
+    rw [hfs]; exact hanoi_diameter_exact_lt_p (p := 4) (n := 3) (by decide) (by decide)
+  · have hfs : frameStewart 4 4 = 9 := by decide
+    rw [hfs]; exact hanoi_4_4_diameter_exact
+  · have hfs : frameStewart 4 5 = 13 := by decide
+    rw [hfs]; exact hanoi_4_5_diameter_exact
+  · have hfs : frameStewart 4 6 = 17 := by decide
+    rw [hfs]; exact hanoi_4_6_diameter_exact
+
+/-! ## Section 1.36: Decoupled Active-Conservation Pareto Proof (`18 ≤ γ(H_5^3) ≤ 19`, `22 ≤ χ_d(H_5^3) ≤ 24`) and Even-`p` Improvement (`χ_d(H_p^3) = γ(H_p^3) + p` for Even `p ≥ 48`) -/
+
+/-! ### Part 1: Fast Bitmask Geometry, Generic Active Conservation, and Exact `18 ≤ γ(H_5^3) ≤ 19` -/
+
+def pairIdx5 (x y : Fin 5) : Fin 25 :=
+  ⟨5 * x.val + y.val, by have := x.isLt; have := y.isLt; omega⟩
+
+def pairX5 (v : Fin 25) : Fin 5 :=
+  match v.val with
+  | 0 | 1 | 2 | 3 | 4 => ⟨0, by decide⟩
+  | 5 | 6 | 7 | 8 | 9 => ⟨1, by decide⟩
+  | 10 | 11 | 12 | 13 | 14 => ⟨2, by decide⟩
+  | 15 | 16 | 17 | 18 | 19 => ⟨3, by decide⟩
+  | _ => ⟨4, by decide⟩
+
+def pairY5 (v : Fin 25) : Fin 5 :=
+  match v.val with
+  | 0 | 5 | 10 | 15 | 20 => ⟨0, by decide⟩
+  | 1 | 6 | 11 | 16 | 21 => ⟨1, by decide⟩
+  | 2 | 7 | 12 | 17 | 22 => ⟨2, by decide⟩
+  | 3 | 8 | 13 | 18 | 23 => ⟨3, by decide⟩
+  | _ => ⟨4, by decide⟩
+
+theorem pairX5_pairIdx5 (x y : Fin 5) : pairX5 (pairIdx5 x y) = x := by revert x y; decide
+theorem pairY5_pairIdx5 (x y : Fin 5) : pairY5 (pairIdx5 x y) = y := by revert x y; decide
+theorem pairIdx5_pairXY5 (v : Fin 25) : pairIdx5 (pairX5 v) (pairY5 v) = v := by revert v; decide
+
+def state53ToPair (u : State 5 3) : Fin 25 :=
+  pairIdx5 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩)
+
+def pairToState53 (c : Fin 5) (v : Fin 25) : State 5 3 :=
+  st3 (pairX5 v) (pairY5 v) c c
+
+theorem state53ToPair_pairToState53 (c : Fin 5) (v : Fin 25) :
+    state53ToPair (pairToState53 c v) = v := pairIdx5_pairXY5 v
+
+theorem pairToState53_state53ToPair {u : State 5 3} {c : Fin 5}
+    (hc : u ⟨2, by decide⟩ = c) :
+    pairToState53 c (state53ToPair u) = u := by
+  funext i
+  match i with
+  | ⟨0, _⟩ => exact pairX5_pairIdx5 _ _
+  | ⟨1, _⟩ => exact pairY5_pairIdx5 _ _
+  | ⟨2, _⟩ => exact hc.symm
+
+def inLayerNb5 (v w : Fin 25) : Bool :=
+  let xv := (pairX5 v).val; let yv := (pairY5 v).val
+  let xw := (pairX5 w).val; let yw := (pairY5 w).val
+  (yw == yv) || (xv != yv && xw == xv && yw != xv)
+
+theorem inLayerNb5_iff_closedNb (c : Fin 5) (v w : Fin 25) :
+    inLayerNb5 v w = true ↔
+      ClosedNb (HanoiAdj (p := 5) (n := 3)) (pairToState53 c v) (pairToState53 c w) := by
+  constructor
+  · intro h
+    by_cases hvw : v = w
+    · subst hvw; exact Or.inl rfl
+    · right
+      unfold inLayerNb5 at h
+      simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
+      rcases h with hy | ⟨⟨hxy, hx⟩, hny⟩
+      · have hne_x : pairX5 v ≠ pairX5 w := fun ex => hvw (by
+          rw [← pairIdx5_pairXY5 v, ← pairIdx5_pairXY5 w, ex, Fin.ext hy])
+        refine ⟨⟨0, by decide⟩, hne_x, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+        match i with
+        | ⟨0, _⟩ => exact absurd rfl hi
+        | ⟨1, _⟩ => exact (Fin.ext hy).symm
+        | ⟨2, _⟩ => rfl
+      · have hne_y : pairY5 v ≠ pairY5 w := fun ey => hvw (by
+          rw [← pairIdx5_pairXY5 v, ← pairIdx5_pairXY5 w, (Fin.ext hx).symm, ey])
+        refine ⟨⟨1, by decide⟩, hne_y, fun i hi => ?_, fun j hj => ?_⟩
+        · match i with
+          | ⟨0, _⟩ => exact (Fin.ext hx).symm
+          | ⟨1, _⟩ => exact absurd rfl hi
+          | ⟨2, _⟩ => rfl
+        · match j with
+          | ⟨0, _⟩ => exact ⟨fun e => hxy (congrArg Fin.val e), fun e => hny (congrArg Fin.val e).symm⟩
+          | ⟨1, _⟩ => dsimp only at hj; omega
+          | ⟨2, _⟩ => dsimp only at hj; omega
+  · intro h
+    rcases h with heq | ⟨d, hne, hsame, htop⟩
+    · have hv : v = w := by
+        have := congrArg state53ToPair heq
+        rwa [state53ToPair_pairToState53, state53ToPair_pairToState53] at this
+      subst hv; unfold inLayerNb5; simp
+    · match d with
+      | ⟨0, _⟩ =>
+          have hy : pairY5 v = pairY5 w := hsame ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          unfold inLayerNb5; simp [hy]
+      | ⟨1, _⟩ =>
+          have hx : pairX5 v = pairX5 w := hsame ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          have h0 : pairX5 v ≠ pairY5 v ∧ pairX5 v ≠ pairY5 w := htop ⟨0, by decide⟩ (by dsimp only; omega)
+          unfold inLayerNb5
+          have hxy : (pairX5 v).val ≠ (pairY5 v).val := fun e => h0.1 (Fin.ext e)
+          have hny : (pairY5 w).val ≠ (pairX5 v).val := fun e => h0.2 (Fin.ext e).symm
+          simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+          exact Or.inr ⟨⟨hxy, congrArg Fin.val hx.symm⟩, hny⟩
+      | ⟨2, _⟩ => exact absurd rfl hne
+
+/-- Fast literal 25-bit neighborhood masks for `Fin 25`. -/
+def nbMask5 (v : Fin 25) : Nat :=
+  match v.val with
+  | 0 => 1082401 | 1 => 2164830 | 2 => 4329630 | 3 => 8659230 | 4 => 17318430
+  | 5 => 1083297 | 6 => 2164802 | 7 => 4330404 | 8 => 8659880 | 9 => 17318832
+  | 10 => 1109025 | 11 => 2190402 | 12 => 4329604 | 13 => 8678664 | 14 => 17329680
+  | 15 => 1803297 | 16 => 2852930 | 17 => 4952196 | 18 => 8659208 | 19 => 17547792
+  | 20 => 15762465 | 21 => 15796290 | 22 => 15863940 | 23 => 15999240 | _ => 17318416
+
+/-- Fast 5-bit popcount lookup table. -/
+def pop5_s36 (x : Nat) : Nat :=
+  match x with
+  | 0 => 0 | 1 => 1 | 2 => 1 | 3 => 2 | 4 => 1 | 5 => 2 | 6 => 2 | 7 => 3
+  | 8 => 1 | 9 => 2 | 10 => 2 | 11 => 3 | 12 => 2 | 13 => 3 | 14 => 3 | 15 => 4
+  | 16 => 1 | 17 => 2 | 18 => 2 | 19 => 3 | 20 => 2 | 21 => 3 | 22 => 3 | 23 => 4
+  | 24 => 2 | 25 => 3 | 26 => 3 | 27 => 4 | 28 => 3 | 29 => 4 | 30 => 4 | _ => 5
+
+def pop25 (m : Nat) : Nat :=
+  pop5_s36 (m &&& 31) + pop5_s36 ((m >>> 5) &&& 31) + pop5_s36 ((m >>> 10) &&& 31) +
+  pop5_s36 ((m >>> 15) &&& 31) + pop5_s36 ((m >>> 20) &&& 31)
+
+def isOff5 (c : Fin 5) (v : Fin 25) : Bool :=
+  pairX5 v != c && pairY5 v != c && pairX5 v != pairY5 v
+
+def isDiag5 (c : Fin 5) (v : Fin 25) : Bool :=
+  pairX5 v != c && pairX5 v == pairY5 v
+
+def isInact5 (c : Fin 5) (v : Fin 25) : Bool :=
+  pairX5 v == c || pairY5 v == c
+
+def isOffNZ5 (c : Fin 5) (v : Fin 25) : Bool :=
+  isOff5 c v && pairX5 v != ⟨0, by decide⟩ && pairY5 v != ⟨0, by decide⟩
+
+def isOffZ5 (c : Fin 5) (v : Fin 25) : Bool :=
+  isOff5 c v && (pairX5 v == ⟨0, by decide⟩ || pairY5 v == ⟨0, by decide⟩)
+
+def isDiagZ5 (c : Fin 5) (v : Fin 25) : Bool :=
+  isDiag5 c v && pairX5 v == ⟨0, by decide⟩
+
+def isDiagNZ5 (c : Fin 5) (v : Fin 25) : Bool :=
+  isDiag5 c v && pairX5 v != ⟨0, by decide⟩
+
+theorem nbMask5_testBit (v w : Fin 25) : (nbMask5 v).testBit w.val = inLayerNb5 v w := by
+  revert v w; decide
+
+theorem inact0_testBit (w : Fin 25) : (1082431 : Nat).testBit w.val = isInact5 ⟨0, by decide⟩ w := by
+  revert w; decide
+
+theorem diag0_testBit (w : Fin 25) : (17043520 : Nat).testBit w.val = isDiag5 ⟨0, by decide⟩ w := by
+  revert w; decide
+
+theorem off0_testBit (w : Fin 25) : (15428480 : Nat).testBit w.val = isOff5 ⟨0, by decide⟩ w := by
+  revert w; decide
+
+theorem inact1_testBit (w : Fin 25) : (2165730 : Nat).testBit w.val = isInact5 ⟨1, by decide⟩ w := by
+  revert w; decide
+
+theorem offNZ1_testBit (w : Fin 25) : (13262848 : Nat).testBit w.val = isOffNZ5 ⟨1, by decide⟩ w := by
+  revert w; decide
+
+theorem offZ1_testBit (w : Fin 25) : (1082396 : Nat).testBit w.val = isOffZ5 ⟨1, by decide⟩ w := by
+  revert w; decide
+
+theorem diagZ1_testBit (w : Fin 25) : (1 : Nat).testBit w.val = isDiagZ5 ⟨1, by decide⟩ w := by
+  revert w; decide
+
+theorem diagNZ1_testBit (w : Fin 25) : (17043456 : Nat).testBit w.val = isDiagNZ5 ⟨1, by decide⟩ w := by
+  revert w; decide
+
+theorem pop5_s36_eq_filter (x : Fin 32) :
+    pop5_s36 x.val = ((List.finRange 5).filter (fun j => x.val.testBit j.val)).length := by
+  revert x; decide
+
+theorem pop25_eq_filter (m : Nat) :
+    pop25 m = ((List.finRange 25).filter (fun w => m.testBit w.val)).length := by
+  have h5 : ∀ b : Nat,
+      pop5_s36 ((m >>> b) &&& 31) =
+      ((List.finRange 5).filter (fun j => m.testBit (b + j.val))).length := by
+    intro b
+    have hlt : (m >>> b) &&& 31 < 32 := by
+      have hle : (m >>> b) &&& 31 ≤ 31 := Nat.and_le_right
+      omega
+    have hp := pop5_s36_eq_filter ⟨(m >>> b) &&& 31, hlt⟩
+    rw [hp]
+    congr 1
+    apply List.filter_congr; intro j _
+    rw [Nat.testBit_and, Nat.testBit_shiftRight]
+    have h31 : (31 : Nat).testBit j.val = true := by revert j; decide
+    rw [h31, Bool.and_true]
+  have hsplit : (List.finRange 25) =
+      (List.finRange 5).map (fun j => ⟨j.val, by have := j.isLt; omega⟩) ++
+      (List.finRange 5).map (fun j => ⟨5 + j.val, by have := j.isLt; omega⟩) ++
+      (List.finRange 5).map (fun j => ⟨10 + j.val, by have := j.isLt; omega⟩) ++
+      (List.finRange 5).map (fun j => ⟨15 + j.val, by have := j.isLt; omega⟩) ++
+      (List.finRange 5).map (fun j => ⟨20 + j.val, by have := j.isLt; omega⟩) := by decide
+  rw [hsplit]
+  simp only [List.filter_append, List.length_append, List.filter_map, List.length_map]
+  unfold pop25
+  have h5_0 : pop5_s36 (m &&& 31) = ((List.finRange 5).filter (fun j => m.testBit j.val)).length := by
+    have := h5 0
+    simp only [Nat.shiftRight_zero, Nat.zero_add] at this
+    exact this
+  rw [h5_0, h5 5, h5 10, h5 15, h5 20]
+  rfl
+
+def checkK3_0 (v0 v1 v2 : Fin 25) : Bool :=
+  if v0 == v1 || v0 == v2 || v1 == v2 then true
+  else
+    let cov := nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2
+    if (cov &&& 1082431) != 1082431 then true
+    else
+      let off := pop25 (cov &&& 15428480) +
+        2 * ((if isOff5 ⟨0, by decide⟩ v0 then 1 else 0) +
+             (if isOff5 ⟨0, by decide⟩ v1 then 1 else 0) +
+             (if isOff5 ⟨0, by decide⟩ v2 then 1 else 0))
+      let diag := pop25 (cov &&& 17043520) +
+        3 * ((if isDiag5 ⟨0, by decide⟩ v0 then 1 else 0) +
+             (if isDiag5 ⟨0, by decide⟩ v1 then 1 else 0) +
+             (if isDiag5 ⟨0, by decide⟩ v2 then 1 else 0))
+      (decide (off ≤ 8) && decide (diag ≤ 5)) || (decide (off ≤ 12) && decide (diag ≤ 2))
+
+theorem checkK3_0_v0 : ∀ v1 v2 : Fin 25, checkK3_0 ⟨0, by decide⟩ v1 v2 = true := by decide
+theorem checkK3_0_v5 : ∀ v1 v2 : Fin 25, checkK3_0 ⟨5, by decide⟩ v1 v2 = true := by decide
+
+def checkK4_0 (v0 v1 v2 v3 : Fin 25) : Bool :=
+  if v3.val < v2.val || v0 == v1 || v0 == v2 || v0 == v3 || v1 == v2 || v1 == v3 || v2 == v3 then true
+  else
+    let cov := nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2 ||| nbMask5 v3
+    if (cov &&& 1082431) != 1082431 then true
+    else
+      let off := pop25 (cov &&& 15428480) +
+        2 * ((if isOff5 ⟨0, by decide⟩ v0 then 1 else 0) +
+             (if isOff5 ⟨0, by decide⟩ v1 then 1 else 0) +
+             (if isOff5 ⟨0, by decide⟩ v2 then 1 else 0) +
+             (if isOff5 ⟨0, by decide⟩ v3 then 1 else 0))
+      let diag := pop25 (cov &&& 17043520) +
+        3 * ((if isDiag5 ⟨0, by decide⟩ v0 then 1 else 0) +
+             (if isDiag5 ⟨0, by decide⟩ v1 then 1 else 0) +
+             (if isDiag5 ⟨0, by decide⟩ v2 then 1 else 0) +
+             (if isDiag5 ⟨0, by decide⟩ v3 then 1 else 0))
+      decide (off + diag < 19) ||
+      (decide (off = 10) && decide (diag = 9)) ||
+      (decide (off = 13) && decide (diag = 6)) ||
+      (decide (off = 16) && decide (diag = 3))
+
+theorem checkK4_0_0_1 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨1, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_2 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨2, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_3 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨3, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_4 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨4, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_7 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨7, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_12 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨12, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_17 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨17, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_0_22 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨0, by decide⟩ ⟨22, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_1 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨1, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_2 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨2, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_3 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨3, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_4 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨4, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_7 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨7, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_12 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨12, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_17 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨17, by decide⟩ v2 v3 = true := by decide
+theorem checkK4_0_5_22 : ∀ v2 v3 : Fin 25, checkK4_0 ⟨5, by decide⟩ ⟨22, by decide⟩ v2 v3 = true := by decide
+
+def pareto4Class (i : Fin 10) : Nat × Nat × Nat × Nat :=
+  match i.val with
+  | 0 => (2, 6, 1, 3) | 1 => (2, 6, 4, 1) | 2 => (4, 4, 1, 3) | 3 => (4, 4, 4, 1)
+  | 4 => (4, 8, 1, 1) | 5 => (5, 3, 0, 4) | 6 => (5, 6, 0, 2) | 7 => (5, 6, 1, 1)
+  | 8 => (6, 4, 1, 1) | _ => (7, 4, 0, 2)
+
+def inPareto4Class (nz z dz dnz : Nat) : Bool :=
+  (List.finRange 10).any (fun i =>
+    let p := pareto4Class i
+    decide (nz ≤ p.1) && decide (z ≤ p.2.1) && decide (dz ≤ p.2.2.1) && decide (dnz ≤ p.2.2.2))
+
+def checkK3_1_4class (v0 v1 v2 : Fin 25) : Bool :=
+  if v2.val < v1.val || v0 == v1 || v0 == v2 || v1 == v2 then true
+  else
+    let cov := nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2
+    if (cov &&& 2165730) != 2165730 then true
+    else
+      let nz := pop25 (cov &&& 13262848) +
+        ((if isOffNZ5 ⟨1, by decide⟩ v0 then 1 else 0) +
+         (if isOffNZ5 ⟨1, by decide⟩ v1 then 1 else 0) +
+         (if isOffNZ5 ⟨1, by decide⟩ v2 then 1 else 0))
+      let z := pop25 (cov &&& 1082396) +
+        2 * ((if isOffZ5 ⟨1, by decide⟩ v0 then 1 else 0) +
+             (if isOffZ5 ⟨1, by decide⟩ v1 then 1 else 0) +
+             (if isOffZ5 ⟨1, by decide⟩ v2 then 1 else 0))
+      let dz := pop25 (cov &&& 1) +
+        3 * ((if isDiagZ5 ⟨1, by decide⟩ v0 then 1 else 0) +
+             (if isDiagZ5 ⟨1, by decide⟩ v1 then 1 else 0) +
+             (if isDiagZ5 ⟨1, by decide⟩ v2 then 1 else 0))
+      let dnz := pop25 (cov &&& 17043456) +
+        2 * ((if isDiagNZ5 ⟨1, by decide⟩ v0 then 1 else 0) +
+             (if isDiagNZ5 ⟨1, by decide⟩ v1 then 1 else 0) +
+             (if isDiagNZ5 ⟨1, by decide⟩ v2 then 1 else 0))
+      inPareto4Class nz z dz dnz
+
+theorem checkK3_1_v1 : ∀ v1 v2 : Fin 25, checkK3_1_4class ⟨1, by decide⟩ v1 v2 = true := by decide
+theorem checkK3_1_v6 : ∀ v1 v2 : Fin 25, checkK3_1_4class ⟨6, by decide⟩ v1 v2 = true := by decide
+theorem checkK3_1_v11 : ∀ v1 v2 : Fin 25, checkK3_1_4class ⟨11, by decide⟩ v1 v2 = true := by decide
+
+def no53333Hit (a b c d : Fin 10) : Bool :=
+  let pa := pareto4Class a; let pb := pareto4Class b
+  let pc := pareto4Class c; let pd := pareto4Class d
+  let sumZ := pa.2.1 + pb.2.1 + pc.2.1 + pd.2.1
+  let sumDZ := pa.2.2.1 + pb.2.2.1 + pc.2.2.1 + pd.2.2.1
+  let sumNZ := pa.1 + pb.1 + pc.1 + pd.1
+  let sumDNZ := pa.2.2.2 + pb.2.2.2 + pc.2.2.2 + pd.2.2.2
+  if sumZ < 24 || sumDZ < 4 then true
+  else
+    (List.finRange 5).all (fun s =>
+      let so := s.val; let sd := 4 - s.val
+      decide (sumNZ + 2 * so < 24) || decide (sumDNZ + 3 * sd < 12))
+
+theorem no53333Hit_0 : ∀ b c d : Fin 10, no53333Hit ⟨0, by decide⟩ b c d = true := by decide
+theorem no53333Hit_1 : ∀ b c d : Fin 10, no53333Hit ⟨1, by decide⟩ b c d = true := by decide
+theorem no53333Hit_2 : ∀ b c d : Fin 10, no53333Hit ⟨2, by decide⟩ b c d = true := by decide
+theorem no53333Hit_3 : ∀ b c d : Fin 10, no53333Hit ⟨3, by decide⟩ b c d = true := by decide
+theorem no53333Hit_4 : ∀ b c d : Fin 10, no53333Hit ⟨4, by decide⟩ b c d = true := by decide
+theorem no53333Hit_5 : ∀ b c d : Fin 10, no53333Hit ⟨5, by decide⟩ b c d = true := by decide
+theorem no53333Hit_6 : ∀ b c d : Fin 10, no53333Hit ⟨6, by decide⟩ b c d = true := by decide
+theorem no53333Hit_7 : ∀ b c d : Fin 10, no53333Hit ⟨7, by decide⟩ b c d = true := by decide
+theorem no53333Hit_8 : ∀ b c d : Fin 10, no53333Hit ⟨8, by decide⟩ b c d = true := by decide
+theorem no53333Hit_9 : ∀ b c d : Fin 10, no53333Hit ⟨9, by decide⟩ b c d = true := by decide
+
+theorem no53333Hit_all (a b c d : Fin 10) : no53333Hit a b c d = true := by
+  match a with
+  | ⟨0, _⟩ => exact no53333Hit_0 b c d
+  | ⟨1, _⟩ => exact no53333Hit_1 b c d
+  | ⟨2, _⟩ => exact no53333Hit_2 b c d
+  | ⟨3, _⟩ => exact no53333Hit_3 b c d
+  | ⟨4, _⟩ => exact no53333Hit_4 b c d
+  | ⟨5, _⟩ => exact no53333Hit_5 b c d
+  | ⟨6, _⟩ => exact no53333Hit_6 b c d
+  | ⟨7, _⟩ => exact no53333Hit_7 b c d
+  | ⟨8, _⟩ => exact no53333Hit_8 b c d
+  | ⟨9, _⟩ => exact no53333Hit_9 b c d
+
+/-! ### Deductive Bridge: Generic Active Conservation, Peg-Swap Invariance, and `domination_H53_ge_18` -/
+
+def layerPairs53 (c : Fin 5) (D : List (State 5 3)) : List (Fin 25) :=
+  (D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).map state53ToPair
+
+def covCount5 (P : Fin 25 → Bool) (S : List (Fin 25)) : Nat :=
+  ((List.finRange 25).filter (fun w => P w && S.any (fun v => inLayerNb5 v w))).length
+
+def offContrib53 (c : Fin 5) (S : List (Fin 25)) : Nat :=
+  covCount5 (isOff5 c) S + 2 * (S.filter (isOff5 c)).length
+
+def diagContrib53 (c : Fin 5) (S : List (Fin 25)) : Nat :=
+  covCount5 (isDiag5 c) S + 3 * (S.filter (isDiag5 c)).length
+
+def nzContrib53 (c : Fin 5) (S : List (Fin 25)) : Nat :=
+  covCount5 (isOffNZ5 c) S + (S.filter (isOffNZ5 c)).length
+
+def zContrib53 (c : Fin 5) (S : List (Fin 25)) : Nat :=
+  covCount5 (isOffZ5 c) S + 2 * (S.filter (isOffZ5 c)).length
+
+def dzContrib53 (c : Fin 5) (S : List (Fin 25)) : Nat :=
+  covCount5 (isDiagZ5 c) S + 3 * (S.filter (isDiagZ5 c)).length
+
+def dnzContrib53 (c : Fin 5) (S : List (Fin 25)) : Nat :=
+  covCount5 (isDiagNZ5 c) S + 2 * (S.filter (isDiagNZ5 c)).length
+
+theorem layerPairs53_nodup {D : List (State 5 3)} (hnd : D.Nodup) (c : Fin 5) :
+    (layerPairs53 c D).Nodup := by
+  unfold layerPairs53
+  have hflt : (D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).Nodup :=
+    nodup_filter_fin _ D hnd
+  have hinj : ∀ u₁ ∈ D.filter (fun u => decide (u ⟨2, by decide⟩ = c)),
+      ∀ u₂ ∈ D.filter (fun u => decide (u ⟨2, by decide⟩ = c)),
+      state53ToPair u₁ = state53ToPair u₂ → u₁ = u₂ := by
+    intro u₁ h1 u₂ h2 heq
+    have hc1 : u₁ ⟨2, by decide⟩ = c := of_decide_eq_true (List.mem_filter.mp h1).2
+    have hc2 : u₂ ⟨2, by decide⟩ = c := of_decide_eq_true (List.mem_filter.mp h2).2
+    rw [← pairToState53_state53ToPair hc1, ← pairToState53_state53ToPair hc2, heq]
+  have gen : ∀ xs : List (State 5 3), xs.Nodup →
+      (∀ u₁ ∈ xs, ∀ u₂ ∈ xs, state53ToPair u₁ = state53ToPair u₂ → u₁ = u₂) →
+      (xs.map state53ToPair).Nodup := by
+    intro xs hxs hi
+    induction xs with
+    | nil => exact List.nodup_nil
+    | cons a as ih =>
+        have hc := List.nodup_cons.mp hxs
+        refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc.2 (fun x hx y hy => hi x (List.mem_cons_of_mem _ hx) y (List.mem_cons_of_mem _ hy))⟩
+        obtain ⟨b, hb, hbe⟩ := List.mem_map.mp hm
+        exact hc.1 (hi b (List.mem_cons_of_mem _ hb) a (List.mem_cons_self ..) hbe ▸ hb)
+  exact gen _ hflt hinj
+
+theorem layerPairs53_covers_inact {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) (c : Fin 5) (w : Fin 25)
+    (hinact : isInact5 c w = true) :
+    (layerPairs53 c D).any (fun v => inLayerNb5 v w) = true := by
+  obtain ⟨u, huD, hcl⟩ := hD (pairToState53 c w)
+  have hu2 : u ⟨2, by decide⟩ = c := by
+    rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+    · rfl
+    · match d with
+      | ⟨0, _⟩ => exact hsame ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      | ⟨1, _⟩ => exact hsame ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      | ⟨2, _⟩ =>
+          exfalso
+          have h0 := htop ⟨0, by decide⟩ (by dsimp only; omega)
+          have h1 := htop ⟨1, by decide⟩ (by dsimp only; omega)
+          have hx := hsame ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          have hy := hsame ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          unfold isInact5 at hinact
+          simp only [Bool.or_eq_true, beq_iff_eq] at hinact
+          rcases hinact with hxc | hyc
+          · exact h0.2 (hx.trans hxc)
+          · exact h1.2 (hy.trans hyc)
+  refine List.any_eq_true.mpr ⟨state53ToPair u,
+    List.mem_map.mpr ⟨u, List.mem_filter.mpr ⟨huD, decide_eq_true hu2⟩, rfl⟩, ?_⟩
+  rw [inLayerNb5_iff_closedNb c, pairToState53_state53ToPair hu2]
+  exact hcl
+
+theorem dom_in_layer_or_cross_53 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) (c : Fin 5) (w : Fin 25) :
+    (layerPairs53 c D).any (fun v => inLayerNb5 v w) = true ∨
+    ∃ c' : Fin 5, c' ≠ c ∧ c' ≠ pairX5 w ∧ c' ≠ pairY5 w ∧ w ∈ layerPairs53 c' D := by
+  obtain ⟨u, huD, hcl⟩ := hD (pairToState53 c w)
+  by_cases hu2 : u ⟨2, by decide⟩ = c
+  · left
+    refine List.any_eq_true.mpr ⟨state53ToPair u,
+      List.mem_map.mpr ⟨u, List.mem_filter.mpr ⟨huD, decide_eq_true hu2⟩, rfl⟩, ?_⟩
+    rw [inLayerNb5_iff_closedNb c, pairToState53_state53ToPair hu2]; exact hcl
+  · right
+    rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+    · exact absurd rfl hu2
+    · match d with
+      | ⟨0, _⟩ => exact absurd (hsame ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)) hu2
+      | ⟨1, _⟩ => exact absurd (hsame ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)) hu2
+      | ⟨2, _⟩ =>
+          have hx : u ⟨0, by decide⟩ = pairX5 w := hsame ⟨0, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          have hy : u ⟨1, by decide⟩ = pairY5 w := hsame ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          have h0 := htop ⟨0, by decide⟩ (by dsimp only; omega)
+          have h1 := htop ⟨1, by decide⟩ (by dsimp only; omega)
+          have hpair : state53ToPair u = w := by
+            unfold state53ToPair; rw [hx, hy]; exact pairIdx5_pairXY5 w
+          refine ⟨u ⟨2, by decide⟩, hu2, fun e => h0.1 (hx.trans e.symm), fun e => h1.1 (hy.trans e.symm), ?_⟩
+          exact List.mem_map.mpr ⟨u, List.mem_filter.mpr ⟨huD, decide_eq_true rfl⟩, hpair⟩
+
+/-- Generic active-class double-counting conservation across a `Nodup` list of layers `Cs`. -/
+theorem active_class_conservation {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D)
+    (Cs : List (Fin 5)) (hCs : Cs.Nodup) (P : Fin 5 → Fin 25 → Bool) (wOut : Fin 5 → Fin 25 → Nat)
+    (hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      (Cs.filter (fun c => decide (c ≠ c') && P c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤ wOut c' w) :
+    (Cs.map (fun c => ((List.finRange 25).filter (P c)).length)).sum ≤
+    (Cs.map (fun c => covCount5 (P c) (layerPairs53 c D))).sum +
+    ((List.finRange 5).map (fun c' => ((layerPairs53 c' D).map (wOut c')).sum)).sum := by
+  -- Split each layer's `P c`-vertices into in-layer covered and cross-layer covered!
+  have hsplit_c : ∀ c : Fin 5,
+      ((List.finRange 25).filter (P c)).length =
+      covCount5 (P c) (layerPairs53 c D) +
+      ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).length := by
+    intro c
+    have h1 := filter_add_not_len ((List.finRange 25).filter (P c))
+      (fun w => (layerPairs53 c D).any (fun v => inLayerNb5 v w))
+    have hfa : (((List.finRange 25).filter (P c)).filter (fun w => (layerPairs53 c D).any (fun v => inLayerNb5 v w))) =
+        (List.finRange 25).filter (fun w => P c w && (layerPairs53 c D).any (fun v => inLayerNb5 v w)) := by
+      rw [List.filter_filter]; apply List.filter_congr; intro w _; exact Bool.and_comm _ _
+    have hfb : (((List.finRange 25).filter (P c)).filter (fun w => !(layerPairs53 c D).any (fun v => inLayerNb5 v w))) =
+        (List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w)) := by
+      rw [List.filter_filter]; apply List.filter_congr; intro w _; exact Bool.and_comm _ _
+    rw [hfa, hfb] at h1; unfold covCount5; omega
+  have hsum_split : (Cs.map (fun c => ((List.finRange 25).filter (P c)).length)).sum =
+      (Cs.map (fun c => covCount5 (P c) (layerPairs53 c D))).sum +
+      (Cs.map (fun c => ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).length)).sum := by
+    have hgo : ∀ l : List (Fin 5),
+        (l.map (fun c => ((List.finRange 25).filter (P c)).length)).sum =
+        (l.map (fun c => covCount5 (P c) (layerPairs53 c D))).sum +
+        (l.map (fun c => ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).length)).sum := by
+      intro l; induction l with
+      | nil => rfl
+      | cons a as ih => simp only [List.map_cons, List.sum_cons, ih, hsplit_c a]; omega
+    exact hgo Cs
+  rw [hsum_split]
+  -- Bound the uncovered count by mapping every `(c', v)` (`v ∈ layerPairs53 c' D`) to the `c ∈ Cs` it can cross-cover!
+  let uncovPairs := Cs.flatMap (fun c =>
+    ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).map (fun w => (c, w)))
+  let crossPairs := (List.finRange 5).flatMap (fun c' =>
+    (layerPairs53 c' D).flatMap (fun w =>
+      (Cs.filter (fun c => decide (c ≠ c') && P c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).map (fun c => (c, w))))
+  have huncov_len : uncovPairs.length =
+      (Cs.map (fun c => ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).length)).sum := by
+    have gen : ∀ l : List (Fin 5),
+        (l.flatMap (fun c => ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).map (fun w => (c, w)))).length =
+        (l.map (fun c => ((List.finRange 25).filter (fun w => P c w && !(layerPairs53 c D).any (fun v => inLayerNb5 v w))).length)).sum := by
+      intro l; induction l with | nil => rfl | cons a as ih => simp [ih]
+    exact gen Cs
+  have hcross_le : crossPairs.length ≤
+      ((List.finRange 5).map (fun c' => ((layerPairs53 c' D).map (wOut c')).sum)).sum := by
+    have gen1 : ∀ l : List (Fin 5),
+        (l.flatMap (fun c' =>
+          (layerPairs53 c' D).flatMap (fun w =>
+            (Cs.filter (fun c => decide (c ≠ c') && P c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).map (fun c => (c, w))))).length ≤
+        (l.map (fun c' => ((layerPairs53 c' D).map (wOut c')).sum)).sum := by
+      intro l
+      induction l with
+      | nil => simp
+      | cons c' cs ih =>
+          simp only [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons]
+          have hinner : ∀ S : List (Fin 25),
+              (S.flatMap (fun w =>
+                (Cs.filter (fun c => decide (c ≠ c') && P c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).map (fun c => (c, w)))).length ≤
+              (S.map (wOut c')).sum := by
+            intro S
+            induction S with
+            | nil => simp
+            | cons w ws ihw =>
+                simp only [List.flatMap_cons, List.length_append, List.length_map, List.map_cons, List.sum_cons]
+                have := hbound c' w; omega
+          have := hinner (layerPairs53 c' D); omega
+    exact gen1 (List.finRange 5)
+  have huncov_nd : uncovPairs.Nodup := by
+    refine nodup_flatMap_disj hCs _
+      (fun c _ => nodup_map_inj _ (fun _ _ e => by injection e) (nodup_filter_fin _ _ (List.nodup_finRange 25)))
+      (fun c1 c2 x _ _ h1 h2 => by
+        obtain ⟨_, _, e1⟩ := List.mem_map.mp h1; obtain ⟨_, _, e2⟩ := List.mem_map.mp h2
+        rw [← e1] at e2; injection e2 with hc; exact hc.symm)
+  have hsub : ∀ cw ∈ uncovPairs, cw ∈ crossPairs := by
+    intro ⟨c, w⟩ hcw
+    obtain ⟨c1, hc1, hm1⟩ := List.mem_flatMap.mp hcw
+    obtain ⟨w1, hw1, heq⟩ := List.mem_map.mp hm1
+    injection heq with hc hw; subst c1; subst w1
+    have hcond := (List.mem_filter.mp hw1).2
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at hcond
+    rcases dom_in_layer_or_cross_53 hD c w with hin | ⟨c', hcc', hx', hy', hmem'⟩
+    · rw [hin] at hcond; cases hcond.2
+    · refine List.mem_flatMap.mpr ⟨c', List.mem_finRange c', List.mem_flatMap.mpr ⟨w, hmem',
+        List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc1, ?_⟩, rfl⟩⟩⟩
+      simp only [Bool.and_eq_true, decide_eq_true_eq]
+      exact ⟨⟨⟨hcc'.symm, hcond.1⟩, hx'⟩, hy'⟩
+  have hle := nodup_length_le_of_subset uncovPairs crossPairs huncov_nd hsub
+  omega
+
+theorem sum_map_ite_eq_filter_len {α : Type} (l : List α) (P : α → Bool) (k : Nat) :
+    (l.map (fun x => if P x then k else 0)).sum = k * (l.filter P).length := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.map_cons, List.sum_cons, List.filter_cons, ih]
+      cases P a <;> simp [Nat.mul_succ]; omega
+
+theorem sum_offContrib53_ge_60 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    60 ≤ ((List.finRange 5).map (fun c => offContrib53 c (layerPairs53 c D))).sum := by
+  have hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      ((List.finRange 5).filter (fun c => decide (c ≠ c') && isOff5 c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤
+      (if isOff5 c' w then 2 else 0) := by decide
+  have hcons := active_class_conservation hD (List.finRange 5) (List.nodup_finRange 5) isOff5
+    (fun c' w => if isOff5 c' w then 2 else 0) hbound
+  have htot : ((List.finRange 5).map (fun c => ((List.finRange 25).filter (isOff5 c)).length)).sum = 60 := by decide
+  rw [htot] at hcons
+  have hrhs : ((List.finRange 5).map (fun c => covCount5 (isOff5 c) (layerPairs53 c D))).sum +
+      ((List.finRange 5).map (fun c' => ((layerPairs53 c' D).map (fun w => if isOff5 c' w then 2 else 0)).sum)).sum =
+      ((List.finRange 5).map (fun c => offContrib53 c (layerPairs53 c D))).sum := by
+    have hgo : ∀ l : List (Fin 5),
+        (l.map (fun c => covCount5 (isOff5 c) (layerPairs53 c D))).sum +
+        (l.map (fun c => ((layerPairs53 c D).map (fun w => if isOff5 c w then 2 else 0)).sum)).sum =
+        (l.map (fun c => offContrib53 c (layerPairs53 c D))).sum := by
+      intro l; induction l with
+      | nil => rfl
+      | cons a as ih =>
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
+              sum_map_ite_eq_filter_len, ← ih]
+          change _ + _ + (_ + _) = (covCount5 (isOff5 a) (layerPairs53 a D) + 2 * ((layerPairs53 a D).filter (isOff5 a)).length) + _
+          omega
+    exact hgo (List.finRange 5)
+  omega
+
+theorem sum_diagContrib53_ge_20 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    20 ≤ ((List.finRange 5).map (fun c => diagContrib53 c (layerPairs53 c D))).sum := by
+  have hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      ((List.finRange 5).filter (fun c => decide (c ≠ c') && isDiag5 c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤
+      (if isDiag5 c' w then 3 else 0) := by decide
+  have hcons := active_class_conservation hD (List.finRange 5) (List.nodup_finRange 5) isDiag5
+    (fun c' w => if isDiag5 c' w then 3 else 0) hbound
+  have htot : ((List.finRange 5).map (fun c => ((List.finRange 25).filter (isDiag5 c)).length)).sum = 20 := by decide
+  rw [htot] at hcons
+  have hrhs : ((List.finRange 5).map (fun c => covCount5 (isDiag5 c) (layerPairs53 c D))).sum +
+      ((List.finRange 5).map (fun c' => ((layerPairs53 c' D).map (fun w => if isDiag5 c' w then 3 else 0)).sum)).sum =
+      ((List.finRange 5).map (fun c => diagContrib53 c (layerPairs53 c D))).sum := by
+    have hgo : ∀ l : List (Fin 5),
+        (l.map (fun c => covCount5 (isDiag5 c) (layerPairs53 c D))).sum +
+        (l.map (fun c => ((layerPairs53 c D).map (fun w => if isDiag5 c w then 3 else 0)).sum)).sum =
+        (l.map (fun c => diagContrib53 c (layerPairs53 c D))).sum := by
+      intro l; induction l with
+      | nil => rfl
+      | cons a as ih =>
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
+              sum_map_ite_eq_filter_len, ← ih]
+          change _ + _ + (_ + _) = (covCount5 (isDiag5 a) (layerPairs53 a D) + 3 * ((layerPairs53 a D).filter (isDiag5 a)).length) + _
+          omega
+    exact hgo (List.finRange 5)
+  omega
+
+def nzLayers5 : List (Fin 5) := [⟨1, by decide⟩, ⟨2, by decide⟩, ⟨3, by decide⟩, ⟨4, by decide⟩]
+
+theorem nzLayers5_nodup : nzLayers5.Nodup := by decide
+theorem finRange5_eq_cons : List.finRange 5 = ⟨0, by decide⟩ :: nzLayers5 := by decide
+
+theorem sum_4class_nz_ge_24 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    24 ≤ 2 * ((layerPairs53 ⟨0, by decide⟩ D).filter (isOff5 ⟨0, by decide⟩)).length +
+         (nzLayers5.map (fun c => nzContrib53 c (layerPairs53 c D))).sum := by
+  let wOut : Fin 5 → Fin 25 → Nat := fun c' w =>
+    if c' == ⟨0, by decide⟩ then (if isOff5 ⟨0, by decide⟩ w then 2 else 0)
+    else (if isOffNZ5 c' w then 1 else 0)
+  have hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      (nzLayers5.filter (fun c => decide (c ≠ c') && isOffNZ5 c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤
+      wOut c' w := by decide
+  have hcons := active_class_conservation hD nzLayers5 nzLayers5_nodup isOffNZ5 wOut hbound
+  have htot : (nzLayers5.map (fun c => ((List.finRange 25).filter (isOffNZ5 c)).length)).sum = 24 := by decide
+  rw [htot, finRange5_eq_cons] at hcons
+  simp only [List.map_cons, List.sum_cons, wOut, beq_self_eq_true, ↓reduceIte, sum_map_ite_eq_filter_len] at hcons
+  have hsum_nz : (nzLayers5.map (fun c => covCount5 (isOffNZ5 c) (layerPairs53 c D))).sum +
+      (nzLayers5.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+        if (c' == ⟨0, by decide⟩) = true then if isOff5 ⟨0, by decide⟩ w = true then 2 else 0
+        else if isOffNZ5 c' w = true then 1 else 0)).sum)).sum =
+      (nzLayers5.map (fun c => nzContrib53 c (layerPairs53 c D))).sum := by
+    have hgo : ∀ l : List (Fin 5), (∀ c ∈ l, c ≠ ⟨0, by decide⟩) →
+        (l.map (fun c => covCount5 (isOffNZ5 c) (layerPairs53 c D))).sum +
+        (l.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+          if (c' == ⟨0, by decide⟩) = true then if isOff5 ⟨0, by decide⟩ w = true then 2 else 0
+          else if isOffNZ5 c' w = true then 1 else 0)).sum)).sum =
+        (l.map (fun c => nzContrib53 c (layerPairs53 c D))).sum := by
+      intro l hl; induction l with
+      | nil => rfl
+      | cons a as ih =>
+          have hne : (a == ⟨0, by decide⟩) = false := beq_eq_false_iff_ne.mpr (hl a (List.mem_cons_self ..))
+          have iha := ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, ← iha]
+          simp only [hne, Bool.false_eq_true, ↓reduceIte, sum_map_ite_eq_filter_len, Nat.one_mul]
+          change _ + _ + (_ + _) = (covCount5 (isOffNZ5 a) (layerPairs53 a D) + ((layerPairs53 a D).filter (isOffNZ5 a)).length) + _
+          omega
+    exact hgo nzLayers5 (by decide)
+  omega
+
+theorem sum_4class_z_ge_24 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    24 ≤ (nzLayers5.map (fun c => zContrib53 c (layerPairs53 c D))).sum := by
+  let wOut : Fin 5 → Fin 25 → Nat := fun c' w =>
+    if c' == ⟨0, by decide⟩ then 0 else (if isOffZ5 c' w then 2 else 0)
+  have hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      (nzLayers5.filter (fun c => decide (c ≠ c') && isOffZ5 c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤
+      wOut c' w := by decide
+  have hcons := active_class_conservation hD nzLayers5 nzLayers5_nodup isOffZ5 wOut hbound
+  have htot : (nzLayers5.map (fun c => ((List.finRange 25).filter (isOffZ5 c)).length)).sum = 24 := by decide
+  rw [htot, finRange5_eq_cons] at hcons
+  simp only [List.map_cons, List.sum_cons, wOut, beq_self_eq_true, ↓reduceIte] at hcons
+  have hz0 : ∀ S : List (Fin 25), (S.map (fun _ => 0)).sum = 0 := fun S => by
+    induction S with | nil => rfl | cons _ _ ih => simp [ih]
+  rw [hz0] at hcons
+  have hsum_z : (nzLayers5.map (fun c => covCount5 (isOffZ5 c) (layerPairs53 c D))).sum +
+      (nzLayers5.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+        if (c' == ⟨0, by decide⟩) = true then 0 else if isOffZ5 c' w = true then 2 else 0)).sum)).sum =
+      (nzLayers5.map (fun c => zContrib53 c (layerPairs53 c D))).sum := by
+    have hgo : ∀ l : List (Fin 5), (∀ c ∈ l, c ≠ ⟨0, by decide⟩) →
+        (l.map (fun c => covCount5 (isOffZ5 c) (layerPairs53 c D))).sum +
+        (l.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+          if (c' == ⟨0, by decide⟩) = true then 0 else if isOffZ5 c' w = true then 2 else 0)).sum)).sum =
+        (l.map (fun c => zContrib53 c (layerPairs53 c D))).sum := by
+      intro l hl; induction l with
+      | nil => rfl
+      | cons a as ih =>
+          have hne : (a == ⟨0, by decide⟩) = false := beq_eq_false_iff_ne.mpr (hl a (List.mem_cons_self ..))
+          have iha := ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, ← iha]
+          simp only [hne, Bool.false_eq_true, ↓reduceIte, sum_map_ite_eq_filter_len]
+          change _ + _ + (_ + _) = (covCount5 (isOffZ5 a) (layerPairs53 a D) + 2 * ((layerPairs53 a D).filter (isOffZ5 a)).length) + _
+          omega
+    exact hgo nzLayers5 (by decide)
+  omega
+
+theorem sum_4class_dz_ge_4 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    4 ≤ (nzLayers5.map (fun c => dzContrib53 c (layerPairs53 c D))).sum := by
+  let wOut : Fin 5 → Fin 25 → Nat := fun c' w =>
+    if c' == ⟨0, by decide⟩ then 0 else (if isDiagZ5 c' w then 3 else 0)
+  have hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      (nzLayers5.filter (fun c => decide (c ≠ c') && isDiagZ5 c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤
+      wOut c' w := by decide
+  have hcons := active_class_conservation hD nzLayers5 nzLayers5_nodup isDiagZ5 wOut hbound
+  have htot : (nzLayers5.map (fun c => ((List.finRange 25).filter (isDiagZ5 c)).length)).sum = 4 := by decide
+  rw [htot, finRange5_eq_cons] at hcons
+  simp only [List.map_cons, List.sum_cons, wOut, beq_self_eq_true, ↓reduceIte] at hcons
+  have hz0 : ∀ S : List (Fin 25), (S.map (fun _ => 0)).sum = 0 := fun S => by
+    induction S with | nil => rfl | cons _ _ ih => simp [ih]
+  rw [hz0] at hcons
+  have hsum_dz : (nzLayers5.map (fun c => covCount5 (isDiagZ5 c) (layerPairs53 c D))).sum +
+      (nzLayers5.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+        if (c' == ⟨0, by decide⟩) = true then 0 else if isDiagZ5 c' w = true then 3 else 0)).sum)).sum =
+      (nzLayers5.map (fun c => dzContrib53 c (layerPairs53 c D))).sum := by
+    have hgo : ∀ l : List (Fin 5), (∀ c ∈ l, c ≠ ⟨0, by decide⟩) →
+        (l.map (fun c => covCount5 (isDiagZ5 c) (layerPairs53 c D))).sum +
+        (l.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+          if (c' == ⟨0, by decide⟩) = true then 0 else if isDiagZ5 c' w = true then 3 else 0)).sum)).sum =
+        (l.map (fun c => dzContrib53 c (layerPairs53 c D))).sum := by
+      intro l hl; induction l with
+      | nil => rfl
+      | cons a as ih =>
+          have hne : (a == ⟨0, by decide⟩) = false := beq_eq_false_iff_ne.mpr (hl a (List.mem_cons_self ..))
+          have iha := ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, ← iha]
+          simp only [hne, Bool.false_eq_true, ↓reduceIte, sum_map_ite_eq_filter_len]
+          change _ + _ + (_ + _) = (covCount5 (isDiagZ5 a) (layerPairs53 a D) + 3 * ((layerPairs53 a D).filter (isDiagZ5 a)).length) + _
+          omega
+    exact hgo nzLayers5 (by decide)
+  omega
+
+theorem sum_4class_dnz_ge_12 {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    12 ≤ 3 * ((layerPairs53 ⟨0, by decide⟩ D).filter (isDiag5 ⟨0, by decide⟩)).length +
+         (nzLayers5.map (fun c => dnzContrib53 c (layerPairs53 c D))).sum := by
+  let wOut : Fin 5 → Fin 25 → Nat := fun c' w =>
+    if c' == ⟨0, by decide⟩ then (if isDiag5 ⟨0, by decide⟩ w then 3 else 0)
+    else (if isDiagNZ5 c' w then 2 else 0)
+  have hbound : ∀ (c' : Fin 5) (w : Fin 25),
+      (nzLayers5.filter (fun c => decide (c ≠ c') && isDiagNZ5 c w && decide (c' ≠ pairX5 w) && decide (c' ≠ pairY5 w))).length ≤
+      wOut c' w := by decide
+  have hcons := active_class_conservation hD nzLayers5 nzLayers5_nodup isDiagNZ5 wOut hbound
+  have htot : (nzLayers5.map (fun c => ((List.finRange 25).filter (isDiagNZ5 c)).length)).sum = 12 := by decide
+  rw [htot, finRange5_eq_cons] at hcons
+  simp only [List.map_cons, List.sum_cons, wOut, beq_self_eq_true, ↓reduceIte, sum_map_ite_eq_filter_len] at hcons
+  have hsum_dnz : (nzLayers5.map (fun c => covCount5 (isDiagNZ5 c) (layerPairs53 c D))).sum +
+      (nzLayers5.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+        if (c' == ⟨0, by decide⟩) = true then if isDiag5 ⟨0, by decide⟩ w = true then 3 else 0
+        else if isDiagNZ5 c' w = true then 2 else 0)).sum)).sum =
+      (nzLayers5.map (fun c => dnzContrib53 c (layerPairs53 c D))).sum := by
+    have hgo : ∀ l : List (Fin 5), (∀ c ∈ l, c ≠ ⟨0, by decide⟩) →
+        (l.map (fun c => covCount5 (isDiagNZ5 c) (layerPairs53 c D))).sum +
+        (l.map (fun c' => ((layerPairs53 c' D).map (fun w =>
+          if (c' == ⟨0, by decide⟩) = true then if isDiag5 ⟨0, by decide⟩ w = true then 3 else 0
+          else if isDiagNZ5 c' w = true then 2 else 0)).sum)).sum =
+        (l.map (fun c => dnzContrib53 c (layerPairs53 c D))).sum := by
+      intro l hl; induction l with
+      | nil => rfl
+      | cons a as ih =>
+          have hne : (a == ⟨0, by decide⟩) = false := beq_eq_false_iff_ne.mpr (hl a (List.mem_cons_self ..))
+          have iha := ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, ← iha]
+          simp only [hne, Bool.false_eq_true, ↓reduceIte, sum_map_ite_eq_filter_len]
+          change _ + _ + (_ + _) = (covCount5 (isDiagNZ5 a) (layerPairs53 a D) + 2 * ((layerPairs53 a D).filter (isDiagNZ5 a)).length) + _
+          omega
+    exact hgo nzLayers5 (by decide)
+  omega
+
+/-! ### Peg-Swap Invariance & Transfer of Single-Layer Pareto Bounds -/
+
+def swapPair5 (a b : Fin 5) (v : Fin 25) : Fin 25 :=
+  pairIdx5 (swapPeg27 a b (pairX5 v)) (swapPeg27 a b (pairY5 v))
+
+theorem swapPair5_invol (a b : Fin 5) (v : Fin 25) : swapPair5 a b (swapPair5 a b v) = v := by
+  revert a b v; decide
+
+theorem swapPair5_inLayerNb5 (a b : Fin 5) (v w : Fin 25) :
+    inLayerNb5 (swapPair5 a b v) (swapPair5 a b w) = inLayerNb5 v w := by
+  revert a b v w; decide
+
+theorem swapPair5_isInact5 (a b c : Fin 5) (v : Fin 25) :
+    isInact5 (swapPeg27 a b c) (swapPair5 a b v) = isInact5 c v := by
+  revert a b c v; decide
+
+theorem swapPair5_isOff5 (a b c : Fin 5) (v : Fin 25) :
+    isOff5 (swapPeg27 a b c) (swapPair5 a b v) = isOff5 c v := by
+  revert a b c v; decide
+
+theorem swapPair5_isDiag5 (a b c : Fin 5) (v : Fin 25) :
+    isDiag5 (swapPeg27 a b c) (swapPair5 a b v) = isDiag5 c v := by
+  revert a b c v; decide
+
+theorem swapPair5_4class_pres (a b c : Fin 5) (ha : a ≠ ⟨0, by decide⟩) (hb : b ≠ ⟨0, by decide⟩) (v : Fin 25) :
+    isOffNZ5 (swapPeg27 a b c) (swapPair5 a b v) = isOffNZ5 c v ∧
+    isOffZ5 (swapPeg27 a b c) (swapPair5 a b v) = isOffZ5 c v ∧
+    isDiagZ5 (swapPeg27 a b c) (swapPair5 a b v) = isDiagZ5 c v ∧
+    isDiagNZ5 (swapPeg27 a b c) (swapPair5 a b v) = isDiagNZ5 c v := by
+  revert a b c ha hb v; decide
+
+theorem covCount5_swapPair5 (a b : Fin 5) (P Q : Fin 25 → Bool) (S : List (Fin 25))
+    (hPQ : ∀ w : Fin 25, Q (swapPair5 a b w) = P w) :
+    covCount5 Q (S.map (swapPair5 a b)) = covCount5 P S := by
+  unfold covCount5
+  let L1 := (List.finRange 25).filter (fun w => Q w && (S.map (swapPair5 a b)).any (fun v => inLayerNb5 v w))
+  let L2 := (List.finRange 25).filter (fun w => P w && S.any (fun v => inLayerNb5 v w))
+  have hinj : ∀ x y : Fin 25, swapPair5 a b x = swapPair5 a b y → x = y := fun x y h => by
+    have := congrArg (swapPair5 a b) h; rwa [swapPair5_invol, swapPair5_invol] at this
+  have hany : ∀ w : Fin 25,
+      (S.map (swapPair5 a b)).any (fun v => inLayerNb5 v (swapPair5 a b w)) =
+      S.any (fun v => inLayerNb5 v w) := by
+    intro w; induction S with
+    | nil => rfl
+    | cons u us ih => simp only [List.map_cons, List.any_cons, swapPair5_inLayerNb5, ih]
+  have hm1 : ∀ w ∈ L2.map (swapPair5 a b), w ∈ L1 := by
+    intro w hw
+    obtain ⟨w0, hw0, rfl⟩ := List.mem_map.mp hw
+    have hc := (List.mem_filter.mp hw0).2
+    refine List.mem_filter.mpr ⟨List.mem_finRange _, ?_⟩
+    rw [hPQ w0, hany w0]; exact hc
+  have hm2 : ∀ w ∈ L1.map (swapPair5 a b), w ∈ L2 := by
+    intro w hw
+    obtain ⟨w0, hw0, rfl⟩ := List.mem_map.mp hw
+    have hc := (List.mem_filter.mp hw0).2
+    refine List.mem_filter.mpr ⟨List.mem_finRange _, ?_⟩
+    have hq := hPQ (swapPair5 a b w0); rw [swapPair5_invol] at hq
+    have ha := hany (swapPair5 a b w0); rw [swapPair5_invol] at ha
+    rw [← hq, ← ha]; exact hc
+  have hle1 := nodup_length_le_of_subset _ _ (nodup_map_inj _ hinj (nodup_filter_fin _ _ (List.nodup_finRange 25))) hm1
+  have hle2 := nodup_length_le_of_subset _ _ (nodup_map_inj _ hinj (nodup_filter_fin _ _ (List.nodup_finRange 25))) hm2
+  simp only [List.length_map] at hle1 hle2
+  exact Nat.le_antisymm hle2 hle1
+
+theorem filter_map_swapPair5 (a b : Fin 5) (P Q : Fin 25 → Bool) (S : List (Fin 25))
+    (hPQ : ∀ w : Fin 25, Q (swapPair5 a b w) = P w) :
+    ((S.map (swapPair5 a b)).filter Q).length = (S.filter P).length := by
+  induction S with
+  | nil => rfl
+  | cons u us ih =>
+      simp only [List.map_cons, List.filter_cons, hPQ u]
+      cases P u <;> simp [ih]
+
+theorem mask_cov_eq_covCount5_3 (v0 v1 v2 : Fin 25) (mask : Nat) (P : Fin 25 → Bool)
+    (hmask : ∀ w : Fin 25, mask.testBit w.val = P w) :
+    pop25 ((nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2) &&& mask) =
+    covCount5 P [v0, v1, v2] := by
+  rw [pop25_eq_filter]; unfold covCount5
+  congr 1; apply List.filter_congr; intro w _
+  rw [Nat.testBit_and, Nat.testBit_or, Nat.testBit_or, nbMask5_testBit, nbMask5_testBit, nbMask5_testBit, hmask]
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.and_comm, Bool.or_assoc]
+
+theorem mask_cov_eq_covCount5_4 (v0 v1 v2 v3 : Fin 25) (mask : Nat) (P : Fin 25 → Bool)
+    (hmask : ∀ w : Fin 25, mask.testBit w.val = P w) :
+    pop25 ((nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2 ||| nbMask5 v3) &&& mask) =
+    covCount5 P [v0, v1, v2, v3] := by
+  rw [pop25_eq_filter]; unfold covCount5
+  congr 1; apply List.filter_congr; intro w _
+  rw [Nat.testBit_and, Nat.testBit_or, Nat.testBit_or, Nat.testBit_or,
+      nbMask5_testBit, nbMask5_testBit, nbMask5_testBit, nbMask5_testBit, hmask]
+  simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.and_comm, Bool.or_assoc]
+
+theorem mask_inact_eq_3 (v0 v1 v2 : Fin 25) (imask : Nat) (c : Fin 5)
+    (himask : ∀ w : Fin 25, imask.testBit w.val = isInact5 c w)
+    (hsmall : imask < 2 ^ 25)
+    (hcov : ∀ w : Fin 25, isInact5 c w = true → ([v0, v1, v2] : List (Fin 25)).any (fun v => inLayerNb5 v w) = true) :
+    ((nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2) &&& imask) = imask := by
+  apply Nat.eq_of_testBit_eq; intro k
+  rw [Nat.testBit_and, Nat.testBit_or, Nat.testBit_or]
+  by_cases hk : k < 25
+  · let w : Fin 25 := ⟨k, hk⟩
+    have h0 : (nbMask5 v0).testBit k = inLayerNb5 v0 w := nbMask5_testBit v0 w
+    have h1 : (nbMask5 v1).testBit k = inLayerNb5 v1 w := nbMask5_testBit v1 w
+    have h2 : (nbMask5 v2).testBit k = inLayerNb5 v2 w := nbMask5_testBit v2 w
+    have hiw : imask.testBit k = isInact5 c w := himask w
+    rw [h0, h1, h2, hiw]
+    cases hi : isInact5 c w
+    · simp
+    · have h := hcov w hi
+      simp only [List.any_cons, List.any_nil, Bool.or_false] at h
+      rw [Bool.or_assoc, h]; rfl
+  · have h0 : imask.testBit k = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hsmall (Nat.pow_le_pow_right (by decide) (by omega)))
+    rw [h0, Bool.and_false]
+
+theorem mask_inact_eq_4 (v0 v1 v2 v3 : Fin 25) (imask : Nat) (c : Fin 5)
+    (himask : ∀ w : Fin 25, imask.testBit w.val = isInact5 c w)
+    (hsmall : imask < 2 ^ 25)
+    (hcov : ∀ w : Fin 25, isInact5 c w = true → ([v0, v1, v2, v3] : List (Fin 25)).any (fun v => inLayerNb5 v w) = true) :
+    ((nbMask5 v0 ||| nbMask5 v1 ||| nbMask5 v2 ||| nbMask5 v3) &&& imask) = imask := by
+  apply Nat.eq_of_testBit_eq; intro k
+  rw [Nat.testBit_and, Nat.testBit_or, Nat.testBit_or, Nat.testBit_or]
+  by_cases hk : k < 25
+  · let w : Fin 25 := ⟨k, hk⟩
+    have h0 : (nbMask5 v0).testBit k = inLayerNb5 v0 w := nbMask5_testBit v0 w
+    have h1 : (nbMask5 v1).testBit k = inLayerNb5 v1 w := nbMask5_testBit v1 w
+    have h2 : (nbMask5 v2).testBit k = inLayerNb5 v2 w := nbMask5_testBit v2 w
+    have h3 : (nbMask5 v3).testBit k = inLayerNb5 v3 w := nbMask5_testBit v3 w
+    have hiw : imask.testBit k = isInact5 c w := himask w
+    rw [h0, h1, h2, h3, hiw]
+    cases hi : isInact5 c w
+    · simp
+    · have h := hcov w hi
+      simp only [List.any_cons, List.any_nil, Bool.or_false] at h
+      rw [Bool.or_assoc, Bool.or_assoc, h]; rfl
+  · have h0 : imask.testBit k = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hsmall (Nat.pow_le_pow_right (by decide) (by omega)))
+    rw [h0, Bool.and_false]
+
+theorem covCount5_perm {P : Fin 25 → Bool} {S1 S2 : List (Fin 25)}
+    (heq : ∀ v, v ∈ S1 ↔ v ∈ S2) :
+    covCount5 P S1 = covCount5 P S2 := by
+  unfold covCount5; congr 1; apply List.filter_congr; intro w _
+  congr 1; apply Bool.eq_iff_iff.mpr
+  simp only [List.any_eq_true]
+  exact ⟨fun ⟨v, hv, hn⟩ => ⟨v, (heq v).mp hv, hn⟩, fun ⟨v, hv, hn⟩ => ⟨v, (heq v).mpr hv, hn⟩⟩
+
+theorem filter_len_perm {P : Fin 25 → Bool} {S1 S2 : List (Fin 25)}
+    (h1 : S1.Nodup) (h2 : S2.Nodup) (heq : ∀ v, v ∈ S1 ↔ v ∈ S2) :
+    (S1.filter P).length = (S2.filter P).length := by
+  have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin P S1 h1) (fun v hv => by
+    have := List.mem_filter.mp hv; exact List.mem_filter.mpr ⟨(heq v).mp this.1, this.2⟩)
+  have hle2 := nodup_length_le_of_subset _ _ (nodup_filter_fin P S2 h2) (fun v hv => by
+    have := List.mem_filter.mp hv; exact List.mem_filter.mpr ⟨(heq v).mpr this.1, this.2⟩)
+  omega
+
+/-- Pareto bound for ANY `k = 3` layer `c : Fin 5` covering all 9 inactive vertices. -/
+theorem k3_pareto_any (c : Fin 5) (S : List (Fin 25)) (hnd : S.Nodup) (hlen : S.length = 3)
+    (hcov : ∀ w : Fin 25, isInact5 c w = true → S.any (fun v => inLayerNb5 v w) = true) :
+    (offContrib53 c S ≤ 8 ∧ diagContrib53 c S ≤ 5) ∨
+    (offContrib53 c S ≤ 12 ∧ diagContrib53 c S ≤ 2) := by
+  let S0 := S.map (swapPair5 ⟨0, by decide⟩ c)
+  have hswap0 : swapPeg27 ⟨0, by decide⟩ c c = ⟨0, by decide⟩ := by
+    unfold swapPeg27; by_cases h : c = ⟨0, by decide⟩ <;> simp [h]
+  have hoff_eq : offContrib53 ⟨0, by decide⟩ S0 = offContrib53 c S := by
+    unfold offContrib53
+    rw [covCount5_swapPair5 ⟨0, by decide⟩ c (isOff5 c) (isOff5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isOff5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this),
+        filter_map_swapPair5 ⟨0, by decide⟩ c (isOff5 c) (isOff5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isOff5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this)]
+  have hdiag_eq : diagContrib53 ⟨0, by decide⟩ S0 = diagContrib53 c S := by
+    unfold diagContrib53
+    rw [covCount5_swapPair5 ⟨0, by decide⟩ c (isDiag5 c) (isDiag5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isDiag5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this),
+        filter_map_swapPair5 ⟨0, by decide⟩ c (isDiag5 c) (isDiag5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isDiag5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this)]
+  rw [← hoff_eq, ← hdiag_eq]
+  have hS0_nd : S0.Nodup := nodup_map_inj _ (fun x y h => by
+    have := congrArg (swapPair5 ⟨0, by decide⟩ c) h; rwa [swapPair5_invol, swapPair5_invol] at this) hnd
+  have hS0_len : S0.length = 3 := by simp [S0, hlen]
+  have hS0_cov : ∀ w : Fin 25, isInact5 ⟨0, by decide⟩ w = true → S0.any (fun v => inLayerNb5 v w) = true := by
+    intro w hw
+    let w' := swapPair5 ⟨0, by decide⟩ c w
+    have hw' : isInact5 c w' = true := by
+      have h := swapPair5_isInact5 ⟨0, by decide⟩ c c w'
+      rw [hswap0, swapPair5_invol] at h; rw [← h]; exact hw
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hcov w' hw')
+    refine List.any_eq_true.mpr ⟨swapPair5 ⟨0, by decide⟩ c v, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
+    have h := swapPair5_inLayerNb5 ⟨0, by decide⟩ c v w'
+    rw [swapPair5_invol] at h; rw [h]; exact hnb
+  obtain ⟨v0, hv0, hnb0⟩ := List.any_eq_true.mp (hS0_cov ⟨0, by decide⟩ (by decide))
+  have hy0 : pairY5 v0 = ⟨0, by decide⟩ := by
+    have hdec : ∀ v : Fin 25, inLayerNb5 v ⟨0, by decide⟩ = true → pairY5 v = ⟨0, by decide⟩ := by decide
+    exact hdec v0 hnb0
+  let x0 := pairX5 v0
+  let pSwap : Fin 5 := if x0 = ⟨0, by decide⟩ then ⟨1, by decide⟩ else x0
+  have hpSwap_ne0 : pSwap ≠ ⟨0, by decide⟩ := by
+    dsimp only [pSwap]; by_cases h : x0 = ⟨0, by decide⟩
+    · rw [ite_eq_left h]; decide
+    · rw [ite_eq_right h]; exact h
+  have hfix0 : swapPeg27 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ = ⟨0, by decide⟩ := by
+    unfold swapPeg27; rw [ite_eq_right (by decide), ite_eq_right hpSwap_ne0.symm]
+  let S1 := S0.map (swapPair5 ⟨1, by decide⟩ pSwap)
+  have hoff1 : offContrib53 ⟨0, by decide⟩ S1 = offContrib53 ⟨0, by decide⟩ S0 := by
+    unfold offContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ pSwap (isOff5 ⟨0, by decide⟩) (isOff5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isOff5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this),
+        filter_map_swapPair5 ⟨1, by decide⟩ pSwap (isOff5 ⟨0, by decide⟩) (isOff5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isOff5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this)]
+  have hdiag1 : diagContrib53 ⟨0, by decide⟩ S1 = diagContrib53 ⟨0, by decide⟩ S0 := by
+    unfold diagContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ pSwap (isDiag5 ⟨0, by decide⟩) (isDiag5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isDiag5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this),
+        filter_map_swapPair5 ⟨1, by decide⟩ pSwap (isDiag5 ⟨0, by decide⟩) (isDiag5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isDiag5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this)]
+  rw [← hoff1, ← hdiag1]
+  have hS1_nd : S1.Nodup := nodup_map_inj _ (fun x y h => by
+    have := congrArg (swapPair5 ⟨1, by decide⟩ pSwap) h; rwa [swapPair5_invol, swapPair5_invol] at this) hS0_nd
+  have hS1_len : S1.length = 3 := by simp [S1, hS0_len]
+  have hS1_cov : ∀ w : Fin 25, isInact5 ⟨0, by decide⟩ w = true → S1.any (fun v => inLayerNb5 v w) = true := by
+    intro w hw
+    let w' := swapPair5 ⟨1, by decide⟩ pSwap w
+    have hw' : isInact5 ⟨0, by decide⟩ w' = true := by
+      have h := swapPair5_isInact5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w'
+      rw [hfix0, swapPair5_invol] at h; rw [← h]; exact hw
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hS0_cov w' hw')
+    refine List.any_eq_true.mpr ⟨swapPair5 ⟨1, by decide⟩ pSwap v, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
+    have h := swapPair5_inLayerNb5 ⟨1, by decide⟩ pSwap v w'
+    rw [swapPair5_invol] at h; rw [h]; exact hnb
+  let u0 := swapPair5 ⟨1, by decide⟩ pSwap v0
+  have hu0_mem : u0 ∈ S1 := List.mem_map.mpr ⟨v0, hv0, rfl⟩
+  have hu0_eq : u0 = ⟨0, by decide⟩ ∨ u0 = ⟨5, by decide⟩ := by
+    dsimp only [u0, swapPair5, pSwap, x0]
+    by_cases hx : pairX5 v0 = ⟨0, by decide⟩
+    · left; rw [ite_eq_left hx, hx, hy0]; decide
+    · right; rw [ite_eq_right hx, hy0]
+      have h1 : swapPeg27 ⟨1, by decide⟩ (pairX5 v0) (pairX5 v0) = ⟨1, by decide⟩ := by
+        unfold swapPeg27; by_cases h : pairX5 v0 = ⟨1, by decide⟩ <;> simp [h]
+      have h0 : swapPeg27 ⟨1, by decide⟩ (pairX5 v0) ⟨0, by decide⟩ = ⟨0, by decide⟩ := by
+        unfold swapPeg27; rw [ite_eq_right (by decide), ite_eq_right (Ne.symm hx)]
+      rw [h1, h0]; rfl
+  cases hS1 : S1 with
+  | nil => rw [hS1] at hS1_len; simp at hS1_len
+  | cons a r1 =>
+      cases hr1 : r1 with
+      | nil => rw [hS1, hr1] at hS1_len; simp at hS1_len
+      | cons b r2 =>
+          cases hr2 : r2 with
+          | nil => rw [hS1, hr1, hr2] at hS1_len; simp at hS1_len
+          | cons d r3 =>
+              cases hr3 : r3 with
+              | cons _ _ => rw [hS1, hr1, hr2, hr3] at hS1_len; simp at hS1_len
+              | nil =>
+                  subst hr1; subst hr2; subst hr3
+                  rw [hS1] at hS1_nd hS1_cov hu0_mem
+                  have hperm : ∃ v1 v2 : Fin 25, ([u0, v1, v2] : List (Fin 25)).Nodup ∧
+                      (∀ x, x ∈ ([a, b, d] : List (Fin 25)) ↔ x ∈ ([u0, v1, v2] : List (Fin 25))) := by
+                    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hu0_mem
+                    rcases hu0_mem with h | h | h
+                    · rw [h]; exact ⟨b, d, hS1_nd, fun _ => Iff.rfl⟩
+                    · rw [h]; refine ⟨a, d, ?_, fun x => by simp [or_left_comm, or_comm]⟩
+                      simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hS1_nd ⊢
+                      exact ⟨⟨Ne.symm hS1_nd.1.1, hS1_nd.2.1⟩, hS1_nd.1.2, not_false⟩
+                    · rw [h]; refine ⟨a, b, ?_, fun x => by simp [or_left_comm, or_comm]⟩
+                      simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hS1_nd ⊢
+                      exact ⟨⟨Ne.symm hS1_nd.1.2, Ne.symm hS1_nd.2.1⟩, hS1_nd.1.1, not_false⟩
+                  obtain ⟨v1, v2, hnd3, heqv⟩ := hperm
+                  have hcov3 : ∀ w : Fin 25, isInact5 ⟨0, by decide⟩ w = true → ([u0, v1, v2] : List (Fin 25)).any (fun v => inLayerNb5 v w) = true := fun w hw => by
+                    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hS1_cov w hw)
+                    exact List.any_eq_true.mpr ⟨v, (heqv v).mp hv, hnb⟩
+                  have hoff_p : offContrib53 ⟨0, by decide⟩ [a, b, d] = offContrib53 ⟨0, by decide⟩ [u0, v1, v2] := by
+                    unfold offContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd3 heqv]
+                  have hdiag_p : diagContrib53 ⟨0, by decide⟩ [a, b, d] = diagContrib53 ⟨0, by decide⟩ [u0, v1, v2] := by
+                    unfold diagContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd3 heqv]
+                  rw [hoff_p, hdiag_p]
+                  have hchk : checkK3_0 u0 v1 v2 = true := by
+                    rcases hu0_eq with h | h <;> rw [h]
+                    · exact checkK3_0_v0 v1 v2
+                    · exact checkK3_0_v5 v1 v2
+                  unfold checkK3_0 at hchk
+                  simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hnd3
+                  have hne01 : (u0 == v1) = false := beq_eq_false_iff_ne.mpr hnd3.1.1
+                  have hne02 : (u0 == v2) = false := beq_eq_false_iff_ne.mpr hnd3.1.2
+                  have hne12 : (v1 == v2) = false := beq_eq_false_iff_ne.mpr hnd3.2.1
+                  have hinact_eq := mask_inact_eq_3 u0 v1 v2 1082431 ⟨0, by decide⟩ inact0_testBit (by decide) hcov3
+                  simp only [hne01, hne02, hne12, Bool.or_self, Bool.false_eq_true, ↓reduceIte, hinact_eq, bne_self_eq_false] at hchk
+                  rw [mask_cov_eq_covCount5_3 u0 v1 v2 15428480 (isOff5 ⟨0, by decide⟩) off0_testBit,
+                      mask_cov_eq_covCount5_3 u0 v1 v2 17043520 (isDiag5 ⟨0, by decide⟩) diag0_testBit] at hchk
+                  have hf_off : (([u0, v1, v2] : List (Fin 25)).filter (isOff5 ⟨0, by decide⟩)).length =
+                      (if isOff5 ⟨0, by decide⟩ u0 = true then 1 else 0) +
+                      (if isOff5 ⟨0, by decide⟩ v1 = true then 1 else 0) +
+                      (if isOff5 ⟨0, by decide⟩ v2 = true then 1 else 0) := by
+                    simp only [List.filter_cons, List.filter_nil]
+                    cases isOff5 ⟨0, by decide⟩ u0 <;> cases isOff5 ⟨0, by decide⟩ v1 <;> cases isOff5 ⟨0, by decide⟩ v2 <;> simp
+                  have hf_diag : (([u0, v1, v2] : List (Fin 25)).filter (isDiag5 ⟨0, by decide⟩)).length =
+                      (if isDiag5 ⟨0, by decide⟩ u0 = true then 1 else 0) +
+                      (if isDiag5 ⟨0, by decide⟩ v1 = true then 1 else 0) +
+                      (if isDiag5 ⟨0, by decide⟩ v2 = true then 1 else 0) := by
+                    simp only [List.filter_cons, List.filter_nil]
+                    cases isDiag5 ⟨0, by decide⟩ u0 <;> cases isDiag5 ⟨0, by decide⟩ v1 <;> cases isDiag5 ⟨0, by decide⟩ v2 <;> simp
+                  unfold offContrib53 diagContrib53
+                  rw [hf_off, hf_diag]
+                  simpa only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] using hchk
+
+/-- Helper: extract 2 distinguished members `u0 ≠ u1` from a 4-element `Nodup` list `S` with `v2.val ≤ v3.val`. -/
+theorem extract_two_of_four {S : List (Fin 25)} (hnd : S.Nodup) (hlen : S.length = 4)
+    {u0 u1 : Fin 25} (h0 : u0 ∈ S) (h1 : u1 ∈ S) (hne : u0 ≠ u1) :
+    ∃ v2 v3 : Fin 25, v2.val ≤ v3.val ∧ ([u0, u1, v2, v3] : List (Fin 25)).Nodup ∧
+      (∀ x, x ∈ S ↔ x ∈ ([u0, u1, v2, v3] : List (Fin 25))) := by
+  let rest := S.filter (fun x => x != u0 && x != u1)
+  have hrest_nd : rest.Nodup := nodup_filter_fin _ S hnd
+  have hrest_len : rest.length = 2 := by
+    have hsplit := filter_add_not_len S (fun x => x == u0 || x == u1)
+    have hfa : (S.filter (fun x => x == u0 || x == u1)).length = 2 := by
+      have hnd2 : ([u0, u1] : List (Fin 25)).Nodup := by
+        simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, List.nodup_nil, and_true]
+        exact ⟨hne, not_false⟩
+      have hs1 : ∀ x ∈ S.filter (fun x => x == u0 || x == u1), x ∈ ([u0, u1] : List (Fin 25)) := fun x hx => by
+        have hc := (List.mem_filter.mp hx).2
+        simp only [Bool.or_eq_true, beq_iff_eq] at hc
+        rcases hc with rfl | rfl <;> simp
+      have hs2 : ∀ x ∈ ([u0, u1] : List (Fin 25)), x ∈ S.filter (fun x => x == u0 || x == u1) := fun x hx => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+        rcases hx with rfl | rfl
+        · exact List.mem_filter.mpr ⟨h0, by simp⟩
+        · exact List.mem_filter.mpr ⟨h1, by simp⟩
+      have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ S hnd) hs1
+      have hle2 := nodup_length_le_of_subset _ _ hnd2 hs2
+      simp only [List.length_cons, List.length_nil] at hle1 hle2; omega
+    have hcongr : S.filter (fun x => !(x == u0 || x == u1)) = rest := by
+      apply List.filter_congr; intro x _; simp [bne]
+    rw [hfa, hcongr, hlen] at hsplit; omega
+  cases hr : rest with
+  | nil => rw [hr] at hrest_len; simp at hrest_len
+  | cons a r1 =>
+      cases hr1 : r1 with
+      | nil => rw [hr, hr1] at hrest_len; simp at hrest_len
+      | cons b r2 =>
+          cases hr2 : r2 with
+          | cons _ _ => rw [hr, hr1, hr2] at hrest_len; simp at hrest_len
+          | nil =>
+              rw [hr, hr1, hr2] at hrest_nd
+              have ha_mem : a ∈ rest := by rw [hr]; exact List.mem_cons_self ..
+              have hb_mem : b ∈ rest := by rw [hr, hr1]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+              have ha_s := List.mem_filter.mp ha_mem
+              have hb_s := List.mem_filter.mp hb_mem
+              simp only [Bool.and_eq_true, bne_iff_ne] at ha_s hb_s
+              have hab : a ≠ b := by
+                simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, List.nodup_nil, and_true] at hrest_nd
+                exact hrest_nd.1
+              have heqv_ab : ∀ x, x ∈ S ↔ x ∈ ([u0, u1, a, b] : List (Fin 25)) := fun x => by
+                constructor
+                · intro hx
+                  by_cases hxu0 : x = u0
+                  · subst hxu0; simp
+                  · by_cases hxu1 : x = u1
+                    · subst hxu1; simp
+                    · have hxr : x ∈ rest := List.mem_filter.mpr ⟨hx, by simp [hxu0, hxu1]⟩
+                      rw [hr, hr1, hr2] at hxr
+                      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hxr ⊢
+                      rcases hxr with rfl | rfl <;> simp
+                · intro hx
+                  simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+                  rcases hx with rfl | rfl | rfl | rfl
+                  · exact h0
+                  · exact h1
+                  · exact ha_s.1
+                  · exact hb_s.1
+              by_cases hle : a.val ≤ b.val
+              · refine ⟨a, b, hle, ?_, heqv_ab⟩
+                simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true]
+                exact ⟨⟨hne, Ne.symm ha_s.2.1, Ne.symm hb_s.2.1⟩, ⟨Ne.symm ha_s.2.2, Ne.symm hb_s.2.2⟩, hab, not_false⟩
+              · refine ⟨b, a, by omega, ?_, fun x => by rw [heqv_ab x]; simp [or_comm]⟩
+                simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true]
+                exact ⟨⟨hne, Ne.symm hb_s.2.1, Ne.symm ha_s.2.1⟩, ⟨Ne.symm hb_s.2.2, Ne.symm ha_s.2.2⟩, Ne.symm hab, not_false⟩
+
+/-- Pareto bound for ANY `k = 4` layer `c : Fin 5` covering all 9 inactive vertices. -/
+theorem k4_pareto_any (c : Fin 5) (S : List (Fin 25)) (hnd : S.Nodup) (hlen : S.length = 4)
+    (hcov : ∀ w : Fin 25, isInact5 c w = true → S.any (fun v => inLayerNb5 v w) = true) :
+    offContrib53 c S + diagContrib53 c S < 19 ∨
+    (offContrib53 c S = 10 ∧ diagContrib53 c S = 9) ∨
+    (offContrib53 c S = 13 ∧ diagContrib53 c S = 6) ∨
+    (offContrib53 c S = 16 ∧ diagContrib53 c S = 3) := by
+  let S0 := S.map (swapPair5 ⟨0, by decide⟩ c)
+  have hswap0 : swapPeg27 ⟨0, by decide⟩ c c = ⟨0, by decide⟩ := by
+    unfold swapPeg27; by_cases h : c = ⟨0, by decide⟩ <;> simp [h]
+  have hoff_eq : offContrib53 ⟨0, by decide⟩ S0 = offContrib53 c S := by
+    unfold offContrib53
+    rw [covCount5_swapPair5 ⟨0, by decide⟩ c (isOff5 c) (isOff5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isOff5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this),
+        filter_map_swapPair5 ⟨0, by decide⟩ c (isOff5 c) (isOff5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isOff5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this)]
+  have hdiag_eq : diagContrib53 ⟨0, by decide⟩ S0 = diagContrib53 c S := by
+    unfold diagContrib53
+    rw [covCount5_swapPair5 ⟨0, by decide⟩ c (isDiag5 c) (isDiag5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isDiag5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this),
+        filter_map_swapPair5 ⟨0, by decide⟩ c (isDiag5 c) (isDiag5 ⟨0, by decide⟩) S (fun w => by
+          have := swapPair5_isDiag5 ⟨0, by decide⟩ c c w; rwa [hswap0] at this)]
+  rw [← hoff_eq, ← hdiag_eq]
+  have hS0_nd : S0.Nodup := nodup_map_inj _ (fun x y h => by
+    have := congrArg (swapPair5 ⟨0, by decide⟩ c) h; rwa [swapPair5_invol, swapPair5_invol] at this) hnd
+  have hS0_len : S0.length = 4 := by simp [S0, hlen]
+  have hS0_cov : ∀ w : Fin 25, isInact5 ⟨0, by decide⟩ w = true → S0.any (fun v => inLayerNb5 v w) = true := by
+    intro w hw
+    let w' := swapPair5 ⟨0, by decide⟩ c w
+    have hw' : isInact5 c w' = true := by
+      have h := swapPair5_isInact5 ⟨0, by decide⟩ c c w'
+      rw [hswap0, swapPair5_invol] at h; rw [← h]; exact hw
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hcov w' hw')
+    refine List.any_eq_true.mpr ⟨swapPair5 ⟨0, by decide⟩ c v, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
+    have h := swapPair5_inLayerNb5 ⟨0, by decide⟩ c v w'
+    rw [swapPair5_invol] at h; rw [h]; exact hnb
+  obtain ⟨v0, hv0, hnb0⟩ := List.any_eq_true.mp (hS0_cov ⟨0, by decide⟩ (by decide))
+  have hy0 : pairY5 v0 = ⟨0, by decide⟩ := by
+    have hdec : ∀ v : Fin 25, inLayerNb5 v ⟨0, by decide⟩ = true → pairY5 v = ⟨0, by decide⟩ := by decide
+    exact hdec v0 hnb0
+  let x0 := pairX5 v0
+  let pSwap : Fin 5 := if x0 = ⟨0, by decide⟩ then ⟨1, by decide⟩ else x0
+  have hpSwap_ne0 : pSwap ≠ ⟨0, by decide⟩ := by
+    dsimp only [pSwap]; by_cases h : x0 = ⟨0, by decide⟩
+    · rw [ite_eq_left h]; decide
+    · rw [ite_eq_right h]; exact h
+  have hfix0 : swapPeg27 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ = ⟨0, by decide⟩ := by
+    unfold swapPeg27; rw [ite_eq_right (by decide), ite_eq_right hpSwap_ne0.symm]
+  let S1 := S0.map (swapPair5 ⟨1, by decide⟩ pSwap)
+  have hoff1 : offContrib53 ⟨0, by decide⟩ S1 = offContrib53 ⟨0, by decide⟩ S0 := by
+    unfold offContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ pSwap (isOff5 ⟨0, by decide⟩) (isOff5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isOff5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this),
+        filter_map_swapPair5 ⟨1, by decide⟩ pSwap (isOff5 ⟨0, by decide⟩) (isOff5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isOff5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this)]
+  have hdiag1 : diagContrib53 ⟨0, by decide⟩ S1 = diagContrib53 ⟨0, by decide⟩ S0 := by
+    unfold diagContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ pSwap (isDiag5 ⟨0, by decide⟩) (isDiag5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isDiag5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this),
+        filter_map_swapPair5 ⟨1, by decide⟩ pSwap (isDiag5 ⟨0, by decide⟩) (isDiag5 ⟨0, by decide⟩) S0 (fun w => by
+          have := swapPair5_isDiag5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w; rwa [hfix0] at this)]
+  rw [← hoff1, ← hdiag1]
+  have hS1_nd : S1.Nodup := nodup_map_inj _ (fun x y h => by
+    have := congrArg (swapPair5 ⟨1, by decide⟩ pSwap) h; rwa [swapPair5_invol, swapPair5_invol] at this) hS0_nd
+  have hS1_len : S1.length = 4 := by simp [S1, hS0_len]
+  have hS1_cov : ∀ w : Fin 25, isInact5 ⟨0, by decide⟩ w = true → S1.any (fun v => inLayerNb5 v w) = true := by
+    intro w hw
+    let w' := swapPair5 ⟨1, by decide⟩ pSwap w
+    have hw' : isInact5 ⟨0, by decide⟩ w' = true := by
+      have h := swapPair5_isInact5 ⟨1, by decide⟩ pSwap ⟨0, by decide⟩ w'
+      rw [hfix0, swapPair5_invol] at h; rw [← h]; exact hw
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hS0_cov w' hw')
+    refine List.any_eq_true.mpr ⟨swapPair5 ⟨1, by decide⟩ pSwap v, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
+    have h := swapPair5_inLayerNb5 ⟨1, by decide⟩ pSwap v w'
+    rw [swapPair5_invol] at h; rw [h]; exact hnb
+  let u0 := swapPair5 ⟨1, by decide⟩ pSwap v0
+  have hu0_mem : u0 ∈ S1 := List.mem_map.mpr ⟨v0, hv0, rfl⟩
+  have hu0_eq : u0 = ⟨0, by decide⟩ ∨ u0 = ⟨5, by decide⟩ := by
+    dsimp only [u0, swapPair5, pSwap, x0]
+    by_cases hx : pairX5 v0 = ⟨0, by decide⟩
+    · left; rw [ite_eq_left hx, hx, hy0]; decide
+    · right; rw [ite_eq_right hx, hy0]
+      have h1 : swapPeg27 ⟨1, by decide⟩ (pairX5 v0) (pairX5 v0) = ⟨1, by decide⟩ := by
+        unfold swapPeg27; by_cases h : pairX5 v0 = ⟨1, by decide⟩ <;> simp [h]
+      have h0 : swapPeg27 ⟨1, by decide⟩ (pairX5 v0) ⟨0, by decide⟩ = ⟨0, by decide⟩ := by
+        unfold swapPeg27; rw [ite_eq_right (by decide), ite_eq_right (Ne.symm hx)]
+      rw [h1, h0]; rfl
+  -- Also pick `u1 ∈ S1` covering `(0, 2) = 2` (cannot be `u0` since neither `0` nor `5` covers `2`!)
+  obtain ⟨u1, hu1_mem, hnb2⟩ := List.any_eq_true.mp (hS1_cov ⟨2, by decide⟩ (by decide))
+  have hu1_cases : u1 = ⟨1, by decide⟩ ∨ u1 = ⟨2, by decide⟩ ∨ u1 = ⟨3, by decide⟩ ∨ u1 = ⟨4, by decide⟩ ∨
+      u1 = ⟨7, by decide⟩ ∨ u1 = ⟨12, by decide⟩ ∨ u1 = ⟨17, by decide⟩ ∨ u1 = ⟨22, by decide⟩ := by
+    have hdec : ∀ u : Fin 25, inLayerNb5 u ⟨2, by decide⟩ = true →
+        u = ⟨1, by decide⟩ ∨ u = ⟨2, by decide⟩ ∨ u = ⟨3, by decide⟩ ∨ u = ⟨4, by decide⟩ ∨
+        u = ⟨7, by decide⟩ ∨ u = ⟨12, by decide⟩ ∨ u = ⟨17, by decide⟩ ∨ u = ⟨22, by decide⟩ := by decide
+    exact hdec u1 hnb2
+  have hu01_ne : u0 ≠ u1 := by
+    rcases hu0_eq with h0 | h0 <;> (rw [h0]; rcases hu1_cases with h | h | h | h | h | h | h | h <;> (rw [h]; decide))
+  obtain ⟨v2, v3, hv23, hnd4, heqv⟩ := extract_two_of_four hS1_nd hS1_len hu0_mem hu1_mem hu01_ne
+  have hcov4 : ∀ w : Fin 25, isInact5 ⟨0, by decide⟩ w = true → ([u0, u1, v2, v3] : List (Fin 25)).any (fun v => inLayerNb5 v w) = true := fun w hw => by
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hS1_cov w hw)
+    exact List.any_eq_true.mpr ⟨v, (heqv v).mp hv, hnb⟩
+  have hoff_p : offContrib53 ⟨0, by decide⟩ S1 = offContrib53 ⟨0, by decide⟩ [u0, u1, v2, v3] := by
+    unfold offContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd4 heqv]
+  have hdiag_p : diagContrib53 ⟨0, by decide⟩ S1 = diagContrib53 ⟨0, by decide⟩ [u0, u1, v2, v3] := by
+    unfold diagContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd4 heqv]
+  rw [hoff_p, hdiag_p]
+  have hchk : checkK4_0 u0 u1 v2 v3 = true := by
+    rcases hu0_eq with h0 | h0 <;> rw [h0]
+    · rcases hu1_cases with h | h | h | h | h | h | h | h <;> rw [h]
+      · exact checkK4_0_0_1 v2 v3
+      · exact checkK4_0_0_2 v2 v3
+      · exact checkK4_0_0_3 v2 v3
+      · exact checkK4_0_0_4 v2 v3
+      · exact checkK4_0_0_7 v2 v3
+      · exact checkK4_0_0_12 v2 v3
+      · exact checkK4_0_0_17 v2 v3
+      · exact checkK4_0_0_22 v2 v3
+    · rcases hu1_cases with h | h | h | h | h | h | h | h <;> rw [h]
+      · exact checkK4_0_5_1 v2 v3
+      · exact checkK4_0_5_2 v2 v3
+      · exact checkK4_0_5_3 v2 v3
+      · exact checkK4_0_5_4 v2 v3
+      · exact checkK4_0_5_7 v2 v3
+      · exact checkK4_0_5_12 v2 v3
+      · exact checkK4_0_5_17 v2 v3
+      · exact checkK4_0_5_22 v2 v3
+  unfold checkK4_0 at hchk
+  simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hnd4
+  have hltf : decide (v3.val < v2.val) = false := decide_eq_false (by omega)
+  have hne01 : (u0 == u1) = false := beq_eq_false_iff_ne.mpr hnd4.1.1
+  have hne02 : (u0 == v2) = false := beq_eq_false_iff_ne.mpr hnd4.1.2.1
+  have hne03 : (u0 == v3) = false := beq_eq_false_iff_ne.mpr hnd4.1.2.2
+  have hne12 : (u1 == v2) = false := beq_eq_false_iff_ne.mpr hnd4.2.1.1
+  have hne13 : (u1 == v3) = false := beq_eq_false_iff_ne.mpr hnd4.2.1.2
+  have hne23 : (v2 == v3) = false := beq_eq_false_iff_ne.mpr hnd4.2.2.1
+  have hinact_eq := mask_inact_eq_4 u0 u1 v2 v3 1082431 ⟨0, by decide⟩ inact0_testBit (by decide) hcov4
+  simp only [hltf, hne01, hne02, hne03, hne12, hne13, hne23, Bool.or_self, Bool.false_eq_true, ↓reduceIte, hinact_eq, bne_self_eq_false] at hchk
+  rw [mask_cov_eq_covCount5_4 u0 u1 v2 v3 15428480 (isOff5 ⟨0, by decide⟩) off0_testBit,
+      mask_cov_eq_covCount5_4 u0 u1 v2 v3 17043520 (isDiag5 ⟨0, by decide⟩) diag0_testBit] at hchk
+  have hf_off : (([u0, u1, v2, v3] : List (Fin 25)).filter (isOff5 ⟨0, by decide⟩)).length =
+      (if isOff5 ⟨0, by decide⟩ u0 = true then 1 else 0) +
+      (if isOff5 ⟨0, by decide⟩ u1 = true then 1 else 0) +
+      (if isOff5 ⟨0, by decide⟩ v2 = true then 1 else 0) +
+      (if isOff5 ⟨0, by decide⟩ v3 = true then 1 else 0) := by
+    simp only [List.filter_cons, List.filter_nil]
+    cases isOff5 ⟨0, by decide⟩ u0 <;> cases isOff5 ⟨0, by decide⟩ u1 <;> cases isOff5 ⟨0, by decide⟩ v2 <;> cases isOff5 ⟨0, by decide⟩ v3 <;> simp
+  have hf_diag : (([u0, u1, v2, v3] : List (Fin 25)).filter (isDiag5 ⟨0, by decide⟩)).length =
+      (if isDiag5 ⟨0, by decide⟩ u0 = true then 1 else 0) +
+      (if isDiag5 ⟨0, by decide⟩ u1 = true then 1 else 0) +
+      (if isDiag5 ⟨0, by decide⟩ v2 = true then 1 else 0) +
+      (if isDiag5 ⟨0, by decide⟩ v3 = true then 1 else 0) := by
+    simp only [List.filter_cons, List.filter_nil]
+    cases isDiag5 ⟨0, by decide⟩ u0 <;> cases isDiag5 ⟨0, by decide⟩ u1 <;> cases isDiag5 ⟨0, by decide⟩ v2 <;> cases isDiag5 ⟨0, by decide⟩ v3 <;> simp
+  unfold offContrib53 diagContrib53
+  rw [hf_off, hf_diag]
+  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hchk
+  rcases hchk with ((h1 | h2) | h3) | h4
+  · exact Or.inl h1
+  · exact Or.inr (Or.inl h2)
+  · exact Or.inr (Or.inr (Or.inl h3))
+  · exact Or.inr (Or.inr (Or.inr h4))
+
+/-- 4-class Pareto bound for ANY `k = 3` layer `c ∈ {1, 2, 3, 4}` covering all 9 inactive vertices. -/
+theorem k3_4class_pareto_any (c : Fin 5) (hc : c ≠ ⟨0, by decide⟩) (S : List (Fin 25))
+    (hnd : S.Nodup) (hlen : S.length = 3)
+    (hcov : ∀ w : Fin 25, isInact5 c w = true → S.any (fun v => inLayerNb5 v w) = true) :
+    ∃ i : Fin 10,
+      nzContrib53 c S ≤ (pareto4Class i).1 ∧
+      zContrib53 c S ≤ (pareto4Class i).2.1 ∧
+      dzContrib53 c S ≤ (pareto4Class i).2.2.1 ∧
+      dnzContrib53 c S ≤ (pareto4Class i).2.2.2 := by
+  -- Swap `1 ↔ c` (fixing `0`!) to reduce to `c = 1`!
+  let S0 := S.map (swapPair5 ⟨1, by decide⟩ c)
+  have hswap1 : swapPeg27 ⟨1, by decide⟩ c c = ⟨1, by decide⟩ := by
+    unfold swapPeg27; by_cases h : c = ⟨1, by decide⟩ <;> simp [h]
+  have hpres0 := fun w => swapPair5_4class_pres ⟨1, by decide⟩ c c (by decide) hc w
+  have hnz0 : nzContrib53 ⟨1, by decide⟩ S0 = nzContrib53 c S := by
+    unfold nzContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ c (isOffNZ5 c) (isOffNZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).1; rw [hswap1] at this; exact this),
+        filter_map_swapPair5 ⟨1, by decide⟩ c (isOffNZ5 c) (isOffNZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).1; rw [hswap1] at this; exact this)]
+  have hz0 : zContrib53 ⟨1, by decide⟩ S0 = zContrib53 c S := by
+    unfold zContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ c (isOffZ5 c) (isOffZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).2.1; rw [hswap1] at this; exact this),
+        filter_map_swapPair5 ⟨1, by decide⟩ c (isOffZ5 c) (isOffZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).2.1; rw [hswap1] at this; exact this)]
+  have hdz0 : dzContrib53 ⟨1, by decide⟩ S0 = dzContrib53 c S := by
+    unfold dzContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ c (isDiagZ5 c) (isDiagZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).2.2.1; rw [hswap1] at this; exact this),
+        filter_map_swapPair5 ⟨1, by decide⟩ c (isDiagZ5 c) (isDiagZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).2.2.1; rw [hswap1] at this; exact this)]
+  have hdnz0 : dnzContrib53 ⟨1, by decide⟩ S0 = dnzContrib53 c S := by
+    unfold dnzContrib53
+    rw [covCount5_swapPair5 ⟨1, by decide⟩ c (isDiagNZ5 c) (isDiagNZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).2.2.2; rw [hswap1] at this; exact this),
+        filter_map_swapPair5 ⟨1, by decide⟩ c (isDiagNZ5 c) (isDiagNZ5 ⟨1, by decide⟩) S (fun w => by have := (hpres0 w).2.2.2; rw [hswap1] at this; exact this)]
+  rw [← hnz0, ← hz0, ← hdz0, ← hdnz0]
+  have hS0_nd : S0.Nodup := nodup_map_inj _ (fun x y h => by
+    have := congrArg (swapPair5 ⟨1, by decide⟩ c) h; rwa [swapPair5_invol, swapPair5_invol] at this) hnd
+  have hS0_len : S0.length = 3 := by simp [S0, hlen]
+  have hS0_cov : ∀ w : Fin 25, isInact5 ⟨1, by decide⟩ w = true → S0.any (fun v => inLayerNb5 v w) = true := by
+    intro w hw
+    let w' := swapPair5 ⟨1, by decide⟩ c w
+    have hw' : isInact5 c w' = true := by
+      have h := swapPair5_isInact5 ⟨1, by decide⟩ c c w'
+      rw [hswap1, swapPair5_invol] at h; rw [← h]; exact hw
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hcov w' hw')
+    refine List.any_eq_true.mpr ⟨swapPair5 ⟨1, by decide⟩ c v, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
+    have h := swapPair5_inLayerNb5 ⟨1, by decide⟩ c v w'
+    rw [swapPair5_invol] at h; rw [h]; exact hnb
+  -- Pick `v0 ∈ S0` covering `(1, 1) = 6` (`pairY5 v0 = 1`), then swap `2 ↔ x0` if `x0 ∉ {0, 1}` (fixing both `0` and `1`!)
+  obtain ⟨v0, hv0, hnb6⟩ := List.any_eq_true.mp (hS0_cov ⟨6, by decide⟩ (by decide))
+  have hy1 : pairY5 v0 = ⟨1, by decide⟩ := by
+    have hdec : ∀ v : Fin 25, inLayerNb5 v ⟨6, by decide⟩ = true → pairY5 v = ⟨1, by decide⟩ := by decide
+    exact hdec v0 hnb6
+  let x0 := pairX5 v0
+  let pSwap : Fin 5 := if x0 = ⟨0, by decide⟩ ∨ x0 = ⟨1, by decide⟩ then ⟨2, by decide⟩ else x0
+  have hpSwap_ne0 : pSwap ≠ ⟨0, by decide⟩ := by
+    dsimp only [pSwap]; by_cases h : x0 = ⟨0, by decide⟩ ∨ x0 = ⟨1, by decide⟩
+    · rw [ite_eq_left h]; decide
+    · rw [ite_eq_right h]; intro e; exact h (Or.inl e)
+  have hpSwap_ne1 : pSwap ≠ ⟨1, by decide⟩ := by
+    dsimp only [pSwap]; by_cases h : x0 = ⟨0, by decide⟩ ∨ x0 = ⟨1, by decide⟩
+    · rw [ite_eq_left h]; decide
+    · rw [ite_eq_right h]; intro e; exact h (Or.inr e)
+  have hfix1 : swapPeg27 ⟨2, by decide⟩ pSwap ⟨1, by decide⟩ = ⟨1, by decide⟩ := by
+    unfold swapPeg27; rw [ite_eq_right (by decide), ite_eq_right hpSwap_ne1.symm]
+  let S1 := S0.map (swapPair5 ⟨2, by decide⟩ pSwap)
+  have hpres1 := fun w => swapPair5_4class_pres ⟨2, by decide⟩ pSwap ⟨1, by decide⟩ (by decide) hpSwap_ne0 w
+  have hnz1 : nzContrib53 ⟨1, by decide⟩ S1 = nzContrib53 ⟨1, by decide⟩ S0 := by
+    unfold nzContrib53
+    rw [covCount5_swapPair5 ⟨2, by decide⟩ pSwap (isOffNZ5 ⟨1, by decide⟩) (isOffNZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).1; rw [hfix1] at this; exact this),
+        filter_map_swapPair5 ⟨2, by decide⟩ pSwap (isOffNZ5 ⟨1, by decide⟩) (isOffNZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).1; rw [hfix1] at this; exact this)]
+  have hz1 : zContrib53 ⟨1, by decide⟩ S1 = zContrib53 ⟨1, by decide⟩ S0 := by
+    unfold zContrib53
+    rw [covCount5_swapPair5 ⟨2, by decide⟩ pSwap (isOffZ5 ⟨1, by decide⟩) (isOffZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).2.1; rw [hfix1] at this; exact this),
+        filter_map_swapPair5 ⟨2, by decide⟩ pSwap (isOffZ5 ⟨1, by decide⟩) (isOffZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).2.1; rw [hfix1] at this; exact this)]
+  have hdz1 : dzContrib53 ⟨1, by decide⟩ S1 = dzContrib53 ⟨1, by decide⟩ S0 := by
+    unfold dzContrib53
+    rw [covCount5_swapPair5 ⟨2, by decide⟩ pSwap (isDiagZ5 ⟨1, by decide⟩) (isDiagZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).2.2.1; rw [hfix1] at this; exact this),
+        filter_map_swapPair5 ⟨2, by decide⟩ pSwap (isDiagZ5 ⟨1, by decide⟩) (isDiagZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).2.2.1; rw [hfix1] at this; exact this)]
+  have hdnz1 : dnzContrib53 ⟨1, by decide⟩ S1 = dnzContrib53 ⟨1, by decide⟩ S0 := by
+    unfold dnzContrib53
+    rw [covCount5_swapPair5 ⟨2, by decide⟩ pSwap (isDiagNZ5 ⟨1, by decide⟩) (isDiagNZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).2.2.2; rw [hfix1] at this; exact this),
+        filter_map_swapPair5 ⟨2, by decide⟩ pSwap (isDiagNZ5 ⟨1, by decide⟩) (isDiagNZ5 ⟨1, by decide⟩) S0 (fun w => by have := (hpres1 w).2.2.2; rw [hfix1] at this; exact this)]
+  rw [← hnz1, ← hz1, ← hdz1, ← hdnz1]
+  have hS1_nd : S1.Nodup := nodup_map_inj _ (fun x y h => by
+    have := congrArg (swapPair5 ⟨2, by decide⟩ pSwap) h; rwa [swapPair5_invol, swapPair5_invol] at this) hS0_nd
+  have hS1_len : S1.length = 3 := by simp [S1, hS0_len]
+  have hS1_cov : ∀ w : Fin 25, isInact5 ⟨1, by decide⟩ w = true → S1.any (fun v => inLayerNb5 v w) = true := by
+    intro w hw
+    let w' := swapPair5 ⟨2, by decide⟩ pSwap w
+    have hw' : isInact5 ⟨1, by decide⟩ w' = true := by
+      have h := swapPair5_isInact5 ⟨2, by decide⟩ pSwap ⟨1, by decide⟩ w'
+      rw [hfix1, swapPair5_invol] at h; rw [← h]; exact hw
+    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hS0_cov w' hw')
+    refine List.any_eq_true.mpr ⟨swapPair5 ⟨2, by decide⟩ pSwap v, List.mem_map.mpr ⟨v, hv, rfl⟩, ?_⟩
+    have h := swapPair5_inLayerNb5 ⟨2, by decide⟩ pSwap v w'
+    rw [swapPair5_invol] at h; rw [h]; exact hnb
+  let u0 := swapPair5 ⟨2, by decide⟩ pSwap v0
+  have hu0_mem : u0 ∈ S1 := List.mem_map.mpr ⟨v0, hv0, rfl⟩
+  have hu0_eq : u0 = ⟨1, by decide⟩ ∨ u0 = ⟨6, by decide⟩ ∨ u0 = ⟨11, by decide⟩ := by
+    dsimp only [u0, swapPair5, pSwap, x0]
+    by_cases h01 : pairX5 v0 = ⟨0, by decide⟩ ∨ pairX5 v0 = ⟨1, by decide⟩
+    · rw [ite_eq_left h01, hy1]
+      rcases h01 with hx0 | hx1
+      · left; rw [hx0]; decide
+      · right; left; rw [hx1]; decide
+    · right; right; rw [ite_eq_right h01, hy1]
+      have hx2 : swapPeg27 ⟨2, by decide⟩ (pairX5 v0) (pairX5 v0) = ⟨2, by decide⟩ := by
+        unfold swapPeg27; by_cases h : pairX5 v0 = ⟨2, by decide⟩ <;> simp [h]
+      have hy2 : swapPeg27 ⟨2, by decide⟩ (pairX5 v0) ⟨1, by decide⟩ = ⟨1, by decide⟩ := by
+        unfold swapPeg27; rw [ite_eq_right (by decide), ite_eq_right (fun e => h01 (Or.inr e.symm))]
+      rw [hx2, hy2]; rfl
+  -- Order `[u0, v1, v2]` with `v1.val ≤ v2.val`!
+  cases hS1 : S1 with
+  | nil => rw [hS1] at hS1_len; simp at hS1_len
+  | cons a r1 =>
+      cases hr1 : r1 with
+      | nil => rw [hS1, hr1] at hS1_len; simp at hS1_len
+      | cons b r2 =>
+          cases hr2 : r2 with
+          | nil => rw [hS1, hr1, hr2] at hS1_len; simp at hS1_len
+          | cons d r3 =>
+              cases hr3 : r3 with
+              | cons _ _ => rw [hS1, hr1, hr2, hr3] at hS1_len; simp at hS1_len
+              | nil =>
+                  subst hr1; subst hr2; subst hr3
+                  rw [hS1] at hS1_nd hS1_cov hu0_mem
+                  have hperm : ∃ v1 v2 : Fin 25, v1.val ≤ v2.val ∧ ([u0, v1, v2] : List (Fin 25)).Nodup ∧
+                      (∀ x, x ∈ ([a, b, d] : List (Fin 25)) ↔ x ∈ ([u0, v1, v2] : List (Fin 25))) := by
+                    have hraw : ∃ p q : Fin 25, ([u0, p, q] : List (Fin 25)).Nodup ∧
+                        (∀ x, x ∈ ([a, b, d] : List (Fin 25)) ↔ x ∈ ([u0, p, q] : List (Fin 25))) := by
+                      simp only [List.mem_cons, List.mem_nil_iff, or_false] at hu0_mem
+                      rcases hu0_mem with h | h | h
+                      · rw [h]; exact ⟨b, d, hS1_nd, fun _ => Iff.rfl⟩
+                      · rw [h]; refine ⟨a, d, ?_, fun x => by simp [or_left_comm, or_comm]⟩
+                        simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hS1_nd ⊢
+                        exact ⟨⟨Ne.symm hS1_nd.1.1, hS1_nd.2.1⟩, hS1_nd.1.2, not_false⟩
+                      · rw [h]; refine ⟨a, b, ?_, fun x => by simp [or_left_comm, or_comm]⟩
+                        simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hS1_nd ⊢
+                        exact ⟨⟨Ne.symm hS1_nd.1.2, Ne.symm hS1_nd.2.1⟩, hS1_nd.1.1, not_false⟩
+                    obtain ⟨p, q, hndp, heqp⟩ := hraw
+                    by_cases hle : p.val ≤ q.val
+                    · exact ⟨p, q, hle, hndp, heqp⟩
+                    · refine ⟨q, p, by omega, ?_, fun x => by rw [heqp x]; simp [or_left_comm, or_comm]⟩
+                      simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hndp ⊢
+                      exact ⟨⟨hndp.1.2, hndp.1.1⟩, Ne.symm hndp.2.1, not_false⟩
+                  obtain ⟨v1, v2, hv12, hnd3, heqv⟩ := hperm
+                  have hcov3 : ∀ w : Fin 25, isInact5 ⟨1, by decide⟩ w = true → ([u0, v1, v2] : List (Fin 25)).any (fun v => inLayerNb5 v w) = true := fun w hw => by
+                    obtain ⟨v, hv, hnb⟩ := List.any_eq_true.mp (hS1_cov w hw)
+                    exact List.any_eq_true.mpr ⟨v, (heqv v).mp hv, hnb⟩
+                  have hnz_p : nzContrib53 ⟨1, by decide⟩ [a, b, d] = nzContrib53 ⟨1, by decide⟩ [u0, v1, v2] := by
+                    unfold nzContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd3 heqv]
+                  have hz_p : zContrib53 ⟨1, by decide⟩ [a, b, d] = zContrib53 ⟨1, by decide⟩ [u0, v1, v2] := by
+                    unfold zContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd3 heqv]
+                  have hdz_p : dzContrib53 ⟨1, by decide⟩ [a, b, d] = dzContrib53 ⟨1, by decide⟩ [u0, v1, v2] := by
+                    unfold dzContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd3 heqv]
+                  have hdnz_p : dnzContrib53 ⟨1, by decide⟩ [a, b, d] = dnzContrib53 ⟨1, by decide⟩ [u0, v1, v2] := by
+                    unfold dnzContrib53; rw [covCount5_perm heqv, filter_len_perm hS1_nd hnd3 heqv]
+                  rw [hnz_p, hz_p, hdz_p, hdnz_p]
+                  have hchk : checkK3_1_4class u0 v1 v2 = true := by
+                    rcases hu0_eq with h | h | h <;> rw [h]
+                    · exact checkK3_1_v1 v1 v2
+                    · exact checkK3_1_v6 v1 v2
+                    · exact checkK3_1_v11 v1 v2
+                  unfold checkK3_1_4class at hchk
+                  simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, not_or, List.nodup_nil, and_true] at hnd3
+                  have hltf : decide (v2.val < v1.val) = false := decide_eq_false (by omega)
+                  have hne01 : (u0 == v1) = false := beq_eq_false_iff_ne.mpr hnd3.1.1
+                  have hne02 : (u0 == v2) = false := beq_eq_false_iff_ne.mpr hnd3.1.2
+                  have hne12 : (v1 == v2) = false := beq_eq_false_iff_ne.mpr hnd3.2.1
+                  have hinact_eq := mask_inact_eq_3 u0 v1 v2 2165730 ⟨1, by decide⟩ inact1_testBit (by decide) hcov3
+                  simp only [hltf, hne01, hne02, hne12, Bool.or_self, Bool.false_eq_true, ↓reduceIte, hinact_eq, bne_self_eq_false] at hchk
+                  rw [mask_cov_eq_covCount5_3 u0 v1 v2 13262848 (isOffNZ5 ⟨1, by decide⟩) offNZ1_testBit,
+                      mask_cov_eq_covCount5_3 u0 v1 v2 1082396 (isOffZ5 ⟨1, by decide⟩) offZ1_testBit,
+                      mask_cov_eq_covCount5_3 u0 v1 v2 1 (isDiagZ5 ⟨1, by decide⟩) diagZ1_testBit,
+                      mask_cov_eq_covCount5_3 u0 v1 v2 17043456 (isDiagNZ5 ⟨1, by decide⟩) diagNZ1_testBit] at hchk
+                  have hf3 : ∀ P : Fin 25 → Bool,
+                      (([u0, v1, v2] : List (Fin 25)).filter P).length =
+                      (if P u0 = true then 1 else 0) + (if P v1 = true then 1 else 0) + (if P v2 = true then 1 else 0) := fun P => by
+                    simp only [List.filter_cons, List.filter_nil]
+                    cases P u0 <;> cases P v1 <;> cases P v2 <;> simp
+                  unfold nzContrib53 zContrib53 dzContrib53 dnzContrib53
+                  rw [hf3 (isOffNZ5 ⟨1, by decide⟩), hf3 (isOffZ5 ⟨1, by decide⟩),
+                      hf3 (isDiagZ5 ⟨1, by decide⟩), hf3 (isDiagNZ5 ⟨1, by decide⟩)]
+                  unfold inPareto4Class at hchk
+                  obtain ⟨i, _, hi⟩ := List.any_eq_true.mp hchk
+                  simp only [Bool.and_eq_true, decide_eq_true_eq] at hi
+                  exact ⟨i, hi.1.1.1, hi.1.1.2, hi.1.2, hi.2⟩
+
+/-- State-level peg swap `swapPeg27 a b` on `State 5 3` preserves `HanoiAdj` and `IsDomList`. -/
+def swapState53 (a b : Fin 5) (u : State 5 3) : State 5 3 := fun i => swapPeg27 a b (u i)
+
+theorem swapState53_invol (a b : Fin 5) (u : State 5 3) : swapState53 a b (swapState53 a b u) = u := by
+  funext i; exact swapPeg27_invol a b (u i)
+
+theorem swapState53_adj (a b : Fin 5) {u v : State 5 3} (h : HanoiAdj u v) :
+    HanoiAdj (swapState53 a b u) (swapState53 a b v) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨d, fun e => hne (by have := congrArg (swapPeg27 a b) e; dsimp only [swapState53] at this; rwa [swapPeg27_invol, swapPeg27_invol] at this),
+    fun i hi => congrArg (swapPeg27 a b) (hsame i hi), fun j hj => ?_⟩
+  have hjt := htop j hj
+  exact ⟨fun e => hjt.1 (by have := congrArg (swapPeg27 a b) e; dsimp only [swapState53] at this; rwa [swapPeg27_invol, swapPeg27_invol] at this),
+         fun e => hjt.2 (by have := congrArg (swapPeg27 a b) e; dsimp only [swapState53] at this; rwa [swapPeg27_invol, swapPeg27_invol] at this)⟩
+
+theorem swapState53_isDom (a b : Fin 5) {D : List (State 5 3)}
+    (hD : IsDomList (HanoiAdj (p := 5) (n := 3)) D) :
+    IsDomList (HanoiAdj (p := 5) (n := 3)) (D.map (swapState53 a b)) := by
+  intro v
+  obtain ⟨u, huD, hcl⟩ := hD (swapState53 a b v)
+  refine ⟨swapState53 a b u, List.mem_map.mpr ⟨u, huD, rfl⟩, ?_⟩
+  rcases hcl with rfl | hadj
+  · left; exact swapState53_invol a b v
+  · right; have h := swapState53_adj a b hadj; rwa [swapState53_invol] at h
+
+/-- **Main Theorem (Group A2)**: Exact improved domination lower bound `18 ≤ γ(H_5^3)`. -/
+theorem domination_H53_ge_18 (L : List (State 5 3))
+    (hL : IsDomList (HanoiAdj (p := 5) (n := 3)) L) : 18 ≤ L.length := by
+  let D := dedupList L
+  have hD_nd : D.Nodup := dedupList_nodup L
+  have hD_le : D.length ≤ L.length := dedupList_length_le L
+  have hD_dom : IsDomList (HanoiAdj (p := 5) (n := 3)) D := fun v => by
+    obtain ⟨u, huL, hcl⟩ := hL v
+    exact ⟨u, (mem_dedupList L u).mpr huL, hcl⟩
+  apply Classical.byContradiction
+  intro hlt
+  have hD_le17 : D.length ≤ 17 := by omega
+  have hall3 : ∀ c : Fin 5, 3 ≤ (layerPairs53 c D).length := fun c => by
+    unfold layerPairs53; rw [List.length_map]
+    exact domination_H53_le18_every_layer_ge_three hD_nd hD_dom (by omega) c
+  have hsum_len : ((List.finRange 5).map (fun c => (layerPairs53 c D).length)).sum = D.length := by
+    have h := sum_sliceCount_s26 D ⟨2, by decide⟩
+    have heq : (List.finRange 5).map (fun c => (layerPairs53 c D).length) =
+        (List.finRange 5).map (fun c => (D.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length) := by
+      apply List.map_congr_left; intro c _; unfold layerPairs53; exact List.length_map _
+    rw [heq]; exact h
+  have hfr5 : List.finRange 5 = [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩, ⟨3, by decide⟩, ⟨4, by decide⟩] := by decide
+  rw [hfr5] at hsum_len
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hsum_len
+  have hl0 := hall3 ⟨0, by decide⟩; have hl1 := hall3 ⟨1, by decide⟩
+  have hl2 := hall3 ⟨2, by decide⟩; have hl3 := hall3 ⟨3, by decide⟩; have hl4 := hall3 ⟨4, by decide⟩
+  -- Case split: either some layer has size 5 (so `(5,3,3,3,3)`), or all layers have size `≤ 4`!
+  by_cases h5 : ∃ c0 : Fin 5, (layerPairs53 c0 D).length = 5
+  · -- Case `(5, 3, 3, 3, 3)`: swap `0 ↔ c0` so layer 0 has size 5 and layers `1, 2, 3, 4` have size 3!
+    obtain ⟨c0, hc0⟩ := h5
+    let D' := D.map (swapState53 ⟨0, by decide⟩ c0)
+    have hD'_nd : D'.Nodup := nodup_map_inj _ (fun x y h => by
+      have := congrArg (swapState53 ⟨0, by decide⟩ c0) h; rwa [swapState53_invol, swapState53_invol] at this) hD_nd
+    have hD'_dom : IsDomList (HanoiAdj (p := 5) (n := 3)) D' := swapState53_isDom ⟨0, by decide⟩ c0 hD_dom
+    have hD'_len : D'.length = D.length := List.length_map _
+    have hlen_swap : ∀ c : Fin 5, (layerPairs53 c D').length = (layerPairs53 (swapPeg27 ⟨0, by decide⟩ c0 c) D).length := by
+      intro c
+      unfold layerPairs53 D'
+      rw [List.length_map, List.length_map, List.filter_map, List.length_map]
+      congr 1; apply List.filter_congr; intro u _
+      apply Bool.eq_iff_iff.mpr; simp only [Function.comp_apply, decide_eq_true_eq]
+      constructor
+      · intro h; have := congrArg (swapPeg27 ⟨0, by decide⟩ c0) h; rwa [swapState53, swapPeg27_invol] at this
+      · intro h; dsimp only [swapState53]; rw [h, swapPeg27_invol]
+    have h0_5 : (layerPairs53 ⟨0, by decide⟩ D').length = 5 := by
+      rw [hlen_swap]; have : swapPeg27 ⟨0, by decide⟩ c0 ⟨0, by decide⟩ = c0 := by unfold swapPeg27; simp
+      rw [this]; exact hc0
+    have hall3' : ∀ c : Fin 5, 3 ≤ (layerPairs53 c D').length := fun c => by
+      rw [hlen_swap]; exact hall3 _
+    have hsum' : ((List.finRange 5).map (fun c => (layerPairs53 c D').length)).sum = D'.length := by
+      have h := sum_sliceCount_s26 D' ⟨2, by decide⟩
+      have heq : (List.finRange 5).map (fun c => (layerPairs53 c D').length) =
+          (List.finRange 5).map (fun c => (D'.filter (fun u => decide (u ⟨2, by decide⟩ = c))).length) := by
+        apply List.map_congr_left; intro c _; unfold layerPairs53; exact List.length_map _
+      rw [heq]; exact h
+    rw [hfr5] at hsum'
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hsum'
+    have hk3_1 : (layerPairs53 ⟨1, by decide⟩ D').length = 3 := by
+      have := hall3' ⟨1, by decide⟩; have := hall3' ⟨2, by decide⟩; have := hall3' ⟨3, by decide⟩; have := hall3' ⟨4, by decide⟩; omega
+    have hk3_2 : (layerPairs53 ⟨2, by decide⟩ D').length = 3 := by
+      have := hall3' ⟨1, by decide⟩; have := hall3' ⟨2, by decide⟩; have := hall3' ⟨3, by decide⟩; have := hall3' ⟨4, by decide⟩; omega
+    have hk3_3 : (layerPairs53 ⟨3, by decide⟩ D').length = 3 := by
+      have := hall3' ⟨1, by decide⟩; have := hall3' ⟨2, by decide⟩; have := hall3' ⟨3, by decide⟩; have := hall3' ⟨4, by decide⟩; omega
+    have hk3_4 : (layerPairs53 ⟨4, by decide⟩ D').length = 3 := by
+      have := hall3' ⟨1, by decide⟩; have := hall3' ⟨2, by decide⟩; have := hall3' ⟨3, by decide⟩; have := hall3' ⟨4, by decide⟩; omega
+    -- In layer 0, at least 1 vertex is inactive (covering `(0, 0)`), so `so + sd ≤ 4`!
+    have hsosd : ((layerPairs53 ⟨0, by decide⟩ D').filter (isOff5 ⟨0, by decide⟩)).length +
+        ((layerPairs53 ⟨0, by decide⟩ D').filter (isDiag5 ⟨0, by decide⟩)).length ≤ 4 := by
+      obtain ⟨v0, hv0, hnb0⟩ := List.any_eq_true.mp (layerPairs53_covers_inact hD'_dom ⟨0, by decide⟩ ⟨0, by decide⟩ (by decide))
+      have hinact0 : isInact5 ⟨0, by decide⟩ v0 = true := by
+        have hdec : ∀ v : Fin 25, inLayerNb5 v ⟨0, by decide⟩ = true → isInact5 ⟨0, by decide⟩ v = true := by decide
+        exact hdec v0 hnb0
+      have hdisj : ∀ S : List (Fin 25),
+          (S.filter (isOff5 ⟨0, by decide⟩)).length + (S.filter (isDiag5 ⟨0, by decide⟩)).length +
+          (S.filter (isInact5 ⟨0, by decide⟩)).length = S.length := by
+        intro S; induction S with
+        | nil => rfl
+        | cons v vs ih =>
+            have hpart : (if isOff5 ⟨0, by decide⟩ v = true then 1 else 0) +
+                (if isDiag5 ⟨0, by decide⟩ v = true then 1 else 0) +
+                (if isInact5 ⟨0, by decide⟩ v = true then 1 else 0) = 1 := by revert v; decide
+            rw [List.filter_cons, List.filter_cons, List.filter_cons, List.length_cons]
+            cases h1 : isOff5 ⟨0, by decide⟩ v <;> cases h2 : isDiag5 ⟨0, by decide⟩ v <;> cases h3 : isInact5 ⟨0, by decide⟩ v <;>
+              simp only [h1, h2, h3, ↓reduceIte, Bool.false_eq_true, List.length_cons] at hpart ⊢ <;> omega
+      have hge1 : 1 ≤ ((layerPairs53 ⟨0, by decide⟩ D').filter (isInact5 ⟨0, by decide⟩)).length := by
+        have hm : v0 ∈ (layerPairs53 ⟨0, by decide⟩ D').filter (isInact5 ⟨0, by decide⟩) :=
+          List.mem_filter.mpr ⟨hv0, hinact0⟩
+        cases hf : (layerPairs53 ⟨0, by decide⟩ D').filter (isInact5 ⟨0, by decide⟩) with
+        | nil => rw [hf] at hm; cases hm
+        | cons _ _ => simp
+      have htot := hdisj (layerPairs53 ⟨0, by decide⟩ D')
+      omega
+    obtain ⟨i1, h1nz, h1z, h1dz, h1dnz⟩ := k3_4class_pareto_any ⟨1, by decide⟩ (by decide) _ (layerPairs53_nodup hD'_nd _) hk3_1 (layerPairs53_covers_inact hD'_dom _)
+    obtain ⟨i2, h2nz, h2z, h2dz, h2dnz⟩ := k3_4class_pareto_any ⟨2, by decide⟩ (by decide) _ (layerPairs53_nodup hD'_nd _) hk3_2 (layerPairs53_covers_inact hD'_dom _)
+    obtain ⟨i3, h3nz, h3z, h3dz, h3dnz⟩ := k3_4class_pareto_any ⟨3, by decide⟩ (by decide) _ (layerPairs53_nodup hD'_nd _) hk3_3 (layerPairs53_covers_inact hD'_dom _)
+    obtain ⟨i4, h4nz, h4z, h4dz, h4dnz⟩ := k3_4class_pareto_any ⟨4, by decide⟩ (by decide) _ (layerPairs53_nodup hD'_nd _) hk3_4 (layerPairs53_covers_inact hD'_dom _)
+    have hcnz := sum_4class_nz_ge_24 hD'_dom
+    have hcz := sum_4class_z_ge_24 hD'_dom
+    have hcdz := sum_4class_dz_ge_4 hD'_dom
+    have hcdnz := sum_4class_dnz_ge_12 hD'_dom
+    simp only [nzLayers5, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hcnz hcz hcdz hcdnz
+    have hhit := no53333Hit_all i1 i2 i3 i4
+    unfold no53333Hit at hhit
+    have hsumZ_ge : 24 ≤ (pareto4Class i1).2.1 + (pareto4Class i2).2.1 + (pareto4Class i3).2.1 + (pareto4Class i4).2.1 := by omega
+    have hsumDZ_ge : 4 ≤ (pareto4Class i1).2.2.1 + (pareto4Class i2).2.2.1 + (pareto4Class i3).2.2.1 + (pareto4Class i4).2.2.1 := by omega
+    have hf1 : decide ((pareto4Class i1).2.1 + (pareto4Class i2).2.1 + (pareto4Class i3).2.1 + (pareto4Class i4).2.1 < 24) = false := decide_eq_false (by omega)
+    have hf2 : decide ((pareto4Class i1).2.2.1 + (pareto4Class i2).2.2.1 + (pareto4Class i3).2.2.1 + (pareto4Class i4).2.2.1 < 4) = false := decide_eq_false (by omega)
+    simp only [hf1, hf2, Bool.or_self, Bool.false_eq_true, ↓reduceIte, List.all_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hhit
+    let so := ((layerPairs53 ⟨0, by decide⟩ D').filter (isOff5 ⟨0, by decide⟩)).length
+    have hso_lt : so < 5 := by omega
+    have hbad := hhit ⟨so, hso_lt⟩ (List.mem_finRange _)
+    dsimp only at hbad
+    omega
+  · -- Case `∀ c, |D_c| ≤ 4`: at most two layers of size 4, and at least three layers of size 3!
+    have hle4 : ∀ c : Fin 5, (layerPairs53 c D).length ≤ 4 := fun c => by
+      apply Classical.byContradiction; intro hgt
+      have hge5 : 5 ≤ (layerPairs53 c D).length := by omega
+      have h5eq : (layerPairs53 c D).length = 5 := by
+        match c with
+        | ⟨0, _⟩ => omega
+        | ⟨1, _⟩ => omega
+        | ⟨2, _⟩ => omega
+        | ⟨3, _⟩ => omega
+        | ⟨4, _⟩ => omega
+      exact h5 ⟨c, h5eq⟩
+    have hlayer_bound : ∀ c : Fin 5,
+        let off := offContrib53 c (layerPairs53 c D)
+        let diag := diagContrib53 c (layerPairs53 c D)
+        let k := (layerPairs53 c D).length
+        (k = 3 → (off ≤ 8 ∧ diag ≤ 5) ∨ (off ≤ 12 ∧ diag ≤ 2)) ∧
+        (k = 4 → off + diag < 19 ∨ (off = 10 ∧ diag = 9) ∨ (off = 13 ∧ diag = 6) ∨ (off = 16 ∧ diag = 3)) := fun c =>
+      ⟨fun hk3 => k3_pareto_any c _ (layerPairs53_nodup hD_nd c) hk3 (layerPairs53_covers_inact hD_dom c),
+       fun hk4 => k4_pareto_any c _ (layerPairs53_nodup hD_nd c) hk4 (layerPairs53_covers_inact hD_dom c)⟩
+    have h4_0 := hle4 ⟨0, by decide⟩; have h4_1 := hle4 ⟨1, by decide⟩
+    have h4_2 := hle4 ⟨2, by decide⟩; have h4_3 := hle4 ⟨3, by decide⟩; have h4_4 := hle4 ⟨4, by decide⟩
+    have hoff := sum_offContrib53_ge_60 hD_dom
+    have hdiag := sum_diagContrib53_ge_20 hD_dom
+    rw [hfr5] at hoff hdiag
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hoff hdiag
+    have hstep : ∀ c : Fin 5,
+        let off := offContrib53 c (layerPairs53 c D)
+        let diag := diagContrib53 c (layerPairs53 c D)
+        let k := (layerPairs53 c D).length
+        off + diag ≤ 5 * k - 1 ∧
+        (off + diag = 5 * k - 1 → (diag + 2 * k) % 3 = 2) := fun c => by
+      have hk34 : (layerPairs53 c D).length = 3 ∨ (layerPairs53 c D).length = 4 := by
+        have := hall3 c; have := hle4 c; omega
+      have hb := hlayer_bound c
+      rcases hk34 with h3 | h4
+      · rcases hb.1 h3 with ⟨_, _⟩ | ⟨_, _⟩ <;> exact ⟨by omega, fun _ => by omega⟩
+      · rcases hb.2 h4 with _ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> exact ⟨by omega, fun _ => by omega⟩
+    have hs0 := hstep ⟨0, by decide⟩; have hs1 := hstep ⟨1, by decide⟩
+    have hs2 := hstep ⟨2, by decide⟩; have hs3 := hstep ⟨3, by decide⟩; have hs4 := hstep ⟨4, by decide⟩
+    have heq0 : offContrib53 ⟨0, by decide⟩ (layerPairs53 ⟨0, by decide⟩ D) + diagContrib53 ⟨0, by decide⟩ (layerPairs53 ⟨0, by decide⟩ D) = 5 * (layerPairs53 ⟨0, by decide⟩ D).length - 1 := by omega
+    have heq1 : offContrib53 ⟨1, by decide⟩ (layerPairs53 ⟨1, by decide⟩ D) + diagContrib53 ⟨1, by decide⟩ (layerPairs53 ⟨1, by decide⟩ D) = 5 * (layerPairs53 ⟨1, by decide⟩ D).length - 1 := by omega
+    have heq2 : offContrib53 ⟨2, by decide⟩ (layerPairs53 ⟨2, by decide⟩ D) + diagContrib53 ⟨2, by decide⟩ (layerPairs53 ⟨2, by decide⟩ D) = 5 * (layerPairs53 ⟨2, by decide⟩ D).length - 1 := by omega
+    have heq3 : offContrib53 ⟨3, by decide⟩ (layerPairs53 ⟨3, by decide⟩ D) + diagContrib53 ⟨3, by decide⟩ (layerPairs53 ⟨3, by decide⟩ D) = 5 * (layerPairs53 ⟨3, by decide⟩ D).length - 1 := by omega
+    have heq4 : offContrib53 ⟨4, by decide⟩ (layerPairs53 ⟨4, by decide⟩ D) + diagContrib53 ⟨4, by decide⟩ (layerPairs53 ⟨4, by decide⟩ D) = 5 * (layerPairs53 ⟨4, by decide⟩ D).length - 1 := by omega
+    have hm0 := hs0.2 heq0; have hm1 := hs1.2 heq1
+    have hm2 := hs2.2 heq2; have hm3 := hs3.2 heq3; have hm4 := hs4.2 heq4
+    have hsum_k : (layerPairs53 ⟨0, by decide⟩ D).length + (layerPairs53 ⟨1, by decide⟩ D).length +
+        (layerPairs53 ⟨2, by decide⟩ D).length + (layerPairs53 ⟨3, by decide⟩ D).length +
+        (layerPairs53 ⟨4, by decide⟩ D).length = 17 := by omega
+    have hdiag_mod : (diagContrib53 ⟨0, by decide⟩ (layerPairs53 ⟨0, by decide⟩ D) +
+        diagContrib53 ⟨1, by decide⟩ (layerPairs53 ⟨1, by decide⟩ D) +
+        diagContrib53 ⟨2, by decide⟩ (layerPairs53 ⟨2, by decide⟩ D) +
+        diagContrib53 ⟨3, by decide⟩ (layerPairs53 ⟨3, by decide⟩ D) +
+        diagContrib53 ⟨4, by decide⟩ (layerPairs53 ⟨4, by decide⟩ D)) % 3 = 0 := by omega
+    omega
+
+/-- Tightened domination bounds on `H_5^3` (`v11.0.0`): `18 ≤ γ(H_5^3) ≤ 19`. -/
+theorem domination_H53_tight_bounds_v11 :
+    (∃ L : List (State 5 3), L.length = 19 ∧ IsDomList (HanoiAdj (p := 5) (n := 3)) L) ∧
+    (∀ L : List (State 5 3), IsDomList (HanoiAdj (p := 5) (n := 3)) L → 18 ≤ L.length) :=
+  ⟨domination_H53_le_19, domination_H53_ge_18⟩
+
+/-- Tightened dominator chromatic bounds on `H_5^3` (`v11.0.0`): `22 ≤ χ_d(H_5^3) ≤ 24`. -/
+theorem dominator_chromatic_H53_tight_bounds_v11 :
+    (∃ c : State 5 3 → Fin 24, IsDominatorColoring (HanoiAdj (p := 5) (n := 3)) 24 c) ∧
+    (∀ k (c : State 5 3 → Fin k), IsDominatorColoring (HanoiAdj (p := 5) (n := 3)) k c → 22 ≤ k) := by
+  refine ⟨dominator_chromatic_H53_bounds.1, fun k c hc => ?_⟩
+  let V := allStates 5 3
+  have hV_nd : V.Nodup := allStates_nodup 3
+  have hV_len : V.length = 125 := allStates_length 3
+  let domOfV : State 5 3 → Fin k := fun v => Classical.choose (hc.2 v)
+  let isDomCol : Fin k → Bool := fun j => V.any (fun v => decide (domOfV v = j))
+  let D := (List.finRange k).filter isDomCol
+  let U := (List.finRange k).filter (fun j => !isDomCol j)
+  have hDU_len : D.length + U.length = k := by
+    have := filter_add_not_len (List.finRange k) isDomCol
+    simpa [List.length_finRange] using this
+  -- Every dominating color class yields a representative forming a dominating set of `H_5^3`, so `18 ≤ D.length`!
+  have hD_ge_18 : 18 ≤ D.length := by
+    let repList : List (State 5 3) := D.filterMap (fun j => V.find? (fun u => c u == j))
+    have hrep_len : repList.length ≤ D.length := List.length_filterMap_le _ _
+    have hrep_dom : IsDomList (HanoiAdj (p := 5) (n := 3)) repList := by
+      intro v
+      let j := domOfV v
+      have hj_in : j ∈ D :=
+        List.mem_filter.mpr ⟨List.mem_finRange j, List.any_eq_true.mpr ⟨v, allStates_complete 3 v, decide_eq_true rfl⟩⟩
+      obtain ⟨u0, hu0⟩ := (Classical.choose_spec (hc.2 v)).1
+      have hne : V.find? (fun u => c u == j) ≠ none := fun hnone => by
+        have hfalse := List.find?_eq_none.mp hnone u0 (allStates_complete 3 u0)
+        exact absurd (beq_iff_eq.mpr hu0) hfalse
+      cases hf : V.find? (fun u => c u == j) with
+      | none => exact absurd hf hne
+      | some w =>
+          have hcw : c w = j := beq_iff_eq.mp (List.find?_some (p := fun u => c u == j) hf)
+          exact ⟨w, List.mem_filterMap.mpr ⟨j, hj_in, hf⟩,
+            closedNb_symm hanoiAdj_symm ((Classical.choose_spec (hc.2 v)).2 w hcw)⟩
+    have h18 := domination_H53_ge_18 repList hrep_dom
+    omega
+  by_cases hU4 : 4 ≤ U.length
+  · omega
+  · -- When `U.length ≤ 3`, each non-dominating color class is an independent set of size `≤ 25` (`|U| * 25 ≤ 75`),
+    -- while each dominating color class satisfies the `D1 / D2 / D3` bound: `1375 ≤ 29 * D.length + 225 * U.length` → `25 ≤ D.length`!
+    have hU3 : U.length ≤ 3 := by omega
+    let classLen : Fin k → Nat := fun j => (V.filter (fun u => c u == j)).length
+    have hD_pos : ∀ j ∈ D, 1 ≤ classLen j := fun j hj => by
+      obtain ⟨v0, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hj).2
+      obtain ⟨u0, hu0⟩ := (Classical.choose_spec (hc.2 v0)).1
+      have hu_in : u0 ∈ V.filter (fun u => c u == j) :=
+        List.mem_filter.mpr ⟨allStates_complete 3 u0, beq_iff_eq.mpr (hu0.trans (of_decide_eq_true hv0))⟩
+      cases hf : V.filter (fun u => c u == j) with
+      | nil => rw [hf] at hu_in; cases hu_in
+      | cons _ _ => dsimp only [classLen]; rw [hf]; simp
+    let D1 := D.filter (fun j => classLen j == 1)
+    let D2 := D.filter (fun j => classLen j == 2)
+    let D3 := D.filter (fun j => decide (3 ≤ classLen j))
+    have hD_split : ∀ (l : List (Fin k)) (g : Fin k → Nat), (∀ j ∈ l, 1 ≤ classLen j) →
+        (l.map g).sum =
+          ((l.filter (fun j => classLen j == 1)).map g).sum +
+          ((l.filter (fun j => classLen j == 2)).map g).sum +
+          ((l.filter (fun j => decide (3 ≤ classLen j))).map g).sum := by
+      intro l g hpos
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          have ha := hpos a (List.mem_cons_self ..)
+          have iha := ih (fun x hx => hpos x (List.mem_cons_of_mem _ hx))
+          simp only [List.map_cons, List.sum_cons, List.filter_cons]
+          by_cases h1 : classLen a = 1
+          · simp [h1, iha]; omega
+          · by_cases h2 : classLen a = 2
+            · simp [h2, iha]; omega
+            · have h3 : 3 ≤ classLen a := by omega
+              simp [h1, h2, h3, iha]; omega
+    have hD_card : D.length = D1.length + D2.length + D3.length := by
+      have h := hD_split D (fun _ => 1) hD_pos
+      have h1 : ∀ l : List (Fin k), (l.map (fun _ => 1)).sum = l.length := fun l => by
+        induction l with | nil => rfl | cons _ _ ih => simp [ih]; omega
+      rw [h1, h1, h1, h1] at h; exact h
+    -- Bound 1: `125 = ∑_{j ∈ D} domCount(j) ≤ 10 * D1.length + 2 * D2.length + D3.length`
+    have hD1_dom : ∀ j ∈ D1, (V.filter (fun v => decide (domOfV v = j))).length ≤ 10 := fun j hj => by
+      have hlen1 : (V.filter (fun u => c u == j)).length = 1 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      obtain ⟨a, ha_eq⟩ : ∃ a, V.filter (fun u => c u == j) = [a] := by
+        cases hf : V.filter (fun u => c u == j) with
+        | nil => rw [hf] at hlen1; simp at hlen1
+        | cons a r =>
+            cases hr : r with
+            | nil => exact ⟨a, rfl⟩
+            | cons _ _ => rw [hf, hr] at hlen1; simp at hlen1
+      have ha_f : a ∈ V.filter (fun u => c u == j) := by rw [ha_eq]; exact List.mem_cons_self ..
+      have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_f).2
+      have hsub : ∀ v ∈ V.filter (fun v => decide (domOfV v = j)),
+          v ∈ (a :: ((List.finRange 5).map (setDisc a ⟨0, by decide⟩) ++
+                     (List.finRange 5).map (setDisc a ⟨1, by decide⟩) ++
+                     (List.finRange 5).map (setDisc a ⟨2, by decide⟩))) := by
+        intro v hv
+        have hvj : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+        have hcl := (Classical.choose_spec (hc.2 v)).2 a (hca.trans hvj.symm)
+        rcases hcl with rfl | ⟨d, _, hsame, _⟩
+        · exact List.mem_cons_self ..
+        · apply List.mem_cons_of_mem
+          have hset : v = setDisc a d (v d) := by
+            funext i; by_cases hi : i = d
+            · subst hi; simp [setDisc]
+            · rw [setDisc_ne a hi _]; exact hsame i hi
+          match d with
+          | ⟨0, _⟩ => apply List.mem_append_left; apply List.mem_append_left; exact List.mem_map.mpr ⟨v ⟨0, by decide⟩, List.mem_finRange _, hset.symm⟩
+          | ⟨1, _⟩ => apply List.mem_append_left; apply List.mem_append_right; exact List.mem_map.mpr ⟨v ⟨1, by decide⟩, List.mem_finRange _, hset.symm⟩
+          | ⟨2, _⟩ => apply List.mem_append_right; exact List.mem_map.mpr ⟨v ⟨2, by decide⟩, List.mem_finRange _, hset.symm⟩
+      -- Bound 1a (`D1`): closed neighborhood in `H_5^3` has size `≤ 10` (`3 * 5 - 5`).
+      have hnb_sub : ∀ v ∈ V.filter (fun v => decide (domOfV v = j)),
+          ClosedNb (HanoiAdj (p := 5) (n := 3)) a v := fun v hv => by
+        have hvj : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+        exact closedNb_symm hanoiAdj_symm ((Classical.choose_spec (hc.2 v)).2 a (hca.trans hvj.symm))
+      let nb := a ::
+        (((List.finRange 5).filter (fun q => q != a ⟨0, by decide⟩)).map (setDisc a ⟨0, by decide⟩) ++
+         (if a ⟨0, by decide⟩ = a ⟨1, by decide⟩ then [] else
+           ((List.finRange 5).filter (fun q => q != a ⟨0, by decide⟩ && q != a ⟨1, by decide⟩)).map (setDisc a ⟨1, by decide⟩)) ++
+         (if a ⟨0, by decide⟩ = a ⟨2, by decide⟩ ∨ a ⟨1, by decide⟩ = a ⟨2, by decide⟩ then [] else
+           ((List.finRange 5).filter (fun q => q != a ⟨0, by decide⟩ && q != a ⟨1, by decide⟩ && q != a ⟨2, by decide⟩)).map (setDisc a ⟨2, by decide⟩)))
+      have hsub' : ∀ v ∈ V.filter (fun v => decide (domOfV v = j)), v ∈ nb := fun v hv => by
+        rcases hnb_sub v hv with rfl | ⟨d, hne, hsame, htop⟩
+        · exact List.mem_cons_self ..
+        · apply List.mem_cons_of_mem
+          have hset : v = setDisc a d (v d) := by
+            funext i; by_cases hi : i = d
+            · subst hi; simp [setDisc]
+            · rw [setDisc_ne a hi _]; exact (hsame i hi).symm
+          match d with
+          | ⟨0, _⟩ =>
+              apply List.mem_append_left; apply List.mem_append_left
+              exact List.mem_map.mpr ⟨v ⟨0, by decide⟩, List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr hne.symm⟩, hset.symm⟩
+          | ⟨1, _⟩ =>
+              apply List.mem_append_left; apply List.mem_append_right
+              have h0 := htop ⟨0, by decide⟩ (by dsimp only; omega)
+              rw [ite_eq_right h0.1]
+              exact List.mem_map.mpr ⟨v ⟨1, by decide⟩, List.mem_filter.mpr ⟨List.mem_finRange _, by simp only [Bool.and_eq_true, bne_iff_ne]; exact ⟨h0.2.symm, hne.symm⟩⟩, hset.symm⟩
+          | ⟨2, _⟩ =>
+              apply List.mem_append_right
+              have h0 := htop ⟨0, by decide⟩ (by dsimp only; omega)
+              have h1 := htop ⟨1, by decide⟩ (by dsimp only; omega)
+              rw [ite_eq_right (fun hor => by rcases hor with e | e; exact h0.1 e; exact h1.1 e)]
+              exact List.mem_map.mpr ⟨v ⟨2, by decide⟩, List.mem_filter.mpr ⟨List.mem_finRange _, by simp only [Bool.and_eq_true, bne_iff_ne]; exact ⟨⟨h0.2.symm, h1.2.symm⟩, hne.symm⟩⟩, hset.symm⟩
+      have hlen_nb : nb.length ≤ 10 := by
+        dsimp only [nb]
+        have hdec : ∀ (x y z : Fin 5),
+            1 + ((List.finRange 5).filter (fun q => q != x)).length +
+            (if x = y then 0 else ((List.finRange 5).filter (fun q => q != x && q != y)).length) +
+            (if x = z ∨ y = z then 0 else ((List.finRange 5).filter (fun q => q != x && q != y && q != z)).length) ≤ 10 := by decide
+        have h := hdec (a ⟨0, by decide⟩) (a ⟨1, by decide⟩) (a ⟨2, by decide⟩)
+        by_cases h01 : a ⟨0, by decide⟩ = a ⟨1, by decide⟩
+        · by_cases h02 : a ⟨0, by decide⟩ = a ⟨2, by decide⟩ ∨ a ⟨1, by decide⟩ = a ⟨2, by decide⟩
+          · rw [ite_eq_left h01, ite_eq_left h02] at h ⊢; simp only [List.length_cons, List.length_append, List.length_nil, List.length_map] at h ⊢; omega
+          · rw [ite_eq_left h01, ite_eq_right h02] at h ⊢; simp only [List.length_cons, List.length_append, List.length_nil, List.length_map] at h ⊢; omega
+        · by_cases h02 : a ⟨0, by decide⟩ = a ⟨2, by decide⟩ ∨ a ⟨1, by decide⟩ = a ⟨2, by decide⟩
+          · rw [ite_eq_right h01, ite_eq_left h02] at h ⊢; simp only [List.length_cons, List.length_append, List.length_nil, List.length_map] at h ⊢; omega
+          · rw [ite_eq_right h01, ite_eq_right h02] at h ⊢; simp only [List.length_cons, List.length_append, List.length_map] at h ⊢; omega
+      exact Nat.le_trans (nodup_length_le_of_subset _ _ (nodup_filter_fin _ V hV_nd) hsub') hlen_nb
+    have hD2_dom : ∀ j ∈ D2, (V.filter (fun v => decide (domOfV v = j))).length ≤ 2 := fun j hj => by
+      have hlen2 : (V.filter (fun u => c u == j)).length = 2 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      obtain ⟨a, b, hab_eq⟩ : ∃ a b, V.filter (fun u => c u == j) = [a, b] := by
+        cases hf : V.filter (fun u => c u == j) with
+        | nil => rw [hf] at hlen2; simp at hlen2
+        | cons a r1 =>
+            cases hr1 : r1 with
+            | nil => rw [hf, hr1] at hlen2; simp at hlen2
+            | cons b r2 =>
+                cases hr2 : r2 with
+                | nil => exact ⟨a, b, rfl⟩
+                | cons _ _ => rw [hf, hr1, hr2] at hlen2; simp at hlen2
+      have hnd2 : ([a, b] : List (State 5 3)).Nodup := hab_eq ▸ nodup_filter_fin _ V hV_nd
+      have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd2).1 (e ▸ List.mem_cons_self ..)
+      have ha_f : a ∈ V.filter (fun u => c u == j) := by rw [hab_eq]; exact List.mem_cons_self ..
+      have hb_f : b ∈ V.filter (fun u => c u == j) := by rw [hab_eq]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_f).2
+      have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_f).2
+      have hnab : ¬ HanoiAdj a b := fun hadj => hc.1 a b hadj (hca.trans hcb.symm)
+      refine hanoi_nonadj_common_nb_le_two hab hnab _ (nodup_filter_fin _ V hV_nd) (fun v hv => ?_)
+      have hvj : domOfV v = j := of_decide_eq_true (List.mem_filter.mp hv).2
+      have hva := (Classical.choose_spec (hc.2 v)).2 a (hca.trans hvj.symm)
+      have hvb := (Classical.choose_spec (hc.2 v)).2 b (hcb.trans hvj.symm)
+      have hva' : HanoiAdj a v := by
+        rcases hva with rfl | h
+        · rcases hvb with h' | h'
+          · exact absurd h' hab
+          · exact absurd h' hnab
+        · exact hanoiAdj_symm h
+      have hvb' : HanoiAdj b v := by
+        rcases hvb with rfl | h
+        · exact absurd hva' hnab
+        · exact hanoiAdj_symm h
+      exact ⟨hva', hvb'⟩
+    have hD3_dom : ∀ j ∈ D3, (V.filter (fun v => decide (domOfV v = j))).length ≤ 1 := fun j hj => by
+      have hge3 : 3 ≤ (V.filter (fun u => c u == j)).length := of_decide_eq_true (List.mem_filter.mp hj).2
+      obtain ⟨a, b, d, r, hlist⟩ : ∃ a b d r, V.filter (fun u => c u == j) = a :: b :: d :: r := by
+        cases h1 : V.filter (fun u => c u == j) with
+        | nil => rw [h1] at hge3; simp at hge3
+        | cons a r1 =>
+            cases h2 : r1 with
+            | nil => rw [h1, h2] at hge3; simp at hge3
+            | cons b r2 =>
+                cases h3 : r2 with
+                | nil => rw [h1, h2, h3] at hge3; simp at hge3
+                | cons d r3 => exact ⟨a, b, d, r3, rfl⟩
+      have hnd3 : (a :: b :: d :: r).Nodup := hlist ▸ nodup_filter_fin _ V hV_nd
+      have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd3).1 (e ▸ List.mem_cons_self ..)
+      have had : a ≠ d := fun e => (List.nodup_cons.mp hnd3).1 (e ▸ List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      have hbd : b ≠ d := fun e => (List.nodup_cons.mp (List.nodup_cons.mp hnd3).2).1 (e ▸ List.mem_cons_self ..)
+      have ha_f : a ∈ V.filter (fun u => c u == j) := by rw [hlist]; exact List.mem_cons_self ..
+      have hb_f : b ∈ V.filter (fun u => c u == j) := by rw [hlist]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+      have hd_f : d ∈ V.filter (fun u => c u == j) := by rw [hlist]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+      have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp ha_f).2
+      have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hb_f).2
+      have hcd : c d = j := beq_iff_eq.mp (List.mem_filter.mp hd_f).2
+      have hnab : ¬ HanoiAdj a b := fun h => hc.1 a b h (hca.trans hcb.symm)
+      have hnad : ¬ HanoiAdj a d := fun h => hc.1 a d h (hca.trans hcd.symm)
+      have hnbd : ¬ HanoiAdj b d := fun h => hc.1 b d h (hcb.trans hcd.symm)
+      cases hf : V.filter (fun v => decide (domOfV v = j)) with
+      | nil => simp
+      | cons w1 rest =>
+          cases hr : rest with
+          | nil => simp
+          | cons w2 _ =>
+              exfalso
+              have hndf : (w1 :: w2 :: _).Nodup := hr ▸ hf ▸ nodup_filter_fin _ V hV_nd
+              have hw12 : w1 ≠ w2 := fun e => (List.nodup_cons.mp hndf).1 (e ▸ List.mem_cons_self ..)
+              have hw1_f : w1 ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hf]; exact List.mem_cons_self ..
+              have hw2_f : w2 ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hf, hr]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+              have hw1j : domOfV w1 = j := of_decide_eq_true (List.mem_filter.mp hw1_f).2
+              have hw2j : domOfV w2 = j := of_decide_eq_true (List.mem_filter.mp hw2_f).2
+              exact hw12 (hanoi_dom_class_ge_three_unique_dom hab had hbd hnab hnad hnbd
+                ((Classical.choose_spec (hc.2 w1)).2 a (hca.trans hw1j.symm))
+                ((Classical.choose_spec (hc.2 w1)).2 b (hcb.trans hw1j.symm))
+                ((Classical.choose_spec (hc.2 w1)).2 d (hcd.trans hw1j.symm))
+                ((Classical.choose_spec (hc.2 w2)).2 a (hca.trans hw2j.symm))
+                ((Classical.choose_spec (hc.2 w2)).2 b (hcb.trans hw2j.symm))
+                ((Classical.choose_spec (hc.2 w2)).2 d (hcd.trans hw2j.symm)))
+    -- Sum of `domCount(j)` over `j ∈ D` equals `125`!
+    have hsum_dom : (D.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum = 125 := by
+      have htot : ((List.finRange k).map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum = V.length := by
+        have gen : ∀ xs : List (State 5 3),
+            ((List.finRange k).map (fun j => (xs.filter (fun v => decide (domOfV v = j))).length)).sum = xs.length := by
+          intro xs; induction xs with
+          | nil =>
+              have hz : ∀ l : List (Fin k), (l.map (fun _ => 0)).sum = 0 := fun l => by
+                induction l with | nil => rfl | cons _ _ ih => simp [ih]
+              simpa using hz (List.finRange k)
+          | cons v vs ih =>
+              have hstep : ∀ l : List (Fin k), l.Nodup →
+                  (l.map (fun j => ((v :: vs).filter (fun u => decide (domOfV u = j))).length)).sum =
+                  (l.map (fun j => (vs.filter (fun u => decide (domOfV u = j))).length)).sum +
+                  (if domOfV v ∈ l then 1 else 0) := by
+                intro l hl; induction l with
+                | nil => simp
+                | cons a as iha =>
+                    have hnd' := List.nodup_cons.mp hl
+                    rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, iha hnd'.2, List.filter_cons]
+                    by_cases heq : domOfV v = a
+                    · subst heq; simp [hnd'.1]; omega
+                    · simp [heq]; omega
+              rw [hstep (List.finRange k) (List.nodup_finRange k), ih, ite_eq_left (List.mem_finRange _)]
+              simp
+        exact gen V
+      have hpart := sum_map_filter_compl_s26 isDomCol (fun j => (V.filter (fun v => decide (domOfV v = j))).length) (List.finRange k)
+      have hU0 : (U.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum = 0 := by
+        have hgo : ∀ l : List (Fin k), (∀ j ∈ l, isDomCol j = false) →
+            (l.map (fun j => (V.filter (fun v => decide (domOfV v = j))).length)).sum = 0 := by
+          intro l hl; induction l with
+          | nil => rfl
+          | cons j js ih =>
+              have hjf := hl j (List.mem_cons_self ..)
+              have hnil : V.filter (fun v => decide (domOfV v = j)) = [] := by
+                cases hf : V.filter (fun v => decide (domOfV v = j)) with
+                | nil => rfl
+                | cons v _ =>
+                    exfalso
+                    have hm := List.mem_filter.mp (hf ▸ List.mem_cons_self ..)
+                    have ht : isDomCol j = true := List.any_eq_true.mpr ⟨v, hm.1, hm.2⟩
+                    rw [ht] at hjf; cases hjf
+              simp [hnil, ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))]
+        exact hgo U (fun j hj => by simpa using (List.mem_filter.mp hj).2)
+      rw [htot, hV_len] at hpart
+      change (D.map _).sum + (U.map _).sum = 125 at hpart
+      rw [hU0] at hpart; omega
+    have hBound1 : 125 ≤ 10 * D1.length + 2 * D2.length + D3.length := by
+      have hsp := hD_split D (fun j => (V.filter (fun v => decide (domOfV v = j))).length) hD_pos
+      have h1 := sum_map_le_const_mul D1 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 10 hD1_dom
+      have h2 := sum_map_le_const_mul D2 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 2 hD2_dom
+      have h3 := sum_map_le_const_mul D3 (fun j => (V.filter (fun v => decide (domOfV v = j))).length) 1 hD3_dom
+      dsimp only [D1, D2, D3] at h1 h2 h3 ⊢; omega
+    -- Bound 2: every color class `j ∈ D` is an independent set inside `N[v]` for some `v`, hence `classLen j ≤ 3`!
+    -- And every color class `j ∈ U` is an independent set in `H_5^3` (at most 1 vertex per `K_5` disc-0 fiber), hence `classLen j ≤ 25`!
+    have hclassD_le3 : ∀ j ∈ D, classLen j ≤ 3 := fun j hj => by
+      obtain ⟨v0, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hj).2
+      have hv0j : domOfV v0 = j := of_decide_eq_true hv0
+      -- Partition `V.filter (c · == j)` by whether `u = v0`, or differs at disc 0, disc 1, or disc 2!
+      -- Any two vertices in `V.filter (c · == j)` that both move disc `d` from `v0` are adjacent (contradicting proper coloring)!
+      have hind : ∀ u1 u2 : State 5 3, c u1 = j → c u2 = j → u1 ≠ u2 → ¬ HanoiAdj u1 u2 :=
+        fun u1 u2 h1 h2 _ hadj => hc.1 u1 u2 hadj (h1.trans h2.symm)
+      -- Map each `u ∈ V.filter (c · == j)` to `d : Fin 3` (the disc moved from `v0`, or `0` if `u = v0`)!
+      let movedDisc : State 5 3 → Fin 3 := fun u =>
+        if u ⟨2, by decide⟩ ≠ v0 ⟨2, by decide⟩ then ⟨2, by decide⟩
+        else if u ⟨1, by decide⟩ ≠ v0 ⟨1, by decide⟩ then ⟨1, by decide⟩
+        else ⟨0, by decide⟩
+      have hinj : ∀ u1 ∈ V.filter (fun u => c u == j), ∀ u2 ∈ V.filter (fun u => c u == j),
+          movedDisc u1 = movedDisc u2 → u1 = u2 := by
+        intro u1 h1 u2 h2 hmd
+        apply Classical.byContradiction; intro hne
+        have hc1 : c u1 = j := beq_iff_eq.mp (List.mem_filter.mp h1).2
+        have hc2 : c u2 = j := beq_iff_eq.mp (List.mem_filter.mp h2).2
+        have hcl1 := (Classical.choose_spec (hc.2 v0)).2 u1 (hc1.trans hv0j.symm)
+        have hcl2 := (Classical.choose_spec (hc.2 v0)).2 u2 (hc2.trans hv0j.symm)
+        -- If `u1 = v0` then `HanoiAdj v0 u2` contradicts `hind`!
+        rcases hcl1 with rfl | ⟨d1, hd1_ne, hd1_s, hd1_t⟩
+        · rcases hcl2 with rfl | h2'
+          · exact hne rfl
+          · exact hind _ _ hc1 hc2 hne h2'
+        · rcases hcl2 with rfl | ⟨d2, hd2_ne, hd2_s, hd2_t⟩
+          · exact hind _ _ hc1 hc2 hne (hanoiAdj_symm ⟨d1, hd1_ne, hd1_s, hd1_t⟩)
+          · have hmd_eq : ∀ {u : State 5 3} {d : Fin 3}, HanoiAdj v0 u →
+                (u d ≠ v0 d) → (∀ i, i ≠ d → v0 i = u i) → movedDisc u = d := by
+              intro u d _ hdn hds
+              match d with
+              | ⟨2, _⟩ => unfold movedDisc; rw [ite_eq_left hdn]
+              | ⟨1, _⟩ =>
+                  unfold movedDisc
+                  have h2eq : u ⟨2, by decide⟩ = v0 ⟨2, by decide⟩ := (hds ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+                  rw [ite_eq_right (fun h => h h2eq), ite_eq_left hdn]
+              | ⟨0, _⟩ =>
+                  unfold movedDisc
+                  have h2eq : u ⟨2, by decide⟩ = v0 ⟨2, by decide⟩ := (hds ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+                  have h1eq : u ⟨1, by decide⟩ = v0 ⟨1, by decide⟩ := (hds ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+                  rw [ite_eq_right (fun h => h h2eq), ite_eq_right (fun h => h h1eq)]
+            have hd1_eq := hmd_eq ⟨d1, hd1_ne, hd1_s, hd1_t⟩ hd1_ne.symm hd1_s
+            have hd2_eq := hmd_eq ⟨d2, hd2_ne, hd2_s, hd2_t⟩ hd2_ne.symm hd2_s
+            have hd12 : d1 = d2 := hd1_eq.symm.trans (hmd.trans hd2_eq)
+            subst hd12
+            -- Both `u1` and `u2` differ from `v0` ONLY at disc `d1`, so they are adjacent to each other!
+            have hadj12 : HanoiAdj u1 u2 := by
+              refine ⟨d1, fun e => hne (by
+                funext i; by_cases hi : i = d1
+                · subst hi; exact e
+                · exact (hd1_s i hi).symm.trans (hd2_s i hi)),
+                fun i hi => (hd1_s i hi).symm.trans (hd2_s i hi), fun m hm => ?_⟩
+              have hm1 := hd1_t m hm; have hm2 := hd2_t m hm
+              have hne_md : m ≠ d1 := fun e => by rw [e] at hm; exact Nat.lt_irrefl _ hm
+              rw [← hd1_s m hne_md]
+              exact ⟨hm1.2, hm2.2⟩
+            exact hind u1 u2 hc1 hc2 hne hadj12
+      have hmap_nd : ((V.filter (fun u => c u == j)).map movedDisc).Nodup := by
+        have gen : ∀ xs : List (State 5 3), xs.Nodup → (∀ x ∈ xs, x ∈ V.filter (fun u => c u == j)) →
+            (xs.map movedDisc).Nodup := by
+          intro xs hxs hsub; induction xs with
+          | nil => exact List.nodup_nil
+          | cons a as ih =>
+              have hnd' := List.nodup_cons.mp hxs
+              refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hnd'.2 (fun x hx => hsub x (List.mem_cons_of_mem _ hx))⟩
+              obtain ⟨b, hb, hbe⟩ := List.mem_map.mp hm
+              exact hnd'.1 (hinj b (hsub b (List.mem_cons_of_mem _ hb)) a (hsub a (List.mem_cons_self ..)) hbe ▸ hb)
+        exact gen _ (nodup_filter_fin _ V hV_nd) (fun _ h => h)
+      have hle := nodup_length_le_of_subset _ (List.finRange 3) hmap_nd (fun _ _ => List.mem_finRange _)
+      simpa only [List.length_map, List.length_finRange] using hle
+    have hclassU_le25 : ∀ j ∈ U, classLen j ≤ 25 := fun j _ => by
+      -- Map each `u ∈ V.filter (c · == j)` to `(u 1, u 2) : Fin 25` — injective since same `(u 1, u 2)` with different `u 0` are adjacent!
+      let proj12 : State 5 3 → Fin 25 := fun u => pairIdx5 (u ⟨1, by decide⟩) (u ⟨2, by decide⟩)
+      have hinj : ∀ u1 ∈ V.filter (fun u => c u == j), ∀ u2 ∈ V.filter (fun u => c u == j),
+          proj12 u1 = proj12 u2 → u1 = u2 := by
+        intro u1 h1 u2 h2 heq
+        apply Classical.byContradiction; intro hne
+        have hc1 : c u1 = j := beq_iff_eq.mp (List.mem_filter.mp h1).2
+        have hc2 : c u2 = j := beq_iff_eq.mp (List.mem_filter.mp h2).2
+        have hy : u1 ⟨1, by decide⟩ = u2 ⟨1, by decide⟩ := by
+          have := congrArg pairX5 heq; rwa [pairX5_pairIdx5, pairX5_pairIdx5] at this
+        have hz : u1 ⟨2, by decide⟩ = u2 ⟨2, by decide⟩ := by
+          have := congrArg pairY5 heq; rwa [pairY5_pairIdx5, pairY5_pairIdx5] at this
+        have hadj : HanoiAdj u1 u2 := by
+          refine ⟨⟨0, by decide⟩, fun e0 => hne (by
+            funext i; match i with | ⟨0, _⟩ => exact e0 | ⟨1, _⟩ => exact hy | ⟨2, _⟩ => exact hz),
+            fun i hi => by
+              match i with
+              | ⟨0, _⟩ => exact absurd rfl hi
+              | ⟨1, _⟩ => exact hy
+              | ⟨2, _⟩ => exact hz,
+            fun m hm => absurd hm (Nat.not_lt_zero _)⟩
+        exact hc.1 u1 u2 hadj (hc1.trans hc2.symm)
+      have hmap_nd : ((V.filter (fun u => c u == j)).map proj12).Nodup := by
+        have gen : ∀ xs : List (State 5 3), xs.Nodup → (∀ x ∈ xs, x ∈ V.filter (fun u => c u == j)) →
+            (xs.map proj12).Nodup := by
+          intro xs hxs hsub; induction xs with
+          | nil => exact List.nodup_nil
+          | cons a as ih =>
+              have hnd' := List.nodup_cons.mp hxs
+              refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hnd'.2 (fun x hx => hsub x (List.mem_cons_of_mem _ hx))⟩
+              obtain ⟨b, hb, hbe⟩ := List.mem_map.mp hm
+              exact hnd'.1 (hinj b (hsub b (List.mem_cons_of_mem _ hb)) a (hsub a (List.mem_cons_self ..)) hbe ▸ hb)
+        exact gen _ (nodup_filter_fin _ V hV_nd) (fun _ h => h)
+      have hle := nodup_length_le_of_subset _ (List.finRange 25) hmap_nd (fun _ _ => List.mem_finRange _)
+      simpa only [List.length_map, List.length_finRange] using hle
+    have hsum_class : (D.map classLen).sum + (U.map classLen).sum = 125 := by
+      have htot : ((List.finRange k).map classLen).sum = V.length := by
+        have gen : ∀ xs : List (State 5 3),
+            ((List.finRange k).map (fun j => (xs.filter (fun u => c u == j)).length)).sum = xs.length := by
+          intro xs; induction xs with
+          | nil =>
+              have hz : ∀ l : List (Fin k), (l.map (fun _ => 0)).sum = 0 := fun l => by
+                induction l with | nil => rfl | cons _ _ ih => simp [ih]
+              simpa using hz (List.finRange k)
+          | cons v vs ih =>
+              have hstep : ∀ l : List (Fin k), l.Nodup →
+                  (l.map (fun j => ((v :: vs).filter (fun u => c u == j)).length)).sum =
+                  (l.map (fun j => (vs.filter (fun u => c u == j)).length)).sum +
+                  (if c v ∈ l then 1 else 0) := by
+                intro l hl; induction l with
+                | nil => simp
+                | cons a as iha =>
+                    have hnd' := List.nodup_cons.mp hl
+                    rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons, iha hnd'.2, List.filter_cons]
+                    by_cases heq : c v = a
+                    · subst heq; simp [hnd'.1]; omega
+                    · simp [heq]; omega
+              rw [hstep (List.finRange k) (List.nodup_finRange k), ih, ite_eq_left (List.mem_finRange _)]
+              simp
+        exact gen V
+      have hpart := sum_map_filter_compl_s26 isDomCol classLen (List.finRange k)
+      rw [htot, hV_len] at hpart; exact hpart
+    have hBound2 : 125 ≤ D1.length + 2 * D2.length + 3 * D3.length + 25 * U.length := by
+      have hsp := hD_split D classLen hD_pos
+      have h1 := sum_map_le_const_mul D1 classLen 1 (fun j hj => by have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+      have h2 := sum_map_le_const_mul D2 classLen 2 (fun j hj => by have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+      have h3 := sum_map_le_const_mul D3 classLen 3 (fun j hj => hclassD_le3 j (List.mem_filter.mp hj).1)
+      have hU := sum_map_le_const_mul U classLen 25 hclassU_le25
+      dsimp only [D1, D2, D3] at h1 h2 h3 ⊢; omega
+    omega
+
+/-! ### Part 2: Even-`p` Improvement (`2k^2 + 6k - 2` Dominating Set) and Exact `χ_d(H_{2k}^3) = γ(H_{2k}^3) + 2k` for ALL Even `p ≥ 48` -/
+
+def diffEvenTriples (k : Nat) : List (Nat × Nat × Nat) :=
+  tbT1X (2 * k) ++ tbT1Y (2 * k) ++
+  ((List.range (2 * k - 1)).map (fun i => (i + 1, i + 1, sv (i + 1)))) ++
+  ((List.range (2 * k - 1)).map (fun i => (i + 1, sv (i + 1), i + 1))) ++
+  tbT4X (2 * k) ++ tbT4Y (2 * k)
+
+def diffTwoBlockDom {k : Nat} (hk : 2 ≤ k) : List (State (2 * k) 3) :=
+  (diffEvenTriples k).map (fun t => st3 (fp (by omega) t.1) (fp (by omega) t.2.1) (fp (by omega) t.2.2) ⟨0, by omega⟩)
+
+theorem diffTwoBlockDom_length {k : Nat} (hk : 2 ≤ k) :
+    (diffTwoBlockDom hk).length = 2 * k ^ 2 + 6 * k - 2 := by
+  unfold diffTwoBlockDom diffEvenTriples tbT1X tbT1Y tbT4X tbT4Y
+  simp only [List.length_map, List.length_append, List.length_range, tb_len_sq]
+  have hdiv : 2 * k / 2 = k := by omega
+  rw [hdiv, Nat.pow_two]; omega
+
+/-- Dropping `(0, 0, 1)` (from `tbT2`) and `(0, 1, 0)` (from `tbT3`) from `twoBlockDom (2k)` preserves domination for ALL `k ≥ 2`! -/
+theorem hanoi_H3_diff_even_dom {k : Nat} (hk : 2 ≤ k) :
+    (diffTwoBlockDom hk).length = 2 * k ^ 2 + 6 * k - 2 ∧
+    IsDomList (HanoiAdj (p := 2 * k) (n := 3)) (diffTwoBlockDom hk) := by
+  refine ⟨diffTwoBlockDom_length hk, fun v => ?_⟩
+  have hp0 : 0 < 2 * k := by omega
+  have hdiv : 2 * k / 2 = k := by omega
+  have hmem_of : ∀ t ∈ diffEvenTriples k,
+      st3 (fp hp0 t.1) (fp hp0 t.2.1) (fp hp0 t.2.2) ⟨0, hp0⟩ ∈ diffTwoBlockDom hk :=
+    fun t ht => List.mem_map.mpr ⟨t, ht, rfl⟩
+  -- Use `twoBlockDom_isDom`: `v` is dominated by some `u` coming from `t ∈ twoBlockTriples (2 * k)`!
+  obtain ⟨u, hu, hcl⟩ := twoBlockDom_isDom (p := 2 * k) (n := 3) hp0 (by omega) (by decide) v
+  unfold twoBlockDom at hu
+  obtain ⟨w, _, hm1⟩ := List.mem_flatMap.mp hu
+  obtain ⟨c3, hc3, rfl⟩ := List.mem_map.mp hm1
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc3
+  have hcomb_eq : combine3 (mk3 hp0 t) w = st3 (fp hp0 t.1) (fp hp0 t.2.1) (fp hp0 t.2.2) ⟨0, hp0⟩ := by
+    funext i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+  rw [hcomb_eq] at hcl
+  -- Helper: check if `t ∈ diffEvenTriples k`; the ONLY dropped triples are `(0, 0, 1)` and `(0, 1, 0)`!
+  have hst_adj0 : ∀ (a b c a' : Fin (2 * k)),
+      ClosedNb (HanoiAdj (p := 2 * k) (n := 3)) (st3 a b c ⟨0, hp0⟩) (st3 a' b c ⟨0, hp0⟩) := fun a b c a' => by
+    by_cases h : a = a'
+    · subst h; exact Or.inl rfl
+    · right
+      refine ⟨⟨0, by decide⟩, h, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+  have hv_st : v = st3 (v ⟨0, by decide⟩) (v ⟨1, by decide⟩) (v ⟨2, by decide⟩) ⟨0, hp0⟩ := by
+    funext i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+  -- Check which piece of `twoBlockTriples (2 * k)` `t` came from:
+  unfold twoBlockTriples at ht
+  have he_nil : 2 * k - 2 * (2 * k / 2) = 0 := by omega
+  simp only [tbE1, tbE2, tbE3, he_nil, List.range_zero, List.flatMap_nil, List.append_nil, List.mem_append] at ht
+  rcases ht with ((((ht | ht) | ht) | ht) | ht) | ht
+  · exact ⟨_, hmem_of t (by unfold diffEvenTriples; simp [ht]), hcl⟩
+  · exact ⟨_, hmem_of t (by unfold diffEvenTriples; simp [ht]), hcl⟩
+  · -- `t ∈ tbT2 (2 * k)`: `t = (x, x, sv x)`
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ht
+    have hxr : x < 2 * k := List.mem_range.mp hx
+    by_cases hx0 : x = 0
+    · subst hx0
+      -- Dropped vertex `(0, 0, 1)`! Every `v ∈ N[(0, 0, 1)]` has `v 1 = 0`!
+      have hv1 : v ⟨1, by decide⟩ = fp hp0 0 := by
+        rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+        · rfl
+        · match d with
+          | ⟨0, _⟩ => exact (hsame ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+          | ⟨1, _⟩ => exfalso; exact (htop ⟨0, by decide⟩ (by dsimp only; omega)).1 rfl
+          | ⟨2, _⟩ => exact (hsame ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+      let z := (v ⟨2, by decide⟩).val
+      have hzlt : z < 2 * k := (v ⟨2, by decide⟩).isLt
+      by_cases hzk : z < k
+      · have ht1 : (2 * k / 2 + addm (2 * k / 2) 0 z, 0, z) ∈ tbT1X (2 * k) :=
+          mem_tbT1X (by omega) (by omega)
+        have hdom_mem := hmem_of (2 * k / 2 + addm (2 * k / 2) 0 z, 0, z)
+          (by simp only [diffEvenTriples, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl ht1)))))
+        refine ⟨_, hdom_mem, ?_⟩
+        rw [hv_st, hv1]
+        have hfpz : fp hp0 z = v ⟨2, by decide⟩ := Fin.ext (fp_val hp0 hzlt)
+        rw [← hfpz]
+        exact hst_adj0 _ _ _ _
+      · have hz1 : 1 ≤ z := by omega
+        have ht3 : (z, sv z, z) ∈ (List.range (2 * k - 1)).map (fun i => (i + 1, sv (i + 1), i + 1)) :=
+          List.mem_map.mpr ⟨z - 1, List.mem_range.mpr (by omega), by simp [Nat.sub_add_cancel hz1]⟩
+        have hsvz : sv z = 0 := by unfold sv; rw [ite_eq_right (by omega)]
+        rw [hsvz] at ht3
+        have hdom_mem := hmem_of (z, 0, z) (by unfold diffEvenTriples; simp [ht3])
+        refine ⟨_, hdom_mem, ?_⟩
+        rw [hv_st, hv1]
+        have hfpz : fp hp0 z = v ⟨2, by decide⟩ := Fin.ext (fp_val hp0 hzlt)
+        rw [← hfpz]
+        exact hst_adj0 _ _ _ _
+    · have ht2 : (x, x, sv x) ∈ (List.range (2 * k - 1)).map (fun i => (i + 1, i + 1, sv (i + 1))) :=
+        List.mem_map.mpr ⟨x - 1, List.mem_range.mpr (by omega), by simp [Nat.sub_add_cancel (by omega : 1 ≤ x)]⟩
+      exact ⟨_, hmem_of (x, x, sv x) (by unfold diffEvenTriples; simp [ht2]), hcl⟩
+  · -- `t ∈ tbT3 (2 * k)`: `t = (x, sv x, x)`
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ht
+    have hxr : x < 2 * k := List.mem_range.mp hx
+    by_cases hx0 : x = 0
+    · subst hx0
+      have hv2 : v ⟨2, by decide⟩ = fp hp0 0 := by
+        rcases hcl with rfl | ⟨d, hne, hsame, htop⟩
+        · rfl
+        · match d with
+          | ⟨0, _⟩ => exact (hsame ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+          | ⟨1, _⟩ => exact (hsame ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+          | ⟨2, _⟩ => exfalso; exact (htop ⟨0, by decide⟩ (by dsimp only; omega)).1 rfl
+      let y := (v ⟨1, by decide⟩).val
+      have hylt : y < 2 * k := (v ⟨1, by decide⟩).isLt
+      by_cases hyk : y < k
+      · have ht1 : (2 * k / 2 + addm (2 * k / 2) y 0, y, 0) ∈ tbT1X (2 * k) :=
+          mem_tbT1X (by omega) (by omega)
+        have hdom_mem := hmem_of (2 * k / 2 + addm (2 * k / 2) y 0, y, 0)
+          (by simp only [diffEvenTriples, List.mem_append]; exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl ht1)))))
+        refine ⟨_, hdom_mem, ?_⟩
+        rw [hv_st, hv2]
+        have hfpy : fp hp0 y = v ⟨1, by decide⟩ := Fin.ext (fp_val hp0 hylt)
+        rw [← hfpy]
+        exact hst_adj0 _ _ _ _
+      · have hy1 : 1 ≤ y := by omega
+        have ht2 : (y, y, sv y) ∈ (List.range (2 * k - 1)).map (fun i => (i + 1, i + 1, sv (i + 1))) :=
+          List.mem_map.mpr ⟨y - 1, List.mem_range.mpr (by omega), by simp [Nat.sub_add_cancel hy1]⟩
+        have hsvy : sv y = 0 := by unfold sv; rw [ite_eq_right (by omega)]
+        rw [hsvy] at ht2
+        have hdom_mem := hmem_of (y, y, 0) (by unfold diffEvenTriples; simp [ht2])
+        refine ⟨_, hdom_mem, ?_⟩
+        rw [hv_st, hv2]
+        have hfpy : fp hp0 y = v ⟨1, by decide⟩ := Fin.ext (fp_val hp0 hylt)
+        rw [← hfpy]
+        exact hst_adj0 _ _ _ _
+    · have ht3 : (x, sv x, x) ∈ (List.range (2 * k - 1)).map (fun i => (i + 1, sv (i + 1), i + 1)) :=
+        List.mem_map.mpr ⟨x - 1, List.mem_range.mpr (by omega), by simp [Nat.sub_add_cancel (by omega : 1 ≤ x)]⟩
+      exact ⟨_, hmem_of (x, sv x, x) (by unfold diffEvenTriples; simp [ht3]), hcl⟩
+  · exact ⟨_, hmem_of t (by unfold diffEvenTriples; simp [ht]), hcl⟩
+  · exact ⟨_, hmem_of t (by unfold diffEvenTriples; simp [ht]), hcl⟩
+
+theorem diffEven_chi_d_ineq {k : Nat} (hk : 24 ≤ k) :
+    9 * (2 * k) * (2 * k ^ 2 + 6 * k - 2) + 6 * (2 * k) ^ 2 <
+    5 * (2 * k) ^ 3 + 16 * (2 * k ^ 2 + 6 * k - 2) := by
+  by_cases h24 : k = 24
+  · subst h24; decide
+  · have hk25 : 25 ≤ k := by omega
+    have hk2 : k ^ 2 = k * k := Nat.pow_two k
+    have hsq : (2 * k) ^ 2 = 4 * (k * k) := by
+      calc (2 * k) ^ 2 = (2 * k) * (2 * k) := Nat.pow_two _
+        _ = 2 * (k * (2 * k)) := Nat.mul_assoc 2 k (2 * k)
+        _ = 2 * (2 * (k * k)) := by rw [Nat.mul_left_comm k 2 k]
+        _ = 4 * (k * k) := by rw [← Nat.mul_assoc]
+    have hcu : (2 * k) ^ 3 = 8 * (k * (k * k)) := by
+      calc (2 * k) ^ 3 = (2 * k) ^ 2 * (2 * k) := Nat.pow_succ _ 2
+        _ = (4 * (k * k)) * (2 * k) := by rw [hsq]
+        _ = 4 * ((k * k) * (2 * k)) := Nat.mul_assoc _ _ _
+        _ = 4 * (2 * ((k * k) * k)) := by rw [Nat.mul_left_comm (k * k) 2 k]
+        _ = 8 * ((k * k) * k) := by rw [← Nat.mul_assoc]
+        _ = 8 * (k * (k * k)) := by rw [Nat.mul_comm (k * k) k]
+    have hge2 : 2 ≤ 2 * (k * k) + 6 * k := by
+      have : 25 * 25 ≤ k * k := Nat.mul_le_mul hk25 hk25; omega
+    have hmul : 9 * (2 * k) * (2 * (k * k) + 6 * k - 2) + 36 * k = 36 * (k * (k * k)) + 108 * (k * k) := by
+      have h1 : 18 * k * (2 * (k * k) + 6 * k - 2) + 18 * k * 2 = 18 * k * (2 * (k * k) + 6 * k) := by
+        rw [← Nat.mul_add, Nat.sub_add_cancel hge2]
+      have h2 : 18 * k * (2 * (k * k) + 6 * k) = 36 * (k * (k * k)) + 108 * (k * k) := by
+        rw [Nat.mul_add]
+        have ha : 18 * k * (2 * (k * k)) = 36 * (k * (k * k)) := by
+          calc 18 * k * (2 * (k * k)) = 18 * (k * (2 * (k * k))) := Nat.mul_assoc _ _ _
+            _ = 18 * (2 * (k * (k * k))) := by rw [Nat.mul_left_comm k 2 (k * k)]
+            _ = 36 * (k * (k * k)) := by rw [← Nat.mul_assoc]
+        have hb : 18 * k * (6 * k) = 108 * (k * k) := by
+          calc 18 * k * (6 * k) = 18 * (k * (6 * k)) := Nat.mul_assoc _ _ _
+            _ = 18 * (6 * (k * k)) := by rw [Nat.mul_left_comm k 6 k]
+            _ = 108 * (k * k) := by rw [← Nat.mul_assoc]
+        rw [ha, hb]
+      have h18 : 9 * (2 * k) = 18 * k := by omega
+      rw [h18]; omega
+    have h25 : 25 * (k * k) ≤ k * (k * k) := Nat.mul_le_mul_right (k * k) hk25
+    rw [hk2, hsq, hcu]
+    omega
+
+/-- **Main Theorem (Group A4 / B3)**: Exact dominator chromatic identity
+    `χ_d(H_{2k}^3) = γ(H_{2k}^3) + 2k` for ALL even `p = 2k ≥ 48` (lowering the even threshold from `p ≥ 50` to `p ≥ 48`). -/
+theorem dominator_chromatic_hanoi_n3_exact_even_ge_48 {k : Nat} (hk : 24 ≤ k) :
+    ∃ γ : Nat,
+      ((∃ L : List (State (2 * k) 3), L.length = γ ∧ IsDomList (HanoiAdj (p := 2 * k) (n := 3)) L) ∧
+       (∀ L : List (State (2 * k) 3), IsDomList (HanoiAdj (p := 2 * k) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State (2 * k) 3 → Fin (γ + 2 * k),
+        IsDominatorColoring (HanoiAdj (p := 2 * k) (n := 3)) (γ + 2 * k) c) ∧
+      (∀ m (c : State (2 * k) 3 → Fin m),
+        IsDominatorColoring (HanoiAdj (p := 2 * k) (n := 3)) m c → γ + 2 * k ≤ m) := by
+  have hdom := hanoi_H3_diff_even_dom (by omega : 2 ≤ k)
+  exact dominator_chromatic_hanoi_n3_exact_of_ub (by omega)
+    ⟨diffTwoBlockDom (by omega), hdom.2, Nat.le_of_eq hdom.1⟩
+    (diffEven_chi_d_ineq hk)
+
+/-! ## Section 1.37: Exact Clique Numbers, Exact Edge Counts, & Complete Class-1 Chromatic Index `χ'(S_p^n)` and `χ'(H_p^n)` -/
+
+/-! ### Part 1: Exact Clique Numbers `ω(S_p^n) = ω(H_p^n) = p` (`1 ≤ p, 1 ≤ n`) -/
+
+/-- A list `L` is a clique in `Adj` if its elements are distinct and pairwise adjacent. -/
+def IsClique {α : Type} (Adj : α → α → Prop) (L : List α) : Prop :=
+  L.Nodup ∧ ∀ u ∈ L, ∀ v ∈ L, u ≠ v → Adj u v
+
+/-- Exact clique number `ω` of a graph `Adj`. -/
+def HasCliqueNumber {α : Type} (Adj : α → α → Prop) (ω : Nat) : Prop :=
+  (∃ L : List α, IsClique Adj L ∧ L.length = ω) ∧
+  (∀ L : List α, IsClique Adj L → L.length ≤ ω)
+
+theorem clique_length_le_of_properColoring {α : Type} {Adj : α → α → Prop} {k : Nat}
+    {c : α → Fin k} (hc : IsProperColoring Adj k c) {L : List α} (hL : IsClique Adj L) :
+    L.length ≤ k := by
+  have hnd : (L.map c).Nodup := by
+    have gen : ∀ xs : List α, xs.Nodup → (∀ u ∈ xs, ∀ v ∈ xs, u ≠ v → Adj u v) → (xs.map c).Nodup := by
+      intro xs hxs hadj
+      induction xs with
+      | nil => exact List.nodup_nil
+      | cons a as ih =>
+          have hcons := List.nodup_cons.mp hxs
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hcons.2 (fun u hu v hv huv =>
+            hadj u (List.mem_cons_of_mem _ hu) v (List.mem_cons_of_mem _ hv) huv)⟩
+          obtain ⟨b, hb, hcb⟩ := List.mem_map.mp hm
+          have hab : b ≠ a := fun e => hcons.1 (e ▸ hb)
+          exact hc b a (hadj b (List.mem_cons_of_mem _ hb) a (List.mem_cons_self ..) hab) hcb
+    exact gen L hL.1 hL.2
+  have hle := nodup_length_le_of_subset (L.map c) (List.finRange k) hnd (fun _ _ => List.mem_finRange _)
+  simpa [List.length_map, List.length_finRange] using hle
+
+theorem cliqueDisc0_inj {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) {a b : Fin p}
+    (h : cliqueDisc0 hp hn a = cliqueDisc0 hp hn b) : a = b := by
+  have h0 := congrFun h ⟨0, hn⟩
+  simpa [cliqueDisc0] using h0
+
+/-- Exact clique number of `H_p^n`: `ω(H_p^n) = p` for all `1 ≤ p, 1 ≤ n`. -/
+theorem clique_number_hanoi_exact {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    HasCliqueNumber (HanoiAdj (p := p) (n := n)) p := by
+  constructor
+  · refine ⟨(List.finRange p).map (cliqueDisc0 hp hn), ⟨?_, ?_⟩, by simp⟩
+    · exact nodup_map_inj (cliqueDisc0 hp hn) (fun _ _ h => cliqueDisc0_inj hp hn h) (List.nodup_finRange p)
+    · intro u hu v hv huv
+      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hu
+      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hv
+      exact cliqueDisc0_hanoiAdj hp hn (fun e => huv (congrArg _ e))
+  · intro L hL
+    exact clique_length_le_of_properColoring (hanoiColor_proper hp) hL
+
+/-- Exact clique number of `S_p^n`: `ω(S_p^n) = p` for all `1 ≤ p, 1 ≤ n`. -/
+theorem clique_number_sierpinski_exact {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    HasCliqueNumber (SierpinskiAdj (p := p) (n := n)) p := by
+  constructor
+  · refine ⟨(List.finRange p).map (cliqueDisc0 hp hn), ⟨?_, ?_⟩, by simp⟩
+    · exact nodup_map_inj (cliqueDisc0 hp hn) (fun _ _ h => cliqueDisc0_inj hp hn h) (List.nodup_finRange p)
+    · intro u hu v hv huv
+      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hu
+      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hv
+      exact cliqueDisc0_sierpinskiAdj hp hn (fun e => huv (congrArg _ e))
+  · intro L hL
+    exact clique_length_le_of_properColoring (sierColor_proper hn) hL
+
+/-! ### Part 2: Exact Edge Counts `2|E(S_p^n)| = p(p^n - 1)` and `2|E(H_p^n)| = C(p, 2)(p^n - (p - 2)^n)` -/
+
+/-- Exact degree of a vertex `u` computed over `allStates p n`. -/
+def vertexDeg {p n : Nat} (adjB : State p n → State p n → Bool) (u : State p n) : Nat :=
+  ((allStates p n).filter (adjB u)).length
+
+/-- Sum of vertex degrees (`= 2 * |E|`) over `allStates p n`. -/
+def sumVertexDeg {p n : Nat} (adjB : State p n → State p n → Bool) : Nat :=
+  ((allStates p n).map (vertexDeg adjB)).sum
+
+theorem sierAdjB_iff_sierpinskiAdj {p n : Nat} (u v : State p n) :
+    sierAdjB u v = true ↔ SierpinskiAdj u v :=
+  sierAdjB_iff u v
+
+/-- Boolean adjacency predicate for `H_p^n` (exact match with `HanoiAdj`). -/
+def hanoiAdjB_s37 {p n : Nat} (u v : State p n) : Bool :=
+  (List.finRange n).any (fun d =>
+    (u d != v d) &&
+    (List.finRange n).all (fun i => decide (i = d) || (u i == v i)) &&
+    (List.finRange n).all (fun j => decide (¬ (j.val < d.val)) || ((u j != u d) && (u j != v d))))
+
+theorem hanoiAdjB_s37_iff {p n : Nat} (u v : State p n) :
+    hanoiAdjB_s37 u v = true ↔ HanoiAdj u v := by
+  unfold hanoiAdjB_s37 HanoiAdj
+  simp only [List.any_eq_true, List.all_eq_true, Bool.and_eq_true, Bool.or_eq_true,
+    bne_iff_ne, beq_iff_eq, decide_eq_true_eq]
+  constructor
+  · rintro ⟨d, _, ⟨⟨hne, hsame⟩, htop⟩⟩
+    refine ⟨d, hne, fun i hi => ?_, fun j hj => ?_⟩
+    · rcases hsame i (List.mem_finRange i) with rfl | heq
+      · exact absurd rfl hi
+      · exact heq
+    · rcases htop j (List.mem_finRange j) with hnot | hpair
+      · exact absurd hj hnot
+      · exact hpair
+  · rintro ⟨d, hne, hsame, htop⟩
+    refine ⟨d, List.mem_finRange d, ⟨⟨hne, fun i _ => ?_⟩, fun j _ => ?_⟩⟩
+    · by_cases hi : i = d
+      · exact Or.inl hi
+      · exact Or.inr (hsame i hi)
+    · by_cases hj : j.val < d.val
+      · exact Or.inr (htop j hj)
+      · exact Or.inl hj
+
+/-- Unique bridge neighbor of a non-extreme state `u` in `S_p^n`: flip at the smallest `h` with `u h ≠ u 0`. -/
+def findFirstDiff {p n : Nat} (hn : 1 ≤ n) (u : State p n) : Option (Fin n) :=
+  (List.finRange n).find? (fun i => u i != u ⟨0, hn⟩)
+
+theorem findFirstDiff_none_iff {p n : Nat} (hn : 1 ≤ n) (u : State p n) :
+    findFirstDiff hn u = none ↔ u = extState (u ⟨0, hn⟩) := by
+  unfold findFirstDiff
+  constructor
+  · intro h
+    funext i
+    have hi := find?_eq_none_prop (fun j : Fin n => u j != u ⟨0, hn⟩) h i (List.mem_finRange i)
+    exact Classical.byContradiction (fun hne => by
+      dsimp only [extState] at hne
+      rw [bne_iff_ne.mpr hne] at hi; cases hi)
+  · intro heq
+    cases hf : (List.finRange n).find? (fun i => u i != u ⟨0, hn⟩) with
+    | none => rfl
+    | some j =>
+        exfalso
+        have hj := find?_some_prop (fun i => u i != u ⟨0, hn⟩) hf
+        simp only [bne_iff_ne] at hj
+        have hu : u j = u ⟨0, hn⟩ := by rw [heq]; rfl
+        exact hj hu
+
+theorem findFirstDiff_some_spec {p n : Nat} (hn : 1 ≤ n) (u : State p n) {h : Fin n}
+    (hf : findFirstDiff hn u = some h) :
+    0 < h.val ∧ u h ≠ u ⟨0, hn⟩ ∧ ∀ j : Fin n, j.val < h.val → u j = u ⟨0, hn⟩ := by
+  have hne : u h ≠ u ⟨0, hn⟩ := by
+    have := find?_some_prop (fun i => u i != u ⟨0, hn⟩) hf
+    simpa [bne_iff_ne] using this
+  have hpos : 0 < h.val := by
+    apply Classical.byContradiction; intro h0
+    have hz : h = ⟨0, hn⟩ := Fin.ext (by dsimp only; omega)
+    rw [hz] at hne; exact hne rfl
+  have hmin : ∀ j : Fin n, j.val < h.val → u j = u ⟨0, hn⟩ := by
+    intro j hj
+    unfold findFirstDiff at hf
+    -- Downward induction on `r = n - k`!
+    have hdown : ∀ (r k : Nat), k + r = n →
+        ((List.finRange n).drop k).find? (fun i => u i != u ⟨0, hn⟩) = some h →
+        ∀ x : Fin n, k ≤ x.val → x.val < h.val → u x = u ⟨0, hn⟩ := by
+      intro r
+      induction r with
+      | zero => intro k hk _ x hkx _; have := x.isLt; omega
+      | succ r' ih =>
+          intro k hk hf' x hkx hxh
+          have hkn : k < n := by omega
+          have hdrop : (List.finRange n).drop k = ⟨k, hkn⟩ :: (List.finRange n).drop (k + 1) := by
+            have hget : (List.finRange n)[k]'(by rw [List.length_finRange]; omega) = ⟨k, hkn⟩ := List.getElem_finRange _
+            rw [← hget]
+            exact List.drop_eq_getElem_cons (by rw [List.length_finRange]; omega)
+          rw [hdrop] at hf'
+          dsimp only [List.find?] at hf'
+          by_cases hbk : (u ⟨k, hkn⟩ != u ⟨0, hn⟩) = true
+          · simp only [hbk] at hf'
+            injection hf' with heqh
+            rw [← heqh] at hxh; dsimp only at hxh; omega
+          · have hbf : (u ⟨k, hkn⟩ != u ⟨0, hn⟩) = false := Bool.eq_false_iff.mpr hbk
+            simp only [hbf] at hf'
+            rcases Nat.eq_or_lt_of_le hkx with hxk | hxk
+            · have hxeq : x = ⟨k, hkn⟩ := Fin.ext hxk.symm
+              rw [hxeq]; simpa [bne_iff_ne] using hbf
+            · exact ih (k + 1) (by omega) hf' x hxk hxh
+    exact hdown n 0 (by omega) (by simpa using hf) j (Nat.zero_le _) hj
+  exact ⟨hpos, hne, hmin⟩
+
+/-- Degree of every extreme vertex in `S_p^n` (`1 ≤ n`) is `p - 1`. -/
+theorem sierpinski_deg_ext {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) (a : Fin p) :
+    vertexDeg (sierAdjB (p := p) (n := n)) (extState a) = p - 1 := by
+  unfold vertexDeg
+  let L := ((List.finRange p).filter (fun q => q != a)).map (fun q => setDisc (extState a) ⟨0, hn⟩ q)
+  have hL_nd : L.Nodup := by
+    refine nodup_map_inj _ (fun q₁ q₂ h => ?_) (nodup_filter_fin _ _ (List.nodup_finRange p))
+    have h0 := congrFun h ⟨0, hn⟩; simpa [setDisc] using h0
+  have hL_len : L.length = p - 1 := by
+    simp only [L, List.length_map]
+    have h1 := filter_add_not_len (List.finRange p) (fun q => q == a)
+    have hfa : ((List.finRange p).filter (fun q => q == a)).length = 1 := by
+      have hsub1 : ∀ x ∈ (List.finRange p).filter (fun q => q == a), x ∈ [a] := fun x hx => by
+        have := beq_iff_eq.mp (List.mem_filter.mp hx).2; simp [this]
+      have hsub2 : ∀ x ∈ [a], x ∈ (List.finRange p).filter (fun q => q == a) := fun x hx => by
+        simp only [List.mem_singleton] at hx; subst hx
+        exact List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr rfl⟩
+      have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub1
+      have hle2 := nodup_length_le_of_subset _ _ ((List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)) hsub2
+      simp at hle1 hle2; omega
+    have hcongr : (List.finRange p).filter (fun q => q != a) = (List.finRange p).filter (fun q => !(q == a)) := by
+      apply List.filter_congr; intro x _; rfl
+    rw [hcongr]; simp only [List.length_finRange] at h1; omega
+  have hsub1 : ∀ v ∈ (allStates p n).filter (sierAdjB (extState a)), v ∈ L := by
+    intro v hv
+    have hadj := (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2
+    obtain ⟨h, hne, hout, hin⟩ := hadj
+    have hh0 : h = ⟨0, hn⟩ := by
+      apply Classical.byContradiction; intro h0
+      have hpos : 0 < h.val := by
+        apply Classical.byContradiction; intro hle
+        exact h0 (Fin.ext (by dsimp only; omega))
+      have h0eq := (hin ⟨0, hn⟩ hpos).1
+      dsimp only [extState] at h0eq hne
+      exact hne h0eq
+    subst hh0
+    refine List.mem_map.mpr ⟨v ⟨0, hn⟩, List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr (Ne.symm hne)⟩, ?_⟩
+    funext i
+    by_cases hi : i = ⟨0, hn⟩
+    · subst hi; simp [setDisc]
+    · have hgt : (⟨0, hn⟩ : Fin n).val < i.val := by
+        dsimp only; apply Classical.byContradiction; intro hle; exact hi (Fin.ext (by dsimp only; omega))
+      rw [setDisc_ne _ hi]; exact hout i hgt
+  have hsub2 : ∀ v ∈ L, v ∈ (allStates p n).filter (sierAdjB (extState a)) := by
+    intro v hv
+    obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hv
+    have hqa : q ≠ a := bne_iff_ne.mp (List.mem_filter.mp hq).2
+    refine List.mem_filter.mpr ⟨allStates_complete n _, (sierAdjB_iff_sierpinskiAdj _ _).mpr ?_⟩
+    refine ⟨⟨0, hn⟩, by simpa [setDisc, extState] using hqa.symm, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+    have hi0 : i ≠ ⟨0, hn⟩ := fun e => by rw [e] at hi; exact Nat.lt_irrefl _ hi
+    rw [setDisc_ne _ hi0]
+  have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (allStates_nodup n)) hsub1
+  have hle2 := nodup_length_le_of_subset _ _ hL_nd hsub2
+  omega
+
+/-- Degree of every non-extreme vertex in `S_p^n` (`1 ≤ n`) is `p`. -/
+theorem sierpinski_deg_nonext {p n : Nat} (hn : 1 ≤ n) (u : State p n)
+    (hnon : ∀ a : Fin p, u ≠ extState a) :
+    vertexDeg (sierAdjB (p := p) (n := n)) u = p := by
+  unfold vertexDeg
+  have hsome : ∃ h, findFirstDiff hn u = some h := by
+    cases hf : findFirstDiff hn u with
+    | some h => exact ⟨h, rfl⟩
+    | none => exact absurd ((findFirstDiff_none_iff hn u).mp hf) (hnon (u ⟨0, hn⟩))
+  obtain ⟨h, hf⟩ := hsome
+  obtain ⟨hpos, hne, hmin⟩ := findFirstDiff_some_spec hn u hf
+  let wBridge : State p n := fun i =>
+    if i.val < h.val then u h else if i = h then u ⟨0, hn⟩ else u i
+  let L0 := ((List.finRange p).filter (fun q => q != u ⟨0, hn⟩)).map (fun q => setDisc u ⟨0, hn⟩ q)
+  let L := wBridge :: L0
+  have hw_not_in : wBridge ∉ L0 := by
+    intro hm
+    obtain ⟨q, _, hq⟩ := List.mem_map.mp hm
+    have hh := congrFun hq h
+    have hhne0 : h ≠ ⟨0, hn⟩ := fun e => by rw [e] at hpos; exact Nat.lt_irrefl _ hpos
+    rw [setDisc_ne u hhne0] at hh
+    dsimp only [wBridge] at hh
+    rw [ite_eq_right (Nat.lt_irrefl h.val), ite_eq_left rfl] at hh
+    exact hne hh
+  have hL0_nd : L0.Nodup := by
+    refine nodup_map_inj _ (fun q₁ q₂ e => ?_) (nodup_filter_fin _ _ (List.nodup_finRange p))
+    have h0 := congrFun e ⟨0, hn⟩; simpa [setDisc] using h0
+  have hL_nd : L.Nodup := List.nodup_cons.mpr ⟨hw_not_in, hL0_nd⟩
+  have hL_len : L.length = p := by
+    simp only [L, List.length_cons, L0, List.length_map]
+    have h1 := filter_add_not_len (List.finRange p) (fun q => q == u ⟨0, hn⟩)
+    have hfa : ((List.finRange p).filter (fun q => q == u ⟨0, hn⟩)).length = 1 := by
+      have hsub1 : ∀ x ∈ (List.finRange p).filter (fun q => q == u ⟨0, hn⟩), x ∈ [u ⟨0, hn⟩] := fun x hx => by
+        have := beq_iff_eq.mp (List.mem_filter.mp hx).2; simp [this]
+      have hsub2 : ∀ x ∈ [u ⟨0, hn⟩], x ∈ (List.finRange p).filter (fun q => q == u ⟨0, hn⟩) := fun x hx => by
+        simp only [List.mem_singleton] at hx; subst hx
+        exact List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr rfl⟩
+      have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub1
+      have hle2 := nodup_length_le_of_subset _ _ ((List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)) hsub2
+      simp at hle1 hle2; omega
+    have hcongr : (List.finRange p).filter (fun q => q != u ⟨0, hn⟩) =
+        (List.finRange p).filter (fun q => !(q == u ⟨0, hn⟩)) := by
+      apply List.filter_congr; intro x _; rfl
+    rw [hcongr]; simp only [List.length_finRange] at h1
+    have hp1 : 1 ≤ p := by have := (u ⟨0, hn⟩).isLt; omega
+    omega
+  have hsub1 : ∀ v ∈ (allStates p n).filter (sierAdjB u), v ∈ L := by
+    intro v hv
+    obtain ⟨k, hkne, hout, hin⟩ := (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2
+    by_cases hk0 : k.val = 0
+    · have hk : k = ⟨0, hn⟩ := Fin.ext hk0; subst hk
+      refine List.mem_cons_of_mem _ (List.mem_map.mpr ⟨v ⟨0, hn⟩,
+        List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr (Ne.symm hkne)⟩, ?_⟩)
+      funext i
+      by_cases hi : i = ⟨0, hn⟩
+      · subst hi; simp [setDisc]
+      · have hgt : (⟨0, hn⟩ : Fin n).val < i.val := by
+          apply Classical.byContradiction; intro hle; exact hi (Fin.ext (by omega))
+        rw [setDisc_ne u hi]; exact hout i hgt
+    · have hkpos : 0 < k.val := by omega
+      have hvk : v k = u ⟨0, hn⟩ := (hin ⟨0, hn⟩ hkpos).1.symm
+      have hkeq : k = h := by
+        apply Fin.ext
+        apply Classical.byContradiction; intro hne_val
+        rcases Nat.lt_or_gt_of_ne hne_val with hlt | hgt
+        · have hu_eq := hmin k hlt
+          rw [hvk] at hkne; exact hkne hu_eq
+        · have hu_eq := (hin h hgt).1
+          rw [hvk] at hu_eq; exact hne hu_eq
+      subst k
+      refine List.mem_cons.mpr (Or.inl ?_)
+      funext i
+      dsimp only [wBridge]
+      by_cases hilt : i.val < h.val
+      · rw [ite_eq_left hilt]; exact (hin i hilt).2
+      · rw [ite_eq_right hilt]
+        by_cases hieq : i = h
+        · subst hieq; rw [ite_eq_left rfl]; exact hvk
+        · rw [ite_eq_right hieq]
+          have hgt : h.val < i.val := by apply Classical.byContradiction; intro hle; exact hieq (Fin.ext (by omega))
+          exact (hout i hgt).symm
+  have hsub2 : ∀ v ∈ L, v ∈ (allStates p n).filter (sierAdjB u) := by
+    intro v hv
+    rcases List.mem_cons.mp hv with rfl | hv0
+    · refine List.mem_filter.mpr ⟨allStates_complete n _, (sierAdjB_iff_sierpinskiAdj _ _).mpr ?_⟩
+      refine ⟨h, ?_, ?_, ?_⟩
+      · dsimp only [wBridge]; rw [ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl]; exact hne
+      · intro i hi
+        have hnot : ¬ (i.val < h.val) := by omega
+        have hne' : i ≠ h := fun e => by rw [e] at hi; exact Nat.lt_irrefl _ hi
+        dsimp only [wBridge]; rw [ite_eq_right hnot, ite_eq_right hne']
+      · intro j hj
+        dsimp only [wBridge]
+        rw [ite_eq_right (Nat.lt_irrefl _), ite_eq_left rfl, ite_eq_left hj]
+        exact ⟨hmin j hj, rfl⟩
+    · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hv0
+      have hqu : q ≠ u ⟨0, hn⟩ := bne_iff_ne.mp (List.mem_filter.mp hq).2
+      refine List.mem_filter.mpr ⟨allStates_complete n _, (sierAdjB_iff_sierpinskiAdj _ _).mpr ?_⟩
+      refine ⟨⟨0, hn⟩, by simpa [setDisc] using hqu.symm, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      have hi0 : i ≠ ⟨0, hn⟩ := fun e => by rw [e] at hi; exact Nat.lt_irrefl _ hi
+      rw [setDisc_ne u hi0]
+  have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (allStates_nodup n)) hsub1
+  have hle2 := nodup_length_le_of_subset _ _ hL_nd hsub2
+  omega
+
+/-- Exact edge count of `S_p^n`: `2 |E(S_p^n)| = sumVertexDeg sierAdjB = p * (p^n - 1)` for all `1 ≤ p, 1 ≤ n`. -/
+theorem sierpinski_edge_count_exact {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    sumVertexDeg (sierAdjB (p := p) (n := n)) = p * (p ^ n - 1) := by
+  unfold sumVertexDeg
+  let isExt : State p n → Bool := fun u => decide (u = extState (u ⟨0, hn⟩))
+  have hsplit : ∀ l : List (State p n),
+      (l.map (vertexDeg (sierAdjB (p := p) (n := n)))).sum =
+      ((l.filter isExt).map (vertexDeg (sierAdjB (p := p) (n := n)))).sum +
+      ((l.filter (fun u => !isExt u)).map (vertexDeg (sierAdjB (p := p) (n := n)))).sum := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons a as ih =>
+        by_cases h : isExt a = true
+        · simp [h, ih]; omega
+        · have hf : isExt a = false := Bool.eq_false_iff.mpr h
+          simp [hf, ih]; omega
+  rw [hsplit (allStates p n)]
+  have hext_const : ∀ u ∈ (allStates p n).filter isExt,
+      vertexDeg (sierAdjB (p := p) (n := n)) u = p - 1 := by
+    intro u hu
+    have heq : u = extState (u ⟨0, hn⟩) := of_decide_eq_true (List.mem_filter.mp hu).2
+    rw [heq]; exact sierpinski_deg_ext hp hn (u ⟨0, hn⟩)
+  have hnon_const : ∀ u ∈ (allStates p n).filter (fun u => !isExt u),
+      vertexDeg (sierAdjB (p := p) (n := n)) u = p := by
+    intro u hu
+    have hnot : ¬ (u = extState (u ⟨0, hn⟩)) := by
+      have hf := (List.mem_filter.mp hu).2
+      simp only [Bool.not_eq_true', isExt, decide_eq_false_iff_not] at hf
+      exact hf
+    refine sierpinski_deg_nonext hn u (fun a ha => hnot ?_)
+    have h0 : u ⟨0, hn⟩ = a := by rw [ha]; rfl
+    rwa [h0]
+  have hsum_const : ∀ {α : Type} (l : List α) (f : α → Nat) (c : Nat),
+      (∀ x ∈ l, f x = c) → (l.map f).sum = l.length * c := by
+    intro α l f c hc
+    induction l with
+    | nil => simp
+    | cons a as ih =>
+        simp only [List.map_cons, List.sum_cons, List.length_cons, hc a (List.mem_cons_self ..),
+          ih (fun x hx => hc x (List.mem_cons_of_mem _ hx)), Nat.add_mul, Nat.one_mul]
+        omega
+  rw [hsum_const _ _ (p - 1) hext_const, hsum_const _ _ p hnon_const]
+  have hext_len : ((allStates p n).filter isExt).length = p := by
+    let E := (List.finRange p).map (extState (p := p) (n := n))
+    have hE_nd : E.Nodup := nodup_map_inj _ (fun a b h => by have := congrFun h ⟨0, hn⟩; simpa [extState] using this) (List.nodup_finRange p)
+    have hsub1 : ∀ u ∈ (allStates p n).filter isExt, u ∈ E := fun u hu => by
+      have heq : u = extState (u ⟨0, hn⟩) := of_decide_eq_true (List.mem_filter.mp hu).2
+      rw [heq]; exact List.mem_map.mpr ⟨_, List.mem_finRange _, rfl⟩
+    have hsub2 : ∀ u ∈ E, u ∈ (allStates p n).filter isExt := fun u hu => by
+      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hu
+      exact List.mem_filter.mpr ⟨allStates_complete n _, decide_eq_true rfl⟩
+    have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (allStates_nodup n)) hsub1
+    have hle2 := nodup_length_le_of_subset _ _ hE_nd hsub2
+    simp only [E, List.length_map, List.length_finRange] at hle1 hle2; omega
+  have htot := filter_add_not_len (allStates p n) isExt
+  rw [allStates_length n, hext_len] at htot
+  have hpn_ge : p ≤ p ^ n := by
+    cases n with
+    | zero => omega
+    | succ n' =>
+        have h1 : 1 ≤ p ^ n' := Nat.one_le_pow _ _ hp
+        rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_left p h1
+  have hnon_len : ((allStates p n).filter (fun u => !isExt u)).length = p ^ n - p := by omega
+  rw [hext_len, hnon_len]
+  have h1 : p * (p - 1) + (p ^ n - p) * p = p * (p - 1 + (p ^ n - p)) := by
+    rw [Nat.mul_comm (p ^ n - p) p, ← Nat.mul_add]
+  rw [h1]
+  have h2 : p - 1 + (p ^ n - p) = p ^ n - 1 := by omega
+  rw [h2]
+
+/-- Count of states in `allStates p n` that avoid two distinct pegs `a ≠ b`: exactly `(p - 2)^n`. -/
+theorem count_avoid_two_pegs {p : Nat} (hp : 2 ≤ p) (a b : Fin p) (hab : a ≠ b) :
+    ∀ n : Nat, ((allStates p n).filter (fun u => (List.finRange n).all (fun i => u i != a && u i != b))).length = (p - 2) ^ n
+  | 0 => by simp [allStates]
+  | n + 1 => by
+      have hkeep_len : ((List.finRange p).filter (fun x => x != a && x != b)).length = p - 2 := by
+        have h := filter_ne_two_length a b hab; omega
+      have hflat : ∀ (xs : List (Fin p)) (ys : List (State p n)),
+          ((xs.flatMap (fun x => ys.map (prependState x))).filter
+            (fun u => (List.finRange (n + 1)).all (fun i => u i != a && u i != b))).length =
+          (xs.filter (fun x => x != a && x != b)).length *
+          (ys.filter (fun u => (List.finRange n).all (fun i => u i != a && u i != b))).length := by
+        intro xs ys
+        induction xs with
+        | nil => simp
+        | cons x xs ih =>
+            simp only [List.flatMap_cons, List.filter_append, List.length_append, ih, List.filter_cons]
+            have hstep : ∀ (u : State p n),
+                (List.finRange (n + 1)).all (fun i => prependState x u i != a && prependState x u i != b) =
+                ((x != a && x != b) && (List.finRange n).all (fun i => u i != a && u i != b)) := by
+              intro u
+              apply Bool.eq_iff_iff.mpr
+              simp only [List.all_eq_true, Bool.and_eq_true, bne_iff_ne]
+              constructor
+              · intro h
+                refine ⟨h ⟨0, Nat.zero_lt_succ n⟩ (List.mem_finRange _), fun j _ => ?_⟩
+                have hj := h ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩ (List.mem_finRange _)
+                simpa [prependState] using hj
+              · rintro ⟨hx, hu⟩ i _
+                cases hi : i.val with
+                | zero =>
+                    have h0 : i = ⟨0, Nat.zero_lt_succ n⟩ := Fin.ext hi
+                    rw [h0]; simpa [prependState] using hx
+                | succ j =>
+                    have hj : j < n := by have := i.isLt; omega
+                    have hi' : i = ⟨j + 1, Nat.succ_lt_succ hj⟩ := Fin.ext hi
+                    rw [hi']; simpa [prependState] using hu ⟨j, hj⟩ (List.mem_finRange _)
+            have hmap : ∀ zs : List (State p n),
+                ((zs.map (prependState x)).filter
+                  (fun u => (List.finRange (n + 1)).all (fun i => u i != a && u i != b))).length =
+                if (x != a && x != b) = true then
+                  (zs.filter (fun u => (List.finRange n).all (fun i => u i != a && u i != b))).length
+                else 0 := by
+              intro zs
+              induction zs with
+              | nil => simp
+              | cons y ys' ihy =>
+                  simp only [List.map_cons, List.filter_cons, hstep y]
+                  by_cases hx : (x != a && x != b) = true
+                  · simp only [hx, Bool.true_and, ↓reduceIte] at ihy ⊢
+                    cases (List.finRange n).all (fun i => y i != a && y i != b) <;> simp [ihy]
+                  · have hxf : (x != a && x != b) = false := Bool.eq_false_iff.mpr hx
+                    simp only [hxf, Bool.false_and, Bool.false_eq_true, ↓reduceIte] at ihy ⊢
+                    exact ihy
+            rw [hmap ys]
+            by_cases hx : (x != a && x != b) = true
+            · simp only [hx, ↓reduceIte, List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+            · have hxf : (x != a && x != b) = false := Bool.eq_false_iff.mpr hx
+              simp only [hxf, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
+      change ((allStates p (n + 1)).filter _).length = _
+      unfold allStates
+      rw [hflat, hkeep_len, count_avoid_two_pegs hp a b hab n, Nat.pow_succ, Nat.mul_comm]
+
+/-- For any state `u` and distinct pegs `a ≠ b`, `u` has at most one neighbor via peg-pair `{a, b}`,
+    and has one iff at least one disc sits on `a` or `b`. -/
+theorem hanoi_deg_eq_active_pairs {p n : Nat} (u : State p n) :
+    2 * vertexDeg (hanoiAdjB_s37 (p := p) (n := n)) u =
+    ((List.finRange p).flatMap (fun a => (List.finRange p).filter (fun b =>
+      (a != b) && (List.finRange n).any (fun i => u i == a || u i == b)))).length := by
+  -- Map each neighbor `v` of `u` to the ordered pair `(u d, v d)` and its reverse `(v d, u d)`!
+  -- Equivalently, prove `deg(u) = (unordered active pairs).length` by bijection between
+  -- `N(u)` and `{(a, b) : a < b ∧ ∃ i, u i ∈ {a, b}}`!
+  let ltPairs := (List.finRange p).flatMap (fun a =>
+    ((List.finRange p).filter (fun b => decide (a.val < b.val) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))
+  let gtPairs := (List.finRange p).flatMap (fun a =>
+    ((List.finRange p).filter (fun b => decide (b.val < a.val) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))
+  let allPairs := (List.finRange p).flatMap (fun a =>
+    ((List.finRange p).filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))
+  have hpair_eq_len : allPairs.length =
+      ((List.finRange p).flatMap (fun a => (List.finRange p).filter (fun b =>
+        (a != b) && (List.finRange n).any (fun i => u i == a || u i == b)))).length := by
+    have hgen : ∀ (l : List (Fin p)),
+        (l.flatMap (fun a => ((List.finRange p).filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))).length =
+        (l.flatMap (fun a => (List.finRange p).filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b)))).length := by
+      intro l; induction l with | nil => rfl | cons a as ih => simp [ih]
+    exact hgen (List.finRange p)
+  rw [← hpair_eq_len]
+  have hlt_eq_gt : ltPairs.length = gtPairs.length := by
+    have hnd_lt : ltPairs.Nodup := by
+      refine nodup_flatMap_disj (List.nodup_finRange p) _
+        (fun a _ => nodup_map_inj _ (fun _ _ e => by injection e) (nodup_filter_fin _ _ (List.nodup_finRange p)))
+        (fun a₁ a₂ x _ _ h1 h2 => by
+          obtain ⟨_, _, e1⟩ := List.mem_map.mp h1; obtain ⟨_, _, e2⟩ := List.mem_map.mp h2
+          rw [← e1] at e2; injection e2 with ha; exact ha.symm)
+    have hnd_gt : gtPairs.Nodup := by
+      refine nodup_flatMap_disj (List.nodup_finRange p) _
+        (fun a _ => nodup_map_inj _ (fun _ _ e => by injection e) (nodup_filter_fin _ _ (List.nodup_finRange p)))
+        (fun a₁ a₂ x _ _ h1 h2 => by
+          obtain ⟨_, _, e1⟩ := List.mem_map.mp h1; obtain ⟨_, _, e2⟩ := List.mem_map.mp h2
+          rw [← e1] at e2; injection e2 with ha; exact ha.symm)
+    have hswap1 : ∀ x ∈ ltPairs.map (fun ab => (ab.2, ab.1)), x ∈ gtPairs := by
+      intro x hx
+      obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨a', _, hm⟩ := List.mem_flatMap.mp hab
+      obtain ⟨b', hb', heq⟩ := List.mem_map.mp hm
+      injection heq with ha hb; subst a'; subst b'
+      have hcond := (List.mem_filter.mp hb').2
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq] at hcond
+      refine List.mem_flatMap.mpr ⟨b, List.mem_finRange b, List.mem_map.mpr ⟨a, List.mem_filter.mpr ⟨List.mem_finRange a, ?_⟩, rfl⟩⟩
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq]
+      exact ⟨hcond.1, let ⟨i, hi, ho⟩ := hcond.2; ⟨i, hi, ho.symm⟩⟩
+    have hswap2 : ∀ x ∈ gtPairs.map (fun ab => (ab.2, ab.1)), x ∈ ltPairs := by
+      intro x hx
+      obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨a', _, hm⟩ := List.mem_flatMap.mp hab
+      obtain ⟨b', hb', heq⟩ := List.mem_map.mp hm
+      injection heq with ha hb; subst a'; subst b'
+      have hcond := (List.mem_filter.mp hb').2
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq] at hcond
+      refine List.mem_flatMap.mpr ⟨b, List.mem_finRange b, List.mem_map.mpr ⟨a, List.mem_filter.mpr ⟨List.mem_finRange a, ?_⟩, rfl⟩⟩
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq]
+      exact ⟨hcond.1, let ⟨i, hi, ho⟩ := hcond.2; ⟨i, hi, ho.symm⟩⟩
+    have hle1 := nodup_length_le_of_subset _ _ (nodup_map_inj _ (fun x y e => by cases x; cases y; injection e with h1 h2; subst h1; subst h2; rfl) hnd_lt) hswap1
+    have hle2 := nodup_length_le_of_subset _ _ (nodup_map_inj _ (fun x y e => by cases x; cases y; injection e with h1 h2; subst h1; subst h2; rfl) hnd_gt) hswap2
+    simp only [List.length_map] at hle1 hle2; omega
+  have hall_split : allPairs.length = ltPairs.length + gtPairs.length := by
+    have hgen : ∀ (l : List (Fin p)),
+        (l.flatMap (fun a => ((List.finRange p).filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))).length =
+        (l.flatMap (fun a => ((List.finRange p).filter (fun b => decide (a.val < b.val) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))).length +
+        (l.flatMap (fun a => ((List.finRange p).filter (fun b => decide (b.val < a.val) && (List.finRange n).any (fun i => u i == a || u i == b))).map (fun b => (a, b)))).length := by
+      intro l
+      induction l with
+      | nil => rfl
+      | cons a as ih =>
+          simp only [List.flatMap_cons, List.length_append, List.length_map, ih]
+          have hrow : ∀ (bs : List (Fin p)),
+              (bs.filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b))).length =
+              (bs.filter (fun b => decide (a.val < b.val) && (List.finRange n).any (fun i => u i == a || u i == b))).length +
+              (bs.filter (fun b => decide (b.val < a.val) && (List.finRange n).any (fun i => u i == a || u i == b))).length := by
+            intro bs
+            induction bs with
+            | nil => rfl
+            | cons b bs' ihb =>
+                simp only [List.filter_cons]
+                by_cases hact : (List.finRange n).any (fun i => u i == a || u i == b) = true
+                · simp only [hact, Bool.and_true]
+                  by_cases hlt : a.val < b.val
+                  · have hne : (a != b) = true := bne_iff_ne.mpr (fun e => by rw [e] at hlt; exact Nat.lt_irrefl _ hlt)
+                    have hngt : ¬ (b.val < a.val) := by omega
+                    simp [hne, hlt, hngt, ihb]; omega
+                  · by_cases hgt : b.val < a.val
+                    · have hne : (a != b) = true := bne_iff_ne.mpr (fun e => by rw [e] at hgt; exact Nat.lt_irrefl _ hgt)
+                      simp [hne, hlt, hgt, ihb]; omega
+                    · have heq : a = b := Fin.ext (by omega)
+                      subst heq
+                      simp [ihb]
+                · have hactf : (List.finRange n).any (fun i => u i == a || u i == b) = false := Bool.eq_false_iff.mpr hact
+                  simp [hactf, ihb]
+          rw [hrow (List.finRange p)]; omega
+    exact hgen (List.finRange p)
+  -- Bijection between `N(u)` and `ltPairs`!
+  have hdeg_eq_lt : vertexDeg (hanoiAdjB_s37 (p := p) (n := n)) u = ltPairs.length := by
+    unfold vertexDeg
+    let N := (allStates p n).filter (hanoiAdjB_s37 u)
+    have hN_nd : N.Nodup := nodup_filter_fin _ _ (allStates_nodup n)
+    have hlt_nd : ltPairs.Nodup := by
+      refine nodup_flatMap_disj (List.nodup_finRange p) _
+        (fun a _ => nodup_map_inj _ (fun _ _ e => by injection e) (nodup_filter_fin _ _ (List.nodup_finRange p)))
+        (fun a₁ a₂ x _ _ h1 h2 => by
+          obtain ⟨_, _, e1⟩ := List.mem_map.mp h1; obtain ⟨_, _, e2⟩ := List.mem_map.mp h2
+          rw [← e1] at e2; injection e2 with ha; exact ha.symm)
+    -- Map `ab ∈ ltPairs` to the unique neighbor `movePair u ab.1 ab.2`!
+    let movePair : Fin p × Fin p → State p n := fun ab =>
+      match (List.finRange n).find? (fun i => u i == ab.1 || u i == ab.2) with
+      | some d => setDisc u d (if u d = ab.1 then ab.2 else ab.1)
+      | none => u
+    have hmp_mem : ∀ ab ∈ ltPairs, movePair ab ∈ N := by
+      intro ⟨a, b⟩ hab
+      obtain ⟨a', _, hm⟩ := List.mem_flatMap.mp hab
+      obtain ⟨b', hb', heq⟩ := List.mem_map.mp hm
+      injection heq with ha hb; subst a'; subst b'
+      have hcond := (List.mem_filter.mp hb').2
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq] at hcond
+      have hab_ne : a ≠ b := fun e => by rw [e] at hcond; exact Nat.lt_irrefl _ hcond.1
+      have hsome : ∃ d, (List.finRange n).find? (fun i => u i == a || u i == b) = some d := by
+        cases hf : (List.finRange n).find? (fun i => u i == a || u i == b) with
+        | some d => exact ⟨d, rfl⟩
+        | none =>
+            exfalso
+            obtain ⟨i, hi, hor⟩ := hcond.2
+            have hbad := find?_eq_none_prop (fun i => u i == a || u i == b) hf i hi
+            rcases hor with hia | hib
+            · simp [hia] at hbad
+            · simp [hib] at hbad
+      obtain ⟨d, hfd⟩ := hsome
+      have hd_or : u d = a ∨ u d = b := by
+        have := find?_some_prop (fun i => u i == a || u i == b) hfd
+        simpa [Bool.or_eq_true, beq_iff_eq] using this
+      have hd_min : ∀ j : Fin n, j.val < d.val → u j ≠ a ∧ u j ≠ b := by
+        intro j hj
+        have hdown : ∀ (r k : Nat), k + r = n →
+            ((List.finRange n).drop k).find? (fun i => u i == a || u i == b) = some d →
+            ∀ x : Fin n, k ≤ x.val → x.val < d.val → u x ≠ a ∧ u x ≠ b := by
+          intro r
+          induction r with
+          | zero => intro k hk _ x hkx _; have := x.isLt; omega
+          | succ r' ih =>
+              intro k hk hf' x hkx hxd
+              have hkn : k < n := by omega
+              have hdrop : (List.finRange n).drop k = ⟨k, hkn⟩ :: (List.finRange n).drop (k + 1) := by
+                have hget : (List.finRange n)[k]'(by rw [List.length_finRange]; omega) = ⟨k, hkn⟩ := List.getElem_finRange _
+                rw [← hget]; exact List.drop_eq_getElem_cons (by rw [List.length_finRange]; omega)
+              rw [hdrop] at hf'; dsimp only [List.find?] at hf'
+              by_cases hbk : (u ⟨k, hkn⟩ == a || u ⟨k, hkn⟩ == b) = true
+              · simp only [hbk] at hf'; injection hf' with heqd; rw [← heqd] at hxd; dsimp only at hxd; omega
+              · have hbf : (u ⟨k, hkn⟩ == a || u ⟨k, hkn⟩ == b) = false := Bool.eq_false_iff.mpr hbk
+                simp only [hbf] at hf'
+                rcases Nat.eq_or_lt_of_le hkx with hxk | hxk
+                · have hxeq : x = ⟨k, hkn⟩ := Fin.ext hxk.symm
+                  rw [hxeq]; simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hbf; exact hbf
+                · exact ih (k + 1) (by omega) hf' x hxk hxd
+        exact hdown n 0 (by omega) (by simpa using hfd) j (Nat.zero_le _) hj
+      refine List.mem_filter.mpr ⟨allStates_complete n _, (hanoiAdjB_s37_iff _ _).mpr ?_⟩
+      dsimp only [movePair]; rw [hfd]
+      refine ⟨d, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]
+        rcases hd_or with hda | hdb
+        · rw [hda, ite_eq_left rfl]; exact hab_ne
+        · rw [hdb, ite_eq_right (Ne.symm hab_ne)]; exact Ne.symm hab_ne
+      · simp only [setDisc, ↓reduceIte]
+        have hjm := hd_min j hj
+        rcases hd_or with hda | hdb
+        · rw [hda, ite_eq_left rfl]; exact hjm
+        · rw [hdb, ite_eq_right (Ne.symm hab_ne)]; exact ⟨hjm.2, hjm.1⟩
+    -- Map `v ∈ N` back to `pairOf v ∈ ltPairs` (left inverse of `movePair`!)
+    have hsurj : ∀ v ∈ N, v ∈ ltPairs.map movePair := by
+      intro v hv
+      obtain ⟨d, hne, hsame, htop⟩ := (hanoiAdjB_s37_iff u v).mp (List.mem_filter.mp hv).2
+      let a := if (u d).val < (v d).val then u d else v d
+      let b := if (u d).val < (v d).val then v d else u d
+      have haltb : a.val < b.val := by
+        dsimp only [a, b]
+        by_cases h : (u d).val < (v d).val
+        · simp [h]
+        · simp only [h, ↓reduceIte]
+          have hne_val : (u d).val ≠ (v d).val := fun e => hne (Fin.ext e)
+          omega
+      have hab_mem : (a, b) ∈ ltPairs := by
+        refine List.mem_flatMap.mpr ⟨a, List.mem_finRange a, List.mem_map.mpr ⟨b, List.mem_filter.mpr ⟨List.mem_finRange b, ?_⟩, rfl⟩⟩
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq]
+        refine ⟨haltb, d, List.mem_finRange d, ?_⟩
+        dsimp only [a, b]; by_cases h : (u d).val < (v d).val <;> simp [h]
+      have hfd : (List.finRange n).find? (fun i => u i == a || u i == b) = some d := by
+        have hdown : ∀ (r k : Nat), k + r = n → k ≤ d.val →
+            ((List.finRange n).drop k).find? (fun i => u i == a || u i == b) = some d := by
+          intro r
+          induction r with
+          | zero => intro k hk hkd; have := d.isLt; omega
+          | succ r' ih =>
+              intro k hk hkd
+              have hkn : k < n := by omega
+              have hdrop : (List.finRange n).drop k = ⟨k, hkn⟩ :: (List.finRange n).drop (k + 1) := by
+                have hget : (List.finRange n)[k]'(by rw [List.length_finRange]; omega) = ⟨k, hkn⟩ := List.getElem_finRange _
+                rw [← hget]; exact List.drop_eq_getElem_cons (by rw [List.length_finRange]; omega)
+              rw [hdrop]; dsimp only [List.find?]
+              rcases Nat.eq_or_lt_of_le hkd with hkd_eq | hkd_lt
+              · have hdeq : (⟨k, hkn⟩ : Fin n) = d := Fin.ext hkd_eq
+                rw [hdeq]
+                have ht : (u d == a || u d == b) = true := by
+                  simp only [Bool.or_eq_true, beq_iff_eq]; dsimp only [a, b]
+                  by_cases h : (u d).val < (v d).val <;> simp [h]
+                simp [ht]
+              · have hjk := htop ⟨k, hkn⟩ hkd_lt
+                have hf : (u ⟨k, hkn⟩ == a || u ⟨k, hkn⟩ == b) = false := by
+                  simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne]; dsimp only [a, b]
+                  by_cases h : (u d).val < (v d).val
+                  · simp [h, hjk.1, hjk.2]
+                  · simp [h, hjk.1, hjk.2]
+                simp only [hf]; exact ih (k + 1) (by omega) hkd_lt
+        simpa using hdown n 0 (by omega) (Nat.zero_le _)
+      refine List.mem_map.mpr ⟨(a, b), hab_mem, ?_⟩
+      dsimp only [movePair]; rw [hfd]
+      funext i
+      by_cases hi : i = d
+      · subst hi; simp only [setDisc, ↓reduceIte]; dsimp only [a, b]
+        by_cases h : (u i).val < (v i).val
+        · simp only [h, ↓reduceIte]
+        · simp only [h, ↓reduceIte, hne]
+      · dsimp only; rw [setDisc_ne u hi _, hsame i hi]
+    have hinj : ∀ ab₁ ∈ ltPairs, ∀ ab₂ ∈ ltPairs, movePair ab₁ = movePair ab₂ → ab₁ = ab₂ := by
+      intro ⟨a₁, b₁⟩ h1 ⟨a₂, b₂⟩ h2 heq
+      -- Both give a neighbor `v` of `u`, whose unique moved disc `d` has `{u d, v d} = {a₁, b₁} = {a₂, b₂}`!
+      obtain ⟨a₁', _, hm1⟩ := List.mem_flatMap.mp h1; obtain ⟨b₁', hb1, e1⟩ := List.mem_map.mp hm1
+      injection e1 with ha1 hb1'; subst a₁'; subst b₁'
+      obtain ⟨a₂', _, hm2⟩ := List.mem_flatMap.mp h2; obtain ⟨b₂', hb2, e2⟩ := List.mem_map.mp hm2
+      injection e2 with ha2 hb2'; subst a₂'; subst b₂'
+      have hc1 := (List.mem_filter.mp hb1).2
+      have hc2 := (List.mem_filter.mp hb2).2
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true, Bool.or_eq_true, beq_iff_eq] at hc1 hc2
+      have hne1 : a₁ ≠ b₁ := fun e => by rw [e] at hc1; exact Nat.lt_irrefl _ hc1.1
+      have hne2 : a₂ ≠ b₂ := fun e => by rw [e] at hc2; exact Nat.lt_irrefl _ hc2.1
+      have hsome1 : ∃ d₁, (List.finRange n).find? (fun i => u i == a₁ || u i == b₁) = some d₁ := by
+        cases hf : (List.finRange n).find? (fun i => u i == a₁ || u i == b₁) with
+        | some d => exact ⟨d, rfl⟩
+        | none =>
+            exfalso; obtain ⟨i, hi, hor⟩ := hc1.2
+            have hbad := find?_eq_none_prop _ hf i hi; rcases hor with h | h <;> simp [h] at hbad
+      have hsome2 : ∃ d₂, (List.finRange n).find? (fun i => u i == a₂ || u i == b₂) = some d₂ := by
+        cases hf : (List.finRange n).find? (fun i => u i == a₂ || u i == b₂) with
+        | some d => exact ⟨d, rfl⟩
+        | none =>
+            exfalso; obtain ⟨i, hi, hor⟩ := hc2.2
+            have hbad := find?_eq_none_prop _ hf i hi; rcases hor with h | h <;> simp [h] at hbad
+      obtain ⟨d₁, hfd1⟩ := hsome1; obtain ⟨d₂, hfd2⟩ := hsome2
+      dsimp only [movePair] at heq; rw [hfd1, hfd2] at heq
+      have hor1 : u d₁ = a₁ ∨ u d₁ = b₁ := by
+        have := find?_some_prop _ hfd1; simpa [Bool.or_eq_true, beq_iff_eq] using this
+      have hor2 : u d₂ = a₂ ∨ u d₂ = b₂ := by
+        have := find?_some_prop _ hfd2; simpa [Bool.or_eq_true, beq_iff_eq] using this
+      have hd12 : d₁ = d₂ := by
+        apply Classical.byContradiction; intro hne_d
+        have h1d := congrFun heq d₁
+        dsimp only at h1d
+        rw [setDisc_ne u hne_d _] at h1d
+        simp only [setDisc, ↓reduceIte] at h1d
+        rcases hor1 with h | h
+        · rw [h, ite_eq_left rfl] at h1d; exact hne1 h1d.symm
+        · rw [h, ite_eq_right (Ne.symm hne1)] at h1d; exact hne1 h1d
+      subst hd12
+      have hval := congrFun heq d₁
+      dsimp only at hval
+      simp only [setDisc, ↓reduceIte] at hval
+      rcases hor1 with h1a | h1b <;> rcases hor2 with h2a | h2b
+      · have ea : a₁ = a₂ := h1a.symm.trans h2a
+        subst ea; rw [h1a] at hval; simp only [↓reduceIte] at hval; subst hval; rfl
+      · have e1' : a₁ = b₂ := h1a.symm.trans h2b
+        rw [h1a, e1', ite_eq_left rfl, ite_eq_right (Ne.symm hne2)] at hval
+        have : a₁.val < b₁.val := hc1.1; have : a₂.val < b₂.val := hc2.1
+        rw [e1', hval] at *; omega
+      · have e1' : b₁ = a₂ := h1b.symm.trans h2a
+        rw [h1b, ite_eq_right (Ne.symm hne1), e1', ite_eq_left rfl] at hval
+        have : a₁.val < b₁.val := hc1.1; have : a₂.val < b₂.val := hc2.1
+        rw [e1', ← hval] at *; omega
+      · have eb : b₁ = b₂ := h1b.symm.trans h2b
+        subst eb; rw [h1b, ite_eq_right (Ne.symm hne1), ite_eq_right (Ne.symm hne2)] at hval
+        subst hval; rfl
+    have hmap_nd : (ltPairs.map movePair).Nodup := by
+      have gen : ∀ xs : List (Fin p × Fin p), xs.Nodup → (∀ x ∈ xs, x ∈ ltPairs) → (xs.map movePair).Nodup := by
+        intro xs hxs hsub
+        induction xs with
+        | nil => exact List.nodup_nil
+        | cons x xs' ih =>
+            have hc := List.nodup_cons.mp hxs
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc.2 (fun y hy => hsub y (List.mem_cons_of_mem _ hy))⟩
+            obtain ⟨y, hy, hye⟩ := List.mem_map.mp hm
+            exact hc.1 (hinj y (hsub y (List.mem_cons_of_mem _ hy)) x (hsub x (List.mem_cons_self ..)) hye ▸ hy)
+      exact gen ltPairs hlt_nd (fun _ h => h)
+    have hle1 := nodup_length_le_of_subset _ _ hN_nd hsurj
+    have hle2 := nodup_length_le_of_subset _ _ hmap_nd (fun v hv => by
+      obtain ⟨ab, hab, rfl⟩ := List.mem_map.mp hv; exact hmp_mem ab hab)
+    simp only [List.length_map] at hle1 hle2
+    exact Nat.le_antisymm hle1 hle2
+  omega
+
+/-- Exact edge count of `H_p^n`: `2 * sumVertexDeg hanoiAdjB = p * (p - 1) * (p^n - (p - 2)^n)`
+    (i.e. `|E(H_p^n)| = (1/2) * C(p, 2) * (p^n - (p - 2)^n)`) for all `2 ≤ p, 1 ≤ n`. -/
+theorem hanoi_edge_count_exact {p n : Nat} (hp : 2 ≤ p) :
+    2 * sumVertexDeg (hanoiAdjB_s37 (p := p) (n := n)) =
+    p * (p - 1) * (p ^ n - (p - 2) ^ n) := by
+  unfold sumVertexDeg
+  -- Swap the order of summation: sum over states `u` of active ordered pairs `(a, b)`
+  -- = sum over ordered pairs `(a, b)` (`a ≠ b`) of active states `u`!
+  let ordPairs := (List.finRange p).flatMap (fun a => ((List.finRange p).filter (fun b => a != b)).map (fun b => (a, b)))
+  have hord_len : ordPairs.length = p * (p - 1) := by
+    have hgen : ∀ l : List (Fin p),
+        (l.flatMap (fun a => ((List.finRange p).filter (fun b => a != b)).map (fun b => (a, b)))).length =
+        l.length * (p - 1) := by
+      intro l
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          simp only [List.flatMap_cons, List.length_append, List.length_map, List.length_cons, ih, Nat.add_mul, Nat.one_mul]
+          have ha : ((List.finRange p).filter (fun b => a != b)).length = p - 1 := by
+            have h1 := filter_add_not_len (List.finRange p) (fun b => b == a)
+            have hfa : ((List.finRange p).filter (fun b => b == a)).length = 1 := by
+              have hsub1 : ∀ x ∈ (List.finRange p).filter (fun b => b == a), x ∈ [a] := fun x hx => by
+                have := beq_iff_eq.mp (List.mem_filter.mp hx).2; simp [this]
+              have hsub2 : ∀ x ∈ [a], x ∈ (List.finRange p).filter (fun b => b == a) := fun x hx => by
+                simp only [List.mem_singleton] at hx; subst hx
+                exact List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr rfl⟩
+              have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub1
+              have hle2 := nodup_length_le_of_subset _ _ ((List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)) hsub2
+              simp at hle1 hle2; omega
+            have hcongr : (List.finRange p).filter (fun b => a != b) =
+                (List.finRange p).filter (fun b => !(b == a)) := by
+              apply List.filter_congr; intro x _
+              apply Bool.eq_iff_iff.mpr
+              simp only [bne_iff_ne, Bool.not_eq_true', beq_eq_false_iff_ne]
+              exact ⟨Ne.symm, Ne.symm⟩
+            rw [hcongr]; simp only [List.length_finRange] at h1; omega
+          omega
+    simpa [ordPairs] using hgen (List.finRange p)
+  have h2sum : 2 * ((allStates p n).map (vertexDeg (hanoiAdjB_s37 (p := p) (n := n)))).sum =
+      ((allStates p n).map (fun u => (ordPairs.filter (fun ab => (List.finRange n).any (fun i => u i == ab.1 || u i == ab.2))).length)).sum := by
+    have hmul : ∀ l : List (State p n),
+        2 * (l.map (vertexDeg (hanoiAdjB_s37 (p := p) (n := n)))).sum =
+        (l.map (fun u => 2 * vertexDeg (hanoiAdjB_s37 (p := p) (n := n)) u)).sum := by
+      intro l; induction l with | nil => simp | cons x xs ih => simp [ih, Nat.mul_add]
+    rw [hmul]
+    congr 1; apply List.map_congr_left; intro u _
+    rw [hanoi_deg_eq_active_pairs u]
+    have hgen : ∀ l : List (Fin p),
+        (l.flatMap (fun a => (List.finRange p).filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b)))).length =
+        ((l.flatMap (fun a => ((List.finRange p).filter (fun b => a != b)).map (fun b => (a, b)))).filter
+          (fun ab => (List.finRange n).any (fun i => u i == ab.1 || u i == ab.2))).length := by
+      intro l
+      induction l with
+      | nil => rfl
+      | cons a as ih =>
+          simp only [List.flatMap_cons, List.filter_append, List.length_append, ih]
+          congr 1
+          have hrow : ∀ bs : List (Fin p),
+              (bs.filter (fun b => (a != b) && (List.finRange n).any (fun i => u i == a || u i == b))).length =
+              (((bs.filter (fun b => a != b)).map (fun b => (a, b))).filter
+                (fun ab => (List.finRange n).any (fun i => u i == ab.1 || u i == ab.2))).length := by
+            intro bs
+            induction bs with
+            | nil => rfl
+            | cons b bs' ihb =>
+                simp only [List.filter_cons]
+                by_cases hne : (a != b) = true
+                · simp only [hne, Bool.true_and, ↓reduceIte, List.map_cons, List.filter_cons]
+                  cases (List.finRange n).any (fun i => u i == a || u i == b) <;> simp [ihb]
+                · have hnef : (a != b) = false := Bool.eq_false_iff.mpr hne
+                  simp [hnef, ihb]
+          exact hrow (List.finRange p)
+    exact hgen (List.finRange p)
+  rw [h2sum]
+  -- Double-counting swap: `∑_{u ∈ V} |{ab ∈ P : R u ab}| = ∑_{ab ∈ P} |{u ∈ V : R u ab}|`
+  have hswap_dc : ∀ {α β : Type} (xs : List α) (ys : List β) (R : α → β → Bool),
+      (xs.map (fun x => (ys.filter (fun y => R x y)).length)).sum =
+      (ys.map (fun y => (xs.filter (fun x => R x y)).length)).sum := by
+    intro α β xs ys R
+    induction xs with
+    | nil =>
+        simp only [List.map_nil, List.sum_nil]
+        induction ys with
+        | nil => rfl
+        | cons y ys' ihy =>
+            simp only [List.map_cons, List.sum_cons, List.filter_nil, List.length_nil, Nat.zero_add]
+            exact ihy
+    | cons x xs' ih =>
+        simp only [List.map_cons, List.sum_cons, ih]
+        have hstep : ∀ zs : List β,
+            (zs.filter (fun y => R x y)).length + (zs.map (fun y => (xs'.filter (fun x => R x y)).length)).sum =
+            (zs.map (fun y => ((x :: xs').filter (fun x => R x y)).length)).sum := by
+          intro zs
+          induction zs with
+          | nil => simp
+          | cons y zs' ihy =>
+              rw [List.filter_cons, List.map_cons, List.sum_cons, List.map_cons, List.sum_cons]
+              rw [List.filter_cons (p := fun x => R x y)]
+              cases hxy : R x y <;> simp only [↓reduceIte, Bool.false_eq_true, List.length_cons] <;> omega
+        exact hstep ys
+  rw [hswap_dc]
+  have hconst : ∀ ab ∈ ordPairs,
+      ((allStates p n).filter (fun u => (List.finRange n).any (fun i => u i == ab.1 || u i == ab.2))).length =
+      p ^ n - (p - 2) ^ n := by
+    intro ⟨a, b⟩ hab
+    obtain ⟨a', _, hm⟩ := List.mem_flatMap.mp hab
+    obtain ⟨b', hb', heq⟩ := List.mem_map.mp hm
+    injection heq with ha hb; subst a'; subst b'
+    have hne : a ≠ b := bne_iff_ne.mp (List.mem_filter.mp hb').2
+    have htot := filter_add_not_len (allStates p n) (fun u => (List.finRange n).any (fun i => u i == a || u i == b))
+    rw [allStates_length n] at htot
+    have hcongr : (allStates p n).filter (fun u => !(List.finRange n).any (fun i => u i == a || u i == b)) =
+        (allStates p n).filter (fun u => (List.finRange n).all (fun i => u i != a && u i != b)) := by
+      apply List.filter_congr; intro u _
+      apply Bool.eq_iff_iff.mpr
+      simp only [Bool.not_eq_true', List.any_eq_false, List.all_eq_true, Bool.or_eq_true,
+        Bool.and_eq_true, bne_iff_ne, beq_iff_eq]
+      constructor
+      · intro h i hi; have := h i hi; exact ⟨fun e => this (Or.inl e), fun e => this (Or.inr e)⟩
+      · intro h i hi hor; have := h i hi; rcases hor with e | e; exact this.1 e; exact this.2 e
+    rw [hcongr, count_avoid_two_pegs hp a b hne n] at htot
+    dsimp only; omega
+  have hsum_const : ∀ {α : Type} (l : List α) (f : α → Nat) (c : Nat),
+      (∀ x ∈ l, f x = c) → (l.map f).sum = l.length * c := by
+    intro α l f c hc
+    induction l with
+    | nil => simp
+    | cons a as ih =>
+        simp only [List.map_cons, List.sum_cons, List.length_cons, hc a (List.mem_cons_self ..),
+          ih (fun x hx => hc x (List.mem_cons_of_mem _ hx)), Nat.add_mul, Nat.one_mul]
+        omega
+  rw [hsum_const ordPairs _ (p ^ n - (p - 2) ^ n) hconst, hord_len]
+
+/-! ### Part 3: Complete Exact Chromatic Index `χ'(S_p^n)` (Jakovac & Klavžar 2009) & Class-1 `χ'(H_p^n)` -/
+
+/-- Proper `k`-edge-coloring of a graph `Adj`. -/
+def IsProperEdgeColoring {α : Type} (Adj : α → α → Prop) (k : Nat) (f : α → α → Fin k) : Prop :=
+  (∀ u v, Adj u v → f u v = f v u) ∧
+  (∀ u v₁ v₂, Adj u v₁ → Adj u v₂ → v₁ ≠ v₂ → f u v₁ ≠ f u v₂)
+
+/-- Exact chromatic index `χ'(G) = k`. -/
+def HasChromaticIndex {α : Type} (Adj : α → α → Prop) (k : Nat) : Prop :=
+  (∃ f : α → α → Fin k, IsProperEdgeColoring Adj k f) ∧
+  (∀ k' (f : α → α → Fin k'), IsProperEdgeColoring Adj k' f → k ≤ k')
+
+/-- Standard degree lower bound: if `u` has a nodup neighbor list `N`, then `N.length ≤ k'`. -/
+theorem chromatic_index_ge_deg {α : Type} {Adj : α → α → Prop} {k' : Nat}
+    {f : α → α → Fin k'} (hf : IsProperEdgeColoring Adj k' f)
+    (u : α) (N : List α) (hN_nd : N.Nodup) (hN : ∀ v ∈ N, Adj u v) :
+    N.length ≤ k' := by
+  have hmap_nd : (N.map (f u)).Nodup := by
+    have gen : ∀ xs : List α, xs.Nodup → (∀ v ∈ xs, Adj u v) → (xs.map (f u)).Nodup := by
+      intro xs hxs hadj
+      induction xs with
+      | nil => exact List.nodup_nil
+      | cons a as ih =>
+          have hc := List.nodup_cons.mp hxs
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc.2 (fun v hv => hadj v (List.mem_cons_of_mem _ hv))⟩
+          obtain ⟨b, hb, hbe⟩ := List.mem_map.mp hm
+          have hba : b ≠ a := fun e => hc.1 (e ▸ hb)
+          exact hf.2 u b a (hadj b (List.mem_cons_of_mem _ hb)) (hadj a (List.mem_cons_self ..)) hba hbe
+    exact gen N hN_nd hN
+  have hle := nodup_length_le_of_subset (N.map (f u)) (List.finRange k') hmap_nd (fun _ _ => List.mem_finRange _)
+  simpa [List.length_map, List.length_finRange] using hle
+
+/-- Standard cyclic 1-factorization of `K_{2k}` (`2 ≤ p`, `p` even) using `p - 1` colors. -/
+def evenKpColor {p : Nat} (hp : 2 ≤ p) (a b : Fin p) : Fin (p - 1) :=
+  if a.val = p - 1 then ⟨(2 * b.val) % (p - 1), Nat.mod_lt _ (by omega)⟩
+  else if b.val = p - 1 then ⟨(2 * a.val) % (p - 1), Nat.mod_lt _ (by omega)⟩
+  else ⟨(a.val + b.val) % (p - 1), Nat.mod_lt _ (by omega)⟩
+
+theorem evenKpColor_symm {p : Nat} (hp : 2 ≤ p) (a b : Fin p) :
+    evenKpColor hp a b = evenKpColor hp b a := by
+  unfold evenKpColor
+  by_cases ha : a.val = p - 1
+  · by_cases hb : b.val = p - 1
+    · simp [ha, hb]
+    · simp [ha, hb]
+  · by_cases hb : b.val = p - 1
+    · simp [ha, hb]
+    · simp [ha, hb, Nat.add_comm]
+
+theorem evenKpColor_proper {p : Nat} (hp : 2 ≤ p) (heven : p % 2 = 0)
+    (a b₁ b₂ : Fin p) (h1 : a ≠ b₁) (h2 : a ≠ b₂) (h12 : b₁ ≠ b₂) :
+    evenKpColor hp a b₁ ≠ evenKpColor hp a b₂ := by
+  intro heq
+  have hv := congrArg Fin.val heq
+  unfold evenKpColor at hv
+  have ha := a.isLt; have hb1 := b₁.isLt; have hb2 := b₂.isLt
+  have hne1 : a.val ≠ b₁.val := fun e => h1 (Fin.ext e)
+  have hne2 : a.val ≠ b₂.val := fun e => h2 (Fin.ext e)
+  have hne12 : b₁.val ≠ b₂.val := fun e => h12 (Fin.ext e)
+  by_cases hap : a.val = p - 1
+  · simp only [hap, ↓reduceIte] at hv
+    have hb1lt : b₁.val < p - 1 := by omega
+    have hb2lt : b₂.val < p - 1 := by omega
+    -- `2*b₁ % (p-1) = 2*b₂ % (p-1)` with `p - 1` odd and `b₁, b₂ < p - 1` implies `b₁ = b₂`!
+    have hm1 : (2 * b₁.val) % (p - 1) = if 2 * b₁.val < p - 1 then 2 * b₁.val else 2 * b₁.val - (p - 1) := by
+      by_cases h : 2 * b₁.val < p - 1
+      · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+      · rw [ite_eq_right h]
+        have h1' : 2 * b₁.val = (2 * b₁.val - (p - 1)) + (p - 1) := by omega
+        calc (2 * b₁.val) % (p - 1) = ((2 * b₁.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h1'
+          _ = (2 * b₁.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+          _ = 2 * b₁.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+    have hm2 : (2 * b₂.val) % (p - 1) = if 2 * b₂.val < p - 1 then 2 * b₂.val else 2 * b₂.val - (p - 1) := by
+      by_cases h : 2 * b₂.val < p - 1
+      · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+      · rw [ite_eq_right h]
+        have h2' : 2 * b₂.val = (2 * b₂.val - (p - 1)) + (p - 1) := by omega
+        calc (2 * b₂.val) % (p - 1) = ((2 * b₂.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h2'
+          _ = (2 * b₂.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+          _ = 2 * b₂.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+    rw [hm1, hm2] at hv
+    split at hv <;> split at hv <;> omega
+  · simp only [hap, ↓reduceIte] at hv
+    have halt : a.val < p - 1 := by omega
+    by_cases hb1p : b₁.val = p - 1
+    · have hb2p : b₂.val ≠ p - 1 := by omega
+      simp only [hb1p, hb2p, ↓reduceIte] at hv
+      have hm1 : (2 * a.val) % (p - 1) = if 2 * a.val < p - 1 then 2 * a.val else 2 * a.val - (p - 1) := by
+        by_cases h : 2 * a.val < p - 1
+        · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+        · rw [ite_eq_right h]
+          have h1' : 2 * a.val = (2 * a.val - (p - 1)) + (p - 1) := by omega
+          calc (2 * a.val) % (p - 1) = ((2 * a.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h1'
+            _ = (2 * a.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+            _ = 2 * a.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+      have hm2 : (a.val + b₂.val) % (p - 1) = if a.val + b₂.val < p - 1 then a.val + b₂.val else a.val + b₂.val - (p - 1) := by
+        by_cases h : a.val + b₂.val < p - 1
+        · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+        · rw [ite_eq_right h]
+          have h2' : a.val + b₂.val = (a.val + b₂.val - (p - 1)) + (p - 1) := by omega
+          calc (a.val + b₂.val) % (p - 1) = ((a.val + b₂.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h2'
+            _ = (a.val + b₂.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+            _ = a.val + b₂.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+      rw [hm1, hm2] at hv; split at hv <;> split at hv <;> omega
+    · by_cases hb2p : b₂.val = p - 1
+      · simp only [hb1p, hb2p, ↓reduceIte] at hv
+        have hm1 : (a.val + b₁.val) % (p - 1) = if a.val + b₁.val < p - 1 then a.val + b₁.val else a.val + b₁.val - (p - 1) := by
+          by_cases h : a.val + b₁.val < p - 1
+          · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+          · rw [ite_eq_right h]
+            have h1' : a.val + b₁.val = (a.val + b₁.val - (p - 1)) + (p - 1) := by omega
+            calc (a.val + b₁.val) % (p - 1) = ((a.val + b₁.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h1'
+              _ = (a.val + b₁.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+              _ = a.val + b₁.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+        have hm2 : (2 * a.val) % (p - 1) = if 2 * a.val < p - 1 then 2 * a.val else 2 * a.val - (p - 1) := by
+          by_cases h : 2 * a.val < p - 1
+          · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+          · rw [ite_eq_right h]
+            have h2' : 2 * a.val = (2 * a.val - (p - 1)) + (p - 1) := by omega
+            calc (2 * a.val) % (p - 1) = ((2 * a.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h2'
+              _ = (2 * a.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+              _ = 2 * a.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+        rw [hm1, hm2] at hv; split at hv <;> split at hv <;> omega
+      · simp only [hb1p, hb2p, ↓reduceIte] at hv
+        have hm1 : (a.val + b₁.val) % (p - 1) = if a.val + b₁.val < p - 1 then a.val + b₁.val else a.val + b₁.val - (p - 1) := by
+          by_cases h : a.val + b₁.val < p - 1
+          · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+          · rw [ite_eq_right h]
+            have h1' : a.val + b₁.val = (a.val + b₁.val - (p - 1)) + (p - 1) := by omega
+            calc (a.val + b₁.val) % (p - 1) = ((a.val + b₁.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h1'
+              _ = (a.val + b₁.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+              _ = a.val + b₁.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+        have hm2 : (a.val + b₂.val) % (p - 1) = if a.val + b₂.val < p - 1 then a.val + b₂.val else a.val + b₂.val - (p - 1) := by
+          by_cases h : a.val + b₂.val < p - 1
+          · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+          · rw [ite_eq_right h]
+            have h2' : a.val + b₂.val = (a.val + b₂.val - (p - 1)) + (p - 1) := by omega
+            calc (a.val + b₂.val) % (p - 1) = ((a.val + b₂.val - (p - 1)) + (p - 1)) % (p - 1) := congrArg (· % (p - 1)) h2'
+              _ = (a.val + b₂.val - (p - 1)) % (p - 1) := Nat.add_mod_right _ _
+              _ = a.val + b₂.val - (p - 1) := Nat.mod_eq_of_lt (by omega)
+        rw [hm1, hm2] at hv; split at hv <;> split at hv <;> omega
+
+/-- Recursive `p`-edge-coloring of `S_p^n` (`2 ≤ p`) for odd `p`:
+    `f_b(x) = ((x + b) * ((p + 1) / 2)) % p` makes `ext_a` miss color `a` at every level! -/
+def oddShift (p : Nat) (hp : 1 ≤ p) (b x : Fin p) : Fin p :=
+  ⟨((x.val + b.val) * ((p + 1) / 2)) % p, Nat.mod_lt _ (by omega)⟩
+
+theorem oddShift_symm {p : Nat} (hp : 1 ≤ p) (a b : Fin p) :
+    oddShift p hp a b = oddShift p hp b a := by
+  apply Fin.ext; dsimp only [oddShift]; rw [Nat.add_comm]
+
+theorem oddShift_self {p : Nat} (hp : 1 ≤ p) (hodd : p % 2 = 1) (a : Fin p) :
+    oddShift p hp a a = a := by
+  apply Fin.ext; dsimp only [oddShift]
+  have ha := a.isLt
+  have h2 : 2 * ((p + 1) / 2) = p + 1 := by omega
+  have heq : (a.val + a.val) * ((p + 1) / 2) = a.val + a.val * p := by
+    have hmul : (a.val + a.val) * ((p + 1) / 2) = a.val * (2 * ((p + 1) / 2)) := by
+      rw [show a.val + a.val = a.val * 2 by omega, Nat.mul_assoc]
+    rw [hmul, h2, Nat.mul_add, Nat.mul_one]; omega
+  rw [heq, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt ha]
+
+theorem oddShift_inj {p : Nat} (hp : 1 ≤ p) (hodd : p % 2 = 1) (b x y : Fin p)
+    (h : oddShift p hp b x = oddShift p hp b y) : x = y := by
+  have hv := congrArg Fin.val h
+  dsimp only [oddShift] at hv
+  have hx := x.isLt; have hy := y.isLt; have hb := b.isLt
+  -- Multiply both sides by 2 mod p!
+  have h2 : 2 * ((p + 1) / 2) = p + 1 := by omega
+  have hmul : (2 * ((x.val + b.val) * ((p + 1) / 2))) % p = (2 * ((y.val + b.val) * ((p + 1) / 2))) % p := by
+    rw [Nat.mul_mod, hv, ← Nat.mul_mod]
+  have hred : ∀ z : Nat, (2 * ((z + b.val) * ((p + 1) / 2))) % p = (z + b.val) % p := fun z => by
+    have h1 : 2 * ((z + b.val) * ((p + 1) / 2)) = (z + b.val) + (z + b.val) * p := by
+      have h' : 2 * ((z + b.val) * ((p + 1) / 2)) = (z + b.val) * (2 * ((p + 1) / 2)) := by
+        rw [Nat.mul_left_comm]
+      rw [h', h2, Nat.mul_add, Nat.mul_one]; omega
+    rw [h1, Nat.add_mul_mod_self_right]
+  rw [hred x.val, hred y.val] at hmul
+  have hmx : (x.val + b.val) % p = if x.val + b.val < p then x.val + b.val else x.val + b.val - p := by
+    by_cases hc : x.val + b.val < p
+    · rw [ite_eq_left hc, Nat.mod_eq_of_lt hc]
+    · rw [ite_eq_right hc]
+      have h1 : x.val + b.val = (x.val + b.val - p) + p := by omega
+      calc (x.val + b.val) % p = ((x.val + b.val - p) + p) % p := congrArg (· % p) h1
+        _ = (x.val + b.val - p) % p := Nat.add_mod_right _ _
+        _ = x.val + b.val - p := Nat.mod_eq_of_lt (by omega)
+  have hmy : (y.val + b.val) % p = if y.val + b.val < p then y.val + b.val else y.val + b.val - p := by
+    by_cases hc : y.val + b.val < p
+    · rw [ite_eq_left hc, Nat.mod_eq_of_lt hc]
+    · rw [ite_eq_right hc]
+      have h1 : y.val + b.val = (y.val + b.val - p) + p := by omega
+      calc (y.val + b.val) % p = ((y.val + b.val - p) + p) % p := congrArg (· % p) h1
+        _ = (y.val + b.val - p) % p := Nat.add_mod_right _ _
+        _ = y.val + b.val - p := Nat.mod_eq_of_lt (by omega)
+  rw [hmx, hmy] at hmul
+  apply Fin.ext
+  split at hmul <;> split at hmul <;> omega
+
+/-- Explicit proper `p`-edge-coloring of `S_p^n` (`2 ≤ p`, `n ≥ 1`), with exact missing color at `extState a`! -/
+def sierEdgeColorEven {p : Nat} (hp : 2 ≤ p) : (n : Nat) → State p n → State p n → Fin p
+  | 0, _, _ => ⟨0, by omega⟩
+  | 1, u, v =>
+      let c := evenKpColor hp (u ⟨0, by decide⟩) (v ⟨0, by decide⟩)
+      ⟨c.val, by have := c.isLt; omega⟩
+  | n + 2, u, v =>
+      if u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ then
+        sierEdgeColorEven hp (n + 1) (dropBottomState u) (dropBottomState v)
+      else
+        ⟨p - 1, by omega⟩
+
+theorem sierEdgeColorEven_spec {p : Nat} (hp : 2 ≤ p) (heven : p % 2 = 0) :
+    ∀ n, 1 ≤ n →
+      IsProperEdgeColoring (SierpinskiAdj (p := p) (n := n)) p (sierEdgeColorEven hp n) ∧
+      (∀ (a : Fin p) (v : State p n), SierpinskiAdj (extState a) v →
+        sierEdgeColorEven hp n (extState a) v ≠ ⟨p - 1, by omega⟩)
+  | 0, hn => by omega
+  | 1, _ => by
+      refine ⟨⟨fun u v _ => ?_, fun u v₁ v₂ h1 h2 h12 => ?_⟩, fun a v _ => ?_⟩
+      · apply Fin.ext; dsimp only [sierEdgeColorEven]; exact congrArg Fin.val (evenKpColor_symm hp _ _)
+      · intro heq
+        have hv := congrArg Fin.val heq; dsimp only [sierEdgeColorEven] at hv
+        obtain ⟨h1', hne1, _, _⟩ := h1; obtain ⟨h2', hne2, _, _⟩ := h2
+        have hz1 : h1' = ⟨0, by decide⟩ := Fin.ext (by have := h1'.isLt; omega)
+        have hz2 : h2' = ⟨0, by decide⟩ := Fin.ext (by have := h2'.isLt; omega)
+        subst hz1; subst hz2
+        have h12' : v₁ ⟨0, by decide⟩ ≠ v₂ ⟨0, by decide⟩ := fun e => h12 (by
+          funext i; have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; exact e)
+        exact evenKpColor_proper hp heven _ _ _ hne1 hne2 h12' (Fin.ext hv)
+      · intro heq; have hv := congrArg Fin.val heq; dsimp only [sierEdgeColorEven] at hv
+        have := (evenKpColor hp (extState (p := p) (n := 1) a ⟨0, by decide⟩) (v ⟨0, by decide⟩)).isLt; omega
+  | n + 2, _ => by
+      obtain ⟨⟨hsym, hprop⟩, hmiss⟩ := sierEdgeColorEven_spec hp heven (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      have hdrop_adj : ∀ {u v : State p (n + 2)}, SierpinskiAdj u v →
+          u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ →
+          SierpinskiAdj (dropBottomState u) (dropBottomState v) := by
+        intro u v ⟨h, hne, hout, hin⟩ hbot
+        have hlt : h.val < n + 1 := by
+          apply Classical.byContradiction; intro hge
+          have heq : h = ⟨n + 1, by omega⟩ := Fin.ext (by have := h.isLt; dsimp only; omega)
+          rw [heq] at hne; exact hne hbot
+        refine ⟨⟨h.val, hlt⟩, hne, fun i hi => hout ⟨i.val, by omega⟩ hi, fun j hj => hin ⟨j.val, by omega⟩ hj⟩
+      have hcross_ext : ∀ {u v : State p (n + 2)}, SierpinskiAdj u v →
+          u ⟨n + 1, by omega⟩ ≠ v ⟨n + 1, by omega⟩ →
+          dropBottomState u = extState (v ⟨n + 1, by omega⟩) ∧
+          dropBottomState v = extState (u ⟨n + 1, by omega⟩) := by
+        intro u v ⟨h, hne, hout, hin⟩ hbot
+        have heq : h = ⟨n + 1, by omega⟩ := by
+          apply Classical.byContradiction; intro hne_h
+          have hlt : h.val < n + 1 := by
+            have := h.isLt; apply Classical.byContradiction; intro hge
+            exact hne_h (Fin.ext (by dsimp only; omega))
+          exact hbot (hout ⟨n + 1, by omega⟩ hlt)
+        subst heq
+        constructor
+        · funext i; exact (hin ⟨i.val, by omega⟩ i.isLt).1
+        · funext i; exact (hin ⟨i.val, by omega⟩ i.isLt).2
+      refine ⟨⟨fun u v huv => ?_, fun u v₁ v₂ h1 h2 h12 => ?_⟩, fun a v hav => ?_⟩
+      · dsimp only [sierEdgeColorEven]
+        by_cases hb : u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩
+        · rw [ite_eq_left hb, ite_eq_left hb.symm]; exact hsym _ _ (hdrop_adj huv hb)
+        · rw [ite_eq_right hb, ite_eq_right (Ne.symm hb)]
+      · dsimp only [sierEdgeColorEven]
+        by_cases hb1 : u ⟨n + 1, by omega⟩ = v₁ ⟨n + 1, by omega⟩
+        · by_cases hb2 : u ⟨n + 1, by omega⟩ = v₂ ⟨n + 1, by omega⟩
+          · rw [ite_eq_left hb1, ite_eq_left hb2]
+            have hne_d : dropBottomState v₁ ≠ dropBottomState v₂ := fun e => h12 (by
+              funext i
+              by_cases hi : i.val < n + 1
+              · exact congrFun e ⟨i.val, hi⟩
+              · have hi' : i = ⟨n + 1, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+                rw [hi']; exact hb1.symm.trans hb2)
+            exact hprop _ _ _ (hdrop_adj h1 hb1) (hdrop_adj h2 hb2) hne_d
+          · rw [ite_eq_left hb1, ite_eq_right hb2]
+            have hce := (hcross_ext h2 hb2).1
+            have hd1 := hdrop_adj h1 hb1
+            rw [hce] at hd1 ⊢
+            exact hmiss _ _ hd1
+        · by_cases hb2 : u ⟨n + 1, by omega⟩ = v₂ ⟨n + 1, by omega⟩
+          · rw [ite_eq_right hb1, ite_eq_left hb2]
+            have hce := (hcross_ext h1 hb1).1
+            have hd2 := hdrop_adj h2 hb2
+            rw [hce] at hd2 ⊢
+            exact Ne.symm (hmiss _ _ hd2)
+          · exfalso
+            have hce1 := hcross_ext h1 hb1
+            have hce2 := hcross_ext h2 hb2
+            have hv12_bot : v₁ ⟨n + 1, by omega⟩ = v₂ ⟨n + 1, by omega⟩ := by
+              have h0 := congrFun (hce1.1.symm.trans hce2.1) ⟨0, Nat.zero_lt_succ n⟩
+              simpa [extState] using h0
+            apply h12; funext i
+            by_cases hi : i.val < n + 1
+            · exact congrFun (hce1.2.trans hce2.2.symm) ⟨i.val, hi⟩
+            · have hi' : i = ⟨n + 1, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+              rw [hi']; exact hv12_bot
+      · have hbot : extState (p := p) (n := n + 2) a ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ := by
+          apply Classical.byContradiction; intro hne
+          have hce := (hcross_ext hav hne).1
+          have h0 := congrFun hce ⟨0, Nat.zero_lt_succ n⟩
+          dsimp only [dropBottomState, extState] at h0
+          exact hne h0
+        dsimp only [sierEdgeColorEven]; rw [ite_eq_left hbot]
+        have hd := hdrop_adj hav hbot
+        have hext_drop : dropBottomState (extState (p := p) (n := n + 2) a) = extState a := rfl
+        rw [hext_drop] at hd ⊢
+        exact hmiss a _ hd
+
+def sierEdgeColorOdd {p : Nat} (hp : 1 ≤ p) : (n : Nat) → State p n → State p n → Fin p
+  | 0, _, _ => ⟨0, by omega⟩
+  | 1, u, v => oddShift p hp (u ⟨0, by decide⟩) (v ⟨0, by decide⟩)
+  | n + 2, u, v =>
+      if u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ then
+        oddShift p hp (u ⟨n + 1, by omega⟩) (sierEdgeColorOdd hp (n + 1) (dropBottomState u) (dropBottomState v))
+      else
+        oddShift p hp (u ⟨n + 1, by omega⟩) (v ⟨n + 1, by omega⟩)
+
+theorem sierEdgeColorOdd_spec {p : Nat} (hp : 1 ≤ p) (hodd : p % 2 = 1) :
+    ∀ n, 1 ≤ n →
+      IsProperEdgeColoring (SierpinskiAdj (p := p) (n := n)) p (sierEdgeColorOdd hp n) ∧
+      (∀ (a : Fin p) (v : State p n), SierpinskiAdj (extState a) v →
+        sierEdgeColorOdd hp n (extState a) v ≠ a)
+  | 0, hn => by omega
+  | 1, _ => by
+      refine ⟨⟨fun u v _ => oddShift_symm hp _ _, fun u v₁ v₂ h1 h2 h12 => ?_⟩, fun a v hav => ?_⟩
+      · intro heq
+        have hveq := oddShift_inj hp hodd (u ⟨0, by decide⟩) _ _ heq
+        apply h12; funext i
+        have hi : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega)
+        rw [hi]; exact hveq
+      · intro heq
+        obtain ⟨h, hne, _, _⟩ := hav
+        have hz : h = ⟨0, by decide⟩ := Fin.ext (by have := h.isLt; omega)
+        subst hz
+        have hself := oddShift_self hp hodd a
+        have hveq := oddShift_inj hp hodd a (v ⟨0, by decide⟩) a (heq.trans hself.symm)
+        exact hne hveq.symm
+  | n + 2, _ => by
+      obtain ⟨⟨hsym, hprop⟩, hmiss⟩ := sierEdgeColorOdd_spec hp hodd (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      have hdrop_adj : ∀ {u v : State p (n + 2)}, SierpinskiAdj u v →
+          u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ →
+          SierpinskiAdj (dropBottomState u) (dropBottomState v) := by
+        intro u v ⟨h, hne, hout, hin⟩ hbot
+        have hlt : h.val < n + 1 := by
+          apply Classical.byContradiction; intro hge
+          have heq : h = ⟨n + 1, by omega⟩ := Fin.ext (by have := h.isLt; dsimp only; omega)
+          rw [heq] at hne; exact hne hbot
+        refine ⟨⟨h.val, hlt⟩, hne, fun i hi => hout ⟨i.val, by omega⟩ hi, fun j hj => hin ⟨j.val, by omega⟩ hj⟩
+      have hcross_ext : ∀ {u v : State p (n + 2)}, SierpinskiAdj u v →
+          u ⟨n + 1, by omega⟩ ≠ v ⟨n + 1, by omega⟩ →
+          dropBottomState u = extState (v ⟨n + 1, by omega⟩) ∧
+          dropBottomState v = extState (u ⟨n + 1, by omega⟩) := by
+        intro u v ⟨h, hne, hout, hin⟩ hbot
+        have heq : h = ⟨n + 1, by omega⟩ := by
+          apply Classical.byContradiction; intro hne_h
+          have hlt : h.val < n + 1 := by
+            have := h.isLt; apply Classical.byContradiction; intro hge
+            exact hne_h (Fin.ext (by dsimp only; omega))
+          exact hbot (hout ⟨n + 1, by omega⟩ hlt)
+        subst heq
+        constructor
+        · funext i; exact (hin ⟨i.val, by omega⟩ i.isLt).1
+        · funext i; exact (hin ⟨i.val, by omega⟩ i.isLt).2
+      refine ⟨⟨fun u v huv => ?_, fun u v₁ v₂ h1 h2 h12 => ?_⟩, fun a v hav => ?_⟩
+      · dsimp only [sierEdgeColorOdd]
+        by_cases hb : u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩
+        · rw [ite_eq_left hb, ite_eq_left hb.symm, hb, hsym _ _ (hdrop_adj huv hb)]
+        · rw [ite_eq_right hb, ite_eq_right (Ne.symm hb)]; exact oddShift_symm hp _ _
+      · dsimp only [sierEdgeColorOdd]
+        by_cases hb1 : u ⟨n + 1, by omega⟩ = v₁ ⟨n + 1, by omega⟩
+        · by_cases hb2 : u ⟨n + 1, by omega⟩ = v₂ ⟨n + 1, by omega⟩
+          · rw [ite_eq_left hb1, ite_eq_left hb2]
+            intro heq
+            have hne_d : dropBottomState v₁ ≠ dropBottomState v₂ := fun e => h12 (by
+              funext i
+              by_cases hi : i.val < n + 1
+              · exact congrFun e ⟨i.val, hi⟩
+              · have hi' : i = ⟨n + 1, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+                rw [hi']; exact hb1.symm.trans hb2)
+            exact hprop _ _ _ (hdrop_adj h1 hb1) (hdrop_adj h2 hb2) hne_d (oddShift_inj hp hodd _ _ _ heq)
+          · rw [ite_eq_left hb1, ite_eq_right hb2]
+            intro heq
+            have hce := (hcross_ext h2 hb2).1
+            have hd1 := hdrop_adj h1 hb1
+            rw [hce] at hd1
+            have hinner := oddShift_inj hp hodd _ _ _ heq
+            rw [hce] at hinner
+            exact hmiss _ _ hd1 hinner
+        · by_cases hb2 : u ⟨n + 1, by omega⟩ = v₂ ⟨n + 1, by omega⟩
+          · rw [ite_eq_right hb1, ite_eq_left hb2]
+            intro heq
+            have hce := (hcross_ext h1 hb1).1
+            have hd2 := hdrop_adj h2 hb2
+            rw [hce] at hd2
+            have hinner := oddShift_inj hp hodd _ _ _ heq
+            rw [hce] at hinner
+            exact hmiss _ _ hd2 hinner.symm
+          · exfalso
+            have hce1 := hcross_ext h1 hb1
+            have hce2 := hcross_ext h2 hb2
+            have hv12_bot : v₁ ⟨n + 1, by omega⟩ = v₂ ⟨n + 1, by omega⟩ := by
+              have h0 := congrFun (hce1.1.symm.trans hce2.1) ⟨0, Nat.zero_lt_succ n⟩
+              simpa [extState] using h0
+            apply h12; funext i
+            by_cases hi : i.val < n + 1
+            · exact congrFun (hce1.2.trans hce2.2.symm) ⟨i.val, hi⟩
+            · have hi' : i = ⟨n + 1, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+              rw [hi']; exact hv12_bot
+      · have hbot : extState (p := p) (n := n + 2) a ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ := by
+          apply Classical.byContradiction; intro hne
+          have hce := (hcross_ext hav hne).1
+          have h0 := congrFun hce ⟨0, Nat.zero_lt_succ n⟩
+          dsimp only [dropBottomState, extState] at h0
+          exact hne h0
+        dsimp only [sierEdgeColorOdd]; rw [ite_eq_left hbot]
+        intro heq
+        have hd := hdrop_adj hav hbot
+        have hext_drop : dropBottomState (extState (p := p) (n := n + 2) a) = extState a := rfl
+        rw [hext_drop] at hd heq
+        have hself := oddShift_self hp hodd a
+        have hinner := oddShift_inj hp hodd a _ a (heq.trans hself.symm)
+        exact hmiss a _ hd hinner
+
+/-- Odd-clique matching lower bound: `K_p` (`p` odd, `3 ≤ p`) cannot be `(p - 1)`-edge-colored. -/
+theorem odd_Kp_chromatic_index_ge {p : Nat} (hp : 3 ≤ p) (hodd : p % 2 = 1)
+    {k' : Nat} {f : State p 1 → State p 1 → Fin k'}
+    (hf : IsProperEdgeColoring (SierpinskiAdj (p := p) (n := 1)) k' f) :
+    p ≤ k' := by
+  apply Classical.byContradiction; intro hlt
+  have hge_deg : p - 1 ≤ k' := by
+    have hdeg := sierpinski_deg_ext (p := p) (n := 1) (by omega) (by decide) ⟨0, by omega⟩
+    unfold vertexDeg at hdeg
+    have hle := chromatic_index_ge_deg hf (extState ⟨0, by omega⟩)
+      ((allStates p 1).filter (sierAdjB (extState ⟨0, by omega⟩)))
+      (nodup_filter_fin _ _ (allStates_nodup 1))
+      (fun v hv => (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2)
+    omega
+  have hk' : k' = p - 1 := by omega
+  subst hk'
+  -- In a `(p - 1)`-edge-coloring of `K_p` (`p` odd), EVERY vertex has degree `p - 1`,
+  -- so EVERY color `c : Fin (p - 1)` appears at EVERY vertex `u : Fin p`!
+  -- Thus color `0` induces a fixed-point-free involution on `Fin p`, contradicting `p % 2 = 1`!
+  let c0 : Fin (p - 1) := ⟨0, by omega⟩
+  have hex_c0 : ∀ u : State p 1, ∃ v : State p 1, SierpinskiAdj u v ∧ f u v = c0 := by
+    intro u
+    let N := (allStates p 1).filter (sierAdjB u)
+    have hN_nd : N.Nodup := nodup_filter_fin _ _ (allStates_nodup 1)
+    have hN_len : N.length = p - 1 := by
+      have hu_ext : u = extState (u ⟨0, by decide⟩) := by
+        funext i; have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; omega); rw [this]; rfl
+      have hdeg := sierpinski_deg_ext (p := p) (n := 1) (by omega) (by decide) (u ⟨0, by decide⟩)
+      unfold vertexDeg at hdeg; rw [← hu_ext] at hdeg; exact hdeg
+    have hmap_nd : (N.map (f u)).Nodup := by
+      have gen : ∀ xs : List (State p 1), xs.Nodup → (∀ v ∈ xs, SierpinskiAdj u v) → (xs.map (f u)).Nodup := by
+        intro xs hxs hadj
+        induction xs with
+        | nil => exact List.nodup_nil
+        | cons a as ih =>
+            have hc := List.nodup_cons.mp hxs
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hc.2 (fun v hv => hadj v (List.mem_cons_of_mem _ hv))⟩
+            obtain ⟨b, hb, hbe⟩ := List.mem_map.mp hm
+            exact hf.2 u b a (hadj b (List.mem_cons_of_mem _ hb)) (hadj a (List.mem_cons_self ..)) (fun e => hc.1 (e ▸ hb)) hbe
+      exact gen N hN_nd (fun v hv => (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2)
+    have hmem : c0 ∈ N.map (f u) := by
+      apply Classical.byContradiction; intro hnot
+      have hnd2 : (c0 :: N.map (f u)).Nodup := List.nodup_cons.mpr ⟨hnot, hmap_nd⟩
+      have hle := nodup_length_le_of_subset _ (List.finRange (p - 1)) hnd2 (fun _ _ => List.mem_finRange _)
+      simp only [List.length_cons, List.length_map, hN_len, List.length_finRange] at hle; omega
+    obtain ⟨v, hv, hfv⟩ := List.mem_map.mp hmem
+    exact ⟨v, (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2, hfv⟩
+  -- Fixed-point-free involution `g : Fin p → Fin p` on `Fin p` forces `p` even!
+  let g : Fin p → Fin p := fun a => (Classical.choose (hex_c0 (extState a))) ⟨0, by decide⟩
+  have hg_ne : ∀ a : Fin p, g a ≠ a := by
+    intro a heq
+    have hspec := Classical.choose_spec (hex_c0 (extState a))
+    have h1 : Classical.choose (hex_c0 (extState a)) = extState a := by
+      funext i; have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; dsimp only; omega); rw [this]; exact heq
+    rw [h1] at hspec; exact sierpinskiAdj_irrefl _ hspec.1
+  have hg_invol : ∀ a : Fin p, g (g a) = a := by
+    intro a
+    let u := extState (p := p) (n := 1) a
+    let v := Classical.choose (hex_c0 u)
+    have hv_spec := Classical.choose_spec (hex_c0 u)
+    have hv_eq : v = extState (g a) := by
+      funext i; have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; dsimp only; omega); rw [this]; rfl
+    let w := Classical.choose (hex_c0 (extState (g a)))
+    have hw_spec := Classical.choose_spec (hex_c0 (extState (g a)))
+    have hv_u : SierpinskiAdj (extState (g a)) u := by rw [← hv_eq]; exact sierpinskiAdj_symm hv_spec.1
+    have hfv_u : f (extState (g a)) u = c0 := by rw [← hv_eq, hf.1 v u (sierpinskiAdj_symm hv_spec.1)]; exact hv_spec.2
+    have hwu : w = u := Classical.byContradiction (fun hne => hf.2 (extState (g a)) w u hw_spec.1 hv_u hne (hw_spec.2.trans hfv_u.symm))
+    change w ⟨0, by decide⟩ = a; rw [hwu]; rfl
+  -- Count `Fin p` split into `{a | a < g a}` and `{a | g a < a}`, which are in bijection via `g`!
+  let Llt := (List.finRange p).filter (fun a => decide (a.val < (g a).val))
+  let Lgt := (List.finRange p).filter (fun a => decide ((g a).val < a.val))
+  have hdisj : Llt.length + Lgt.length = p := by
+    have h1 := filter_add_not_len (List.finRange p) (fun a => decide (a.val < (g a).val))
+    have hcongr : (List.finRange p).filter (fun a => !decide (a.val < (g a).val)) = Lgt := by
+      apply List.filter_congr; intro a _
+      have hne : a.val ≠ (g a).val := fun e => hg_ne a (Fin.ext e.symm)
+      by_cases h : a.val < (g a).val
+      · have h2 : ¬ ((g a).val < a.val) := by omega
+        simp [h, h2]
+      · have h2 : (g a).val < a.val := by omega
+        simp [h, h2]
+    rw [hcongr, List.length_finRange] at h1; exact h1
+  have hbi : Llt.length = Lgt.length := by
+    have hnd1 : Llt.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+    have hnd2 : Lgt.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+    have hginj : ∀ x y, g x = g y → x = y := fun x y h => by
+      have := congrArg g h; rwa [hg_invol, hg_invol] at this
+    have hm1 : ∀ x ∈ Llt.map g, x ∈ Lgt := fun x hx => by
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+      have hlt' : a.val < (g a).val := of_decide_eq_true (List.mem_filter.mp ha).2
+      refine List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true (by rw [hg_invol]; exact hlt')⟩
+    have hm2 : ∀ x ∈ Lgt.map g, x ∈ Llt := fun x hx => by
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+      have hgt' : (g a).val < a.val := of_decide_eq_true (List.mem_filter.mp ha).2
+      refine List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true (by rw [hg_invol]; exact hgt')⟩
+    have hle1 := nodup_length_le_of_subset _ _ (nodup_map_inj g hginj hnd1) hm1
+    have hle2 := nodup_length_le_of_subset _ _ (nodup_map_inj g hginj hnd2) hm2
+    simp only [List.length_map] at hle1 hle2; omega
+  omega
+
+/-- Complete exact chromatic index of `S_p^n` (Jakovac & Klavžar 2009) for ALL `2 ≤ p, 1 ≤ n`:
+    `χ'(S_p^1) = p - 1` (even `p`), `p` (odd `p`); `χ'(S_p^n) = p = Δ(S_p^n)` (Class 1) for all `n ≥ 2`. -/
+theorem chromatic_index_sierpinski_exact {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasChromaticIndex (SierpinskiAdj (p := p) (n := n)) (if n = 1 ∧ p % 2 = 0 then p - 1 else p) := by
+  by_cases h1e : n = 1 ∧ p % 2 = 0
+  · rcases h1e with ⟨rfl, heven⟩
+    simp only [heven, and_self, ↓reduceIte]
+    constructor
+    · refine ⟨fun u v => evenKpColor hp (u ⟨0, by decide⟩) (v ⟨0, by decide⟩),
+        ⟨fun u v _ => evenKpColor_symm hp _ _, fun u v₁ v₂ h1 h2 h12 => ?_⟩⟩
+      obtain ⟨h1', hne1, _, _⟩ := h1; obtain ⟨h2', hne2, _, _⟩ := h2
+      have hz1 : h1' = ⟨0, by decide⟩ := Fin.ext (by have := h1'.isLt; dsimp only; omega)
+      have hz2 : h2' = ⟨0, by decide⟩ := Fin.ext (by have := h2'.isLt; dsimp only; omega)
+      subst hz1; subst hz2
+      have h12' : v₁ ⟨0, by decide⟩ ≠ v₂ ⟨0, by decide⟩ := fun e => h12 (by
+        funext i; have : i = ⟨0, by decide⟩ := Fin.ext (by have := i.isLt; dsimp only; omega); rw [this]; exact e)
+      exact evenKpColor_proper hp heven _ _ _ hne1 hne2 h12'
+    · intro k' f hf
+      have hdeg := sierpinski_deg_ext (p := p) (n := 1) (by omega) (by decide) ⟨0, by omega⟩
+      unfold vertexDeg at hdeg
+      have hle := chromatic_index_ge_deg hf (extState ⟨0, by omega⟩)
+        ((allStates p 1).filter (sierAdjB (extState ⟨0, by omega⟩)))
+        (nodup_filter_fin _ _ (allStates_nodup 1))
+        (fun v hv => (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2)
+      rw [hdeg] at hle; exact hle
+  · simp only [h1e, ↓reduceIte]
+    constructor
+    · by_cases heven : p % 2 = 0
+      · exact ⟨sierEdgeColorEven hp n, (sierEdgeColorEven_spec hp heven n hn).1⟩
+      · have hodd : p % 2 = 1 := by omega
+        exact ⟨sierEdgeColorOdd (by omega) n, (sierEdgeColorOdd_spec (by omega) hodd n hn).1⟩
+    · intro k' f hf
+      by_cases hn1 : n = 1
+      · subst hn1
+        have hodd : p % 2 = 1 := by omega
+        exact odd_Kp_chromatic_index_ge (by omega) hodd hf
+      · have hn2 : 2 ≤ n := by omega
+        -- Non-extreme vertex `u₀` has exact degree `p`!
+        let u0 : State p n := fun i => if i.val = 0 then ⟨0, by omega⟩ else ⟨1, by omega⟩
+        have hnon : ∀ a : Fin p, u0 ≠ extState a := fun a ha => by
+          have h0 := congrFun ha ⟨0, by omega⟩
+          have h1 := congrFun ha ⟨1, hn2⟩
+          dsimp only [u0, extState] at h0 h1
+          have := congrArg Fin.val (h0.trans h1.symm); simp at this
+        have hdeg := sierpinski_deg_nonext hn u0 hnon
+        unfold vertexDeg at hdeg
+        have hle := chromatic_index_ge_deg hf u0
+          ((allStates p n).filter (sierAdjB u0))
+          (nodup_filter_fin _ _ (allStates_nodup n))
+          (fun v hv => (sierAdjB_iff_sierpinskiAdj _ _).mp (List.mem_filter.mp hv).2)
+        omega
+
+/-- Triangular encoding of unordered distinct peg pairs `{a, b}` (`a ≠ b : Fin p`) into `Fin (p * (p - 1) / 2)`. -/
+def pairIdxNat (a b : Nat) : Nat :=
+  let lo := if a < b then a else b
+  let hi := if a < b then b else a
+  hi * (hi - 1) / 2 + lo
+
+theorem pairIdxNat_symm (a b : Nat) : pairIdxNat a b = pairIdxNat b a := by
+  unfold pairIdxNat
+  by_cases h : a < b
+  · have h' : ¬ (b < a) := by omega
+    simp [h, h']
+  · by_cases h' : b < a
+    · simp [h, h']
+    · have : a = b := by omega
+      subst this; rfl
+
+theorem pairIdxNat_lt {p a b : Nat} (ha : a < p) (hb : b < p) (hab : a ≠ b) :
+    pairIdxNat a b < p * (p - 1) / 2 := by
+  unfold pairIdxNat
+  have haux : ∀ x y : Nat, x < y → y < p → y * (y - 1) / 2 + x < p * (p - 1) / 2 := by
+    intro x y hxy hyp
+    have hev1 : 2 ∣ y * (y - 1) := by
+      by_cases hy : y % 2 = 0
+      · exact ⟨(y / 2) * (y - 1), by
+          have h' : 2 * (y / 2) = y := by omega
+          calc y * (y - 1) = (2 * (y / 2)) * (y - 1) := by rw [h']
+            _ = 2 * ((y / 2) * (y - 1)) := Nat.mul_assoc _ _ _⟩
+      · exact ⟨y * ((y - 1) / 2), by
+          have h' : 2 * ((y - 1) / 2) = y - 1 := by omega
+          calc y * (y - 1) = y * (2 * ((y - 1) / 2)) := by rw [h']
+            _ = 2 * (y * ((y - 1) / 2)) := Nat.mul_left_comm _ _ _⟩
+    have hev2 : 2 ∣ p * (p - 1) := by
+      by_cases hp' : p % 2 = 0
+      · exact ⟨(p / 2) * (p - 1), by
+          have h' : 2 * (p / 2) = p := by omega
+          calc p * (p - 1) = (2 * (p / 2)) * (p - 1) := by rw [h']
+            _ = 2 * ((p / 2) * (p - 1)) := Nat.mul_assoc _ _ _⟩
+      · exact ⟨p * ((p - 1) / 2), by
+          have h' : 2 * ((p - 1) / 2) = p - 1 := by omega
+          calc p * (p - 1) = p * (2 * ((p - 1) / 2)) := by rw [h']
+            _ = 2 * (p * ((p - 1) / 2)) := Nat.mul_left_comm _ _ _⟩
+    have hmul : y * (y - 1) + 2 * x + 2 ≤ p * (p - 1) := by
+      have h1 : y * (y - 1) + 2 * y = (y + 1) * y := by
+        cases y with | zero => omega | succ y' => simp only [Nat.add_sub_cancel, Nat.add_mul, Nat.mul_add]; omega
+      have h2 : (y + 1) * y ≤ p * (p - 1) := Nat.mul_le_mul hyp (by omega)
+      omega
+    obtain ⟨m1, hm1⟩ := hev1; obtain ⟨m2, hm2⟩ := hev2
+    rw [hm1, hm2, Nat.mul_div_right _ (by decide), Nat.mul_div_right _ (by decide)]
+    omega
+  by_cases h : a < b
+  · simp only [h, ↓reduceIte]; exact haux a b h hb
+  · have h' : b < a := by omega
+    simp only [h, ↓reduceIte]; exact haux b a h' ha
+
+theorem pairIdxNat_inj {a₁ b₁ a₂ b₂ : Nat} (h1 : a₁ < b₁) (h2 : a₂ < b₂)
+    (heq : pairIdxNat a₁ b₁ = pairIdxNat a₂ b₂) : a₁ = a₂ ∧ b₁ = b₂ := by
+  unfold pairIdxNat at heq
+  simp only [h1, h2, ↓reduceIte] at heq
+  have hmono : ∀ x y : Nat, x < y → y * (y - 1) / 2 ≥ x * (x - 1) / 2 + x := by
+    intro x y hxy
+    have h1' : x * (x - 1) + 2 * x = (x + 1) * x := by
+      cases x with | zero => simp | succ x' => simp only [Nat.add_sub_cancel, Nat.add_mul, Nat.mul_add]; omega
+    have h2' : (x + 1) * x ≤ y * (y - 1) := Nat.mul_le_mul hxy (by omega)
+    have hev1 : 2 ∣ x * (x - 1) := by
+      by_cases hx : x % 2 = 0
+      · exact ⟨(x / 2) * (x - 1), by
+          have h' : 2 * (x / 2) = x := by omega
+          calc x * (x - 1) = (2 * (x / 2)) * (x - 1) := by rw [h']
+            _ = 2 * ((x / 2) * (x - 1)) := Nat.mul_assoc _ _ _⟩
+      · exact ⟨x * ((x - 1) / 2), by
+          have h' : 2 * ((x - 1) / 2) = x - 1 := by omega
+          calc x * (x - 1) = x * (2 * ((x - 1) / 2)) := by rw [h']
+            _ = 2 * (x * ((x - 1) / 2)) := Nat.mul_left_comm _ _ _⟩
+    have hev2 : 2 ∣ y * (y - 1) := by
+      by_cases hy : y % 2 = 0
+      · exact ⟨(y / 2) * (y - 1), by
+          have h' : 2 * (y / 2) = y := by omega
+          calc y * (y - 1) = (2 * (y / 2)) * (y - 1) := by rw [h']
+            _ = 2 * ((y / 2) * (y - 1)) := Nat.mul_assoc _ _ _⟩
+      · exact ⟨y * ((y - 1) / 2), by
+          have h' : 2 * ((y - 1) / 2) = y - 1 := by omega
+          calc y * (y - 1) = y * (2 * ((y - 1) / 2)) := by rw [h']
+            _ = 2 * (y * ((y - 1) / 2)) := Nat.mul_left_comm _ _ _⟩
+    obtain ⟨m1, hm1⟩ := hev1; obtain ⟨m2, hm2⟩ := hev2
+    rw [hm1, hm2, Nat.mul_div_right _ (by decide), Nat.mul_div_right _ (by decide)]
+    omega
+  have hb : b₁ = b₂ := by
+    apply Classical.byContradiction; intro hne
+    rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
+    · have := hmono b₁ b₂ hlt; omega
+    · have := hmono b₂ b₁ hgt; omega
+  subst hb; exact ⟨by omega, rfl⟩
+
+/-- Universal peg-pair edge coloring of `H_p^n` using `C(p, 2) = p * (p - 1) / 2` colors (`2 ≤ p, 1 ≤ n`). -/
+def hanoiEdgeColor {p n : Nat} (hp : 2 ≤ p) (u v : State p n) : Fin (p * (p - 1) / 2) :=
+  match (List.finRange n).find? (fun d => u d != v d) with
+  | some d =>
+      if hne : u d ≠ v d then
+        ⟨pairIdxNat (u d).val (v d).val, pairIdxNat_lt (u d).isLt (v d).isLt (fun e => hne (Fin.ext e))⟩
+      else ⟨0, by
+        have hpos : 2 * 1 ≤ p * (p - 1) := Nat.mul_le_mul hp (by omega)
+        omega⟩
+  | none => ⟨0, by
+      have hpos : 2 * 1 ≤ p * (p - 1) := Nat.mul_le_mul hp (by omega)
+      omega⟩
+
+theorem hanoiEdgeColor_proper {p n : Nat} (hp : 2 ≤ p) :
+    IsProperEdgeColoring (HanoiAdj (p := p) (n := n)) (p * (p - 1) / 2) (hanoiEdgeColor hp) := by
+  have hfind_diff : ∀ {u v : State p n} {d : Fin n},
+      u d ≠ v d → (∀ i, i ≠ d → u i = v i) →
+      (List.finRange n).find? (fun i => u i != v i) = some d := by
+    intro u v d hne hsame
+    have hdown : ∀ (r k : Nat), k + r = n → k ≤ d.val →
+        ((List.finRange n).drop k).find? (fun i => u i != v i) = some d := by
+      intro r
+      induction r with
+      | zero => intro k hk hkd; have := d.isLt; omega
+      | succ r' ih =>
+          intro k hk hkd
+          have hkn : k < n := by omega
+          have hdrop : (List.finRange n).drop k = ⟨k, hkn⟩ :: (List.finRange n).drop (k + 1) := by
+            have hget : (List.finRange n)[k]'(by rw [List.length_finRange]; omega) = ⟨k, hkn⟩ := List.getElem_finRange _
+            rw [← hget]; exact List.drop_eq_getElem_cons (by rw [List.length_finRange]; omega)
+          rw [hdrop]; dsimp only [List.find?]
+          rcases Nat.eq_or_lt_of_le hkd with hkd_eq | hkd_lt
+          · have hdeq : (⟨k, hkn⟩ : Fin n) = d := Fin.ext hkd_eq
+            rw [hdeq, bne_iff_ne.mpr hne]
+          · have hne' : (⟨k, hkn⟩ : Fin n) ≠ d := fun e => by rw [← e] at hkd_lt; exact Nat.lt_irrefl _ hkd_lt
+            have hbf : (u ⟨k, hkn⟩ != v ⟨k, hkn⟩) = false := by simp [hsame _ hne']
+            rw [hbf]; exact ih (k + 1) (by omega) hkd_lt
+    simpa using hdown n 0 (by omega) (Nat.zero_le _)
+  constructor
+  · intro u v ⟨d, hne, hsame, _⟩
+    have hf1 := hfind_diff hne hsame
+    have hf2 := hfind_diff hne.symm (fun i hi => (hsame i hi).symm)
+    apply Fin.ext; dsimp only [hanoiEdgeColor]
+    rw [hf1, hf2]; dsimp only
+    rw [dite_eq_left hne, dite_eq_left hne.symm]
+    exact pairIdxNat_symm _ _
+  · intro u v₁ v₂ ⟨d₁, hne1, hs1, ht1⟩ ⟨d₂, hne2, hs2, ht2⟩ h12 heq
+    have hf1 := hfind_diff hne1 hs1
+    have hf2 := hfind_diff hne2 hs2
+    have hv := congrArg Fin.val heq
+    dsimp only [hanoiEdgeColor] at hv
+    rw [hf1, hf2] at hv; dsimp only at hv
+    rw [dite_eq_left hne1, dite_eq_left hne2] at hv
+    dsimp only at hv
+    -- From `pairIdxNat (u d₁) (v₁ d₁) = pairIdxNat (u d₂) (v₂ d₂)`, the unordered peg pairs match!
+    have hset : (u d₁ = u d₂ ∧ v₁ d₁ = v₂ d₂) ∨ (u d₁ = v₂ d₂ ∧ v₁ d₁ = u d₂) := by
+      have hne1v : (u d₁).val ≠ (v₁ d₁).val := fun e => hne1 (Fin.ext e)
+      have hne2v : (u d₂).val ≠ (v₂ d₂).val := fun e => hne2 (Fin.ext e)
+      by_cases hlt1 : (u d₁).val < (v₁ d₁).val
+      · by_cases hlt2 : (u d₂).val < (v₂ d₂).val
+        · have ⟨e1, e2⟩ := pairIdxNat_inj hlt1 hlt2 hv
+          exact Or.inl ⟨Fin.ext e1, Fin.ext e2⟩
+        · have hgt2 : (v₂ d₂).val < (u d₂).val := by omega
+          rw [pairIdxNat_symm (u d₂).val (v₂ d₂).val] at hv
+          have ⟨e1, e2⟩ := pairIdxNat_inj hlt1 hgt2 hv
+          exact Or.inr ⟨Fin.ext e1, Fin.ext e2⟩
+      · have hgt1 : (v₁ d₁).val < (u d₁).val := by omega
+        rw [pairIdxNat_symm (u d₁).val (v₁ d₁).val] at hv
+        by_cases hlt2 : (u d₂).val < (v₂ d₂).val
+        · have ⟨e1, e2⟩ := pairIdxNat_inj hgt1 hlt2 hv
+          exact Or.inr ⟨Fin.ext e2, Fin.ext e1⟩
+        · have hgt2 : (v₂ d₂).val < (u d₂).val := by omega
+          rw [pairIdxNat_symm (u d₂).val (v₂ d₂).val] at hv
+          have ⟨e1, e2⟩ := pairIdxNat_inj hgt1 hgt2 hv
+          exact Or.inl ⟨Fin.ext e2, Fin.ext e1⟩
+    have hd12 : d₁ = d₂ := by
+      apply Classical.byContradiction; intro hnd
+      rcases Nat.lt_or_gt_of_ne (fun e => hnd (Fin.ext e)) with hlt | hgt
+      · have h := ht2 d₁ hlt
+        rcases hset with ⟨e1, _⟩ | ⟨e1, _⟩
+        · exact h.1 e1
+        · exact h.2 e1
+      · have h := ht1 d₂ hgt
+        rcases hset with ⟨e1, _⟩ | ⟨_, e2⟩
+        · exact h.1 e1.symm
+        · exact h.2 e2.symm
+    subst hd12
+    rcases hset with ⟨_, ev⟩ | ⟨e1, _⟩
+    · apply h12; funext i
+      by_cases hi : i = d₁
+      · subst hi; exact ev
+      · exact (hs1 i hi).symm.trans (hs2 i hi)
+    · exact hne2 e1
+
+/-- Universal edge-coloring upper bound: `χ'(H_p^n) ≤ C(p, 2)` for ALL `2 ≤ p, 1 ≤ n`. -/
+theorem hanoi_chromatic_index_le_choose2 {p n : Nat} (hp : 2 ≤ p) :
+    ∃ f : State p n → State p n → Fin (p * (p - 1) / 2),
+      IsProperEdgeColoring (HanoiAdj (p := p) (n := n)) (p * (p - 1) / 2) f :=
+  ⟨hanoiEdgeColor hp, hanoiEdgeColor_proper hp⟩
+
+/-- Exact Class-1 chromatic index of `H_p^n` for ALL `2 ≤ p` and ALL `p - 1 ≤ n`:
+    `χ'(H_p^n) = C(p, 2) = Δ(H_p^n)`. -/
+theorem hanoi_chromatic_index_exact_ge_pred {p n : Nat} (hp : 2 ≤ p) (hn : p - 1 ≤ n) :
+    HasChromaticIndex (HanoiAdj (p := p) (n := n)) (p * (p - 1) / 2) := by
+  refine ⟨hanoi_chromatic_index_le_choose2 hp, fun k' f hf => ?_⟩
+  -- Witness state `u_max` placing disc `i` on peg `i` for `i < p - 1` (and peg `0` otherwise):
+  -- every unordered pair `{a, b}` has at least one disc (`a` or `b < p - 1`), so `deg(u_max) = C(p, 2)`!
+  let uMax : State p n := fun i => if hi : i.val < p - 1 then ⟨i.val, by omega⟩ else ⟨0, by omega⟩
+  have hdeg : vertexDeg (hanoiAdjB_s37 (p := p) (n := n)) uMax = p * (p - 1) / 2 := by
+    have h2 := hanoi_deg_eq_active_pairs uMax
+    -- Every ordered pair `(a, b)` with `a ≠ b` is active at `uMax` (since `min(a, b) < p - 1`)!
+    have hall_act : ∀ a b : Fin p, a ≠ b →
+        (List.finRange n).any (fun i => uMax i == a || uMax i == b) = true := by
+      intro a b hab
+      simp only [List.any_eq_true, Bool.or_eq_true, beq_iff_eq]
+      by_cases ha : a.val < p - 1
+      · refine ⟨⟨a.val, by omega⟩, List.mem_finRange _, Or.inl ?_⟩
+        dsimp only [uMax]; rw [dite_eq_left ha]
+      · have hb : b.val < p - 1 := by
+          have := a.isLt; have := b.isLt; have : a.val ≠ b.val := fun e => hab (Fin.ext e); omega
+        refine ⟨⟨b.val, by omega⟩, List.mem_finRange _, Or.inr ?_⟩
+        dsimp only [uMax]; rw [dite_eq_left hb]
+    have hlen : ((List.finRange p).flatMap (fun a => (List.finRange p).filter (fun b =>
+        (a != b) && (List.finRange n).any (fun i => uMax i == a || uMax i == b)))).length =
+        p * (p - 1) := by
+      have hgen : ∀ l : List (Fin p),
+          (l.flatMap (fun a => (List.finRange p).filter (fun b =>
+            (a != b) && (List.finRange n).any (fun i => uMax i == a || uMax i == b)))).length =
+          l.length * (p - 1) := by
+        intro l
+        induction l with
+        | nil => simp
+        | cons a as ih =>
+            simp only [List.flatMap_cons, List.length_append, List.length_cons, ih, Nat.add_mul, Nat.one_mul]
+            have hcongr : (List.finRange p).filter (fun b => (a != b) && (List.finRange n).any (fun i => uMax i == a || uMax i == b)) =
+                (List.finRange p).filter (fun b => !(b == a)) := by
+              apply List.filter_congr; intro b _
+              by_cases hab : a = b
+              · subst hab; simp
+              · rw [hall_act a b hab]; simp [bne, beq_eq_false_iff_ne.mpr hab, beq_eq_false_iff_ne.mpr (Ne.symm hab)]
+            rw [hcongr]
+            have h1 := filter_add_not_len (List.finRange p) (fun b => b == a)
+            have hfa : ((List.finRange p).filter (fun b => b == a)).length = 1 := by
+              have hsub1 : ∀ x ∈ (List.finRange p).filter (fun b => b == a), x ∈ [a] := fun x hx => by
+                have := beq_iff_eq.mp (List.mem_filter.mp hx).2; simp [this]
+              have hsub2 : ∀ x ∈ [a], x ∈ (List.finRange p).filter (fun b => b == a) := fun x hx => by
+                simp only [List.mem_singleton] at hx; subst hx
+                exact List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr rfl⟩
+              have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub1
+              have hle2 := nodup_length_le_of_subset _ _ ((List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)) hsub2
+              simp at hle1 hle2; omega
+            simp only [List.length_finRange] at h1; omega
+      simpa using hgen (List.finRange p)
+    rw [hlen] at h2; omega
+  unfold vertexDeg at hdeg
+  have hle := chromatic_index_ge_deg hf uMax
+    ((allStates p n).filter (hanoiAdjB_s37 uMax))
+    (nodup_filter_fin _ _ (allStates_nodup n))
+    (fun v hv => (hanoiAdjB_s37_iff _ _).mp (List.mem_filter.mp hv).2)
+  omega
+
+/-! ## Section 1.38: Universal Hamiltonicity of `S_p^n` & `H_p^n` (`p ≥ 3, n ≥ 1`) and Exact Total/Average Distance Formulas (`S_p^n`, `H_p^2` Wiener Index, `H_p^3` Extreme Sum) -/
+
+/-! ### Part 1: Universal Hamiltonicity of `S_p^n` and `H_p^n` (`3 ≤ p, 1 ≤ n`) -/
+
+def IsAdjChain {α : Type} (Adj : α → α → Prop) : List α → Prop
+  | [] => True
+  | [_] => True
+  | a :: b :: rest => Adj a b ∧ IsAdjChain Adj (b :: rest)
+
+def IsHamPath {p n : Nat} (Adj : State p n → State p n → Prop)
+    (L : List (State p n)) (u v : State p n) : Prop :=
+  L.Nodup ∧ L.length = p ^ n ∧ L.head? = some u ∧ L.getLast? = some v ∧ IsAdjChain Adj L
+
+def IsHamCycle {p n : Nat} (Adj : State p n → State p n → Prop)
+    (L : List (State p n)) : Prop :=
+  L.Nodup ∧ L.length = p ^ n ∧ IsAdjChain Adj L ∧
+  ∃ u v, L.head? = some u ∧ L.getLast? = some v ∧ Adj v u
+
+theorem isAdjChain_map {α β : Type} {R : α → α → Prop} {S : β → β → Prop}
+    (f : α → β) (hf : ∀ x y, R x y → S (f x) (f y)) :
+    ∀ l : List α, IsAdjChain R l → IsAdjChain S (l.map f)
+  | [], _ => trivial
+  | [_], _ => trivial
+  | a :: b :: rest, ⟨hab, hrest⟩ => ⟨hf a b hab, isAdjChain_map f hf (b :: rest) hrest⟩
+
+theorem isAdjChain_append {α : Type} {R : α → α → Prop} :
+    ∀ (l1 l2 : List α) {x y : α},
+      IsAdjChain R l1 → IsAdjChain R l2 →
+      l1.getLast? = some x → l2.head? = some y → R x y →
+      IsAdjChain R (l1 ++ l2)
+  | [], _, _, _, _, _, hl1, _, _ => by simp at hl1
+  | [a], l2, x, y, _, h2, hl1, hl2, hxy => by
+      simp only [List.getLast?_singleton, Option.some.injEq] at hl1; subst hl1
+      cases l2 with
+      | nil => simp at hl2
+      | cons b bs =>
+          simp only [List.head?_cons, Option.some.injEq] at hl2; subst hl2
+          exact ⟨hxy, h2⟩
+  | a :: b :: rest, l2, x, y, ⟨hab, hrest⟩, h2, hl1, hl2, hxy => by
+      have hlast : (b :: rest).getLast? = some x := by
+        simpa [List.getLast?_cons_cons] using hl1
+      exact ⟨hab, isAdjChain_append (b :: rest) l2 hrest h2 hlast hl2 hxy⟩
+
+theorem head?_append_of_some {α : Type} {l1 l2 : List α} {x : α} (h : l1.head? = some x) :
+    (l1 ++ l2).head? = some x := by
+  cases l1 with | nil => simp at h | cons a as => simpa using h
+
+theorem getLast?_append_of_some {α : Type} {l1 l2 : List α} {y : α} (h : l2.getLast? = some y) :
+    (l1 ++ l2).getLast? = some y := by
+  induction l1 with
+  | nil => exact h
+  | cons a as ih =>
+      cases hne : as ++ l2 with
+      | nil =>
+          have hl2 : l2 = [] := (List.append_eq_nil_iff.mp hne).2
+          rw [hl2] at h; simp at h
+      | cons b bs =>
+          rw [List.cons_append, hne, List.getLast?_cons_cons, ← hne]
+          exact ih
+
+theorem nodup_append_disj {α : Type} :
+    ∀ {l1 l2 : List α}, l1.Nodup → l2.Nodup → (∀ x, x ∈ l1 → x ∉ l2) → (l1 ++ l2).Nodup
+  | [], _, _, h2, _ => h2
+  | a :: as, l2, h1, h2, hdisj => by
+      have hc := List.nodup_cons.mp h1
+      refine List.nodup_cons.mpr ⟨fun hm => ?_, nodup_append_disj hc.2 h2 (fun x hx => hdisj x (List.mem_cons_of_mem _ hx))⟩
+      rcases List.mem_append.mp hm with h | h
+      · exact hc.1 h
+      · exact hdisj a (List.mem_cons_self ..) h
+
+/-- Append bottom disc `c` to a state `u : State p n` to obtain a state in `State p (n + 1)`. -/
+def appendBottomState_s38 {p n : Nat} (u : State p n) (c : Fin p) : State p (n + 1) :=
+  fun i => if h : i.val < n then u ⟨i.val, h⟩ else c
+
+theorem appendBottomState_s38_inj {p n : Nat} (c : Fin p) {u v : State p n}
+    (h : appendBottomState_s38 u c = appendBottomState_s38 v c) : u = v := by
+  funext i
+  have hi := congrFun h ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+  simpa [appendBottomState_s38, i.isLt] using hi
+
+theorem appendBottomState_s38_last {p n : Nat} (u : State p n) (c : Fin p) :
+    appendBottomState_s38 u c ⟨n, Nat.lt_succ_self n⟩ = c := by
+  simp [appendBottomState_s38]
+
+theorem appendBottomState_s38_ext {p n : Nat} (a : Fin p) :
+    appendBottomState_s38 (extState (p := p) (n := n) a) a = extState (p := p) (n := n + 1) a := by
+  funext i; unfold appendBottomState_s38 extState; split <;> rfl
+
+theorem appendBottomState_s38_sierAdj {p n : Nat} (c : Fin p) {u v : State p n}
+    (h : SierpinskiAdj u v) : SierpinskiAdj (appendBottomState_s38 u c) (appendBottomState_s38 v c) := by
+  obtain ⟨k, hne, hout, hin⟩ := h
+  refine ⟨⟨k.val, Nat.lt_succ_of_lt k.isLt⟩, ?_, fun i hi => ?_, fun j hj => ?_⟩
+  · simpa [appendBottomState_s38, k.isLt] using hne
+  · by_cases hin_lt : i.val < n
+    · simpa [appendBottomState_s38, hin_lt] using hout ⟨i.val, hin_lt⟩ hi
+    · simp [appendBottomState_s38, hin_lt]
+  · have hjn : j.val < n := Nat.lt_trans hj k.isLt
+    simpa [appendBottomState_s38, hjn, k.isLt] using hin ⟨j.val, hjn⟩ hj
+
+theorem appendBottomState_s38_sierBridge {p n : Nat} {a b : Fin p} (hab : a ≠ b) :
+    SierpinskiAdj (appendBottomState_s38 (extState (p := p) (n := n) b) a)
+                  (appendBottomState_s38 (extState (p := p) (n := n) a) b) := by
+  refine ⟨⟨n, Nat.lt_succ_self n⟩, by simpa [appendBottomState_s38] using hab,
+    fun i hi => by have := i.isLt; dsimp only at hi; omega,
+    fun j hj => by
+      have hjn : j.val < n := hj
+      simp [appendBottomState_s38, hjn, extState]⟩
+
+theorem appendBottomState_s38_hanoiAdj {p n : Nat} (c : Fin p) {u v : State p n}
+    (h : HanoiAdj u v) : HanoiAdj (appendBottomState_s38 u c) (appendBottomState_s38 v c) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨d.val, Nat.lt_succ_of_lt d.isLt⟩, by simpa [appendBottomState_s38, d.isLt] using hne,
+    fun i hi => ?_, fun j hj => ?_⟩
+  · by_cases hin_lt : i.val < n
+    · have hid : (⟨i.val, hin_lt⟩ : Fin n) ≠ d := fun e => hi (Fin.ext (by simpa using congrArg Fin.val e))
+      simpa [appendBottomState_s38, hin_lt] using hsame ⟨i.val, hin_lt⟩ hid
+    · simp [appendBottomState_s38, hin_lt]
+  · have hjn : j.val < n := Nat.lt_trans hj d.isLt
+    simpa [appendBottomState_s38, hjn, d.isLt] using htop ⟨j.val, hjn⟩ hj
+
+theorem appendBottomState_s38_hanoiBridge {p n : Nat} {a b d : Fin p}
+    (hab : a ≠ b) (hda : d ≠ a) (hdb : d ≠ b) :
+    HanoiAdj (appendBottomState_s38 (extState (p := p) (n := n) d) a)
+             (appendBottomState_s38 (extState (p := p) (n := n) d) b) := by
+  refine ⟨⟨n, Nat.lt_succ_self n⟩, by simpa [appendBottomState_s38] using hab,
+    fun i hi => ?_, fun j hj => ?_⟩
+  · have hin_lt : i.val < n := by
+      have := i.isLt; apply Classical.byContradiction; intro hge
+      exact hi (Fin.ext (by dsimp only; omega))
+    simp [appendBottomState_s38, hin_lt]
+  · have hjn : j.val < n := hj
+    simp [appendBottomState_s38, hjn, extState, hda, hdb]
+
+/-- Ordering of all `p` pegs (`3 ≤ p`) starting at `a` and ending at `b` (`a ≠ b`). -/
+def pegOrder {p : Nat} (a b : Fin p) : List (Fin p) :=
+  a :: ((List.finRange p).filter (fun x => x != a && x != b)) ++ [b]
+
+theorem pegOrder_spec {p : Nat} (a b : Fin p) (hab : a ≠ b) :
+    (pegOrder a b).Nodup ∧ (pegOrder a b).length = p ∧
+    (pegOrder a b).head? = some a ∧ (pegOrder a b).getLast? = some b := by
+  let mid := (List.finRange p).filter (fun x => x != a && x != b)
+  have hmid_nd : mid.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hmid_len : mid.length = p - 2 := by
+    have hsplit := filter_add_not_len (List.finRange p) (fun x => x == a || x == b)
+    have h2 : ((List.finRange p).filter (fun x => x == a || x == b)).length = 2 := by
+      have hnd2 : ([a, b] : List (Fin p)).Nodup := by
+        simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, List.nodup_nil, and_true]
+        exact ⟨hab, not_false⟩
+      have hs1 : ∀ x ∈ (List.finRange p).filter (fun x => x == a || x == b), x ∈ ([a, b] : List (Fin p)) := fun x hx => by
+        have hc := (List.mem_filter.mp hx).2; simp only [Bool.or_eq_true, beq_iff_eq] at hc
+        rcases hc with rfl | rfl <;> simp
+      have hs2 : ∀ x ∈ ([a, b] : List (Fin p)), x ∈ (List.finRange p).filter (fun x => x == a || x == b) := fun x hx => by
+        simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+        rcases hx with rfl | rfl <;> exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩
+      have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange p)) hs1
+      have hle2 := nodup_length_le_of_subset _ _ hnd2 hs2
+      simp only [List.length_cons, List.length_nil] at hle1 hle2; omega
+    have hcongr : (List.finRange p).filter (fun x => !(x == a || x == b)) = mid := by
+      apply List.filter_congr; intro x _; simp [bne]
+    rw [h2, hcongr, List.length_finRange] at hsplit
+    have hp2 : 2 ≤ p := by
+      have := a.isLt; have := b.isLt
+      have hne : a.val ≠ b.val := fun e => hab (Fin.ext e); omega
+    omega
+  have ha_not : a ∉ mid := fun hm => by
+    have := (List.mem_filter.mp hm).2; simp at this
+  have hb_not : b ∉ mid := fun hm => by
+    have := (List.mem_filter.mp hm).2; simp at this
+  refine ⟨?_, ?_, rfl, ?_⟩
+  · unfold pegOrder
+    refine List.nodup_cons.mpr ⟨fun hm => ?_, nodup_append_disj hmid_nd (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩) (fun x hx hxb => ?_)⟩
+    · rcases List.mem_append.mp hm with h | h
+      · exact ha_not h
+      · simp only [List.mem_singleton] at h; exact hab h
+    · simp only [List.mem_singleton] at hxb; subst hxb; exact hb_not hx
+  · unfold pegOrder
+    have hp2 : 2 ≤ p := by
+      have := a.isLt; have := b.isLt
+      have hne : a.val ≠ b.val := fun e => hab (Fin.ext e); omega
+    change ((a :: mid) ++ [b]).length = p
+    rw [List.length_append, List.length_cons, hmid_len]
+    simp; omega
+  · unfold pegOrder
+    have : a :: mid ++ [b] = (a :: mid) ++ [b] := rfl
+    rw [this]; exact getLast?_append_of_some List.getLast?_singleton
+
+theorem nodup_getElem_inj {α : Type} :
+    ∀ {l : List α}, l.Nodup → ∀ {i j : Nat} (hi : i < l.length) (hj : j < l.length),
+      l[i]'hi = l[j]'hj → i = j
+  | [], _, _, _, hi, _, _ => absurd hi (Nat.not_lt_zero _)
+  | a :: as, hnd, 0, 0, _, _, _ => rfl
+  | a :: as, hnd, 0, j + 1, _, hj, heq => by
+      exfalso
+      have hc := List.nodup_cons.mp hnd
+      dsimp only [List.getElem_cons_zero, List.getElem_cons_succ] at heq
+      have hmem : as[j]'(by simp at hj; omega) ∈ as := List.getElem_mem _
+      exact hc.1 (heq ▸ hmem)
+  | a :: as, hnd, i + 1, 0, hi, _, heq => by
+      exfalso
+      have hc := List.nodup_cons.mp hnd
+      dsimp only [List.getElem_cons_zero, List.getElem_cons_succ] at heq
+      have hmem : as[i]'(by simp at hi; omega) ∈ as := List.getElem_mem _
+      exact hc.1 (heq.symm ▸ hmem)
+  | a :: as, hnd, i + 1, j + 1, hi, hj, heq => by
+      have hc := List.nodup_cons.mp hnd
+      have := nodup_getElem_inj hc.2 (i := i) (j := j) (by simp at hi; omega) (by simp at hj; omega) heq
+      omega
+
+/-- Base case `n = 1`: `K_p` (`S_p^1` and `H_p^1`) has a Hamiltonian path between any distinct `extState a` and `extState b`. -/
+theorem Kp_ham_path_ext {p : Nat} (_hp : 3 ≤ p) (a b : Fin p) (hab : a ≠ b) :
+    let L := (pegOrder a b).map (extState (p := p) (n := 1))
+    L.Nodup ∧ L.length = p ^ 1 ∧ L.head? = some (extState a) ∧ L.getLast? = some (extState b) ∧
+    IsAdjChain (fun u v : State p 1 => u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩) L := by
+  obtain ⟨hnd, hlen, hhd, hlt⟩ := pegOrder_spec a b hab
+  refine ⟨nodup_map_inj _ (fun x y h => congrFun h ⟨0, by decide⟩) hnd,
+    by simp [hlen],
+    by rw [List.head?_map, hhd]; rfl,
+    by rw [List.getLast?_map, hlt]; rfl, ?_⟩
+  have hchain : ∀ l : List (Fin p), l.Nodup →
+      IsAdjChain (fun u v : State p 1 => u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩) (l.map (extState (p := p) (n := 1))) := by
+    intro l hl
+    induction l with
+    | nil => trivial
+    | cons x xs ih =>
+        cases xs with
+        | nil => trivial
+        | cons y ys =>
+            have hc := List.nodup_cons.mp hl
+            refine ⟨fun e => hc.1 (by dsimp only [extState] at e; exact e ▸ List.mem_cons_self ..), ih hc.2⟩
+  exact hchain (pegOrder a b) hnd
+
+theorem mod_lt_or_sub {p x : Nat} (hx : x < 2 * p) :
+    x % p = if x < p then x else x - p := by
+  by_cases h : x < p
+  · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+  · rw [ite_eq_right h, Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+
+/-- **Universal Hamiltonian Path in `S_p^n`** (`3 ≤ p, 1 ≤ n`): for ANY distinct `a ≠ b : Fin p`,
+    there is a Hamiltonian path in `S_p^n` from `extState a` to `extState b`. -/
+theorem sierpinski_ham_path_ext {p : Nat} (hp : 3 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (a b : Fin p), a ≠ b →
+      ∃ L : List (State p n), IsHamPath (SierpinskiAdj (p := p) (n := n)) L (extState a) (extState b)
+  | 0, hn, _, _, _ => by omega
+  | 1, _, a, b, hab => by
+      obtain ⟨hnd, hlen, hhd, hlt, hch⟩ := Kp_ham_path_ext hp a b hab
+      refine ⟨(pegOrder a b).map (extState (p := p) (n := 1)), hnd, hlen, hhd, hlt, ?_⟩
+      have hconv : ∀ l : List (State p 1),
+          IsAdjChain (fun u v : State p 1 => u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩) l →
+          IsAdjChain (SierpinskiAdj (p := p) (n := 1)) l := by
+        intro l hl; induction l with
+        | nil => trivial
+        | cons x xs ih =>
+            cases xs with
+            | nil => trivial
+            | cons y ys =>
+                exact ⟨⟨⟨0, by decide⟩, hl.1, fun i hi => by have := i.isLt; dsimp only at hi; omega,
+                  fun j hj => absurd hj (Nat.not_lt_zero _)⟩, ih hl.2⟩
+      exact hconv _ hch
+  | n + 2, _, a, b, hab => by
+      have ih := sierpinski_ham_path_ext hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      -- Order pegs `cs = c_0, ..., c_{p-1}` with `c_0 = a`, `c_{p-1} = b`.
+      -- For `0 ≤ i < p`: in subcopy `c_i`, use path from `in_i` to `out_i` where
+      -- `in_0 = c_0`, `in_{i+1} = c_i`, `out_i = c_{i+1}` (`i < p - 1`), `out_{p-1} = c_{p-1}`!
+      let cs := pegOrder a b
+      obtain ⟨hcs_nd, hcs_len, hcs_hd, hcs_lt⟩ := pegOrder_spec a b hab
+      have hcs_len' : cs.length = p := hcs_len
+      have hget_inj : ∀ i j : Fin p, cs[i.val]'(by have := i.isLt; omega) = cs[j.val]'(by have := j.isLt; omega) → i = j := fun i j h =>
+        Fin.ext (nodup_getElem_inj hcs_nd (by have := i.isLt; omega) (by have := j.isLt; omega) h)
+      let cAt : Fin p → Fin p := fun i => cs[i.val]'(by have := i.isLt; omega)
+      have hcAt0 : cAt ⟨0, by omega⟩ = a := by
+        dsimp only [cAt, cs]; unfold pegOrder; rfl
+      have hcAtLast : cAt ⟨p - 1, by omega⟩ = b := by
+        dsimp only [cAt, cs]
+        have hgl : (pegOrder a b).getLast? = (pegOrder a b)[(pegOrder a b).length - 1]? := List.getLast?_eq_getElem?
+        rw [hgl, hcs_len] at hcs_lt
+        have hltp : p - 1 < (pegOrder a b).length := by omega
+        rw [List.getElem?_eq_getElem hltp] at hcs_lt
+        exact Option.some.inj hcs_lt
+      let inPeg : Fin p → Fin p := fun i => if h : i.val = 0 then a else cAt ⟨i.val - 1, by omega⟩
+      let outPeg : Fin p → Fin p := fun i => if h : i.val + 1 < p then cAt ⟨i.val + 1, h⟩ else b
+      have hin_ne_out : ∀ i : Fin p, inPeg i ≠ outPeg i := fun i => by
+        dsimp only [inPeg, outPeg]
+        by_cases h0 : i.val = 0
+        · have h1 : i.val + 1 < p := by omega
+          rw [dite_eq_left h0, dite_eq_left h1]
+          intro e; have := hget_inj ⟨0, by omega⟩ ⟨i.val + 1, h1⟩ (hcAt0.trans e)
+          have := congrArg Fin.val this; dsimp only at this; omega
+        · by_cases h1 : i.val + 1 < p
+          · rw [dite_eq_right h0, dite_eq_left h1]
+            intro e; have := hget_inj _ _ e; have := congrArg Fin.val this; dsimp only at this; omega
+          · rw [dite_eq_right h0, dite_eq_right h1]
+            intro e; have := hget_inj ⟨i.val - 1, by omega⟩ ⟨p - 1, by omega⟩ (e.trans hcAtLast.symm)
+            have := congrArg Fin.val this; dsimp only at this; omega
+      let block : Fin p → List (State p (n + 2)) := fun i =>
+        (Classical.choose (ih (inPeg i) (outPeg i) (hin_ne_out i))).map (fun u => appendBottomState_s38 u (cAt i))
+      have hblock_spec : ∀ i : Fin p,
+          (block i).Nodup ∧ (block i).length = p ^ (n + 1) ∧
+          (block i).head? = some (appendBottomState_s38 (extState (inPeg i)) (cAt i)) ∧
+          (block i).getLast? = some (appendBottomState_s38 (extState (outPeg i)) (cAt i)) ∧
+          IsAdjChain (SierpinskiAdj (p := p) (n := n + 2)) (block i) ∧
+          (∀ s ∈ block i, s ⟨n + 1, Nat.lt_succ_self _⟩ = cAt i) := fun i => by
+        obtain ⟨hnd, hlen, hhd, hlt, hch⟩ := Classical.choose_spec (ih (inPeg i) (outPeg i) (hin_ne_out i))
+        refine ⟨nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj (cAt i) h) hnd,
+          by simp [block, hlen],
+          by dsimp only [block]; rw [List.head?_map, hhd]; rfl,
+          by dsimp only [block]; rw [List.getLast?_map, hlt]; rfl,
+          isAdjChain_map _ (fun _ _ h => appendBottomState_s38_sierAdj (cAt i) h) _ hch,
+          fun s hs => by obtain ⟨u, _, rfl⟩ := List.mem_map.mp hs; exact appendBottomState_s38_last u (cAt i)⟩
+      -- Concatenate `block 0 ++ block 1 ++ ... ++ block (m - 1)` by induction on `m` (`1 ≤ m ≤ p`)!
+      have hconcat : ∀ (m : Nat) (_hm1 : 1 ≤ m) (_hmp : m ≤ p),
+          let L := ((List.finRange p).take m).flatMap block
+          L.Nodup ∧ L.length = m * p ^ (n + 1) ∧
+          L.head? = some (appendBottomState_s38 (extState (inPeg ⟨0, by omega⟩)) (cAt ⟨0, by omega⟩)) ∧
+          L.getLast? = some (appendBottomState_s38 (extState (outPeg ⟨m - 1, by omega⟩)) (cAt ⟨m - 1, by omega⟩)) ∧
+          IsAdjChain (SierpinskiAdj (p := p) (n := n + 2)) L ∧
+          (∀ s ∈ L, ∃ j : Fin p, j.val < m ∧ s ⟨n + 1, Nat.lt_succ_self _⟩ = cAt j) := by
+        intro m hm1 hmp
+        induction m with
+        | zero => omega
+        | succ m' ih_m =>
+            by_cases hm0 : m' = 0
+            · subst hm0
+              have ht1 : (List.finRange p).take 1 = [⟨0, by omega⟩] := by
+                have hlen_t : ((List.finRange p).take 1).length = 1 := by simp [List.length_take, List.length_finRange]; omega
+                cases ht : (List.finRange p).take 1 with
+                | nil => rw [ht] at hlen_t; simp at hlen_t
+                | cons x xs =>
+                    rw [ht] at hlen_t
+                    have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hlen_t; omega)
+                    subst hxs
+                    have hx0 : x = ⟨0, by omega⟩ := by
+                      have hget : ((List.finRange p).take 1)[0]'(by rw [ht]; simp) = x := by simp only [ht, List.getElem_cons_zero]
+                      rw [List.getElem_take, List.getElem_finRange] at hget; exact hget.symm
+                    rw [hx0]
+              simp only [ht1, List.flatMap_cons, List.flatMap_nil, List.append_nil, Nat.zero_add, Nat.one_mul]
+              obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hblock_spec ⟨0, by omega⟩
+              exact ⟨h1, h2, h3, h4, h5, fun s hs => ⟨⟨0, by omega⟩, by dsimp only; omega, h6 s hs⟩⟩
+            · have hm1' : 1 ≤ m' := by omega
+              obtain ⟨hnd1, hlen1, hhd1, hlt1, hch1, hmem1⟩ := ih_m hm1' (by omega)
+              obtain ⟨hnd2, hlen2, hhd2, hlt2, hch2, hmem2⟩ := hblock_spec ⟨m', by omega⟩
+              have htake : (List.finRange p).take (m' + 1) = (List.finRange p).take m' ++ [⟨m', by omega⟩] := by
+                have h1 := List.take_succ_eq_append_getElem (l := List.finRange p) (i := m') (by rw [List.length_finRange]; omega)
+                rw [List.getElem_finRange] at h1; exact h1
+              simp only [htake, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+              refine ⟨nodup_append_disj hnd1 hnd2 (fun s hs1 hs2 => ?_),
+                by rw [List.length_append, hlen1, hlen2, Nat.add_mul, Nat.one_mul],
+                head?_append_of_some hhd1,
+                getLast?_append_of_some hlt2,
+                isAdjChain_append _ _ hch1 hch2 hlt1 hhd2 ?_,
+                fun s hs => ?_⟩
+              · obtain ⟨j, hj, hjs⟩ := hmem1 s hs1
+                have hs2' := hmem2 s hs2
+                have heq := hget_inj j ⟨m', by omega⟩ (hjs.symm.trans hs2')
+                have := congrArg Fin.val heq; dsimp only at this; omega
+              · have hout_eq : outPeg ⟨m' - 1, by omega⟩ = cAt ⟨m', by omega⟩ := by
+                  dsimp only [outPeg]; rw [dite_eq_left (by omega)]
+                  congr 1; exact Fin.ext (by dsimp only; omega)
+                have hin_eq : inPeg ⟨m', by omega⟩ = cAt ⟨m' - 1, by omega⟩ := by
+                  dsimp only [inPeg]; rw [dite_eq_right (by omega)]
+                rw [hout_eq, hin_eq]
+                have hne : cAt ⟨m' - 1, by omega⟩ ≠ cAt ⟨m', by omega⟩ := fun e => by
+                  have := congrArg Fin.val (hget_inj _ _ e); dsimp only at this; omega
+                exact appendBottomState_s38_sierBridge hne
+              · rcases List.mem_append.mp hs with h | h
+                · obtain ⟨j, hj, hjs⟩ := hmem1 s h; exact ⟨j, by omega, hjs⟩
+                · exact ⟨⟨m', by omega⟩, by dsimp only; omega, hmem2 s h⟩
+      obtain ⟨hnd, hlen, hhd, hlt, hch, _⟩ := hconcat p (by omega) (Nat.le_refl p)
+      refine ⟨((List.finRange p).take p).flatMap block, hnd, ?_, ?_, ?_, hch⟩
+      · rw [hlen, Nat.mul_comm, ← Nat.pow_succ]
+      · have hin0 : inPeg ⟨0, by omega⟩ = a := by dsimp only [inPeg]; simp
+        rw [hin0, hcAt0, appendBottomState_s38_ext] at hhd; exact hhd
+      · have houtL : outPeg ⟨p - 1, by omega⟩ = b := by dsimp only [outPeg]; rw [dite_eq_right (by omega)]
+        rw [houtL, hcAtLast, appendBottomState_s38_ext] at hlt; exact hlt
+
+/-- **Universal Hamiltonicity of `S_p^n`** (`3 ≤ p, 1 ≤ n`): every Sierpiński graph `S_p^n` with `p ≥ 3` is Hamiltonian! -/
+theorem sierpinski_hamiltonian {p : Nat} (hp : 3 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∃ L : List (State p n), IsHamCycle (SierpinskiAdj (p := p) (n := n)) L
+  | 0, hn => by omega
+  | 1, _ => by
+      have hab : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+      obtain ⟨L, hnd, hlen, hhd, hlt, hch⟩ := sierpinski_ham_path_ext hp 1 (by decide) ⟨0, by omega⟩ ⟨1, by omega⟩ hab
+      refine ⟨L, hnd, hlen, hch, extState ⟨0, by omega⟩, extState ⟨1, by omega⟩, hhd, hlt, ?_⟩
+      exact ⟨⟨0, by decide⟩, hab.symm, fun i hi => by have := i.isLt; dsimp only at hi; omega, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+  | n + 2, _ => by
+      -- Cyclically chain `p` subcopies `c_i = i`: in subcopy `i`, traverse from `extState ((i + p - 1) % p)` to `extState ((i + 1) % p)`!
+      let prevPeg : Fin p → Fin p := fun i => ⟨(i.val + p - 1) % p, Nat.mod_lt _ (by omega)⟩
+      let nextPeg : Fin p → Fin p := fun i => ⟨(i.val + 1) % p, Nat.mod_lt _ (by omega)⟩
+      have hne_pn : ∀ i : Fin p, prevPeg i ≠ nextPeg i := fun i e => by
+        have hv := congrArg Fin.val e; dsimp only [prevPeg, nextPeg] at hv
+        have hi := i.isLt
+        rw [mod_lt_or_sub (by omega), mod_lt_or_sub (by omega)] at hv
+        split at hv <;> split at hv <;> omega
+      have hpath := fun i => sierpinski_ham_path_ext hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _)) (prevPeg i) (nextPeg i) (hne_pn i)
+      let block : Fin p → List (State p (n + 2)) := fun i =>
+        (Classical.choose (hpath i)).map (fun u => appendBottomState_s38 u i)
+      have hblock_spec : ∀ i : Fin p,
+          (block i).Nodup ∧ (block i).length = p ^ (n + 1) ∧
+          (block i).head? = some (appendBottomState_s38 (extState (prevPeg i)) i) ∧
+          (block i).getLast? = some (appendBottomState_s38 (extState (nextPeg i)) i) ∧
+          IsAdjChain (SierpinskiAdj (p := p) (n := n + 2)) (block i) ∧
+          (∀ s ∈ block i, s ⟨n + 1, Nat.lt_succ_self _⟩ = i) := fun i => by
+        obtain ⟨hnd, hlen, hhd, hlt, hch⟩ := Classical.choose_spec (hpath i)
+        refine ⟨nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj i h) hnd,
+          by simp [block, hlen],
+          by dsimp only [block]; rw [List.head?_map, hhd]; rfl,
+          by dsimp only [block]; rw [List.getLast?_map, hlt]; rfl,
+          isAdjChain_map _ (fun _ _ h => appendBottomState_s38_sierAdj i h) _ hch,
+          fun s hs => by obtain ⟨u, _, rfl⟩ := List.mem_map.mp hs; exact appendBottomState_s38_last u i⟩
+      have hconcat : ∀ (m : Nat) (_hm1 : 1 ≤ m) (_hmp : m ≤ p),
+          let L := ((List.finRange p).take m).flatMap block
+          L.Nodup ∧ L.length = m * p ^ (n + 1) ∧
+          L.head? = some (appendBottomState_s38 (extState (prevPeg ⟨0, by omega⟩)) ⟨0, by omega⟩) ∧
+          L.getLast? = some (appendBottomState_s38 (extState (nextPeg ⟨m - 1, by omega⟩)) ⟨m - 1, by omega⟩) ∧
+          IsAdjChain (SierpinskiAdj (p := p) (n := n + 2)) L ∧
+          (∀ s ∈ L, (s ⟨n + 1, Nat.lt_succ_self _⟩).val < m) := by
+        intro m hm1 hmp
+        induction m with
+        | zero => omega
+        | succ m' ih_m =>
+            by_cases hm0 : m' = 0
+            · subst hm0
+              have ht1 : (List.finRange p).take 1 = [⟨0, by omega⟩] := by
+                have hlen_t : ((List.finRange p).take 1).length = 1 := by simp [List.length_take, List.length_finRange]; omega
+                cases ht : (List.finRange p).take 1 with
+                | nil => rw [ht] at hlen_t; simp at hlen_t
+                | cons x xs =>
+                    rw [ht] at hlen_t
+                    have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hlen_t; omega)
+                    subst hxs
+                    have hx0 : x = ⟨0, by omega⟩ := by
+                      have hget : ((List.finRange p).take 1)[0]'(by rw [ht]; simp) = x := by simp only [ht, List.getElem_cons_zero]
+                      rw [List.getElem_take, List.getElem_finRange] at hget; exact hget.symm
+                    rw [hx0]
+              simp only [ht1, List.flatMap_cons, List.flatMap_nil, List.append_nil, Nat.zero_add, Nat.one_mul]
+              obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hblock_spec ⟨0, by omega⟩
+              exact ⟨h1, h2, h3, h4, h5, fun s hs => by rw [h6 s hs]; dsimp only; omega⟩
+            · have hm1' : 1 ≤ m' := by omega
+              obtain ⟨hnd1, hlen1, hhd1, hlt1, hch1, hmem1⟩ := ih_m hm1' (by omega)
+              obtain ⟨hnd2, hlen2, hhd2, hlt2, hch2, hmem2⟩ := hblock_spec ⟨m', by omega⟩
+              have htake : (List.finRange p).take (m' + 1) = (List.finRange p).take m' ++ [⟨m', by omega⟩] := by
+                have h1 := List.take_succ_eq_append_getElem (l := List.finRange p) (i := m') (by rw [List.length_finRange]; omega)
+                rw [List.getElem_finRange] at h1; exact h1
+              simp only [htake, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+              refine ⟨nodup_append_disj hnd1 hnd2 (fun s hs1 hs2 => by have := hmem1 s hs1; rw [hmem2 s hs2] at this; dsimp only at this; omega),
+                by rw [List.length_append, hlen1, hlen2, Nat.add_mul, Nat.one_mul],
+                head?_append_of_some hhd1,
+                getLast?_append_of_some hlt2,
+                isAdjChain_append _ _ hch1 hch2 hlt1 hhd2 ?_,
+                fun s hs => by
+                  rcases List.mem_append.mp hs with h | h
+                  · have := hmem1 s h; omega
+                  · rw [hmem2 s h]; dsimp only; omega⟩
+              have hnx : nextPeg ⟨m' - 1, by omega⟩ = ⟨m', by omega⟩ := Fin.ext (by dsimp only [nextPeg]; rw [mod_lt_or_sub (by omega)]; split <;> omega)
+              have hpr : prevPeg ⟨m', by omega⟩ = ⟨m' - 1, by omega⟩ := Fin.ext (by dsimp only [prevPeg]; rw [mod_lt_or_sub (by omega)]; split <;> omega)
+              rw [hnx, hpr]
+              exact appendBottomState_s38_sierBridge (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      obtain ⟨hnd, hlen, hhd, hlt, hch, _⟩ := hconcat p (by omega) (Nat.le_refl p)
+      refine ⟨((List.finRange p).take p).flatMap block, hnd, by rw [hlen, Nat.mul_comm, ← Nat.pow_succ], hch, _, _, hhd, hlt, ?_⟩
+      have hnxL : nextPeg ⟨p - 1, by omega⟩ = ⟨0, by omega⟩ := Fin.ext (by dsimp only [nextPeg]; rw [mod_lt_or_sub (by omega)]; split <;> omega)
+      have hpr0 : prevPeg ⟨0, by omega⟩ = ⟨p - 1, by omega⟩ := Fin.ext (by dsimp only [prevPeg]; rw [mod_lt_or_sub (by omega)]; split <;> omega)
+      rw [hnxL, hpr0]
+      exact appendBottomState_s38_sierBridge (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+
+/-- **Universal Hamiltonian Path in `H_p^n`** (`3 ≤ p, 1 ≤ n`): for ANY distinct `a ≠ b : Fin p`,
+    there is a Hamiltonian path in `H_p^n` from `extState a` to `extState b` (using transition pegs `d_i = c_{(i+2) % p}`). -/
+theorem hanoi_ham_path_ext {p : Nat} (hp : 3 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (a b : Fin p), a ≠ b →
+      ∃ L : List (State p n), IsHamPath (HanoiAdj (p := p) (n := n)) L (extState a) (extState b)
+  | 0, hn, _, _, _ => by omega
+  | 1, _, a, b, hab => by
+      obtain ⟨hnd, hlen, hhd, hlt, hch⟩ := Kp_ham_path_ext hp a b hab
+      refine ⟨(pegOrder a b).map (extState (p := p) (n := 1)), hnd, hlen, hhd, hlt, ?_⟩
+      have hconv : ∀ l : List (State p 1),
+          IsAdjChain (fun u v : State p 1 => u ⟨0, by decide⟩ ≠ v ⟨0, by decide⟩) l →
+          IsAdjChain (HanoiAdj (p := p) (n := 1)) l := by
+        intro l hl; induction l with
+        | nil => trivial
+        | cons x xs ih =>
+            cases xs with
+            | nil => trivial
+            | cons y ys =>
+                exact ⟨⟨⟨0, by decide⟩, hl.1, fun i hi => absurd (Fin.ext (by have := i.isLt; dsimp only; omega)) hi,
+                  fun j hj => absurd hj (Nat.not_lt_zero _)⟩, ih hl.2⟩
+      exact hconv _ hch
+  | n + 2, _, a, b, hab => by
+      have ih := hanoi_ham_path_ext hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _))
+      let cs := pegOrder a b
+      obtain ⟨hcs_nd, hcs_len, hcs_hd, hcs_lt⟩ := pegOrder_spec a b hab
+      have hcs_len' : cs.length = p := hcs_len
+      have hget_inj : ∀ i j : Fin p, cs[i.val]'(by have := i.isLt; omega) = cs[j.val]'(by have := j.isLt; omega) → i = j := fun i j h =>
+        Fin.ext (nodup_getElem_inj hcs_nd (by have := i.isLt; omega) (by have := j.isLt; omega) h)
+      let cAt : Fin p → Fin p := fun i => cs[i.val]'(by have := i.isLt; omega)
+      have hcAt0 : cAt ⟨0, by omega⟩ = a := by
+        dsimp only [cAt, cs]; unfold pegOrder; rfl
+      have hcAtLast : cAt ⟨p - 1, by omega⟩ = b := by
+        dsimp only [cAt, cs]
+        have hgl : (pegOrder a b).getLast? = (pegOrder a b)[(pegOrder a b).length - 1]? := List.getLast?_eq_getElem?
+        rw [hgl, hcs_len] at hcs_lt
+        have hltp : p - 1 < (pegOrder a b).length := by omega
+        rw [List.getElem?_eq_getElem hltp] at hcs_lt
+        exact Option.some.inj hcs_lt
+      -- Transition pegs `dAt i = cAt ((i + 2) % p)`: avoids BOTH `cAt i` and `cAt (i + 1)` for all `p ≥ 3`!
+      let dAt : Fin p → Fin p := fun i => cAt ⟨(i.val + 2) % p, Nat.mod_lt _ (by omega)⟩
+      let inPeg : Fin p → Fin p := fun i => if h : i.val = 0 then a else dAt ⟨i.val - 1, by omega⟩
+      let outPeg : Fin p → Fin p := fun i => if h : i.val + 1 < p then dAt i else b
+      have hin_ne_out : ∀ i : Fin p, inPeg i ≠ outPeg i := fun i => by
+        dsimp only [inPeg, outPeg, dAt]
+        have hi := i.isLt
+        by_cases h0 : i.val = 0
+        · have h1 : i.val + 1 < p := by omega
+          rw [dite_eq_left h0, dite_eq_left h1]
+          intro e; have := congrArg Fin.val (hget_inj ⟨0, by omega⟩ ⟨(i.val + 2) % p, Nat.mod_lt _ (by omega)⟩ (hcAt0.trans e))
+          dsimp only at this; rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+        · by_cases h1 : i.val + 1 < p
+          · rw [dite_eq_right h0, dite_eq_left h1]
+            intro e; have := congrArg Fin.val (hget_inj _ _ e); dsimp only at this
+            rw [mod_lt_or_sub (by omega), mod_lt_or_sub (by omega)] at this; split at this <;> split at this <;> omega
+          · rw [dite_eq_right h0, dite_eq_right h1]
+            intro e; have := congrArg Fin.val (hget_inj ⟨((i.val - 1) + 2) % p, Nat.mod_lt _ (by omega)⟩ ⟨p - 1, by omega⟩ (e.trans hcAtLast.symm))
+            dsimp only at this; rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+      let block : Fin p → List (State p (n + 2)) := fun i =>
+        (Classical.choose (ih (inPeg i) (outPeg i) (hin_ne_out i))).map (fun u => appendBottomState_s38 u (cAt i))
+      have hblock_spec : ∀ i : Fin p,
+          (block i).Nodup ∧ (block i).length = p ^ (n + 1) ∧
+          (block i).head? = some (appendBottomState_s38 (extState (inPeg i)) (cAt i)) ∧
+          (block i).getLast? = some (appendBottomState_s38 (extState (outPeg i)) (cAt i)) ∧
+          IsAdjChain (HanoiAdj (p := p) (n := n + 2)) (block i) ∧
+          (∀ s ∈ block i, s ⟨n + 1, Nat.lt_succ_self _⟩ = cAt i) := fun i => by
+        obtain ⟨hnd, hlen, hhd, hlt, hch⟩ := Classical.choose_spec (ih (inPeg i) (outPeg i) (hin_ne_out i))
+        refine ⟨nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj (cAt i) h) hnd,
+          by simp [block, hlen],
+          by dsimp only [block]; rw [List.head?_map, hhd]; rfl,
+          by dsimp only [block]; rw [List.getLast?_map, hlt]; rfl,
+          isAdjChain_map _ (fun _ _ h => appendBottomState_s38_hanoiAdj (cAt i) h) _ hch,
+          fun s hs => by obtain ⟨u, _, rfl⟩ := List.mem_map.mp hs; exact appendBottomState_s38_last u (cAt i)⟩
+      have hconcat : ∀ (m : Nat) (_hm1 : 1 ≤ m) (_hmp : m ≤ p),
+          let L := ((List.finRange p).take m).flatMap block
+          L.Nodup ∧ L.length = m * p ^ (n + 1) ∧
+          L.head? = some (appendBottomState_s38 (extState (inPeg ⟨0, by omega⟩)) (cAt ⟨0, by omega⟩)) ∧
+          L.getLast? = some (appendBottomState_s38 (extState (outPeg ⟨m - 1, by omega⟩)) (cAt ⟨m - 1, by omega⟩)) ∧
+          IsAdjChain (HanoiAdj (p := p) (n := n + 2)) L ∧
+          (∀ s ∈ L, ∃ j : Fin p, j.val < m ∧ s ⟨n + 1, Nat.lt_succ_self _⟩ = cAt j) := by
+        intro m hm1 hmp
+        induction m with
+        | zero => omega
+        | succ m' ih_m =>
+            by_cases hm0 : m' = 0
+            · subst hm0
+              have ht1 : (List.finRange p).take 1 = [⟨0, by omega⟩] := by
+                have hlen_t : ((List.finRange p).take 1).length = 1 := by simp [List.length_take, List.length_finRange]; omega
+                cases ht : (List.finRange p).take 1 with
+                | nil => rw [ht] at hlen_t; simp at hlen_t
+                | cons x xs =>
+                    rw [ht] at hlen_t
+                    have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hlen_t; omega)
+                    subst hxs
+                    have hx0 : x = ⟨0, by omega⟩ := by
+                      have hget : ((List.finRange p).take 1)[0]'(by rw [ht]; simp) = x := by simp only [ht, List.getElem_cons_zero]
+                      rw [List.getElem_take, List.getElem_finRange] at hget; exact hget.symm
+                    rw [hx0]
+              simp only [ht1, List.flatMap_cons, List.flatMap_nil, List.append_nil, Nat.zero_add, Nat.one_mul]
+              obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hblock_spec ⟨0, by omega⟩
+              exact ⟨h1, h2, h3, h4, h5, fun s hs => ⟨⟨0, by omega⟩, by dsimp only; omega, h6 s hs⟩⟩
+            · have hm1' : 1 ≤ m' := by omega
+              obtain ⟨hnd1, hlen1, hhd1, hlt1, hch1, hmem1⟩ := ih_m hm1' (by omega)
+              obtain ⟨hnd2, hlen2, hhd2, hlt2, hch2, hmem2⟩ := hblock_spec ⟨m', by omega⟩
+              have htake : (List.finRange p).take (m' + 1) = (List.finRange p).take m' ++ [⟨m', by omega⟩] := by
+                have h1 := List.take_succ_eq_append_getElem (l := List.finRange p) (i := m') (by rw [List.length_finRange]; omega)
+                rw [List.getElem_finRange] at h1; exact h1
+              simp only [htake, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+              refine ⟨nodup_append_disj hnd1 hnd2 (fun s hs1 hs2 => ?_),
+                by rw [List.length_append, hlen1, hlen2, Nat.add_mul, Nat.one_mul],
+                head?_append_of_some hhd1,
+                getLast?_append_of_some hlt2,
+                isAdjChain_append _ _ hch1 hch2 hlt1 hhd2 ?_,
+                fun s hs => ?_⟩
+              · obtain ⟨j, hj, hjs⟩ := hmem1 s hs1
+                have hs2' := hmem2 s hs2
+                have heq := hget_inj j ⟨m', by omega⟩ (hjs.symm.trans hs2')
+                have := congrArg Fin.val heq; dsimp only at this; omega
+              · have hout_eq : outPeg ⟨m' - 1, by omega⟩ = dAt ⟨m' - 1, by omega⟩ := by
+                  dsimp only [outPeg]; rw [dite_eq_left (by omega)]
+                have hin_eq : inPeg ⟨m', by omega⟩ = dAt ⟨m' - 1, by omega⟩ := by
+                  dsimp only [inPeg]; rw [dite_eq_right (by omega)]
+                rw [hout_eq, hin_eq]
+                have hne_ab : cAt ⟨m' - 1, by omega⟩ ≠ cAt ⟨m', by omega⟩ := fun e => by
+                  have := congrArg Fin.val (hget_inj _ _ e); dsimp only at this; omega
+                have hne_da : dAt ⟨m' - 1, by omega⟩ ≠ cAt ⟨m' - 1, by omega⟩ := fun e => by
+                  have := congrArg Fin.val (hget_inj _ _ e); dsimp only at this
+                  rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+                have hne_db : dAt ⟨m' - 1, by omega⟩ ≠ cAt ⟨m', by omega⟩ := fun e => by
+                  have := congrArg Fin.val (hget_inj _ _ e); dsimp only at this
+                  rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+                exact appendBottomState_s38_hanoiBridge hne_ab hne_da hne_db
+              · rcases List.mem_append.mp hs with h | h
+                · obtain ⟨j, hj, hjs⟩ := hmem1 s h; exact ⟨j, by omega, hjs⟩
+                · exact ⟨⟨m', by omega⟩, by dsimp only; omega, hmem2 s h⟩
+      obtain ⟨hnd, hlen, hhd, hlt, hch, _⟩ := hconcat p (by omega) (Nat.le_refl p)
+      refine ⟨((List.finRange p).take p).flatMap block, hnd, ?_, ?_, ?_, hch⟩
+      · rw [hlen, Nat.mul_comm, ← Nat.pow_succ]
+      · have hin0 : inPeg ⟨0, by omega⟩ = a := by dsimp only [inPeg]; simp
+        rw [hin0, hcAt0, appendBottomState_s38_ext] at hhd; exact hhd
+      · have houtL : outPeg ⟨p - 1, by omega⟩ = b := by dsimp only [outPeg]; rw [dite_eq_right (by omega)]
+        rw [houtL, hcAtLast, appendBottomState_s38_ext] at hlt; exact hlt
+
+/-- **Universal Hamiltonicity of `H_p^n`** (`3 ≤ p, 1 ≤ n`): every Hanoi graph `H_p^n` with `p ≥ 3` is Hamiltonian! -/
+theorem hanoi_hamiltonian {p : Nat} (hp : 3 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∃ L : List (State p n), IsHamCycle (HanoiAdj (p := p) (n := n)) L
+  | 0, hn => by omega
+  | 1, _ => by
+      have hab : (⟨0, by omega⟩ : Fin p) ≠ ⟨1, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+      obtain ⟨L, hnd, hlen, hhd, hlt, hch⟩ := hanoi_ham_path_ext hp 1 (by decide) ⟨0, by omega⟩ ⟨1, by omega⟩ hab
+      refine ⟨L, hnd, hlen, hch, extState ⟨0, by omega⟩, extState ⟨1, by omega⟩, hhd, hlt, ?_⟩
+      exact ⟨⟨0, by decide⟩, hab.symm, fun i hi => absurd (Fin.ext (by have := i.isLt; dsimp only; omega)) hi,
+        fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+  | n + 2, _ => by
+      -- Cyclically chain `p` subcopies `i`: in subcopy `i`, traverse from `extState ((i + 1) % p)` to `extState ((i + 2) % p)`!
+      let inPeg : Fin p → Fin p := fun i => ⟨(i.val + 1) % p, Nat.mod_lt _ (by omega)⟩
+      let outPeg : Fin p → Fin p := fun i => ⟨(i.val + 2) % p, Nat.mod_lt _ (by omega)⟩
+      have hne_io : ∀ i : Fin p, inPeg i ≠ outPeg i := fun i e => by
+        have hv := congrArg Fin.val e; dsimp only [inPeg, outPeg] at hv
+        have hi := i.isLt
+        rw [mod_lt_or_sub (by omega), mod_lt_or_sub (by omega)] at hv; split at hv <;> split at hv <;> omega
+      have hpath := fun i => hanoi_ham_path_ext hp (n + 1) (Nat.succ_le_succ (Nat.zero_le _)) (inPeg i) (outPeg i) (hne_io i)
+      let block : Fin p → List (State p (n + 2)) := fun i =>
+        (Classical.choose (hpath i)).map (fun u => appendBottomState_s38 u i)
+      have hblock_spec : ∀ i : Fin p,
+          (block i).Nodup ∧ (block i).length = p ^ (n + 1) ∧
+          (block i).head? = some (appendBottomState_s38 (extState (inPeg i)) i) ∧
+          (block i).getLast? = some (appendBottomState_s38 (extState (outPeg i)) i) ∧
+          IsAdjChain (HanoiAdj (p := p) (n := n + 2)) (block i) ∧
+          (∀ s ∈ block i, s ⟨n + 1, Nat.lt_succ_self _⟩ = i) := fun i => by
+        obtain ⟨hnd, hlen, hhd, hlt, hch⟩ := Classical.choose_spec (hpath i)
+        refine ⟨nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj i h) hnd,
+          by simp [block, hlen],
+          by dsimp only [block]; rw [List.head?_map, hhd]; rfl,
+          by dsimp only [block]; rw [List.getLast?_map, hlt]; rfl,
+          isAdjChain_map _ (fun _ _ h => appendBottomState_s38_hanoiAdj i h) _ hch,
+          fun s hs => by obtain ⟨u, _, rfl⟩ := List.mem_map.mp hs; exact appendBottomState_s38_last u i⟩
+      have hconcat : ∀ (m : Nat) (_hm1 : 1 ≤ m) (_hmp : m ≤ p),
+          let L := ((List.finRange p).take m).flatMap block
+          L.Nodup ∧ L.length = m * p ^ (n + 1) ∧
+          L.head? = some (appendBottomState_s38 (extState (inPeg ⟨0, by omega⟩)) ⟨0, by omega⟩) ∧
+          L.getLast? = some (appendBottomState_s38 (extState (outPeg ⟨m - 1, by omega⟩)) ⟨m - 1, by omega⟩) ∧
+          IsAdjChain (HanoiAdj (p := p) (n := n + 2)) L ∧
+          (∀ s ∈ L, (s ⟨n + 1, Nat.lt_succ_self _⟩).val < m) := by
+        intro m hm1 hmp
+        induction m with
+        | zero => omega
+        | succ m' ih_m =>
+            by_cases hm0 : m' = 0
+            · subst hm0
+              have ht1 : (List.finRange p).take 1 = [⟨0, by omega⟩] := by
+                have hlen_t : ((List.finRange p).take 1).length = 1 := by simp [List.length_take, List.length_finRange]; omega
+                cases ht : (List.finRange p).take 1 with
+                | nil => rw [ht] at hlen_t; simp at hlen_t
+                | cons x xs =>
+                    rw [ht] at hlen_t
+                    have hxs : xs = [] := List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hlen_t; omega)
+                    subst hxs
+                    have hx0 : x = ⟨0, by omega⟩ := by
+                      have hget : ((List.finRange p).take 1)[0]'(by rw [ht]; simp) = x := by simp only [ht, List.getElem_cons_zero]
+                      rw [List.getElem_take, List.getElem_finRange] at hget; exact hget.symm
+                    rw [hx0]
+              simp only [ht1, List.flatMap_cons, List.flatMap_nil, List.append_nil, Nat.zero_add, Nat.one_mul]
+              obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hblock_spec ⟨0, by omega⟩
+              exact ⟨h1, h2, h3, h4, h5, fun s hs => by rw [h6 s hs]; dsimp only; omega⟩
+            · have hm1' : 1 ≤ m' := by omega
+              obtain ⟨hnd1, hlen1, hhd1, hlt1, hch1, hmem1⟩ := ih_m hm1' (by omega)
+              obtain ⟨hnd2, hlen2, hhd2, hlt2, hch2, hmem2⟩ := hblock_spec ⟨m', by omega⟩
+              have htake : (List.finRange p).take (m' + 1) = (List.finRange p).take m' ++ [⟨m', by omega⟩] := by
+                have h1 := List.take_succ_eq_append_getElem (l := List.finRange p) (i := m') (by rw [List.length_finRange]; omega)
+                rw [List.getElem_finRange] at h1; exact h1
+              simp only [htake, List.flatMap_append, List.flatMap_cons, List.flatMap_nil, List.append_nil]
+              refine ⟨nodup_append_disj hnd1 hnd2 (fun s hs1 hs2 => by have := hmem1 s hs1; rw [hmem2 s hs2] at this; dsimp only at this; omega),
+                by rw [List.length_append, hlen1, hlen2, Nat.add_mul, Nat.one_mul],
+                head?_append_of_some hhd1,
+                getLast?_append_of_some hlt2,
+                isAdjChain_append _ _ hch1 hch2 hlt1 hhd2 ?_,
+                fun s hs => by
+                  rcases List.mem_append.mp hs with h | h
+                  · have := hmem1 s h; omega
+                  · rw [hmem2 s h]; dsimp only; omega⟩
+              have hsame_d : outPeg ⟨m' - 1, by omega⟩ = inPeg ⟨m', by omega⟩ :=
+                Fin.ext (by dsimp only [outPeg, inPeg]; rw [mod_lt_or_sub (by omega), mod_lt_or_sub (by omega)]; split <;> split <;> omega)
+              rw [hsame_d]
+              have hne_ab : (⟨m' - 1, by omega⟩ : Fin p) ≠ ⟨m', by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+              have hne_da : inPeg ⟨m', by omega⟩ ≠ ⟨m' - 1, by omega⟩ := fun e => by
+                have := congrArg Fin.val e; dsimp only [inPeg] at this; rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+              have hne_db : inPeg ⟨m', by omega⟩ ≠ ⟨m', by omega⟩ := fun e => by
+                have := congrArg Fin.val e; dsimp only [inPeg] at this; rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+              exact appendBottomState_s38_hanoiBridge hne_ab hne_da hne_db
+      obtain ⟨hnd, hlen, hhd, hlt, hch, _⟩ := hconcat p (by omega) (Nat.le_refl p)
+      refine ⟨((List.finRange p).take p).flatMap block, hnd, by rw [hlen, Nat.mul_comm, ← Nat.pow_succ], hch, _, _, hhd, hlt, ?_⟩
+      have hsame_d : outPeg ⟨p - 1, by omega⟩ = inPeg ⟨0, by omega⟩ :=
+        Fin.ext (by dsimp only [outPeg, inPeg]; rw [mod_lt_or_sub (by omega), mod_lt_or_sub (by omega)]; split <;> split <;> omega)
+      rw [hsame_d]
+      have hne_ab : (⟨p - 1, by omega⟩ : Fin p) ≠ ⟨0, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+      have hne_da : inPeg ⟨0, by omega⟩ ≠ ⟨p - 1, by omega⟩ := fun e => by
+        have := congrArg Fin.val e; dsimp only [inPeg] at this; rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+      have hne_db : inPeg ⟨0, by omega⟩ ≠ ⟨0, by omega⟩ := fun e => by
+        have := congrArg Fin.val e; dsimp only [inPeg] at this; rw [mod_lt_or_sub (by omega)] at this; split at this <;> omega
+      exact appendBottomState_s38_hanoiBridge hne_ab hne_da hne_db
+
+/-! ### Part 2: Exact Total / Average Distance Formulas (`S_p^n`, `H_p^2` Wiener Index, `H_p^3` Extreme Sum) -/
+
+/-- Exact total distance to an extreme vertex in `S_p^n` (`2 ≤ p, 1 ≤ n`):
+    `∑_{u ∈ S_p^n} d(u, extState a) = (p - 1) * p^(n - 1) * (2^n - 1)`
+    (equivalently, average distance to an extreme vertex is `((p - 1) / p) * (2^n - 1)`). -/
+theorem sierpinski_total_ext_dist_exact {p : Nat} (hp : 2 ≤ p) :
+    ∀ (n : Nat), 1 ≤ n → ∀ (a : Fin p),
+      ∃ d : State p n → Nat,
+        (∀ u : State p n, HasDist (SierpinskiAdj (p := p) (n := n)) u (extState a) (d u)) ∧
+        ((allStates p n).map d).sum = (p - 1) * p ^ (n - 1) * (2 ^ n - 1) := by
+  intro n hn a
+  refine ⟨sierPhi a, fun u => sierpinski_ext_dist_exact u a, ?_⟩
+  -- Prove by induction on `n` for ALL `a : Fin p` that `((allStates p n).map (sierPhi a)).sum = (p - 1) * p ^ (n - 1) * (2 ^ n - 1)`!
+  -- Wait: `allStates p (n + 1)` prepends disc `0` (`prependState x u`), whereas `sierPhi a` recurses on disc `n` (`restrictState`)!
+  -- Let's prove `sierPhi_prependState`: for any `x : Fin p` and `u : State p n`:
+  -- `sierPhi a (prependState x u) = 2 * sierPhi a u + (if x = a then 0 else 1)`?
+  -- CHECK! Let's check for `n = 1` (`u = (y)`, `prependState x u = (x, y)`):
+  -- In `sierPhi a`: disc `n` is the MOST significant bit (`2^n`)!
+  -- Wait: if `y = a`, `sierPhi a (x, a) = sierPhi a (x) = (if x = a then 0 else 1)`.
+  -- If `y ≠ a`, `sierPhi a (x, y) = 2^1 + sierPhi a (x)`? No! Look at `sierPhi` definition!
+  -- In `sierPhi`: if `v n ≠ a`, it recurses on `sierPhi (v n)` (NOT `sierPhi a`!) and adds `2^n`!
+  -- So `sierPhi a (prependState x u)` is:
+  --   Let `b` be the bottom-most peg different from `a`... NO!
+  --   EVEN SIMPLER: `allStates p (n + 1)` is in BIJECTION with `(List.finRange p).flatMap (fun c => (allStates p n).map (fun u => appendBottomState_s38 u c))`!
+  --   And `((allStates p (n + 1)).map f).sum` equals `((List.finRange p).map (fun c => ((allStates p n).map (fun u => f (appendBottomState_s38 u c))).sum)).sum`!!
+  have hsum_by_bottom : ∀ (m : Nat) (f : State p (m + 1) → Nat),
+      ((allStates p (m + 1)).map f).sum =
+      ((List.finRange p).map (fun c => ((allStates p m).map (fun u => f (appendBottomState_s38 u c))).sum)).sum := by
+    intro m f
+    let L1 := allStates p (m + 1)
+    let L2 := (List.finRange p).flatMap (fun c => (allStates p m).map (fun u => appendBottomState_s38 u c))
+    have hL2_len : L2.length = p ^ (m + 1) := by
+      have gen : ∀ l : List (Fin p),
+          (l.flatMap (fun c => (allStates p m).map (fun u => appendBottomState_s38 u c))).length = l.length * p ^ m := by
+        intro l; induction l with
+        | nil => simp
+        | cons c cs ih =>
+            simp only [List.flatMap_cons, List.length_append, List.length_map, allStates_length, ih, List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+      rw [gen (List.finRange p), List.length_finRange, Nat.pow_succ, Nat.mul_comm]
+    have hL2_nd : L2.Nodup := by
+      refine nodup_flatMap_disj (List.nodup_finRange p) _
+        (fun c _ => nodup_map_inj _ (fun _ _ h => appendBottomState_s38_inj c h) (allStates_nodup m))
+        (fun c1 c2 s _ _ h1 h2 => by
+          obtain ⟨u1, _, e1⟩ := List.mem_map.mp h1; obtain ⟨u2, _, e2⟩ := List.mem_map.mp h2
+          rw [← e1] at e2
+          have := congrFun e2 ⟨m, Nat.lt_succ_self m⟩
+          simpa [appendBottomState_s38] using this.symm)
+    have hL1_eq_L2 : ∀ s : State p (m + 1), s ∈ L1 ↔ s ∈ L2 := fun s => by
+      constructor
+      · intro _
+        let u : State p m := fun i => s ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+        refine List.mem_flatMap.mpr ⟨s ⟨m, Nat.lt_succ_self m⟩, List.mem_finRange _,
+          List.mem_map.mpr ⟨u, allStates_complete m u, ?_⟩⟩
+        funext i; unfold appendBottomState_s38
+        by_cases hi : i.val < m
+        · rw [dite_eq_left hi]
+        · rw [dite_eq_right hi]; congr 1; exact Fin.ext (by have := i.isLt; dsimp only; omega)
+      · intro _; exact allStates_complete (m + 1) s
+    -- Equal sums on `Nodup` lists with identical elements!
+    have hsum_eq : ∀ {α : Type} (l1 l2 : List α) (g : α → Nat),
+        l1.Nodup → l2.Nodup → (∀ x, x ∈ l1 ↔ x ∈ l2) → (l1.map g).sum = (l2.map g).sum := by
+      intro α l1 l2 g h1 h2 heq
+      -- Prove by induction on `l1`, removing `a` from `l2`!
+      induction l1 generalizing l2 with
+      | nil =>
+          cases l2 with
+          | nil => rfl
+          | cons b _ => exfalso; have := (heq b).mpr (List.mem_cons_self ..); simp at this
+      | cons a as ih =>
+          have hnd1 := List.nodup_cons.mp h1
+          have ha2 : a ∈ l2 := (heq a).mp (List.mem_cons_self ..)
+          -- Split `l2` at `a`: `l2 = pre ++ a :: post`!
+          have hsplit : ∃ pre post : List α, l2 = pre ++ a :: post := by
+            clear ih heq h1 h2 hnd1
+            induction l2 with
+            | nil => cases ha2
+            | cons x xs ihx =>
+                rcases List.mem_cons.mp ha2 with rfl | hm
+                · exact ⟨[], xs, rfl⟩
+                · obtain ⟨pre, post, rfl⟩ := ihx hm
+                  exact ⟨x :: pre, post, rfl⟩
+          obtain ⟨pre, post, rfl⟩ := hsplit
+          have hnd2' : (pre ++ post).Nodup := by
+            clear ih heq h1 hnd1 ha2
+            induction pre with
+            | nil => exact (List.nodup_cons.mp h2).2
+            | cons x xs ihx =>
+                have hc := List.nodup_cons.mp h2
+                refine List.nodup_cons.mpr ⟨fun hm => hc.1 ?_, ihx hc.2⟩
+                rcases List.mem_append.mp hm with h | h
+                · exact List.mem_append_left _ h
+                · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+          have ha_not : a ∉ pre ++ post := by
+            clear ih heq h1 hnd1 ha2 hnd2'
+            induction pre with
+            | nil => exact (List.nodup_cons.mp h2).1
+            | cons x xs ihx =>
+                have hc := List.nodup_cons.mp h2
+                intro hm
+                rcases List.mem_cons.mp hm with rfl | h
+                · exact hc.1 (List.mem_append_right _ (List.mem_cons_self ..))
+                · exact ihx hc.2 h
+          have heq' : ∀ x, x ∈ as ↔ x ∈ pre ++ post := fun x => by
+            constructor
+            · intro hx
+              have hxa : x ≠ a := fun e => hnd1.1 (e ▸ hx)
+              have hx2 := (heq x).mp (List.mem_cons_of_mem _ hx)
+              rcases List.mem_append.mp hx2 with h | h
+              · exact List.mem_append_left _ h
+              · rcases List.mem_cons.mp h with rfl | h'
+                · exact absurd rfl hxa
+                · exact List.mem_append_right _ h'
+            · intro hx
+              have hxa : x ≠ a := fun e => ha_not (e ▸ hx)
+              have hx2 : x ∈ pre ++ a :: post := by
+                rcases List.mem_append.mp hx with h | h
+                · exact List.mem_append_left _ h
+                · exact List.mem_append_right _ (List.mem_cons_of_mem _ h)
+              rcases List.mem_cons.mp ((heq x).mpr hx2) with rfl | h
+              · exact absurd rfl hxa
+              · exact h
+          have hih := ih (pre ++ post) hnd1.2 hnd2' heq'
+          simp only [List.map_cons, List.sum_cons, List.map_append, List.sum_append] at hih ⊢
+          omega
+    rw [hsum_eq L1 L2 f (allStates_nodup (m + 1)) hL2_nd hL1_eq_L2]
+    have hflat_sum : ∀ l : List (Fin p),
+        ((l.flatMap (fun c => (allStates p m).map (fun u => appendBottomState_s38 u c))).map f).sum =
+        (l.map (fun c => ((allStates p m).map (fun u => f (appendBottomState_s38 u c))).sum)).sum := by
+      intro l; induction l with
+      | nil => rfl
+      | cons c cs ih =>
+          simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons, List.map_map, ih]
+          rfl
+    exact hflat_sum (List.finRange p)
+  -- Now prove the sum formula by induction on `n` for ALL `a : Fin p`!
+  have hmain : ∀ m : Nat, 1 ≤ m → ∀ b : Fin p,
+      ((allStates p m).map (sierPhi b)).sum = (p - 1) * p ^ (m - 1) * (2 ^ m - 1) := by
+    intro m hm
+    induction m with
+    | zero => omega
+    | succ m' ih =>
+        intro b
+        cases m' with
+        | zero =>
+            -- `m = 1`: `allStates p 1` has `1` state with `sierPhi b = 0` and `p - 1` states with `sierPhi b = 1`!
+            have h1 := hsum_by_bottom 0 (sierPhi b)
+            rw [h1]
+            have hall0 : allStates p 0 = [fun i : Fin 0 => Fin.elim0 i] := by rfl
+            have hval : ∀ c : Fin p, ((allStates p 0).map (fun u => sierPhi b (appendBottomState_s38 u c))).sum =
+                if c = b then 0 else 1 := fun c => by
+              rw [hall0]; simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+              unfold sierPhi; dsimp only [appendBottomState_s38]
+              by_cases hcb : c = b
+              · simp [hcb, sierPhi]
+              · simp [hcb, sierPhi]
+            have hmap : (List.finRange p).map (fun c => ((allStates p 0).map (fun u => sierPhi b (appendBottomState_s38 u c))).sum) =
+                (List.finRange p).map (fun c => if c = b then 0 else 1) := by
+              apply List.map_congr_left; intro c _; exact hval c
+            rw [hmap]
+            have hcnt : ((List.finRange p).map (fun c => if c = b then 0 else 1)).sum = p - 1 := by
+              have hne : ((List.finRange p).filter (fun c => c != b)).length = p - 1 := by
+                have hs := filter_add_not_len (List.finRange p) (fun c => c == b)
+                have h1' : ((List.finRange p).filter (fun c => c == b)).length = 1 := by
+                  have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun c => c == b)) [b] (nodup_filter_fin _ _ (List.nodup_finRange p))
+                    (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+                  have hle2 := nodup_length_le_of_subset [b] ((List.finRange p).filter (fun c => c == b)) (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+                    (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+                  simp at hle1 hle2; omega
+                have hcg : (List.finRange p).filter (fun c => !(c == b)) = (List.finRange p).filter (fun c => c != b) := by
+                  apply List.filter_congr; intro x _; rfl
+                rw [h1', hcg, List.length_finRange] at hs; omega
+              have hsum_ite : ∀ l : List (Fin p), (l.map (fun c => if c = b then 0 else 1)).sum = (l.filter (fun c => c != b)).length := by
+                intro l; induction l with
+                | nil => rfl
+                | cons x xs ihx =>
+                    simp only [List.map_cons, List.sum_cons, List.filter_cons, ihx]
+                    by_cases h : x = b <;> simp [h]; omega
+              rw [hsum_ite, hne]
+            rw [hcnt]; simp
+        | succ k =>
+            -- `m = k + 2`: `sierPhi b (appendBottomState_s38 u c) = if c = b then sierPhi b u else 2^(k+1) + sierPhi c u`!
+            rw [hsum_by_bottom (k + 1) (sierPhi b)]
+            have hrec : ∀ (c : Fin p) (u : State p (k + 1)),
+                sierPhi b (appendBottomState_s38 u c) =
+                if c = b then sierPhi b u else 2 ^ (k + 1) + sierPhi b u := by
+              intro c u
+              have hlast : appendBottomState_s38 u c ⟨k + 1, Nat.lt_succ_self _⟩ = c := appendBottomState_s38_last u c
+              have hrest : restrictState (appendBottomState_s38 u c) = u := by
+                funext i; unfold restrictState appendBottomState_s38; simp [i.isLt]
+              have heq : sierPhi b (appendBottomState_s38 u c) = sierPhi b u + (if c = b then 0 else 2 ^ (k + 1)) := by
+                have hdef : sierPhi b (appendBottomState_s38 u c) =
+                    sierPhi b (restrictState (appendBottomState_s38 u c)) +
+                    (if appendBottomState_s38 u c ⟨k + 1, Nat.lt_succ_self _⟩ = b then 0 else 2 ^ (k + 1)) := rfl
+                rw [hdef, hlast, hrest]
+              rw [heq]; by_cases hcb : c = b <;> simp [hcb, Nat.add_comm]
+            have hrow : ∀ c : Fin p,
+                ((allStates p (k + 1)).map (fun u => sierPhi b (appendBottomState_s38 u c))).sum =
+                (p - 1) * p ^ k * (2 ^ (k + 1) - 1) + (if c = b then 0 else p ^ (k + 1) * 2 ^ (k + 1)) := by
+              intro c
+              have hih := ih (Nat.succ_le_succ (Nat.zero_le k))
+              by_cases hcb : c = b
+              · subst hcb
+                have heq : (allStates p (k + 1)).map (fun u => sierPhi c (appendBottomState_s38 u c)) =
+                    (allStates p (k + 1)).map (sierPhi c) := by
+                  apply List.map_congr_left; intro u _; rw [hrec c u, ite_eq_left rfl]
+                rw [heq, hih c]; simp
+              · have heq : (allStates p (k + 1)).map (fun u => sierPhi b (appendBottomState_s38 u c)) =
+                    (allStates p (k + 1)).map (fun u => 2 ^ (k + 1) + sierPhi b u) := by
+                  apply List.map_congr_left; intro u _; rw [hrec c u, ite_eq_right hcb]
+                rw [heq]
+                have hadd : ∀ l : List (State p (k + 1)),
+                    (l.map (fun u => 2 ^ (k + 1) + sierPhi b u)).sum =
+                    l.length * 2 ^ (k + 1) + (l.map (sierPhi b)).sum := by
+                  intro l; induction l with
+                  | nil => simp
+                  | cons u us ihu =>
+                      simp only [List.map_cons, List.sum_cons, List.length_cons, ihu, Nat.add_mul, Nat.one_mul]; omega
+                rw [hadd, allStates_length, hih b, ite_eq_right hcb]
+                simp only [Nat.add_sub_cancel]; omega
+            have hmap : (List.finRange p).map (fun c => ((allStates p (k + 1)).map (fun u => sierPhi b (appendBottomState_s38 u c))).sum) =
+                (List.finRange p).map (fun c => (p - 1) * p ^ k * (2 ^ (k + 1) - 1) + (if c = b then 0 else p ^ (k + 1) * 2 ^ (k + 1))) := by
+              apply List.map_congr_left; intro c _; exact hrow c
+            rw [hmap]
+            have hsum_add : ∀ (l : List (Fin p)) (A B : Nat),
+                (l.map (fun c => A + (if c = b then 0 else B))).sum =
+                l.length * A + (l.filter (fun c => c != b)).length * B := by
+              intro l A B; induction l with
+              | nil => simp
+              | cons c cs ihc =>
+                  simp only [List.map_cons, List.sum_cons, List.length_cons, List.filter_cons, ihc, Nat.add_mul, Nat.one_mul]
+                  by_cases h : c = b <;> simp [h, Nat.add_mul, Nat.one_mul] <;> omega
+            rw [hsum_add, List.length_finRange]
+            have hne : ((List.finRange p).filter (fun c => c != b)).length = p - 1 := by
+              have hs := filter_add_not_len (List.finRange p) (fun c => c == b)
+              have h1' : ((List.finRange p).filter (fun c => c == b)).length = 1 := by
+                have hle1 := nodup_length_le_of_subset ((List.finRange p).filter (fun c => c == b)) [b] (nodup_filter_fin _ _ (List.nodup_finRange p))
+                  (fun x hx => by have hx' := (List.mem_filter.mp hx).2; rw [beq_iff_eq] at hx'; subst hx'; exact List.mem_cons_self ..)
+                have hle2 := nodup_length_le_of_subset [b] ((List.finRange p).filter (fun c => c == b)) (List.nodup_cons.mpr ⟨by simp, List.nodup_nil⟩)
+                  (fun x hx => by simp only [List.mem_singleton] at hx; subst hx; exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩)
+                simp at hle1 hle2; omega
+              have hcg : (List.finRange p).filter (fun c => !(c == b)) = (List.finRange p).filter (fun c => c != b) := by
+                apply List.filter_congr; intro x _; rfl
+              rw [h1', hcg, List.length_finRange] at hs; omega
+            rw [hne]
+            have hp_pow : p * p ^ k = p ^ (k + 1) := by rw [Nat.pow_succ, Nat.mul_comm]
+            have h2_pow : 2 ^ (k + 2) - 1 = (2 ^ (k + 1) - 1) + 2 ^ (k + 1) := by
+              have hpos : 1 ≤ 2 ^ (k + 1) := Nat.one_le_pow (k + 1) 2 (by decide)
+              rw [Nat.pow_succ]; omega
+            simp only [Nat.add_sub_cancel]
+            rw [h2_pow, Nat.mul_add]
+            have ht1 : p * ((p - 1) * p ^ k * (2 ^ (k + 1) - 1)) = (p - 1) * p ^ (k + 1) * (2 ^ (k + 1) - 1) := by
+              calc p * ((p - 1) * p ^ k * (2 ^ (k + 1) - 1))
+                  = (p * ((p - 1) * p ^ k)) * (2 ^ (k + 1) - 1) := (Nat.mul_assoc _ _ _).symm
+                _ = ((p - 1) * (p * p ^ k)) * (2 ^ (k + 1) - 1) := by rw [Nat.mul_left_comm]
+                _ = (p - 1) * p ^ (k + 1) * (2 ^ (k + 1) - 1) := by rw [hp_pow]
+            have ht2 : (p - 1) * (p ^ (k + 1) * 2 ^ (k + 1)) = (p - 1) * p ^ (k + 1) * 2 ^ (k + 1) :=
+              (Nat.mul_assoc _ _ _).symm
+            rw [ht1, ht2]
+  exact hmain n hn a
+
+/-- Helper: sum of `f : Fin p → Nat` over `List.finRange p` when `f` takes a constant value outside a 1- or 2-element set. -/
+theorem sum_finRange_ite1 {p : Nat} (a : Fin p) (vEq vNe : Nat) :
+    ((List.finRange p).map (fun x => if x = a then vEq else vNe)).sum = vEq + (p - 1) * vNe := by
+  have h1 : ∀ l : List (Fin p), l.Nodup → a ∈ l →
+      (l.map (fun x => if x = a then vEq else vNe)).sum = vEq + (l.length - 1) * vNe := by
+    intro l hnd ha
+    induction l with
+    | nil => cases ha
+    | cons x xs ih =>
+        have hc := List.nodup_cons.mp hnd
+        simp only [List.map_cons, List.sum_cons, List.length_cons]
+        rcases List.mem_cons.mp ha with rfl | hxs
+        · rw [ite_eq_left rfl]
+          have hrest : (xs.map (fun y => if y = a then vEq else vNe)).sum = xs.length * vNe := by
+            have hgo : ∀ m : List (Fin p), a ∉ m → (m.map (fun y => if y = a then vEq else vNe)).sum = m.length * vNe := by
+              intro m hm; induction m with
+              | nil => simp
+              | cons z zs ihz =>
+                  have hza : z ≠ a := fun e => hm (e ▸ List.mem_cons_self ..)
+                  simp only [List.map_cons, List.sum_cons, List.length_cons, ite_eq_right hza,
+                    ihz (fun h => hm (List.mem_cons_of_mem _ h)), Nat.add_mul, Nat.one_mul]; omega
+            exact hgo xs hc.1
+          rw [hrest]; simp
+        · have hxa : x ≠ a := fun e => hc.1 (e ▸ hxs)
+          rw [ite_eq_right hxa, ih hc.2 hxs]
+          have hpos : 1 ≤ xs.length := by cases xs with | nil => cases hxs | cons _ _ => simp
+          have hsub : xs.length - 1 + 1 = xs.length := Nat.sub_add_cancel hpos
+          calc vNe + (vEq + (xs.length - 1) * vNe)
+              = vEq + (vNe + (xs.length - 1) * vNe) := by omega
+            _ = vEq + ((xs.length - 1 + 1) * vNe) := by rw [Nat.add_mul, Nat.one_mul]; omega
+            _ = vEq + xs.length * vNe := by rw [hsub]
+            _ = vEq + (xs.length + 1 - 1) * vNe := by simp
+  have := h1 (List.finRange p) (List.nodup_finRange p) (List.mem_finRange a)
+  rwa [List.length_finRange] at this
+
+theorem sum_finRange_ite2 {p : Nat} {a b : Fin p} (hab : a ≠ b) (vA vB vOther : Nat) :
+    ((List.finRange p).map (fun x => if x = a then vA else if x = b then vB else vOther)).sum =
+    vA + vB + (p - 2) * vOther := by
+  have hp2 : 2 ≤ p := by
+    have := a.isLt; have := b.isLt; have hne : a.val ≠ b.val := fun e => hab (Fin.ext e); omega
+  have h1 : ∀ l : List (Fin p), l.Nodup → a ∈ l → b ∈ l →
+      (l.map (fun x => if x = a then vA else if x = b then vB else vOther)).sum =
+      vA + vB + (l.length - 2) * vOther := by
+    intro l hnd ha hb
+    induction l with
+    | nil => cases ha
+    | cons x xs ih =>
+        have hc := List.nodup_cons.mp hnd
+        simp only [List.map_cons, List.sum_cons, List.length_cons]
+        rcases List.mem_cons.mp ha with rfl | hxa
+        · rw [ite_eq_left rfl]
+          have hxb : b ∈ xs := by
+            rcases List.mem_cons.mp hb with rfl | h
+            · exact absurd rfl hab
+            · exact h
+          have hrest : (xs.map (fun y => if y = a then vA else if y = b then vB else vOther)).sum =
+              vB + (xs.length - 1) * vOther := by
+            have hcg : xs.map (fun y => if y = a then vA else if y = b then vB else vOther) =
+                xs.map (fun y => if y = b then vB else vOther) := by
+              apply List.map_congr_left; intro y hy
+              have hya : y ≠ a := fun e => hc.1 (e ▸ hy)
+              rw [ite_eq_right hya]
+            rw [hcg]
+            have hgo : ∀ m : List (Fin p), m.Nodup → b ∈ m →
+                (m.map (fun y => if y = b then vB else vOther)).sum = vB + (m.length - 1) * vOther := by
+              intro m hm hbm; induction m with
+              | nil => cases hbm
+              | cons z zs ihz =>
+                  have hcm := List.nodup_cons.mp hm
+                  simp only [List.map_cons, List.sum_cons, List.length_cons]
+                  rcases List.mem_cons.mp hbm with rfl | hzs
+                  · rw [ite_eq_left rfl]
+                    have h0 : ∀ r : List (Fin p), b ∉ r → (r.map (fun y => if y = b then vB else vOther)).sum = r.length * vOther := by
+                      intro r hr; induction r with
+                      | nil => simp
+                      | cons q qs ihq =>
+                          have hqb : q ≠ b := fun e => hr (e ▸ List.mem_cons_self ..)
+                          simp only [List.map_cons, List.sum_cons, List.length_cons, ite_eq_right hqb,
+                            ihq (fun h => hr (List.mem_cons_of_mem _ h)), Nat.add_mul, Nat.one_mul]; omega
+                    rw [h0 zs hcm.1]; simp
+                  · have hzb : z ≠ b := fun e => hcm.1 (e ▸ hzs)
+                    rw [ite_eq_right hzb, ihz hcm.2 hzs]
+                    have hpos : 1 ≤ zs.length := by cases zs with | nil => cases hzs | cons _ _ => simp
+                    have hsub : zs.length - 1 + 1 = zs.length := Nat.sub_add_cancel hpos
+                    calc vOther + (vB + (zs.length - 1) * vOther)
+                        = vB + ((zs.length - 1 + 1) * vOther) := by rw [Nat.add_mul, Nat.one_mul]; omega
+                      _ = vB + zs.length * vOther := by rw [hsub]
+                      _ = vB + (zs.length + 1 - 1) * vOther := by simp
+            exact hgo xs hc.2 hxb
+          rw [hrest]
+          have hsub : xs.length + 1 - 2 = xs.length - 1 := by omega
+          rw [hsub]; omega
+        · rcases List.mem_cons.mp hb with rfl | hxb
+          · have hba_ne : b ≠ a := fun e => hc.1 (e ▸ hxa)
+            rw [ite_eq_right hba_ne, ite_eq_left rfl]
+            have hcg : xs.map (fun y => if y = a then vA else if y = b then vB else vOther) =
+                xs.map (fun y => if y = a then vA else vOther) := by
+              apply List.map_congr_left; intro y hy
+              have hyb : y ≠ b := fun e => hc.1 (e ▸ hy)
+              by_cases hya : y = a <;> simp [hya, hyb]
+            rw [hcg]
+            have hgo : ∀ m : List (Fin p), m.Nodup → a ∈ m →
+                (m.map (fun y => if y = a then vA else vOther)).sum = vA + (m.length - 1) * vOther := by
+              intro m hm ham; induction m with
+              | nil => cases ham
+              | cons z zs ihz =>
+                  have hcm := List.nodup_cons.mp hm
+                  simp only [List.map_cons, List.sum_cons, List.length_cons]
+                  rcases List.mem_cons.mp ham with rfl | hzs
+                  · rw [ite_eq_left rfl]
+                    have h0 : ∀ r : List (Fin p), a ∉ r → (r.map (fun y => if y = a then vA else vOther)).sum = r.length * vOther := by
+                      intro r hr; induction r with
+                      | nil => simp
+                      | cons q qs ihq =>
+                          have hqa : q ≠ a := fun e => hr (e ▸ List.mem_cons_self ..)
+                          simp only [List.map_cons, List.sum_cons, List.length_cons, ite_eq_right hqa,
+                            ihq (fun h => hr (List.mem_cons_of_mem _ h)), Nat.add_mul, Nat.one_mul]; omega
+                    rw [h0 zs hcm.1]; simp
+                  · have hza : z ≠ a := fun e => hcm.1 (e ▸ hzs)
+                    rw [ite_eq_right hza, ihz hcm.2 hzs]
+                    have hpos : 1 ≤ zs.length := by cases zs with | nil => cases hzs | cons _ _ => simp
+                    have hsub : zs.length - 1 + 1 = zs.length := Nat.sub_add_cancel hpos
+                    calc vOther + (vA + (zs.length - 1) * vOther)
+                        = vA + ((zs.length - 1 + 1) * vOther) := by rw [Nat.add_mul, Nat.one_mul]; omega
+                      _ = vA + zs.length * vOther := by rw [hsub]
+                      _ = vA + (zs.length + 1 - 1) * vOther := by simp
+            rw [hgo xs hc.2 hxa]
+            have hsub : xs.length + 1 - 2 = xs.length - 1 := by omega
+            rw [hsub]; omega
+          · have hxa_ne : x ≠ a := fun e => hc.1 (e ▸ hxa)
+            have hxb_ne : x ≠ b := fun e => hc.1 (e ▸ hxb)
+            rw [ite_eq_right hxa_ne, ite_eq_right hxb_ne, ih hc.2 hxa hxb]
+            have hge2 : 2 ≤ xs.length := by
+              have hnd2 : ([a, b] : List (Fin p)).Nodup := by
+                simp only [List.nodup_cons, List.mem_cons, List.mem_nil_iff, or_false, List.nodup_nil, and_true]
+                exact ⟨hab, not_false⟩
+              have hle := nodup_length_le_of_subset [a, b] xs hnd2 (fun z hz => by
+                simp only [List.mem_cons, List.mem_nil_iff, or_false] at hz; rcases hz with rfl | rfl <;> assumption)
+              simp at hle; exact hle
+            have hsub : xs.length - 2 + 1 = xs.length + 1 - 2 := by omega
+            calc vOther + (vA + vB + (xs.length - 2) * vOther)
+                = vA + vB + ((xs.length - 2 + 1) * vOther) := by rw [Nat.add_mul, Nat.one_mul]; omega
+              _ = vA + vB + (xs.length + 1 - 2) * vOther := by rw [hsub]
+  have := h1 (List.finRange p) (List.nodup_finRange p) (List.mem_finRange a) (List.mem_finRange b)
+  rwa [List.length_finRange] at this
+
+theorem sum_finRange_const {p : Nat} (c : Nat) :
+    ((List.finRange p).map (fun _ => c)).sum = p * c := by
+  have hgo : ∀ l : List (Fin p), (l.map (fun _ => c)).sum = l.length * c := by
+    intro l; induction l with
+    | nil => simp
+    | cons _ _ ih => simp only [List.map_cons, List.sum_cons, List.length_cons, ih, Nat.add_mul, Nat.one_mul]; omega
+  rw [hgo, List.length_finRange]
+
+/-- Helper: decompose `((allStates p 2).map f).sum` into a double sum over `x, y : Fin p`. -/
+theorem sum_allStates2 {p : Nat} (f : State p 2 → Nat) :
+    ((allStates p 2).map f).sum =
+    ((List.finRange p).map (fun x => ((List.finRange p).map (fun y => f (fun i => if i.val = 0 then x else y))).sum)).sum := by
+  have h0 : allStates p 0 = [fun i : Fin 0 => Fin.elim0 i] := rfl
+  have h1 : allStates p 1 = (List.finRange p).map (fun y => prependState y (fun i : Fin 0 => Fin.elim0 i)) := by
+    unfold allStates; rw [h0]
+    have hgo : ∀ l : List (Fin p),
+        l.flatMap (fun y => ([fun i : Fin 0 => Fin.elim0 i]).map (prependState y)) =
+        l.map (fun y => prependState y (fun i : Fin 0 => Fin.elim0 i)) := by
+      intro l; induction l with | nil => rfl | cons x xs ih => rw [List.flatMap_cons, List.map_cons, ih]; rfl
+    exact hgo (List.finRange p)
+  have h2 : allStates p 2 = (List.finRange p).flatMap (fun x => (allStates p 1).map (prependState x)) := rfl
+  rw [h2, h1]
+  have hflat : ∀ l : List (Fin p),
+      ((l.flatMap (fun x => ((List.finRange p).map (fun y => prependState y (fun i : Fin 0 => Fin.elim0 i))).map (prependState x))).map f).sum =
+      (l.map (fun x => ((List.finRange p).map (fun y => f (fun i => if i.val = 0 then x else y))).sum)).sum := by
+    intro l; induction l with
+    | nil => rfl
+    | cons x xs ih =>
+        simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons, ih]
+        congr 1; rw [List.map_map, List.map_map]; congr 1; apply List.map_congr_left; intro y _
+        change f (prependState x (prependState y (fun i : Fin 0 => Fin.elim0 i))) = f (fun i => if i.val = 0 then x else y)
+        congr 1; funext i
+        match i with
+        | ⟨0, _⟩ => rfl
+        | ⟨1, _⟩ => rfl
+  exact hflat (List.finRange p)
+
+/-- **Exact Wiener Index of `H_p^2`** (`3 ≤ p`):
+    `∑_{u, v ∈ H_p^2} d(u, v) = 2 * p * (p - 1) * (p^2 + 3)`
+    (equivalently, unordered Wiener index `W(H_p^2) = p * (p - 1) * (p^2 + 3)`). -/
+theorem hanoi_n2_wiener_exact {p : Nat} (hp : 3 ≤ p) :
+    ∃ d : State p 2 → State p 2 → Nat,
+      (∀ u v : State p 2, HasDist (HanoiAdj (p := p) (n := 2)) u v (d u v)) ∧
+      ((allStates p 2).map (fun u => ((allStates p 2).map (fun v => d u v)).sum)).sum =
+      2 * p * (p - 1) * (p ^ 2 + 3) := by
+  refine ⟨hanoi2Dist p, fun u v => hanoi_n2_dist_exact hp u v, ?_⟩
+  -- For a fixed `u = (ux, uy)`, compute `∑_v hanoi2Dist p u v`:
+  --   * If `ux = uy` (extreme, `p` states): sum = `2 * (p - 1) * (p + 2)`? Wait: let's compute!
+  --     - `vy = uy`: `vx = ux` (d=0), `vx ≠ ux` (`p-1`, d=1) -> sum `p - 1`
+  --     - `vy ≠ uy` (`p-1` choices): `vx = ux` (d=3), `vx = vy` (d=3), `vx ∉ {ux, vy}` (`p-2`, d=2) -> `2p + 2`
+  --     - Total for extreme `u`: `(p - 1) + (p - 1)*(2p + 2) = (p - 1)*(2p + 3)`!
+  --       Check `p = 3`: `2 * 9 = 18` ✓!
+  --   * If `ux ≠ uy` (non-extreme, `p*(p-1)` states):
+  --     - `vy = uy`: `vx = ux` (d=0), `vx ≠ ux` (`p-1`, d=1) -> sum `p - 1`
+  --     - `vy = ux`: `vx = ux` (d=3), `vx = uy` (d=3), `vx ∉ {ux, uy}` (`p-2`, d=2) -> `2p + 2`
+  --     - `vy ∉ {ux, uy}` (`p-2` choices): `vx = ux` (d=1), `vx ≠ ux` (`p-1`, d=2) -> `2p - 1`
+  --     - Total for non-extreme `u`: `(p - 1) + (2p + 2) + (p - 2)*(2p - 1) = 2p^2 - 2p + 3`!
+  --       Check `p = 3`: `18 - 6 + 3 = 15` ✓!
+  --   * Grand sum: `p * (p - 1) * (2p + 3) + p * (p - 1) * (2p^2 - 2p + 3) = p * (p - 1) * (2p^2 + 6) = 2 * p * (p - 1) * (p^2 + 3)`!!
+  have hrow_ext : ∀ ux : Fin p,
+      ((allStates p 2).map (fun v => hanoi2Dist p (fun _ => ux) v)).sum = (p - 1) * (2 * p + 3) := by
+    intro ux
+    rw [sum_allStates2]
+    -- Swap outer/inner sum or evaluate inner sum for fixed `vx`! Actually `sum_allStates2` has outer `vx`, inner `vy`:
+    -- Better: swap `vx` and `vy`? No, evaluate directly for fixed `vx`!
+    -- For `u = (ux, ux)`:
+    --   - `vx = ux`: `vy = ux` (d=0), `vy ≠ ux` (`p-1`, d=3) -> `3*(p - 1)`
+    --   - `vx ≠ ux` (`p-1` choices): `vy = ux` (d=1), `vy = vx` (d=3), `vy ∉ {ux, vx}` (`p-2`, d=2) -> `4 + 2*(p-2) = 2*p`
+    --   Total: `3*(p - 1) + (p - 1)*(2*p) = (p - 1)*(2*p + 3)`!!
+    have hinner : ∀ vx : Fin p,
+        ((List.finRange p).map (fun vy => hanoi2Dist p (fun _ => ux) (fun i => if i.val = 0 then vx else vy))).sum =
+        if vx = ux then 3 * (p - 1) else 2 * p := by
+      intro vx
+      by_cases hvu : vx = ux
+      · subst hvu
+        rw [ite_eq_left rfl]
+        have hcg : (List.finRange p).map (fun vy => hanoi2Dist p (fun _ => vx) (fun i => if i.val = 0 then vx else vy)) =
+            (List.finRange p).map (fun vy => if vy = vx then 0 else 3) := by
+          apply List.map_congr_left; intro vy _
+          unfold hanoi2Dist; by_cases h : vy = vx
+          · subst h; simp
+          · simp [h, Ne.symm h]
+        rw [hcg, sum_finRange_ite1]; omega
+      · rw [ite_eq_right hvu]
+        have hcg : (List.finRange p).map (fun vy => hanoi2Dist p (fun _ => ux) (fun i => if i.val = 0 then vx else vy)) =
+            (List.finRange p).map (fun vy => if vy = ux then 1 else if vy = vx then 3 else 2) := by
+          apply List.map_congr_left; intro vy _
+          unfold hanoi2Dist
+          by_cases hyu : vy = ux
+          · subst hyu; simp [hvu, Ne.symm hvu]
+          · by_cases hyv : vy = vx
+            · subst hyv; simp [hvu, Ne.symm hvu]
+            · simp [hvu, Ne.symm hvu, hyu, Ne.symm hyu, hyv, Ne.symm hyv]
+        rw [hcg, sum_finRange_ite2 (Ne.symm hvu)]; omega
+    have hmap : (List.finRange p).map (fun vx => ((List.finRange p).map (fun vy => hanoi2Dist p (fun _ => ux) (fun i => if i.val = 0 then vx else vy))).sum) =
+        (List.finRange p).map (fun vx => if vx = ux then 3 * (p - 1) else 2 * p) := by
+      apply List.map_congr_left; intro vx _; exact hinner vx
+    rw [hmap, sum_finRange_ite1, Nat.mul_add]
+    have : (p - 1) * (2 * p) = (p - 1) * (2 * p) := rfl
+    omega
+  have hrow_nonext : ∀ {ux uy : Fin p}, ux ≠ uy →
+      ((allStates p 2).map (fun v => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) v)).sum =
+      2 * p * p - 2 * p + 3 := by
+    intro ux uy hxy
+    rw [sum_allStates2]
+    -- For `u = (ux, uy)` with `ux ≠ uy`:
+    --   - `vx = ux`: `vy = uy` (d=0), `vy = ux` (d=3), `vy ∉ {ux, uy}` (`p-2`, d=1) -> `3 + (p - 2) = p + 1`
+    --   - `vx = uy`: `vy = uy` (d=1), `vy = ux` (d=3), `vy ∉ {ux, uy}` (`p-2`, d=2) -> `4 + 2*(p - 2) = 2*p`
+    --   - `vx ∉ {ux, uy}` (`p-2` choices): `vy = uy` (d=1), `vy ≠ uy` (`p-1`, d=2) -> `1 + 2*(p - 1) = 2*p - 1`
+    --   Total: `(p + 1) + 2*p + (p - 2)*(2*p - 1) = 3*p + 1 + 2*p^2 - 5*p + 2 = 2*p^2 - 2*p + 3`!!
+    have hinner : ∀ vx : Fin p,
+        ((List.finRange p).map (fun vy => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) (fun i => if i.val = 0 then vx else vy))).sum =
+        if vx = ux then p + 1 else if vx = uy then 2 * p else 2 * p - 1 := by
+      intro vx
+      by_cases hvx : vx = ux
+      · subst hvx; rw [ite_eq_left rfl]
+        have hcg : (List.finRange p).map (fun vy => hanoi2Dist p (fun i => if i.val = 0 then vx else uy) (fun i => if i.val = 0 then vx else vy)) =
+            (List.finRange p).map (fun vy => if vy = uy then 0 else if vy = vx then 3 else 1) := by
+          apply List.map_congr_left; intro vy _
+          unfold hanoi2Dist
+          by_cases hyu : vy = uy
+          · subst hyu; simp
+          · by_cases hyv : vy = vx
+            · subst hyv; simp [hxy, Ne.symm hxy]
+            · simp [hxy, hyu, Ne.symm hyu, hyv, Ne.symm hyv]
+        rw [hcg, sum_finRange_ite2 (Ne.symm hxy)]; omega
+      · by_cases hvy : vx = uy
+        · subst hvy; rw [ite_eq_right hvx, ite_eq_left rfl]
+          have hcg : (List.finRange p).map (fun vy => hanoi2Dist p (fun i => if i.val = 0 then ux else vx) (fun i => if i.val = 0 then vx else vy)) =
+              (List.finRange p).map (fun vy => if vy = vx then 1 else if vy = ux then 3 else 2) := by
+            apply List.map_congr_left; intro vy _
+            unfold hanoi2Dist
+            by_cases hyv : vy = vx
+            · subst hyv; simp [hxy]
+            · by_cases hyu : vy = ux
+              · subst hyu; simp [hxy, Ne.symm hxy]
+              · simp [hxy, hyv, Ne.symm hyv, hyu, Ne.symm hyu]
+          rw [hcg, sum_finRange_ite2 (Ne.symm hxy)]; omega
+        · rw [ite_eq_right hvx, ite_eq_right hvy]
+          have hcg : (List.finRange p).map (fun vy => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) (fun i => if i.val = 0 then vx else vy)) =
+              (List.finRange p).map (fun vy => if vy = uy then 1 else 2) := by
+            apply List.map_congr_left; intro vy _
+            unfold hanoi2Dist
+            by_cases hyu : vy = uy
+            · subst hyu; simp [Ne.symm hvx]
+            · by_cases hyx : vy = ux
+              · subst hyx; simp [hvx, Ne.symm hvx, hvy, hxy, Ne.symm hxy]
+              · simp [Ne.symm hvx, hvy, hxy, hyu, Ne.symm hyu, Ne.symm hyx]
+          rw [hcg, sum_finRange_ite1]; omega
+    have hmap : (List.finRange p).map (fun vx => ((List.finRange p).map (fun vy => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) (fun i => if i.val = 0 then vx else vy))).sum) =
+        (List.finRange p).map (fun vx => if vx = ux then p + 1 else if vx = uy then 2 * p else 2 * p - 1) := by
+      apply List.map_congr_left; intro vx _; exact hinner vx
+    rw [hmap, sum_finRange_ite2 hxy]
+    have hmul : (p - 2) * (2 * p - 1) + 5 * p = 2 * p * p + 2 := by
+      have h1 : (p - 2) * (2 * p - 1) + (p - 2) = (p - 2) * (2 * p) := by
+        rw [← Nat.mul_succ (p - 2) (2 * p - 1), Nat.succ_eq_add_one, Nat.sub_add_cancel (by omega)]
+      have h2 : (p - 2) * (2 * p) + 4 * p = 2 * p * p := by
+        calc (p - 2) * (2 * p) + 4 * p = (p - 2) * (2 * p) + 2 * (2 * p) := by omega
+          _ = (p - 2 + 2) * (2 * p) := (Nat.add_mul _ _ _).symm
+          _ = p * (2 * p) := by rw [Nat.sub_add_cancel (by omega)]
+          _ = 2 * p * p := by rw [Nat.mul_left_comm, Nat.mul_assoc]
+      omega
+    omega
+  rw [sum_allStates2]
+  have houter : ∀ ux : Fin p,
+      ((List.finRange p).map (fun uy => ((allStates p 2).map (fun v => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) v)).sum)).sum =
+      (p - 1) * (2 * p + 3) + (p - 1) * (2 * p * p - 2 * p + 3) := by
+    intro ux
+    have hcg : (List.finRange p).map (fun uy => ((allStates p 2).map (fun v => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) v)).sum) =
+        (List.finRange p).map (fun uy => if uy = ux then (p - 1) * (2 * p + 3) else 2 * p * p - 2 * p + 3) := by
+      apply List.map_congr_left; intro uy _
+      by_cases h : uy = ux
+      · subst h; rw [ite_eq_left rfl]
+        have hst : (fun i : Fin 2 => if i.val = 0 then uy else uy) = (fun _ => uy) := by funext i; split <;> rfl
+        rw [hst]; exact hrow_ext uy
+      · rw [ite_eq_right h]; exact hrow_nonext (Ne.symm h)
+    rw [hcg, sum_finRange_ite1]
+  have hmap : (List.finRange p).map (fun ux => ((List.finRange p).map (fun uy => ((allStates p 2).map (fun v => hanoi2Dist p (fun i => if i.val = 0 then ux else uy) v)).sum)).sum) =
+      (List.finRange p).map (fun _ => (p - 1) * (2 * p + 3) + (p - 1) * (2 * p * p - 2 * p + 3)) := by
+    apply List.map_congr_left; intro ux _; exact houter ux
+  rw [hmap, sum_finRange_const]
+  have hpp : 2 * (p * p) = 2 * p * p := (Nat.mul_assoc 2 p p).symm
+  have hge : 2 * p ≤ 2 * p * p := by
+    have : 3 * p ≤ p * p := Nat.mul_le_mul_right p hp; omega
+  have hcomb : (p - 1) * (2 * p + 3) + (p - 1) * (2 * p * p - 2 * p + 3) = (p - 1) * (2 * (p ^ 2 + 3)) := by
+    rw [← Nat.mul_add, Nat.pow_two]
+    congr 1; omega
+  rw [hcomb]
+  calc p * ((p - 1) * (2 * (p ^ 2 + 3)))
+      = p * (2 * ((p - 1) * (p ^ 2 + 3))) := by congr 1; rw [Nat.mul_left_comm]
+    _ = (2 * p) * ((p - 1) * (p ^ 2 + 3)) := by rw [← Nat.mul_assoc, Nat.mul_comm p 2]
+    _ = 2 * p * (p - 1) * (p ^ 2 + 3) := (Nat.mul_assoc _ _ _).symm
+
+/-- Exact closed-form distance from any state `u` to extreme state `extState a` in `H_p^3` (`4 ≤ p`). -/
+def hanoi3ExtDist {p : Nat} (a : Fin p) (u : State p 3) : Nat :=
+  if u 2 = a then
+    if u 1 = a then (if u 0 = a then 0 else 1)
+    else (if u 0 = a ∨ u 0 = u 1 then 3 else 2)
+  else
+    if u 1 = a then (if u 0 = a ∨ u 0 = u 2 then 5 else 4)
+    else if u 1 = u 2 then (if u 0 = a ∨ u 0 = u 2 then 5 else 4)
+    else (if u 0 = a ∨ u 0 = u 1 ∨ u 0 = u 2 then 4 else 3)
+
+theorem hanoi3ExtDist_lip {p : Nat} (a : Fin p) {u v : State p 3} (hadj : HanoiAdj u v) :
+    hanoi3ExtDist a u ≤ hanoi3ExtDist a v + 1 := by
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  unfold hanoi3ExtDist
+  match d with
+  | ⟨0, _⟩ =>
+      have hy : u 1 = v 1 := hsame 1 (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      have hz : u 2 = v 2 := hsame 2 (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      rw [hy, hz]
+      by_cases hza : v 2 = a
+      · simp only [hza, ↓reduceIte]
+        by_cases hya : v 1 = a
+        · simp only [hya, ↓reduceIte]; split <;> split <;> omega
+        · simp only [hya, ↓reduceIte]; split <;> split <;> omega
+      · simp only [hza, ↓reduceIte]
+        by_cases hya : v 1 = a
+        · simp only [hya, ↓reduceIte]; split <;> split <;> omega
+        · by_cases hyz : v 1 = v 2
+          · simp only [hyz, ↓reduceIte]
+            by_cases h1 : u 0 = a ∨ u 0 = v 2 <;> by_cases h2 : v 0 = a ∨ v 0 = v 2 <;> simp [h1, h2]
+          · simp only [hya, hyz, ↓reduceIte]
+            by_cases h1 : u 0 = a ∨ u 0 = v 1 ∨ u 0 = v 2 <;> by_cases h2 : v 0 = a ∨ v 0 = v 1 ∨ v 0 = v 2 <;> simp [h1, h2]
+  | ⟨1, _⟩ =>
+      have hx : u 0 = v 0 := hsame 0 (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      have hz : u 2 = v 2 := hsame 2 (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      have h0 : u 0 ≠ u 1 ∧ u 0 ≠ v 1 := htop 0 (by dsimp only; omega)
+      rw [hx] at h0 ⊢
+      rw [hz]
+      by_cases hza : v 2 = a
+      · simp only [hza, ↓reduceIte]
+        by_cases hyu : u 1 = a <;> by_cases hyv : v 1 = a <;> by_cases hxv : v 0 = a
+        · simp only [hyu, hyv, hxv, ↓reduceIte]; omega
+        · simp only [hyu, hyv, hxv, ↓reduceIte]; omega
+        · exfalso; exact h0.1 (hxv.trans hyu.symm)
+        · simp only [hyu, hyv, hxv, h0.2, or_self, ↓reduceIte]; omega
+        · exfalso; exact h0.2 (hxv.trans hyv.symm)
+        · simp only [hyu, hyv, hxv, h0.1, or_self, ↓reduceIte]; omega
+        · simp only [hyu, hyv, hxv, true_or, ↓reduceIte]; omega
+        · simp only [hyu, hyv, hxv, h0.1, h0.2, or_self, ↓reduceIte]; omega
+      · simp only [hza, ↓reduceIte]
+        by_cases hyu_a : u 1 = a <;> by_cases hyv_a : v 1 = a <;>
+        by_cases hyu_z : u 1 = v 2 <;> by_cases hyv_z : v 1 = v 2 <;>
+        by_cases hxv_a : v 0 = a <;> by_cases hxv_z : v 0 = v 2
+        all_goals (
+          try (exfalso; exact h0.1 (hxv_a.trans hyu_a.symm))
+          try (exfalso; exact h0.2 (hxv_a.trans hyv_a.symm))
+          try (exfalso; exact h0.1 (hxv_z.trans hyu_z.symm))
+          try (exfalso; exact h0.2 (hxv_z.trans hyv_z.symm))
+          try (simp [hyu_a, hyv_a, hyu_z, hyv_z, hxv_a, hxv_z, h0.1, h0.2]))
+  | ⟨2, _⟩ =>
+      have hx : u 0 = v 0 := hsame 0 (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      have hy : u 1 = v 1 := hsame 1 (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      have h0 : u 0 ≠ u 2 ∧ u 0 ≠ v 2 := htop 0 (by dsimp only; omega)
+      have h1 : u 1 ≠ u 2 ∧ u 1 ≠ v 2 := htop 1 (by dsimp only; omega)
+      rw [hx] at h0 ⊢
+      rw [hy] at h1 ⊢
+      by_cases hzu : u 2 = a <;> by_cases hzv : v 2 = a
+      · simp only [hzu, hzv, ↓reduceIte]; omega
+      · subst hzu; simp only [↓reduceIte, hzv, h0.1, h0.2, h1.1, h1.2, false_or, or_false]
+        by_cases hxy : v 0 = v 1 <;> simp [hxy]
+      · subst hzv; simp only [↓reduceIte, hzu, h0.1, h0.2, h1.1, h1.2, false_or, or_false]
+        by_cases hxy : v 0 = v 1 <;> simp [hxy]
+      · simp only [↓reduceIte, hzu, hzv, h0.1, h0.2, h1.1, h1.2, or_false]
+        by_cases hya : v 1 = a <;> by_cases hxa : v 0 = a <;>
+        by_cases hxy : v 0 = v 1 <;> simp [hya, hxa, hxy]
+
+theorem hanoi3ExtDist_walk {p : Nat} (hp : 4 ≤ p) (a : Fin p) :
+    ∀ (k : Nat) (u : State p 3), hanoi3ExtDist a u = k →
+      Walk (HanoiAdj (p := p) (n := 3)) u (extState a) k := by
+  -- Helper: find a peg in `Fin p` avoiding any 3 given pegs (`4 ≤ p`)!
+  have hex_avoid3 : ∀ b1 b2 b3 : Fin p, ∃ q : Fin p, q ≠ b1 ∧ q ≠ b2 ∧ q ≠ b3 := fun b1 b2 b3 => by
+    let F := (List.finRange p).filter (fun q => q != b1 && q != b2 && q != b3)
+    have hpos : 0 < F.length := by
+      have hsp := filter_add_not_len (List.finRange p) (fun q => q == b1 || q == b2 || q == b3)
+      have hle3 : ((List.finRange p).filter (fun q => q == b1 || q == b2 || q == b3)).length ≤ 3 := by
+        have hsub : ∀ q ∈ (List.finRange p).filter (fun q => q == b1 || q == b2 || q == b3), q ∈ ([b1, b2, b3] : List (Fin p)) := fun q hq => by
+          have hc := (List.mem_filter.mp hq).2; simp only [Bool.or_eq_true, beq_iff_eq] at hc
+          rcases hc with (rfl | rfl) | rfl <;> simp
+        have hle := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub
+        simp at hle; exact hle
+      have hcg : (List.finRange p).filter (fun q => !(q == b1 || q == b2 || q == b3)) = F := by
+        apply List.filter_congr; intro q _; simp [bne, Bool.and_assoc]
+      rw [hcg, List.length_finRange] at hsp; omega
+    cases hf : F with
+    | nil => rw [hf] at hpos; simp at hpos
+    | cons q _ =>
+        have hq := (List.mem_filter.mp (by rw [hf]; exact List.mem_cons_self .. : q ∈ F)).2
+        simp only [Bool.and_eq_true, bne_iff_ne] at hq
+        exact ⟨q, hq.1.1, hq.1.2, hq.2⟩
+  intro k
+  induction k with
+  | zero =>
+      intro u hu
+      have heq : u = extState a := by
+        unfold hanoi3ExtDist at hu
+        funext i
+        have h3 : u ⟨0, by decide⟩ = a ∧ u ⟨1, by decide⟩ = a ∧ u ⟨2, by decide⟩ = a := by
+          split at hu
+          · split at hu
+            · split at hu
+              · exact ⟨‹_›, ‹_›, ‹_›⟩
+              · omega
+            · split at hu <;> omega
+          · split at hu
+            · split at hu <;> omega
+            · split at hu
+              · split at hu <;> omega
+              · split at hu <;> omega
+        match i with
+        | ⟨0, _⟩ => exact h3.1
+        | ⟨1, _⟩ => exact h3.2.1
+        | ⟨2, _⟩ => exact h3.2.2
+      rw [heq]; exact Walk.nil _
+  | succ k' ih =>
+      intro u hu
+      -- Always find a neighbor `v` with `hanoi3ExtDist a v = k'`!
+      have hstep : ∃ v : State p 3, HanoiAdj u v ∧ hanoi3ExtDist a v = k' := by
+        let x := u 0; let y := u 1; let z := u 2
+        have hmv0 : ∀ q : Fin p, q ≠ x → HanoiAdj u (setDisc u 0 q) := fun q hq =>
+          ⟨0, by simpa [setDisc, x] using hq.symm, fun i hi => (setDisc_ne u hi _).symm, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+        have hmv1 : ∀ q : Fin p, q ≠ y → x ≠ y → x ≠ q → HanoiAdj u (setDisc u 1 q) := fun q hqy hxy hxq =>
+          ⟨1, by simpa [setDisc, y] using hqy.symm, fun i hi => (setDisc_ne u hi _).symm, fun j hj => by
+            match j with | ⟨0, _⟩ => simpa [setDisc, x, y] using ⟨hxy, hxq⟩ | ⟨1, _⟩ => dsimp only at hj; omega | ⟨2, _⟩ => dsimp only at hj; omega⟩
+        have hmv2 : ∀ q : Fin p, q ≠ z → x ≠ z → x ≠ q → y ≠ z → y ≠ q → HanoiAdj u (setDisc u 2 q) := fun q hqz hxz hxq hyz hyq =>
+          ⟨2, by simpa [setDisc, z] using hqz.symm, fun i hi => (setDisc_ne u hi _).symm, fun j hj => by
+            match j with
+            | ⟨0, _⟩ => simpa [setDisc, x, z] using ⟨hxz, hxq⟩
+            | ⟨1, _⟩ => simpa [setDisc, y, z] using ⟨hyz, hyq⟩
+            | ⟨2, _⟩ => dsimp only at hj; omega⟩
+        by_cases hza : z = a
+        · by_cases hya : y = a
+          · -- `z = a, y = a, x ≠ a`: move disc 0 to `a`!
+            have hxa : x ≠ a := fun e => by
+              unfold hanoi3ExtDist at hu; simp only [x, y, z] at hza hya e; simp only [hza, hya, e, ↓reduceIte] at hu; omega
+            refine ⟨setDisc u 0 a, hmv0 a hxa.symm, ?_⟩
+            unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hxa hu ⊢
+            simp [hza, hya, hxa] at hu ⊢; omega
+          · by_cases hx : x = a ∨ x = y
+            · -- `z = a, y ≠ a, x ∈ {a, y}` (dist = 3): move disc 0 to `q ∉ {a, y}` (dist = 2)!
+              obtain ⟨q, hqa, hqy, _⟩ := hex_avoid3 a y a
+              have hqx : q ≠ x := fun e => by rcases hx with h | h <;> rw [h] at e; exact hqa e; exact hqy e
+              refine ⟨setDisc u 0 q, hmv0 q hqx, ?_⟩
+              unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hx hqa hqy hu ⊢
+              simp [hza, hya, hx, hqa, hqy] at hu ⊢; omega
+            · -- `z = a, y ≠ a, x ∉ {a, y}` (dist = 2): move disc 1 to `a` (dist = 1)!
+              have hxa : x ≠ a := fun e => hx (Or.inl e)
+              have hxy : x ≠ y := fun e => hx (Or.inr e)
+              refine ⟨setDisc u 1 a, hmv1 a (Ne.symm hya) hxy hxa, ?_⟩
+              unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hxa hxy hu ⊢
+              simp [hza, hya, hxa, hxy] at hu ⊢; omega
+        · by_cases hya : y = a
+          · by_cases hx : x = a ∨ x = z
+            · -- `z ≠ a, y = a, x ∈ {a, z}` (dist = 5): move disc 0 to `q ∉ {a, z}` (dist = 4)!
+              obtain ⟨q, hqa, hqz, _⟩ := hex_avoid3 a z a
+              have hqx : q ≠ x := fun e => by rcases hx with h | h <;> rw [h] at e; exact hqa e; exact hqz e
+              refine ⟨setDisc u 0 q, hmv0 q hqx, ?_⟩
+              unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hx hqa hqz hu ⊢
+              simp [hza, hya, hx, hqa, hqz] at hu ⊢; omega
+            · -- `z ≠ a, y = a, x ∉ {a, z}` (dist = 4): move disc 1 to `q ∉ {a, z, x}` (dist = 3)!
+              obtain ⟨q, hqa, hqz, hqx⟩ := hex_avoid3 a z x
+              have hxa : x ≠ a := fun e => hx (Or.inl e)
+              have hxz : x ≠ z := fun e => hx (Or.inr e)
+              refine ⟨setDisc u 1 q, hmv1 q (by rw [hya]; exact hqa) (by rw [hya]; exact hxa) hqx.symm, ?_⟩
+              unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hxa hxz hqa hqz hqx hu ⊢
+              simp [hza, hya, hxa, hxz, hqa, hqz, hqx.symm] at hu ⊢; omega
+          · by_cases hyz : y = z
+            · by_cases hx : x = a ∨ x = z
+              · -- `z ≠ a, y = z, x ∈ {a, z}` (dist = 5): move disc 0 to `q ∉ {a, z}` (dist = 4)!
+                obtain ⟨q, hqa, hqz, _⟩ := hex_avoid3 a z a
+                have hqx : q ≠ x := fun e => by rcases hx with h | h <;> rw [h] at e; exact hqa e; exact hqz e
+                refine ⟨setDisc u 0 q, hmv0 q hqx, ?_⟩
+                unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hyz hx hqa hqz hu ⊢
+                simp [hza, hyz, hx, hqa, hqz] at hu ⊢; omega
+              · -- `z ≠ a, y = z, x ∉ {a, z}` (dist = 4): move disc 1 to `q ∉ {a, z, x}` (dist = 3)!
+                obtain ⟨q, hqa, hqz, hqx⟩ := hex_avoid3 a z x
+                have hxa : x ≠ a := fun e => hx (Or.inl e)
+                have hxz : x ≠ z := fun e => hx (Or.inr e)
+                refine ⟨setDisc u 1 q, hmv1 q (by rw [hyz]; exact hqz) (by rw [hyz]; exact hxz) hqx.symm, ?_⟩
+                unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hyz hxa hxz hqa hqz hqx hu ⊢
+                simp [hza, hyz, hxa, hxz, hqa, hqz, hqx.symm] at hu ⊢; omega
+            · by_cases hx : x = a ∨ x = y ∨ x = z
+              · -- `z ≠ a, y ∉ {a, z}, x ∈ {a, y, z}` (dist = 4): move disc 0 to `q ∉ {a, y, z}` (dist = 3)!
+                obtain ⟨q, hqa, hqy, hqz⟩ := hex_avoid3 a y z
+                have hqx : q ≠ x := fun e => by rcases hx with h | h | h <;> rw [h] at e; exact hqa e; exact hqy e; exact hqz e
+                refine ⟨setDisc u 0 q, hmv0 q hqx, ?_⟩
+                unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hyz hx hqa hqy hqz hu ⊢
+                simp [hza, hya, hyz, hx, hqa, hqy, hqz] at hu ⊢; omega
+              · -- `z ≠ a, y ∉ {a, z}, x ∉ {a, y, z}` (dist = 3): move disc 2 to `a` (dist = 2)!
+                have hxa : x ≠ a := fun e => hx (Or.inl e)
+                have hxy : x ≠ y := fun e => hx (Or.inr (Or.inl e))
+                have hxz : x ≠ z := fun e => hx (Or.inr (Or.inr e))
+                refine ⟨setDisc u 2 a, hmv2 a (Ne.symm hza) hxz hxa hyz hya, ?_⟩
+                unfold hanoi3ExtDist at hu ⊢; simp only [setDisc, x, y, z] at hza hya hyz hxa hxy hxz hu ⊢
+                simp [hza, hya, hyz, hxa, hxy, hxz] at hu ⊢; omega
+      obtain ⟨v, hadj, hv⟩ := hstep
+      exact Walk.cons hadj (ih v hv)
+
+theorem hanoi3ExtDist_exact {p : Nat} (hp : 4 ≤ p) (a : Fin p) (u : State p 3) :
+    HasDist (HanoiAdj (p := p) (n := 3)) u (extState a) (hanoi3ExtDist a u) := by
+  refine ⟨hanoi3ExtDist_walk hp a (hanoi3ExtDist a u) u rfl, fun k hw => ?_⟩
+  have hlip : ∀ {s t : State p 3} {m : Nat}, Walk (HanoiAdj (p := p) (n := 3)) s t m →
+      hanoi3ExtDist a s ≤ hanoi3ExtDist a t + m := by
+    intro s t m w; induction w with
+    | nil _ => omega
+    | cons hadj _ ih => have := hanoi3ExtDist_lip a hadj; omega
+  have h := hlip hw
+  have h0 : hanoi3ExtDist a (extState a) = 0 := by unfold hanoi3ExtDist extState; simp
+  rw [h0] at h; omega
+
+/-- Helper: decompose `((allStates p 3).map f).sum` into a triple sum over `z, y, x : Fin p`. -/
+theorem sum_allStates3 {p : Nat} (f : State p 3 → Nat) :
+    ((allStates p 3).map f).sum =
+    ((List.finRange p).map (fun x =>
+      ((List.finRange p).map (fun y =>
+        ((List.finRange p).map (fun z => f (st3 x y z z))).sum)).sum)).sum := by
+  have h0 : allStates p 0 = [fun i : Fin 0 => Fin.elim0 i] := rfl
+  have h1 : allStates p 1 = (List.finRange p).map (fun z => prependState z (fun i : Fin 0 => Fin.elim0 i)) := by
+    unfold allStates; rw [h0]
+    have hgo : ∀ l : List (Fin p),
+        l.flatMap (fun z => ([fun i : Fin 0 => Fin.elim0 i]).map (prependState z)) =
+        l.map (fun z => prependState z (fun i : Fin 0 => Fin.elim0 i)) := by
+      intro l; induction l with | nil => rfl | cons x xs ih => rw [List.flatMap_cons, List.map_cons, ih]; rfl
+    exact hgo (List.finRange p)
+  have h2 : allStates p 2 = (List.finRange p).flatMap (fun y => (allStates p 1).map (prependState y)) := rfl
+  have h3 : allStates p 3 = (List.finRange p).flatMap (fun x => (allStates p 2).map (prependState x)) := rfl
+  rw [h3, h2, h1]
+  have houter : ∀ lx : List (Fin p),
+      ((lx.flatMap (fun x =>
+        ((List.finRange p).flatMap (fun y =>
+          ((List.finRange p).map (fun z => prependState z (fun i : Fin 0 => Fin.elim0 i))).map (prependState y))).map (prependState x))).map f).sum =
+      (lx.map (fun x =>
+        ((List.finRange p).map (fun y =>
+          ((List.finRange p).map (fun z => f (st3 x y z z))).sum)).sum)).sum := by
+    intro lx; induction lx with
+    | nil => rfl
+    | cons x xs ihx =>
+        simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons, ihx]
+        congr 1
+        have hmid : ∀ ly : List (Fin p),
+            (((ly.flatMap (fun y =>
+              ((List.finRange p).map (fun z => prependState z (fun i : Fin 0 => Fin.elim0 i))).map (prependState y))).map (prependState x)).map f).sum =
+            (ly.map (fun y => ((List.finRange p).map (fun z => f (st3 x y z z))).sum)).sum := by
+          intro ly; induction ly with
+          | nil => rfl
+          | cons y ys ihy =>
+              simp only [List.flatMap_cons, List.map_append, List.sum_append, List.map_cons, List.sum_cons, ihy]
+              congr 1; rw [List.map_map, List.map_map, List.map_map]; congr 1; apply List.map_congr_left; intro z _
+              change f (prependState x (prependState y (prependState z (fun i : Fin 0 => Fin.elim0 i)))) = f (st3 x y z z)
+              congr 1; funext i
+              match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+        exact hmid (List.finRange p)
+  exact houter (List.finRange p)
+
+/-- **Exact Total Extreme-Vertex Distance on `H_p^3`** (`4 ≤ p`):
+    `∑_{u ∈ H_p^3} d(u, extState a) = (p - 1) * (3 * p^2 + 7 * p + 1)`
+    (equivalently, average distance to an extreme vertex is `(p - 1)(3p^2 + 7p + 1) / p^3`). -/
+theorem hanoi_H3_total_ext_dist_exact {p : Nat} (hp : 4 ≤ p) (a : Fin p) :
+    ∃ d : State p 3 → Nat,
+      (∀ u : State p 3, HasDist (HanoiAdj (p := p) (n := 3)) u (extState a) (d u)) ∧
+      ((allStates p 3).map d).sum = (p - 1) * (3 * p ^ 2 + 7 * p + 1) := by
+  refine ⟨hanoi3ExtDist a, hanoi3ExtDist_exact hp a, ?_⟩
+  rw [sum_allStates3]
+  -- Evaluate inner sum over `z`, then `y`, then `x`!
+  -- Fixed `x, y`:
+  --   * `x = a, y = a`: `z = a` (0), `z ≠ a` (`p-1`, 5) -> `5*(p - 1)`
+  --   * `x = a, y ≠ a`: `z = a` (3), `z = y` (5), `z ∉ {a, y}` (`p-2`, 4) -> `8 + 4*(p-2) = 4*p`
+  --   * `x ≠ a, y = a`: `z = a` (1), `z = x` (5), `z ∉ {a, x}` (`p-2`, 4) -> `6 + 4*(p-2) = 4*p - 2`
+  --   * `x ≠ a, y = x`: `z = a` (3), `z = x` (5), `z ∉ {a, x}` (`p-2`, 4) -> `8 + 4*(p-2) = 4*p`
+  --   * `x ≠ a, y ∉ {a, x}`: `z = a` (2), `z = x` (4), `z = y` (4), `z ∉ {a, x, y}` (`p-3`, 3) -> `10 + 3*(p-3) = 3*p + 1`
+  -- Sum over `y` for fixed `x`:
+  --   * `x = a`: `5*(p-1) + (p-1)*(4*p) = (p-1)*(4*p + 5)`
+  --   * `x ≠ a`: `(4*p - 2) + (4*p) + (p - 2)*(3*p + 1) = 3*p^2 + 3*p - 4`
+  -- Sum over `x`: `(p-1)*(4*p + 5) + (p-1)*(3*p^2 + 3*p - 4) = (p-1)*(3*p^2 + 7*p + 1)`!!
+  have hsum_ite3 : ∀ {b1 b2 b3 : Fin p}, b1 ≠ b2 → b1 ≠ b3 → b2 ≠ b3 →
+      ∀ v1 v2 v3 vO : Nat,
+      ((List.finRange p).map (fun z => if z = b1 then v1 else if z = b2 then v2 else if z = b3 then v3 else vO)).sum =
+      v1 + v2 + v3 + (p - 3) * vO := by
+    intro b1 b2 b3 h12 h13 h23 v1 v2 v3 vO
+    -- Rewrite via `sum_finRange_ite2` after pulling out `b1`? Even simpler: split `z = b1` vs `z ≠ b1`!
+    -- Wait: `(if z = b1 then v1 else g z) + vO = (if z = b1 then v1 else vO) + (if z = b1 then vO else g z)`!
+    have hpt : ∀ z : Fin p,
+        (if z = b1 then v1 else if z = b2 then v2 else if z = b3 then v3 else vO) + vO =
+        (if z = b1 then v1 else vO) + (if z = b2 then v2 else if z = b3 then v3 else vO) := by
+      intro z
+      by_cases h1 : z = b1
+      · subst h1; simp [h12, h13]
+      · by_cases h2 : z = b2
+        · subst h2; simp [h1]; omega
+        · by_cases h3 : z = b3
+          · subst h3; simp [h1, h2]; omega
+          · simp [h1, h2, h3]
+    have hadd : ∀ l : List (Fin p),
+        (l.map (fun z => (if z = b1 then v1 else if z = b2 then v2 else if z = b3 then v3 else vO) + vO)).sum =
+        (l.map (fun z => if z = b1 then v1 else if z = b2 then v2 else if z = b3 then v3 else vO)).sum + l.length * vO := by
+      intro l; induction l with
+      | nil => simp
+      | cons _ _ ih => simp only [List.map_cons, List.sum_cons, List.length_cons, ih, Nat.add_mul, Nat.one_mul]; omega
+    have hadd2 : ∀ l : List (Fin p),
+        (l.map (fun z => (if z = b1 then v1 else vO) + (if z = b2 then v2 else if z = b3 then v3 else vO))).sum =
+        (l.map (fun z => if z = b1 then v1 else vO)).sum +
+        (l.map (fun z => if z = b2 then v2 else if z = b3 then v3 else vO)).sum := by
+      intro l; induction l with
+      | nil => simp
+      | cons _ _ ih => simp only [List.map_cons, List.sum_cons, ih]; omega
+    have hcg : (List.finRange p).map (fun z => (if z = b1 then v1 else if z = b2 then v2 else if z = b3 then v3 else vO) + vO) =
+        (List.finRange p).map (fun z => (if z = b1 then v1 else vO) + (if z = b2 then v2 else if z = b3 then v3 else vO)) := by
+      apply List.map_congr_left; intro z _; exact hpt z
+    have heq := congrArg List.sum hcg
+    rw [hadd, hadd2, List.length_finRange, sum_finRange_ite1 b1, sum_finRange_ite2 h23] at heq
+    have hsub : (p - 1) * vO + (p - 2) * vO = p * vO + (p - 3) * vO := by
+      rw [← Nat.add_mul, ← Nat.add_mul]; congr 1; omega
+    omega
+  have hinner_z : ∀ x y : Fin p,
+      ((List.finRange p).map (fun z => hanoi3ExtDist a (st3 x y z z))).sum =
+      if x = a then (if y = a then 5 * (p - 1) else 4 * p)
+      else (if y = a then 4 * p - 2 else if y = x then 4 * p else 3 * p + 1) := by
+    intro x y
+    by_cases hxa : x = a
+    · subst hxa; rw [ite_eq_left rfl]
+      by_cases hya : y = x
+      · subst hya; rw [ite_eq_left rfl]
+        have hcg : (List.finRange p).map (fun z => hanoi3ExtDist y (st3 y y z z)) =
+            (List.finRange p).map (fun z => if z = y then 0 else 5) := by
+          apply List.map_congr_left; intro z _
+          unfold hanoi3ExtDist st3; by_cases h : z = y <;> simp [h]
+        rw [hcg, sum_finRange_ite1]; omega
+      · rw [ite_eq_right hya]
+        have hcg : (List.finRange p).map (fun z => hanoi3ExtDist x (st3 x y z z)) =
+            (List.finRange p).map (fun z => if z = x then 3 else if z = y then 5 else 4) := by
+          apply List.map_congr_left; intro z _
+          unfold hanoi3ExtDist st3
+          by_cases hzx : z = x
+          · subst hzx; simp [hya]
+          · by_cases hzy : z = y
+            · subst hzy; simp [hya]
+            · simp [hya, hzx, hzy, Ne.symm hzy]
+        rw [hcg, sum_finRange_ite2 (Ne.symm hya)]; omega
+    · rw [ite_eq_right hxa]
+      by_cases hya : y = a
+      · subst hya; rw [ite_eq_left rfl]
+        have hcg : (List.finRange p).map (fun z => hanoi3ExtDist y (st3 x y z z)) =
+            (List.finRange p).map (fun z => if z = y then 1 else if z = x then 5 else 4) := by
+          apply List.map_congr_left; intro z _
+          unfold hanoi3ExtDist st3
+          by_cases hzy : z = y
+          · subst hzy; simp [hxa]
+          · by_cases hzx : z = x
+            · subst hzx; simp [hxa]
+            · simp [hxa, hzy, hzx, Ne.symm hzx]
+        rw [hcg, sum_finRange_ite2 (Ne.symm hxa)]; omega
+      · by_cases hyx : y = x
+        · subst hyx; rw [ite_eq_right hya, ite_eq_left rfl]
+          have hcg : (List.finRange p).map (fun z => hanoi3ExtDist a (st3 y y z z)) =
+              (List.finRange p).map (fun z => if z = a then 3 else if z = y then 5 else 4) := by
+            apply List.map_congr_left; intro z _
+            unfold hanoi3ExtDist st3
+            by_cases hza : z = a
+            · subst hza; simp [hya]
+            · by_cases hzy : z = y
+              · subst hzy; simp [hya]
+              · simp [hya, hza, hzy, Ne.symm hzy]
+          rw [hcg, sum_finRange_ite2 (Ne.symm hya)]; omega
+        · rw [ite_eq_right hya, ite_eq_right hyx]
+          have hcg : (List.finRange p).map (fun z => hanoi3ExtDist a (st3 x y z z)) =
+              (List.finRange p).map (fun z => if z = a then 2 else if z = x then 4 else if z = y then 4 else 3) := by
+            apply List.map_congr_left; intro z _
+            unfold hanoi3ExtDist st3
+            by_cases hza : z = a
+            · subst hza; simp [hxa, hya, Ne.symm hyx]
+            · by_cases hzx : z = x
+              · subst hzx; simp [hxa, hya, hyx, Ne.symm hyx]
+              · by_cases hzy : z = y
+                · subst hzy; simp [hxa, hya, hyx, Ne.symm hyx]
+                · simp [hxa, hya, hza, hzx, hzy, Ne.symm hyx, Ne.symm hzx, Ne.symm hzy]
+          rw [hcg, hsum_ite3 (Ne.symm hxa) (Ne.symm hya) (Ne.symm hyx)]; omega
+  have hmid_y : ∀ x : Fin p,
+      ((List.finRange p).map (fun y => ((List.finRange p).map (fun z => hanoi3ExtDist a (st3 x y z z))).sum)).sum =
+      if x = a then (p - 1) * (4 * p + 5) else 3 * p * p + 3 * p - 4 := by
+    intro x
+    have hcg : (List.finRange p).map (fun y => ((List.finRange p).map (fun z => hanoi3ExtDist a (st3 x y z z))).sum) =
+        (List.finRange p).map (fun y =>
+          if x = a then (if y = a then 5 * (p - 1) else 4 * p)
+          else (if y = a then 4 * p - 2 else if y = x then 4 * p else 3 * p + 1)) := by
+      apply List.map_congr_left; intro y _; exact hinner_z x y
+    rw [hcg]
+    by_cases hxa : x = a
+    · subst hxa; simp only [↓reduceIte, sum_finRange_ite1]; rw [Nat.mul_add]; omega
+    · simp only [hxa, ↓reduceIte, sum_finRange_ite2 (Ne.symm hxa)]
+      have hmul : (p - 2) * (3 * p + 1) + 6 * p = 3 * p * p + p - 2 := by
+        have h1 : (p - 2) * (3 * p + 1) = (p - 2) * (3 * p) + (p - 2) := Nat.mul_succ _ _
+        have h2 : (p - 2) * (3 * p) + 6 * p = 3 * p * p := by
+          calc (p - 2) * (3 * p) + 6 * p = (p - 2) * (3 * p) + 2 * (3 * p) := by omega
+            _ = (p - 2 + 2) * (3 * p) := (Nat.add_mul _ _ _).symm
+            _ = p * (3 * p) := by rw [Nat.sub_add_cancel (by omega)]
+            _ = 3 * p * p := by rw [Nat.mul_left_comm, Nat.mul_assoc]
+        omega
+      omega
+  have houter_x : (List.finRange p).map (fun x => ((List.finRange p).map (fun y => ((List.finRange p).map (fun z => hanoi3ExtDist a (st3 x y z z))).sum)).sum) =
+      (List.finRange p).map (fun x => if x = a then (p - 1) * (4 * p + 5) else 3 * p * p + 3 * p - 4) := by
+    apply List.map_congr_left; intro x _; exact hmid_y x
+  rw [houter_x, sum_finRange_ite1, ← Nat.mul_add, Nat.pow_two]
+  congr 1
+  have hpp : 3 * (p * p) = 3 * p * p := (Nat.mul_assoc 3 p p).symm
+  have : 4 ≤ 3 * p * p + 3 * p := by
+    have : 4 * 4 ≤ p * p := Nat.mul_le_mul hp hp; omega
+  omega
+
 end HanoiSierpinski
