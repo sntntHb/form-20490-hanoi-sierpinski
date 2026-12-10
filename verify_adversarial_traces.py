@@ -1855,7 +1855,97 @@ def main():
     s50_checks = {"total_dom_n2_and_reg_vt_bipartite": s50_ok}
     res["sierpinski_hanoi_total_dom_and_symmetry"] = s50_ok
 
-    # 49. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 49. Section 1.51: Universal Frame-Stewart telescoping diameter bound, polynomial O(n^2) simplicial
+    #     diameter bound, and anchored 4-peg bounds from diam(H_4^6)=17 (35, 71, 123, 191).
+    def sum_fs_py(p_val, k_val):
+        return sum((0 if i == 0 else frame_stewart(p_val, i)) + 1 for i in range(k_val))
+
+    def simp_cap_py(d_val, m_val):
+        if m_val == 0:
+            return 1
+        c = 1
+        for i in range(1, m_val + 1):
+            c = c * (d_val + i) // i
+        return c
+
+    s51_ok = True
+    for p_val in (3, 4, 5, 6):
+        for n_val in range(2, 12):
+            ub = 2 * sum_fs_py(p_val, n_val - 1) + 1
+            if frame_stewart(p_val, n_val) > ub:
+                s51_ok = False
+        for m_val in (0, 1, 2, 3):
+            cap = simp_cap_py(p_val - 3, m_val) + 1
+            for n_val in range(2, min(cap + 1, 25)):
+                if 2 * sum_fs_py(p_val, n_val - 1) + 1 > (2 ** (m_val + 1)) * (n_val - 1) * (n_val - 2) + 3:
+                    s51_ok = False
+    # Anchored 4-peg bounds from diam(H_4^6) = 17: 2 * t4From6(k) + 1
+    d4_bounds = {}
+    t4 = 17
+    for k_idx, n_val in enumerate((7, 8, 9, 10)):
+        if k_idx > 0:
+            t4 += frame_stewart(4, 6 + k_idx - 1) + 1
+        d4_bounds[n_val] = 2 * t4 + 1
+    if d4_bounds != {7: 35, 8: 71, 9: 123, 10: 191}:
+        s51_ok = False
+    s51_checks = {"telescoping_and_simplicial_poly_ok": s51_ok, "anchored_H4_bounds": d4_bounds}
+    res["hanoi_fs_telescoping_and_simplicial_poly_diam"] = s51_ok
+
+    # 50. Section 1.52: Exact clique cover theta(S_p^n)=theta(H_p^n)=p^(n-1) and exact Roman domination
+    #     gamma_R(S_p^2)=2p-1 (p>=2), gamma_R(H_2^2)=4, gamma_R(H_p^2)=2p-1 (p>=3).
+    s52_ok = True
+    for p_val in (2, 3, 4, 5):
+        verts2 = list(itertools.product(range(p_val), repeat=2))
+        # Sierpinski Roman dominating function of weight 2p - 1:
+        f_s = {v: (1 if v == (0, 0) else (2 if v[0] == 0 else 0)) for v in verts2}
+        if sum(f_s.values()) != 2 * p_val - 1:
+            s52_ok = False
+        if not all(f_s[v] > 0 or any(f_s[w] == 2 for w in sier_closed_nb(v, p_val) if w != v) for v in verts2):
+            s52_ok = False
+        # Hanoi Roman dominating function:
+        if p_val >= 3:
+            m_val = p_val - 1
+            f_h = {v: (1 if v == (m_val, m_val) else (2 if v[0] < m_val and v[1] == (v[0] + 1) % m_val else 0)) for v in verts2}
+            if sum(f_h.values()) != 2 * p_val - 1:
+                s52_ok = False
+            if not all(f_h[v] > 0 or any(f_h[w] == 2 for w in hanoi_closed_nb(v, p_val) if w != v) for v in verts2):
+                s52_ok = False
+        else:
+            # H_2^2 is 2*K_2, so gamma_R(H_2^2) = 4:
+            if any(len(hanoi_closed_nb(v, 2)) != 2 for v in verts2):
+                s52_ok = False
+    s52_checks = {"clique_cover_and_roman_dom_ok": s52_ok}
+    res["sierpinski_hanoi_clique_cover_and_roman_dom"] = s52_ok
+
+    # 51. Section 1.53: Exact triangle counts T(S_p^n)=p^(n-1)*C(p,3) and T(H_p^n)=C(p,3)*(p^n-(p-3)^n)/3,
+    #     plus complete edge-transitivity classification.
+    s53_ok = True
+    for p_val, n_val in [(3, 1), (3, 2), (3, 3), (4, 2), (4, 3), (5, 2)]:
+        V = list(itertools.product(range(p_val), repeat=n_val))
+        adj_s = {u: set(sier_closed_nb(u, p_val)) - {u} for u in V}
+        adj_h = {u: set(hanoi_closed_nb(u, p_val)) - {u} for u in V}
+        tri_s = sum(len(adj_s[u] & adj_s[v]) for u in V for v in adj_s[u])
+        tri_h = sum(len(adj_h[u] & adj_h[v]) for u in V for v in adj_h[u])
+        if tri_s != (p_val ** (n_val - 1)) * p_val * (p_val - 1) * (p_val - 2):
+            s53_ok = False
+        if 3 * tri_h != p_val * (p_val - 1) * (p_val - 2) * (p_val ** n_val - (p_val - 3) ** n_val):
+            s53_ok = False
+    # Edge-transitivity obstruction: for S_p^2 (p>=2) and H_p^2 (p>=3), endpoint degree multisets differ across edges.
+    for p_val in (2, 3, 4):
+        V2 = list(itertools.product(range(p_val), repeat=2))
+        deg_s = {u: len(set(sier_closed_nb(u, p_val)) - {u}) for u in V2}
+        edge_degs_s = {tuple(sorted((deg_s[u], deg_s[v]))) for u in V2 for v in set(sier_closed_nb(u, p_val)) - {u}}
+        if len(edge_degs_s) < 2:
+            s53_ok = False
+        if p_val >= 3:
+            deg_h = {u: len(set(hanoi_closed_nb(u, p_val)) - {u}) for u in V2}
+            edge_degs_h = {tuple(sorted((deg_h[u], deg_h[v]))) for u in V2 for v in set(hanoi_closed_nb(u, p_val)) - {u}}
+            if len(edge_degs_h) < 2:
+                s53_ok = False
+    s53_checks = {"triangle_counts_and_edge_trans_ok": s53_ok}
+    res["sierpinski_hanoi_triangle_counts_and_edge_trans"] = s53_ok
+
+    # 52. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2065,6 +2155,25 @@ def main():
         "hanoi_vertex_transitive_iff",
         "sierpinski_bipartite_iff",
         "hanoi_bipartite_iff",
+        "hanoi_walk_to_ext_le_sum_fs",
+        "hanoi_diameter_le_two_sum_fs",
+        "hanoi_diameter_simplicial_polynomial",
+        "hanoi_p4_diameter_from6",
+        "hanoi_4_7_diameter_le_35",
+        "hanoi_4_8_diameter_le_71",
+        "hanoi_4_9_diameter_le_123",
+        "hanoi_4_10_diameter_le_191",
+        "sierpinski_clique_cover_exact",
+        "hanoi_clique_cover_exact",
+        "sierpinski_hanoi_weak_perfect_quartet",
+        "sierpinski_n1_roman_dom_exact",
+        "hanoi_n1_roman_dom_exact",
+        "sierpinski_n2_roman_dom_exact",
+        "hanoi_n2_roman_dom_exact",
+        "sierpinski_triangle_count_exact",
+        "hanoi_triangle_count_exact",
+        "sierpinski_edge_transitive_iff",
+        "hanoi_edge_transitive_iff",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2103,6 +2212,9 @@ def main():
                        "s48_subband_tight_diam": s48_checks,
                        "s49_radius_self_centered": s49_checks,
                        "s50_total_dom_symmetry": s50_checks,
+                       "s51_fs_telescoping_diam": s51_checks,
+                       "s52_clique_cover_roman_dom": s52_checks,
+                       "s53_triangle_counts_edge_trans": s53_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

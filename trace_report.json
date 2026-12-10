@@ -1,4 +1,4 @@
-{
+﻿{
   "criteria": {
     "neighbor_generator_sound": true,
     "hanoi_perfect_code_iff": true,
@@ -47,6 +47,9 @@
     "hanoi_linear_slope_subband_diameter": true,
     "sierpinski_hanoi_radius_and_self_centered": true,
     "sierpinski_hanoi_total_dom_and_symmetry": true,
+    "hanoi_fs_telescoping_and_simplicial_poly_diam": true,
+    "sierpinski_hanoi_clique_cover_and_roman_dom": true,
+    "sierpinski_hanoi_triangle_counts_and_edge_trans": true,
     "proof_static_audit": true
   },
   "details": {
@@ -643,6 +646,21 @@
     },
     "s50_total_dom_symmetry": {
       "total_dom_n2_and_reg_vt_bipartite": true
+    },
+    "s51_fs_telescoping_diam": {
+      "telescoping_and_simplicial_poly_ok": true,
+      "anchored_H4_bounds": {
+        "7": 35,
+        "8": 71,
+        "9": 123,
+        "10": 191
+      }
+    },
+    "s52_clique_cover_roman_dom": {
+      "clique_cover_and_roman_dom_ok": true
+    },
+    "s53_triangle_counts_edge_trans": {
+      "triangle_counts_and_edge_trans_ok": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
