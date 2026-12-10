@@ -50,6 +50,9 @@
     "hanoi_fs_telescoping_and_simplicial_poly_diam": true,
     "sierpinski_hanoi_clique_cover_and_roman_dom": true,
     "sierpinski_hanoi_triangle_counts_and_edge_trans": true,
+    "hanoi_H3_jensen_ks_chi_d_ge_17": true,
+    "hanoi_n3_radius_and_center_exact": true,
+    "hanoi_n2_chromatic_index_complete": true,
     "proof_static_audit": true
   },
   "details": {
@@ -661,6 +664,15 @@
     },
     "s53_triangle_counts_edge_trans": {
       "triangle_counts_and_edge_trans_ok": true
+    },
+    "s54_jensen_ks_chi_d_ge_17": {
+      "jensen_ks_chi_d_ge_17_ok": true
+    },
+    "s55_hanoi_n3_radius_center": {
+      "hanoi_n3_radius_center_exact_ok": true
+    },
+    "s56_hanoi_n2_chi_prime_complete": {
+      "hanoi_n2_class1_even_complete_ok": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

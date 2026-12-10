@@ -1945,7 +1945,85 @@ def main():
     s53_checks = {"triangle_counts_and_edge_trans_ok": s53_ok}
     res["sierpinski_hanoi_triangle_counts_and_edge_trans"] = s53_ok
 
-    # 52. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 52. Section 1.54: Jensen-averaged Kalbfleisch-Stanton partial domination & exact chi_d(H_p^3) for all p >= 17.
+    s54_ok = True
+    for p_val in range(17, 30):
+        k_val = p_val // 2
+        B_val = 2 * k_val * k_val + 4 * k_val if p_val % 2 == 0 else 2 * k_val * k_val + 6 * k_val + 3
+        if not (3 * B_val + 3 < 2 * p_val * p_val):
+            s54_ok = False
+        max_d1 = (3 * B_val - p_val * p_val) // 2
+        for d1 in range(max_d1 + 1):
+            S = B_val - d1
+            R = 2 * S if p_val * p_val <= 2 * S + d1 else 4 * S + d1 - p_val * p_val
+            if p_val ** 3 > (3 * p_val - 5) * d1 + R:
+                continue
+            for m_val in range(d1 // p_val + 1):
+                c1 = m_val * m_val + (p_val - m_val) * (p_val - m_val) <= d1 + R
+                c2 = True if 2 * d1 > p_val * p_val else ((p_val * p_val - d1) ** 2 + p_val * m_val * d1 <= p_val * p_val * d1 + p_val * R)
+                if c1 and c2:
+                    s54_ok = False
+    s54_checks = {"jensen_ks_chi_d_ge_17_ok": s54_ok}
+    res["hanoi_H3_jensen_ks_chi_d_ge_17"] = s54_ok
+
+    # 53. Section 1.55: Exact rad(H_p^3)=4 (p>=4), center classification (rainbow iff ecc=4), |Center|=p(p-1)(p-2).
+    s55_ok = True
+    for p_val in (4, 5):
+        V3 = list(itertools.product(range(p_val), repeat=3))
+        center_cnt = 0
+        for u in V3:
+            dmap = bfs_dist(V3, hanoi_closed_nb, p_val, u)
+            ecc_u = max(dmap.values())
+            is_rain = (u[0] != u[1] and u[0] != u[2] and u[1] != u[2])
+            if is_rain:
+                if ecc_u != 4:
+                    s55_ok = False
+                center_cnt += 1
+            else:
+                if ecc_u != 5:
+                    s55_ok = False
+        if center_cnt != p_val * (p_val - 1) * (p_val - 2):
+            s55_ok = False
+    s55_checks = {"hanoi_n3_radius_center_exact_ok": s55_ok}
+    res["hanoi_n3_radius_and_center_exact"] = s55_ok
+
+    # 54. Section 1.56: Complete Class-1 chromatic index chi'(H_p^2) = 2p - 3 for all p >= 2 (even p >= 4 via block pairing).
+    s56_ok = True
+    for p_val in (4, 6, 8, 10):
+        k_val = p_val // 2
+        C = 2 * k_val - 1
+        def g_blk(u, b):
+            v, r = b // 2, b % 2
+            if u == v: return 0
+            d = (v + k_val - u) % k_val
+            return 2 * d - 1 if r == 0 else 2 * d
+        def pi_ev(a):
+            return a // 2 if a % 2 == 0 else 2 * k_val - 1 - a // 2
+        def k2k_c(x, y):
+            if x == C: return (2 * y) % C
+            if y == C: return (2 * x) % C
+            return (x + y) % C
+        used = {(a, b): set() for a in range(p_val) for b in range(p_val)}
+        for b in range(p_val):
+            for a1 in range(p_val):
+                for a2 in range(a1 + 1, p_val):
+                    col = (2 * g_blk(a1 // 2, b)) % C if a1 // 2 == a2 // 2 else (C - 1) + k2k_c(pi_ev(a1), pi_ev(a2))
+                    if not (0 <= col < 2 * p_val - 3) or col in used[(a1, b)] or col in used[(a2, b)]:
+                        s56_ok = False
+                    used[(a1, b)].add(col); used[(a2, b)].add(col)
+        for a in range(p_val):
+            for b1 in range(p_val):
+                if b1 == a: continue
+                for b2 in range(b1 + 1, p_val):
+                    if b2 == a: continue
+                    col = (g_blk(a // 2, b1) + g_blk(a // 2, b2)) % C
+                    if not (0 <= col < 2 * p_val - 3) or col in used[(a, b1)] or col in used[(a, b2)]:
+                        s56_ok = False
+                    used[(a, b1)].add(col); used[(a, b2)].add(col)
+    s56_checks = {"hanoi_n2_class1_even_complete_ok": s56_ok}
+    res["hanoi_n2_chromatic_index_complete"] = s56_ok
+
+    # 55. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2174,6 +2252,18 @@ def main():
         "hanoi_triangle_count_exact",
         "sierpinski_edge_transitive_iff",
         "hanoi_edge_transitive_iff",
+        "hanoi_H3_ks_jensen_partial_dom",
+        "dominator_chromatic_hanoi_n3_ks_jensen_exact",
+        "dominator_chromatic_hanoi_n3_exact_ge_17",
+        "hanoi_n3_rainbow_ecc_exact",
+        "hanoi_n3_nonrainbow_ecc_exact",
+        "hanoi_n3_radius_exact",
+        "hanoi_n3_center_iff",
+        "hanoi_n3_center_card_exact",
+        "hanoi_n3_not_self_centered",
+        "hanoi_self_centered_n_le_3_iff",
+        "hanoi_n2_chromatic_index_even_exact",
+        "hanoi_n2_chromatic_index_complete",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2215,6 +2305,9 @@ def main():
                        "s51_fs_telescoping_diam": s51_checks,
                        "s52_clique_cover_roman_dom": s52_checks,
                        "s53_triangle_counts_edge_trans": s53_checks,
+                       "s54_jensen_ks_chi_d_ge_17": s54_checks,
+                       "s55_hanoi_n3_radius_center": s55_checks,
+                       "s56_hanoi_n2_chi_prime_complete": s56_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
