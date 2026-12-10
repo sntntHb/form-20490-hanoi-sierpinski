@@ -1,4 +1,4 @@
-﻿{
+{
   "criteria": {
     "neighbor_generator_sound": true,
     "hanoi_perfect_code_iff": true,
@@ -53,6 +53,10 @@
     "hanoi_H3_jensen_ks_chi_d_ge_17": true,
     "hanoi_n3_radius_and_center_exact": true,
     "hanoi_n2_chromatic_index_complete": true,
+    "hanoi_n3_chromatic_index_complete": true,
+    "hanoi_sierpinski_list_indep_conn_dom_s58": true,
+    "hanoi_n2_p3_total_coloring_s59": true,
+    "hanoi_fs_cubic_plus123_s60": true,
     "proof_static_audit": true
   },
   "details": {
@@ -673,6 +677,18 @@
     },
     "s56_hanoi_n2_chi_prime_complete": {
       "hanoi_n2_class1_even_complete_ok": true
+    },
+    "s57_hanoi_n3_chi_prime_complete": {
+      "hanoi_n3_class1_complete_ok": true
+    },
+    "s58_list_indep_conn_dom": {
+      "list_indep_conn_dom_s58_ok": true
+    },
+    "s59_total_coloring_hanoi_n2_p3": {
+      "hanoi_n2_total_coloring_s59_ok": true
+    },
+    "s60_fs_cubic_plus123": {
+      "hanoi_fs_cubic_plus123_s60_ok": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

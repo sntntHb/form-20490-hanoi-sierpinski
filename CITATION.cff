@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Complete Class-1 Chromatic Index for All H_p^2, Frame-Stewart n=5 Optimality (p <= 29), Exact Treewidth & Wiener Index (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Complete Class-1 Chromatic Index for All H_p^3, Total Coloring of H_p^2 & H_3^n, and Frame-Stewart Cubic-Regime Optimality Beyond C(p, 2) (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "17.0.0"
+version: "19.0.0"
 date-released: "2026-12-10"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25029521"

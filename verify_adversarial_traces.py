@@ -2023,7 +2023,175 @@ def main():
     s56_checks = {"hanoi_n2_class1_even_complete_ok": s56_ok}
     res["hanoi_n2_chromatic_index_complete"] = s56_ok
 
-    # 55. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 55. Section 1.57: Complete Class-1 chromatic index chi'(H_p^3) = 3p - 6 for all p >= 4 (even & odd).
+    s57_ok = True
+    def skip_idx_57(x0, y):
+        return y if y < x0 else y - 1
+    def skip2_57(a, b, c):
+        lo, hi = (a, b) if a < b else (b, a)
+        return c if c < lo else (c - 1 if c < hi else c - 2)
+    def k2m_57(m, x, y):
+        M = 2 * m - 1
+        if x == M: return (2 * y) % M
+        if y == M: return (2 * x) % M
+        return (x + y) % M
+    for p_val in (4, 6):
+        k_val = p_val // 2
+        C = 2 * k_val - 1
+        def g_b57(u, b, k_val=k_val):
+            v, r = b // 2, b % 2
+            if u == v: return 0
+            d = (v + k_val - u) % k_val
+            return 2 * d - 1 if r == 0 else 2 * d
+        def pi_e57(a, k_val=k_val):
+            return a // 2 if a % 2 == 0 else 2 * k_val - 1 - a // 2
+        def col_e57(u, v, k_val=k_val, C=C):
+            a1, b1, c1 = u; a2, b2, c2 = v
+            if c1 == c2:
+                if b1 == b2:
+                    return (2 * g_b57(a1 // 2, b1)) % C if a1 // 2 == a2 // 2 else (C - 1) + k2m_57(k_val, pi_e57(a1), pi_e57(a2))
+                return (g_b57(a1 // 2, b1) + g_b57(a1 // 2, b2)) % C
+            if a1 == b1:
+                raw = (skip_idx_57(a1, c1) + skip_idx_57(a1, c2)) % C
+                return 4 * k_val - 3 if raw == 0 else raw
+            return (4 * k_val - 3) + k2m_57(k_val - 1, skip2_57(a1, b1, c1), skip2_57(a1, b1, c2))
+        for u in itertools.product(range(p_val), repeat=3):
+            nbrs = [v for v in hanoi_closed_nb(u, p_val) if v != u]
+            cols = [col_e57(u, v) for v in nbrs]
+            if len(set(cols)) != len(cols) or any(not (0 <= c < 3 * p_val - 6) for c in cols) or any(col_e57(u, v) != col_e57(v, u) for v in nbrs):
+                s57_ok = False
+    for p_val in (5, 7):
+        r_val = p_val // 2
+        m_val = 2 * r_val - 1
+        def pi_h57(x, y, r_val=r_val):
+            if x % r_val == y % r_val: return 0
+            d = (y % r_val + r_val - x % r_val) % r_val
+            return 2 * d - 1 if y < r_val else 2 * d
+        def q_f57(y, r_val=r_val):
+            return 2 if y < r_val else 1
+        def col_o57(u, v, r_val=r_val, m_val=m_val, p_val=p_val):
+            a1, b1, c1 = u; a2, b2, c2 = v
+            if c1 != c2:
+                if a1 == b1: return 2 * m_val + k2m_57(r_val, skip_idx_57(a1, c1), skip_idx_57(a1, c2))
+                return (pi_h57(skip_idx_57(b1, a1), skip_idx_57(b1, c1)) + pi_h57(skip_idx_57(b1, a1), skip_idx_57(b1, c2))) % m_val
+            if b1 != b2:
+                return 2 * m_val + k2m_57(r_val, skip_idx_57(a1, b1), skip_idx_57(a1, b2))
+            if b1 == c1:
+                return (a1 + a2) % p_val
+            y = skip_idx_57(b1, c1)
+            if (a1 == b1 and a2 == c1) or (a1 == c1 and a2 == b1): return (2 * q_f57(y)) % m_val
+            if a1 == b1:
+                x = skip_idx_57(b1, a2)
+                return (2 * pi_h57(x, y)) % m_val if x < r_val else m_val + (2 * skip_idx_57(y, x)) % m_val
+            if a2 == b1:
+                x = skip_idx_57(b1, a1)
+                return (2 * pi_h57(x, y)) % m_val if x < r_val else m_val + (2 * skip_idx_57(y, x)) % m_val
+            if a1 == c1:
+                x = skip_idx_57(b1, a2)
+                return m_val + (2 * skip_idx_57(y, x)) % m_val if x < r_val else (2 * pi_h57(x, y)) % m_val
+            if a2 == c1:
+                x = skip_idx_57(b1, a1)
+                return m_val + (2 * skip_idx_57(y, x)) % m_val if x < r_val else (2 * pi_h57(x, y)) % m_val
+            return m_val + (skip_idx_57(y, skip_idx_57(b1, a1)) + skip_idx_57(y, skip_idx_57(b1, a2))) % m_val
+        for u in itertools.product(range(p_val), repeat=3):
+            nbrs = [v for v in hanoi_closed_nb(u, p_val) if v != u]
+            cols = [col_o57(u, v) for v in nbrs]
+            if len(set(cols)) != len(cols) or any(not (0 <= c < 3 * p_val - 6) for c in cols) or any(col_o57(u, v) != col_o57(v, u) for v in nbrs):
+                s57_ok = False
+    s57_checks = {"hanoi_n3_class1_complete_ok": s57_ok}
+    res["hanoi_n3_chromatic_index_complete"] = s57_ok
+
+    # 56. Section 1.58: Exact list chromatic number, indep dom & 2-packing on H_p^2, connected domination separation.
+    s58_ok = True
+    for p_val in (3, 4, 5):
+        V2 = states(p_val, 2)
+        ext2 = [(a, a) for a in range(p_val)]
+        # i(H_p^2) = rho_2(H_p^2) = p via extreme states
+        nb_ext = [set(hanoi_closed_nb(u, p_val)) for u in ext2]
+        if not (len(set().union(*nb_ext)) == p_val * p_val and sum(len(s) for s in nb_ext) == p_val * p_val):
+            s58_ok = False
+        # gamma_c(S_p^2) = 2p - 2 witness
+        Ds = [(a, 0) for a in range(1, p_val)] + [(0, b) for b in range(1, p_val)]
+        if len(Ds) != 2 * p_val - 2 or not dominates(Ds, p_val, 2, "sierpinski"):
+            s58_ok = False
+        # gamma_c(H_p^2) = p + 1 witness
+        Dh = [(1, 0), (1, 2)] + [(0, b) for b in range(1, p_val)]
+        if len(Dh) != p_val + 1 or not dominates(Dh, p_val, 2, "hanoi"):
+            s58_ok = False
+        # Check induced connectivity of Dh
+        Dh_set = set(Dh)
+        seen_dh = {Dh[0]}
+        q_dh = deque([Dh[0]])
+        while q_dh:
+            cur = q_dh.popleft()
+            for nxt in hanoi_closed_nb(cur, p_val):
+                if nxt in Dh_set and nxt not in seen_dh:
+                    seen_dh.add(nxt); q_dh.append(nxt)
+        if len(seen_dh) != len(Dh):
+            s58_ok = False
+    s58_checks = {"list_indep_conn_dom_s58_ok": s58_ok}
+    res["hanoi_sierpinski_list_indep_conn_dom_s58"] = s58_ok
+
+    # 57. Section 1.59: Exact Type-1 total coloring for odd H_p^2 and TCC for even H_p^2.
+    s59_ok = True
+    for p_val in (3, 5, 7):
+        r_val = p_val // 2
+        vc_o = lambda u, p_val=p_val: (2 * u[0] + u[1]) % p_val
+        def ec_o(u, v, p_val=p_val, r_val=r_val):
+            if u[1] == v[1]: return (u[0] + v[0] + u[1]) % p_val
+            return p_val + k2m_57(r_val, skip_idx_57(u[0], u[1]), skip_idx_57(u[0], v[1]))
+        for u in states(p_val, 2):
+            cu = vc_o(u)
+            nbrs = [v for v in hanoi_closed_nb(u, p_val) if v != u]
+            ecols = [ec_o(u, v) for v in nbrs]
+            if not (0 <= cu < 2 * p_val - 2) or cu in ecols or len(set(ecols)) != len(ecols):
+                s59_ok = False
+            if any(vc_o(v) == cu or ec_o(u, v) != ec_o(v, u) or not (0 <= ec_o(u, v) < 2 * p_val - 2) for v in nbrs):
+                s59_ok = False
+    for p_val in (4, 6, 8):
+        k_val = p_val // 2
+        cyc = lambda a, b, p_val=p_val: ((b + p_val - a) % p_val) - 1
+        vc_e = lambda u, p_val=p_val: (2 * p_val - 2) if u[0] == u[1] else (2 * cyc(u[0], u[1])) % (p_val - 1)
+        def ec_e(u, v, p_val=p_val, k_val=k_val):
+            if u[1] == v[1]: return (p_val - 1) + k2m_57(k_val, u[0], v[0])
+            return (cyc(u[0], u[1]) + cyc(u[0], v[1])) % (p_val - 1)
+        for u in states(p_val, 2):
+            cu = vc_e(u)
+            nbrs = [v for v in hanoi_closed_nb(u, p_val) if v != u]
+            ecols = [ec_e(u, v) for v in nbrs]
+            if not (0 <= cu < 2 * p_val - 1) or cu in ecols or len(set(ecols)) != len(ecols):
+                s59_ok = False
+            if any(vc_e(v) == cu or ec_e(u, v) != ec_e(v, u) or not (0 <= ec_e(u, v) < 2 * p_val - 1) for v in nbrs):
+                s59_ok = False
+    s59_checks = {"hanoi_n2_total_coloring_s59_ok": s59_ok}
+    res["hanoi_n2_p3_total_coloring_s59"] = s59_ok
+
+    # 58. Section 1.60: Exact Frame-Stewart optimality beyond C(p, 2) in the cubic regime (n <= C(p, 2) + 3)
+    #     and universal slope-6 lower bound 6*n - p^2 - p + 1.
+    s60_ok = True
+    # Check p = 3, n = C(3, 2) + 1 = 4:
+    if frame_stewart(3, 4) != 2 * 9 - 12 + 9:
+        s60_ok = False
+    for p_val in range(4, 13):
+        tri2 = p_val * (p_val - 1) // 2
+        for delta in (1, 2, 3):
+            n_val = tri2 + delta
+            expected = 2 * p_val * p_val - 4 * p_val + 8 * delta + 1
+            if frame_stewart(p_val, n_val) != expected:
+                s60_ok = False
+            if expected != 8 * n_val - 2 * p_val * p_val + 1:
+                s60_ok = False
+            # Universal slope-6 bound strictly beats classical 4*n - 2*p + 1 for all n > C(p, 2):
+            if not (6 * n_val - p_val * p_val - p_val + 1 > 4 * n_val - 2 * p_val + 1):
+                s60_ok = False
+    # Concrete landmarks: H_5^11=39, H_5^12=47, H_5^13=55, H_6^16=57, H_6^17=65, H_6^18=73
+    for (pv, nv, ev) in [(5, 11, 39), (5, 12, 47), (5, 13, 55), (6, 16, 57), (6, 17, 65), (6, 18, 73)]:
+        if frame_stewart(pv, nv) != ev:
+            s60_ok = False
+    s60_checks = {"hanoi_fs_cubic_plus123_s60_ok": s60_ok}
+    res["hanoi_fs_cubic_plus123_s60"] = s60_ok
+
+    # 59. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2264,6 +2432,44 @@ def main():
         "hanoi_self_centered_n_le_3_iff",
         "hanoi_n2_chromatic_index_even_exact",
         "hanoi_n2_chromatic_index_complete",
+        "hanoi_n3_chromatic_index_even_exact",
+        "hanoi_n3_chromatic_index_odd_exact",
+        "hanoi_n3_chromatic_index_complete",
+        "hanoi_n3_class1_all_p",
+        "sierpinski_list_chromatic_exact",
+        "hanoi_p3_list_chromatic_exact",
+        "hanoi_n1_list_chromatic_exact",
+        "hanoi_n2_indep_dom_exact",
+        "hanoi_n2_two_packing_exact",
+        "sierpinski_n2_conn_dom_exact",
+        "hanoi_n2_conn_dom_exact",
+        "conn_dom_n2_separation",
+        "total_chromatic_hanoi_n2_odd_exact",
+        "total_chromatic_hanoi_n2_even_tcc",
+        "total_chromatic_hanoi_n2_tcc_complete",
+        "total_chromatic_hanoi_p3_complete",
+        "hanoi_half_c1_le",
+        "hanoi_half_c2_le",
+        "hanoi_half_lower_3m",
+        "hanoi_ext_dist_lower_6n",
+        "hanoi_half_saturated_c1_c3_bound",
+        "hanoi_half_saturated_c1_cubic_lower",
+        "hanoi_half_near_sat_c3_le_one",
+        "hanoi_half_cubic_lower_plus123",
+        "hanoi_ext_dist_lower_cubic_step123",
+        "frameStewart_eq_cubic_plus1",
+        "frameStewart_eq_cubic_plus2",
+        "frameStewart_eq_cubic_plus3",
+        "hanoi_ext_dist_exact_cubic_plus1",
+        "hanoi_ext_dist_exact_cubic_plus2",
+        "hanoi_ext_dist_exact_cubic_plus3",
+        "hanoi_frame_stewart_optimal_cubic_plus123",
+        "hanoi_5_11_frame_stewart_exact",
+        "hanoi_5_12_frame_stewart_exact",
+        "hanoi_5_13_frame_stewart_exact",
+        "hanoi_6_16_frame_stewart_exact",
+        "hanoi_6_17_frame_stewart_exact",
+        "hanoi_6_18_frame_stewart_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2308,6 +2514,10 @@ def main():
                        "s54_jensen_ks_chi_d_ge_17": s54_checks,
                        "s55_hanoi_n3_radius_center": s55_checks,
                        "s56_hanoi_n2_chi_prime_complete": s56_checks,
+                       "s57_hanoi_n3_chi_prime_complete": s57_checks,
+                       "s58_list_indep_conn_dom": s58_checks,
+                       "s59_total_coloring_hanoi_n2_p3": s59_checks,
+                       "s60_fs_cubic_plus123": s60_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
