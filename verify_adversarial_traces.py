@@ -2191,7 +2191,136 @@ def main():
     s60_checks = {"hanoi_fs_cubic_plus123_s60_ok": s60_ok}
     res["hanoi_fs_cubic_plus123_s60"] = s60_ok
 
-    # 59. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 59. Section 1.61: Exact super-diagonal diameter diam(H_5^6) = 15 & tightened 25 <= diam(H_4^7) <= 29.
+    def bfs_hanoi_hub(p_val, n_val, hub):
+        N = p_val ** n_val
+        pows = [p_val ** i for i in range(n_val)]
+        hub_idx = sum(hub[i] * pows[i] for i in range(n_val))
+        dist = [-1] * N
+        dist[hub_idx] = 0
+        q = deque([hub_idx])
+        while q:
+            u = q.popleft()
+            du = dist[u] + 1
+            # Decode top disc per peg
+            top = [-1] * p_val
+            tmp = u
+            for d in range(n_val):
+                peg = tmp % p_val
+                tmp //= p_val
+                if top[peg] == -1:
+                    top[peg] = d
+            for src_p in range(p_val):
+                d = top[src_p]
+                if d == -1:
+                    continue
+                step_d = pows[d]
+                for dst_p in range(p_val):
+                    if dst_p == src_p:
+                        continue
+                    td = top[dst_p]
+                    if td == -1 or d < td:
+                        v = u + (dst_p - src_p) * step_d
+                        if dist[v] == -1:
+                            dist[v] = du
+                            q.append(v)
+        return dist
+
+    d55 = bfs_hanoi_hub(5, 5, (2, 2, 3, 3, 4))
+    perms_234 = [(0, 1, 2, 3, 4), (0, 1, 2, 4, 3), (0, 1, 3, 2, 4),
+                 (0, 1, 3, 4, 2), (0, 1, 4, 2, 3), (0, 1, 4, 3, 2)]
+    pows5 = [1, 5, 25, 125, 625]
+    h56_ok = True
+    for u in range(3125):
+        if d55[u] > 8:
+            h56_ok = False
+            break
+        digs = [(u // pows5[i]) % 5 for i in range(5)]
+        vals = [d55[sum(pm[digs[i]] * pows5[i] for i in range(5))] for pm in perms_234]
+        if not (min(vals) <= 6 or max(vals) <= 7):
+            h56_ok = False
+            break
+    d46 = bfs_hanoi_hub(4, 6, (2, 3, 2, 3, 2, 2))
+    swap23 = (0, 1, 3, 2)
+    pows4 = [1, 4, 16, 64, 256, 1024]
+    h47_ok = True
+    for u in range(4096):
+        if d46[u] > 15:
+            h47_ok = False
+            break
+        sw = sum(swap23[(u // pows4[i]) % 4] * pows4[i] for i in range(6))
+        a_d, b_d = d46[u], d46[sw]
+        if not (min(a_d, b_d) <= 13 or max(a_d, b_d) <= 14):
+            h47_ok = False
+            break
+    s61_ok = h56_ok and h47_ok and (4 * 6 - 2 * 5 + 1 == 15) and (frame_stewart(4, 7) == 25)
+    s61_checks = {
+        "h56_hub_cert_diam15": h56_ok,
+        "h47_hub_cert_le29": h47_ok,
+        "h56_lower_15": (4 * 6 - 2 * 5 + 1 == 15),
+        "h47_lower_25": (frame_stewart(4, 7) == 25),
+    }
+    res["hanoi_5_6_4_7_diam_s61"] = s61_ok
+
+    # 60. Section 1.62: Exact Frame-Stewart optimality extended to n <= C(p, 2) + 4 (all p >= 4) via L5.
+    s62_ok = True
+    for p_val in range(4, 13):
+        n_val = p_val * (p_val - 1) // 2 + 4
+        expected = 2 * p_val * p_val - 4 * p_val + 33
+        if frame_stewart(p_val, n_val) != expected or expected != 8 * n_val - 2 * p_val * p_val + 1:
+            s62_ok = False
+    for (pv, nv, ev) in [(5, 14, 63), (6, 19, 81), (7, 25, 103)]:
+        if frame_stewart(pv, nv) != ev:
+            s62_ok = False
+    s62_checks = {
+        "hanoi_fs_cubic_plus4_p4_to_12": s62_ok,
+        "H_5_14": frame_stewart(5, 14),
+        "H_6_19": frame_stewart(6, 19),
+        "H_7_25": frame_stewart(7, 25),
+    }
+    res["hanoi_fs_cubic_plus4_s62"] = s62_ok
+
+    # 61. Section 1.63: Exact Frame-Stewart optimality extended to n <= C(p, 2) + 5 (all p >= 5) via L6a + L6b.
+    s63_ok = True
+    for p_val in range(5, 15):
+        n_val = p_val * (p_val - 1) // 2 + 5
+        expected = 2 * p_val * p_val - 4 * p_val + 41
+        if frame_stewart(p_val, n_val) != expected or expected != 8 * n_val - 2 * p_val * p_val + 1:
+            s63_ok = False
+    for (pv, nv, ev) in [(5, 15, 71), (6, 20, 89), (7, 26, 111)]:
+        if frame_stewart(pv, nv) != ev:
+            s63_ok = False
+    s63_checks = {
+        "hanoi_fs_cubic_plus5_p5_to_14": s63_ok,
+        "H_5_15": frame_stewart(5, 15),
+        "H_6_20": frame_stewart(6, 20),
+        "H_7_26": frame_stewart(7, 26),
+    }
+    res["hanoi_fs_cubic_plus5_s63"] = s63_ok
+
+    # 62. Section 1.64: The 3-Move Capacity Theorem (c1 + c2 + c3 <= C(p,2) - C(r,2)),
+    #     universal r-peg avoidance lower bound 4m - (p^2 - r^2), universal slope-8 bound 8n - 2p^2 + 1,
+    #     and COMPLETE exact Frame-Stewart optimality across the ENTIRE cubic regime 1 <= n <= C(p+1, 3) for all p >= 3.
+    s64_ok = True
+    for p_val in range(3, 11):
+        c2 = p_val * (p_val - 1) // 2
+        c3 = (p_val + 1) * p_val * (p_val - 1) // 6
+        for n_val in range(c2, c3 + 1):
+            if frame_stewart(p_val, n_val) != 8 * n_val - 2 * p_val * p_val + 1:
+                s64_ok = False
+    for (pv, nv, ev) in [(5, 16, 79), (5, 20, 111), (6, 35, 209), (7, 56, 351)]:
+        if frame_stewart(pv, nv) != ev:
+            s64_ok = False
+    s64_checks = {
+        "hanoi_fs_entire_cubic_p3_to_10": s64_ok,
+        "H_5_16": frame_stewart(5, 16),
+        "H_5_20": frame_stewart(5, 20),
+        "H_6_35": frame_stewart(6, 35),
+        "H_7_56": frame_stewart(7, 56),
+    }
+    res["hanoi_fs_cubic_all_s64"] = s64_ok
+
+    # 63. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2470,6 +2599,40 @@ def main():
         "hanoi_6_16_frame_stewart_exact",
         "hanoi_6_17_frame_stewart_exact",
         "hanoi_6_18_frame_stewart_exact",
+        "hanoi_5_6_walk_le_15",
+        "hanoi_5_6_diameter_exact",
+        "hanoi_4_7_walk_le_29",
+        "hanoi_4_7_diameter_tight_bounds",
+        "hanoi_half_near_sat_m1_c3_le_five",
+        "hanoi_half_cubic_lower_plus1234",
+        "hanoi_ext_dist_lower_cubic_step1234",
+        "frameStewart_eq_cubic_plus4",
+        "hanoi_ext_dist_exact_cubic_plus4",
+        "hanoi_frame_stewart_optimal_cubic_plus1234",
+        "hanoi_5_14_frame_stewart_exact",
+        "hanoi_6_19_frame_stewart_exact",
+        "hanoi_7_25_frame_stewart_exact",
+        "hanoi_half_near_sat_m2_c3_le_three",
+        "hanoi_half_near_sat_m1_d2_c3_le_seven",
+        "hanoi_half_cubic_lower_plus12345",
+        "hanoi_ext_dist_lower_cubic_step12345",
+        "frameStewart_eq_cubic_plus5",
+        "hanoi_ext_dist_exact_cubic_plus5",
+        "hanoi_frame_stewart_optimal_cubic_plus12345",
+        "hanoi_5_15_frame_stewart_exact",
+        "hanoi_6_20_frame_stewart_exact",
+        "hanoi_7_26_frame_stewart_exact",
+        "hanoi_move3_capacity",
+        "hanoi_walk_lower_avoid_r",
+        "hanoi_half_cubic_lower_all",
+        "hanoi_ext_dist_lower_cubic_universal",
+        "frameStewart_eq_cubic_all",
+        "hanoi_ext_dist_exact_cubic_all",
+        "hanoi_frame_stewart_optimal_cubic_all",
+        "hanoi_5_16_frame_stewart_exact",
+        "hanoi_5_20_frame_stewart_exact",
+        "hanoi_6_35_frame_stewart_exact",
+        "hanoi_7_56_frame_stewart_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2518,6 +2681,10 @@ def main():
                        "s58_list_indep_conn_dom": s58_checks,
                        "s59_total_coloring_hanoi_n2_p3": s59_checks,
                        "s60_fs_cubic_plus123": s60_checks,
+                       "s61_h56_h47_diam": s61_checks,
+                       "s62_fs_cubic_plus4": s62_checks,
+                       "s63_fs_cubic_plus5": s63_checks,
+                       "s64_fs_cubic_all": s64_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

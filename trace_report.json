@@ -57,6 +57,10 @@
     "hanoi_sierpinski_list_indep_conn_dom_s58": true,
     "hanoi_n2_p3_total_coloring_s59": true,
     "hanoi_fs_cubic_plus123_s60": true,
+    "hanoi_5_6_4_7_diam_s61": true,
+    "hanoi_fs_cubic_plus4_s62": true,
+    "hanoi_fs_cubic_plus5_s63": true,
+    "hanoi_fs_cubic_all_s64": true,
     "proof_static_audit": true
   },
   "details": {
@@ -689,6 +693,31 @@
     },
     "s60_fs_cubic_plus123": {
       "hanoi_fs_cubic_plus123_s60_ok": true
+    },
+    "s61_h56_h47_diam": {
+      "h56_hub_cert_diam15": true,
+      "h47_hub_cert_le29": true,
+      "h56_lower_15": true,
+      "h47_lower_25": true
+    },
+    "s62_fs_cubic_plus4": {
+      "hanoi_fs_cubic_plus4_p4_to_12": true,
+      "H_5_14": 63,
+      "H_6_19": 81,
+      "H_7_25": 103
+    },
+    "s63_fs_cubic_plus5": {
+      "hanoi_fs_cubic_plus5_p5_to_14": true,
+      "H_5_15": 71,
+      "H_6_20": 89,
+      "H_7_26": 111
+    },
+    "s64_fs_cubic_all": {
+      "hanoi_fs_entire_cubic_p3_to_10": true,
+      "H_5_16": 79,
+      "H_5_20": 111,
+      "H_6_35": 209,
+      "H_7_56": 351
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
