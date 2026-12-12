@@ -61,6 +61,9 @@
     "hanoi_fs_cubic_plus4_s62": true,
     "hanoi_fs_cubic_plus5_s63": true,
     "hanoi_fs_cubic_all_s64": true,
+    "hanoi_4_7_diam_exact_s65": true,
+    "hanoi_H3_dom_sharp_s65": true,
+    "hanoi_chi_d_ge_15_split_jensen_s65": true,
     "proof_static_audit": true
   },
   "details": {
@@ -718,6 +721,65 @@
       "H_5_20": 111,
       "H_6_35": 209,
       "H_7_56": 351
+    },
+    "s65_h47_diam_exact": {
+      "w1_enc": 2751,
+      "w2_enc": 3071,
+      "max_d1": 16,
+      "max_d2": 17,
+      "in_boxes_4096": 4096,
+      "all_box_pairs_le_24": true,
+      "frameStewart_4_7": 25
+    },
+    "s65_h3_dom_sharp": {
+      "even_p6": [
+        28,
+        true
+      ],
+      "even_p8": [
+        46,
+        true
+      ],
+      "even_p10": [
+        68,
+        true
+      ],
+      "even_p12": [
+        94,
+        true
+      ],
+      "even_p14": [
+        124,
+        true
+      ],
+      "even_p16": [
+        158,
+        true
+      ],
+      "odd_p7": [
+        38,
+        true
+      ],
+      "odd_p9": [
+        58,
+        true
+      ],
+      "odd_p11": [
+        82,
+        true
+      ],
+      "odd_p13": [
+        110,
+        true
+      ],
+      "odd_p15": [
+        142,
+        true
+      ]
+    },
+    "s65_chi_d_ge_15": {
+      "ksSplitObs_15_142": true,
+      "ksSplitObs_16_158": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

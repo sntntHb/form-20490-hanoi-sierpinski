@@ -2320,7 +2320,171 @@ def main():
     }
     res["hanoi_fs_cubic_all_s64"] = s64_ok
 
-    # 63. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 63. Section 1.65 Part 1: Exact cubic-regime diameter diam(H_4^7) = 25 = frameStewart(4, 7)
+    #     via 2-hub (w1=(3,3,3,2,2,2), w2=(3,3,3,3,3,2), + swap23) 8-super-box certificate in H_4^6.
+    def _enc46_s65(st):
+        return st[0] + 4 * (st[1] + 4 * (st[2] + 4 * (st[3] + 4 * (st[4] + 4 * st[5]))))
+    def _dec46_s65(idx):
+        s = []
+        for _ in range(6):
+            s.append(idx % 4); idx //= 4
+        return tuple(s)
+    def _swap23_s65(idx):
+        mp = [0, 1, 3, 2]
+        return _enc46_s65(tuple(mp[x] for x in _dec46_s65(idx)))
+    def _bfs46_s65(hub):
+        from collections import deque
+        hidx = _enc46_s65(hub)
+        dist = [-1] * 4096
+        dist[hidx] = 0
+        q = deque([hidx])
+        while q:
+            u = q.popleft()
+            st = list(_dec46_s65(u))
+            top = [6, 6, 6, 6]
+            for d in range(5, -1, -1):
+                top[st[d]] = d
+            for a in range(4):
+                da = top[a]
+                if da == 6: continue
+                for b in range(4):
+                    if a != b and da < top[b]:
+                        st[da] = b
+                        v = _enc46_s65(st)
+                        if dist[v] == -1:
+                            dist[v] = dist[u] + 1
+                            q.append(v)
+                        st[da] = a
+        return dist, hidx
+    _d1_s65, _h1_s65 = _bfs46_s65((3, 3, 3, 2, 2, 2))
+    _d2_s65, _h2_s65 = _bfs46_s65((3, 3, 3, 3, 3, 2))
+    _boxes8_s65 = [
+        (8, 16, 13, 17), (10, 14, 12, 16), (11, 14, 11, 15), (12, 14, 14, 14),
+        (13, 12, 13, 10), (13, 13, 8, 15), (14, 13, 16, 9), (16, 10, 17, 13),
+    ]
+    _in_boxes_cnt = sum(
+        1 for i in range(4096)
+        if any(all((_d1_s65[i], _d1_s65[_swap23_s65(i)], _d2_s65[i], _d2_s65[_swap23_s65(i)])[k] <= bx[k] for k in range(4))
+               for bx in _boxes8_s65)
+    )
+    _pair_ok_s65 = all(min(A[k] + B[k] for k in range(4)) <= 24 for A in _boxes8_s65 for B in _boxes8_s65)
+    s65_diam_ok = (_h1_s65 == 2751 and _h2_s65 == 3071 and _in_boxes_cnt == 4096 and _pair_ok_s65 and frame_stewart(4, 7) == 25)
+    s65_diam_checks = {
+        "w1_enc": _h1_s65, "w2_enc": _h2_s65, "max_d1": max(_d1_s65), "max_d2": max(_d2_s65),
+        "in_boxes_4096": _in_boxes_cnt, "all_box_pairs_le_24": _pair_ok_s65,
+        "frameStewart_4_7": frame_stewart(4, 7),
+    }
+    res["hanoi_4_7_diam_exact_s65"] = s65_diam_ok
+
+    # 64. Section 1.65 Part 2: Sharper universal H_p^3 dominating sets (2k^2+4k-2 even, 2k^2+6k+2 odd).
+    def _idemp_latin_s65(k, i, j):
+        if k % 2 == 1:
+            return ((i + j) * ((k + 1) // 2)) % k
+        m = k - 1
+        inv2 = (m + 1) // 2
+        if i == m and j == m: return m
+        if i == m: return ((2 * j - 1) * inv2) % m
+        if j == m: return ((2 * i + 1) * inv2) % m
+        if j == (i + 1) % m: return m
+        return ((i + j) * inv2) % m
+    def _is_dom_H3_s65(p, S):
+        C = set()
+        for (a, b, c) in S:
+            C.add((a, b, c))
+            for x in range(p): C.add((x, b, c))
+            if a != b:
+                for x in range(p):
+                    if x != a: C.add((a, x, c))
+            if a != c and b != c:
+                for x in range(p):
+                    if x != a and x != b: C.add((a, b, x))
+        return len(C) == p ** 3
+    s65_dom_ok = True
+    s65_dom_checks = {}
+    for kv in range(3, 9):
+        pv = 2 * kv
+        Se = ([(i, j, kv + _idemp_latin_s65(kv, i, j)) for i in range(kv) for j in range(kv) if i != j] +
+              [(kv + i, kv + j, _idemp_latin_s65(kv, i, j)) for i in range(kv) for j in range(kv) if i != j] +
+              [(i, kv + i, kv + i) for i in range(kv)] + [(kv + i, i, i) for i in range(kv)] +
+              [(i, i, kv + i) for i in range(kv)] + [(i, kv + i, i) for i in range(kv)] +
+              [(kv + i, kv + i, kv) for i in range(1, kv)] + [(kv + i, kv, kv + i) for i in range(1, kv)])
+        ok_e = (len(Se) == 2 * kv * kv + 4 * kv - 2) and _is_dom_H3_s65(pv, Se)
+        s65_dom_checks[f"even_p{pv}"] = (len(Se), ok_e)
+        if not ok_e: s65_dom_ok = False
+    for kv in range(3, 8):
+        pv = 2 * kv + 1
+        symY = lambda v, kv=kv: 2 * kv if v == kv else v
+        So = ([(i, j, kv + _idemp_latin_s65(kv, i, j)) for i in range(kv) for j in range(kv) if i != j] +
+              [(kv + i, kv + j, symY(_idemp_latin_s65(kv + 1, i, j))) for i in range(kv + 1) for j in range(kv + 1) if i != j] +
+              [(i, kv + i, kv + i) for i in range(kv)] + [(kv + i, i, i) for i in range(kv)] +
+              [(i, i, kv + i) for i in range(kv)] + [(i, kv + i, i) for i in range(kv)] +
+              [(kv + i, kv + i, 2 * kv) for i in range(kv)] + [(kv + i, 2 * kv, kv + i) for i in range(kv)] +
+              [(0, 2 * kv, 2 * kv), (2 * kv, 0, 2 * kv)])
+        ok_o = (len(So) == 2 * kv * kv + 6 * kv + 2) and _is_dom_H3_s65(pv, So)
+        s65_dom_checks[f"odd_p{pv}"] = (len(So), ok_o)
+        if not ok_o: s65_dom_ok = False
+    res["hanoi_H3_dom_sharp_s65"] = s65_dom_ok
+
+    # 65. Section 1.65 Part 3: Dual-Axis Frozen-Cross + 3-Way Split Integer Jensen obstruction
+    #     lowering unconditional chi_d(H_p^3) = gamma(H_p^3) + p to ALL p >= 15.
+    def _ksG_s65(p, m, a):
+        return (p - a) ** 2 + a * m if a <= p - m else p * m
+    def _minKS_s65(p, m, n, A):
+        if n == 0: return 0
+        q, r = divmod(A, n)
+        return (n - r) * _ksG_s65(p, m, q) + r * _ksG_s65(p, m, q + 1)
+    def _ksSplitObs_s65(p, B):
+        maxD1 = (3 * B - p * p) // 2
+        for D1 in range(maxD1 + 1):
+            S = B - D1
+            R = 2 * S if p * p <= 2 * S + D1 else 4 * S + D1 - p * p
+            if p ** 3 > (3 * p - 5) * D1 + R: continue
+            for m in range(D1 // p + 1):
+                if m * m + (p - m) ** 2 > D1 + R: continue
+                if 2 * D1 > p * p: return False
+                # Branch b = 0:
+                for z0 in range(p + 1):
+                    sav0 = max(z0 * m, max(0, (p - z0) * p + 2 * m * z0 - D1))
+                    for z1 in range(z0, p + 1):
+                        sav1 = max(z1 * m, max(0, (p - z1) * p + 2 * m * z1 - D1))
+                        sav = max(sav0, sav1)
+                        if _minKS_s65(p, m, p, D1) + sav > p * D1 + R: continue
+                        for n2 in range(max(0, z0 + z1 - p), z0 + 1):
+                            n1 = z0 + z1 - 2 * n2
+                            n0 = p - n1 - n2
+                            need12 = max(0, n1 * p + 2 * n2 * p - n2 - R)
+                            if (D1 - n0 * m) + (D1 - (n0 + n1) * m) < need12: continue
+                            a2lo = n2 * m
+                            a2hi = 0 if n2 == 0 else D1 - (n0 + n1) * m
+                            for A2 in range(a2lo, a2hi + 1):
+                                a1lo = max(n1 * m, max(0, need12 - 2 * A2))
+                                a1hi = 0 if n1 == 0 else D1 - n0 * m - A2
+                                for A1 in range(a1lo, a1hi + 1):
+                                    A0 = D1 - A1 - A2
+                                    if n0 == 0 and A0 != 0: continue
+                                    if A0 < n0 * m: continue
+                                    if _minKS_s65(p, m, n0, A0) + _minKS_s65(p, m, n1, A1) + _minKS_s65(p, m, n2, A2) + sav <= p * D1 + R:
+                                        return False
+                # Branch b >= 1:
+                for b in range(1, p + 1):
+                    if b * (p - m + 1) + (p - b) * m > D1: continue
+                    base = b * (p * m) + _minKS_s65(p, m, p - b, D1 - b * (p - m + 1))
+                    for z in range(p + 1):
+                        if (p - m) * (2 * z) + 2 * p * m > 2 * D1 + R + z: continue
+                        sav = max(max(0, z - b) * m, max(0, (p - z) * (p - b) + 2 * m * z - (D1 + m * b)))
+                        if base + sav <= p * D1 + R:
+                            return False
+        return True
+    _obs_15_142 = _ksSplitObs_s65(15, 142)
+    _obs_16_158 = _ksSplitObs_s65(16, 158)
+    s65_chi_ok = _obs_15_142 and _obs_16_158
+    s65_chi_checks = {
+        "ksSplitObs_15_142": _obs_15_142,
+        "ksSplitObs_16_158": _obs_16_158,
+    }
+    res["hanoi_chi_d_ge_15_split_jensen_s65"] = s65_chi_ok
+
+    # 66. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2633,6 +2797,15 @@ def main():
         "hanoi_5_20_frame_stewart_exact",
         "hanoi_6_35_frame_stewart_exact",
         "hanoi_7_56_frame_stewart_exact",
+        "hanoi_4_7_walk_le_25",
+        "hanoi_4_7_diameter_exact",
+        "hanoi_4_cubic7_diameter_exact",
+        "hanoi_H3_even_dom_sharp",
+        "hanoi_H3_odd_dom_sharp",
+        "hanoi_H3_dual_frozen_split_jensen",
+        "dominator_chromatic_hanoi_n3_split_jensen_lower",
+        "dominator_chromatic_hanoi_n3_split_jensen_exact",
+        "dominator_chromatic_hanoi_n3_exact_ge_15",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2685,6 +2858,9 @@ def main():
                        "s62_fs_cubic_plus4": s62_checks,
                        "s63_fs_cubic_plus5": s63_checks,
                        "s64_fs_cubic_all": s64_checks,
+                       "s65_h47_diam_exact": s65_diam_checks,
+                       "s65_h3_dom_sharp": s65_dom_checks,
+                       "s65_chi_d_ge_15": s65_chi_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
