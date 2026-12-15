@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact diam(H_4^7) = 25, Sharper H_p^3 Dominating Sets, and Unconditional chi_d(H_p^3) = gamma(H_p^3) + p for All p >= 15 (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact gamma(H_5^3) = 19, chi_d(H_5^3) = 24, 4-Move Capacity, and Beyond-Cubic Slope-10 Frame-Stewart Lower Bounds (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "23.0.0"
-date-released: "2026-12-12"
+version: "24.0.0"
+date-released: "2026-12-15"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25118586"
 license: "MIT"

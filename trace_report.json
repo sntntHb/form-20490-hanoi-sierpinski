@@ -64,6 +64,8 @@
     "hanoi_4_7_diam_exact_s65": true,
     "hanoi_H3_dom_sharp_s65": true,
     "hanoi_chi_d_ge_15_split_jensen_s65": true,
+    "hanoi_H53_dom19_chid24_exact_s66": true,
+    "hanoi_move4_capacity_and_slope10_s66": true,
     "proof_static_audit": true
   },
   "details": {
@@ -780,6 +782,19 @@
     "s65_chi_d_ge_15": {
       "ksSplitObs_15_142": true,
       "ksSplitObs_16_158": true
+    },
+    "s66_h53_exact": {
+      "dom_19_unique_and_valid": true,
+      "chi_d_24_proper_and_dom": true,
+      "chi_d_eq_gamma_plus_5": true
+    },
+    "s66_fs4": {
+      "univ_slope10_p4_to_8_n1_to_40": true,
+      "sharp_at_p4_n10": true,
+      "p5_slope10_n1_to_40": true,
+      "p5_slope10_beats_slope8_ge22": true,
+      "fs_5_22_ge_129": true,
+      "fs_5_35_ge_259": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

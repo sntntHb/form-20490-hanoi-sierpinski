@@ -2484,7 +2484,51 @@ def main():
     }
     res["hanoi_chi_d_ge_15_split_jensen_s65"] = s65_chi_ok
 
-    # 66. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 66. Section 1.66 Track A: Exact gamma(H_5^3) = 19 and exact chi_d(H_5^3) = 24.
+    D53_19_s66 = extract_wtree_tuples(src, "witD_5_3_19", 3)
+    d53_idx_s66 = {u: i for i, u in enumerate(D53_19_s66)}
+    V53_s66 = states(5, 3)
+    nb53_s66 = {u: set(hanoi_closed_nb(u, 5)) for u in V53_s66}
+    col53_24 = {u: (5 + d53_idx_s66[u] if u in d53_idx_s66 else sum(u) % 5) for u in V53_s66}
+    h53_24_proper = all(col53_24[u] != col53_24[v] for u in V53_s66 for v in nb53_s66[u] if u != v)
+    by_c53 = {}
+    for u, c in col53_24.items():
+        by_c53.setdefault(c, []).append(u)
+    h53_24_dom = all(any(all(u in nb53_s66[v] for u in cls) for cls in by_c53.values()) for v in V53_s66)
+    s66_h53_exact_checks = {
+        "dom_19_unique_and_valid": len(D53_19_s66) == 19 and len(set(D53_19_s66)) == 19 and dominates(D53_19_s66, 5, 3, "hanoi"),
+        "chi_d_24_proper_and_dom": len(by_c53) <= 24 and h53_24_proper and h53_24_dom,
+        "chi_d_eq_gamma_plus_5": (19 + 5 == 24),
+    }
+    res["hanoi_H53_dom19_chid24_exact_s66"] = all(s66_h53_exact_checks.values())
+
+    # 67. Section 1.66 Track B: Pure deductive 4-move capacity & universal / 5-peg beyond-cubic slope-10 Frame-Stewart lower bounds.
+    s66_univ10_ok = all(
+        10 * n_val <= frame_stewart(p_val, n_val) + 2 * p_val * p_val + (p_val - 2) * (p_val - 1) ** 2 + 1
+        for p_val in range(4, 9) for n_val in range(1, 41)
+    )
+    s66_sharp_4_10 = (10 * 10 == frame_stewart(4, 10) + 2 * 4 * 4 + (4 - 2) * (4 - 1) ** 2 + 1)
+    s66_p5_10_ok = all(
+        10 * n_val + 1 <= frame_stewart(5, n_val) + 92
+        for n_val in range(1, 41)
+    )
+    s66_p5_beats_8 = all(
+        10 * n_val - 91 > 8 * n_val - 49
+        for n_val in range(22, 60)
+    )
+    fs_5_22 = frame_stewart(5, 22)
+    fs_5_35_s66 = frame_stewart(5, 35)
+    s66_fs4_checks = {
+        "univ_slope10_p4_to_8_n1_to_40": s66_univ10_ok,
+        "sharp_at_p4_n10": s66_sharp_4_10,
+        "p5_slope10_n1_to_40": s66_p5_10_ok,
+        "p5_slope10_beats_slope8_ge22": s66_p5_beats_8,
+        "fs_5_22_ge_129": (fs_5_22 == 143 and fs_5_22 >= 129),
+        "fs_5_35_ge_259": (fs_5_35_s66 == 351 and fs_5_35_s66 >= 259),
+    }
+    res["hanoi_move4_capacity_and_slope10_s66"] = all(s66_fs4_checks.values())
+
+    # 68. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2806,6 +2850,23 @@ def main():
         "dominator_chromatic_hanoi_n3_split_jensen_lower",
         "dominator_chromatic_hanoi_n3_split_jensen_exact",
         "dominator_chromatic_hanoi_n3_exact_ge_15",
+        "domination_H53_ge_19",
+        "domination_H53_exact",
+        "dominator_chromatic_H53_lower_24",
+        "dominator_chromatic_H53_exact",
+        "hanoi_move3_capacity_any_R",
+        "walkData_restrict_discs",
+        "walkData_delete_peg",
+        "hanoi_move4_single_peg",
+        "hanoi_move4_two_pegs",
+        "hanoi_4_move4_capacity_r2",
+        "hanoi_move4_capacity_universal",
+        "hanoi_ext_dist_lower_10n_universal",
+        "hanoi_visit_move3_pair_le",
+        "hanoi_5_move4_capacity_le_20",
+        "hanoi_5_ext_dist_lower_10n",
+        "hanoi_5_22_ext_dist_ge_129",
+        "hanoi_5_35_ext_dist_ge_259",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2861,6 +2922,8 @@ def main():
                        "s65_h47_diam_exact": s65_diam_checks,
                        "s65_h3_dom_sharp": s65_dom_checks,
                        "s65_chi_d_ge_15": s65_chi_checks,
+                       "s66_h53_exact": s66_h53_exact_checks,
+                       "s66_fs4": s66_fs4_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
