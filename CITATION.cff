@@ -7,7 +7,7 @@ authors:
 version: "26.0.0"
 date-released: "2026-12-16"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
-doi: "10.5281/zenodo.25281509"
+doi: "10.5281/zenodo.25289161"
 license: "MIT"
 keywords:
   - "Hanoi graphs"
