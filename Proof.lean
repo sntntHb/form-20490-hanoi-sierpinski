@@ -88619,4 +88619,2964 @@ theorem total_chromatic_hanoi_n3_tcc_all_p {p : Nat} (hp : 1 ≤ p) :
         · exact hcast (by omega) (htcc.2.2.2.1 (by omega) he).1
         · exact hcast (by omega) (htcc.2.2.2.2 (by omega) (by omega)).1
 
+
+/-!
+## Section 1.69 (`v27.0.0`): Complete Exact `χ''(H_p^3)` for ALL `p ≥ 1`, Complete 2-Parameter `χ'(H_p^n)` & Vizing Class-1 Characterization for ALL `p ≥ 2, n ≥ 1`, Exact Type-1 `χ''(H_p^n) = Δ + 1` for ALL Odd `p ≥ 3, n ≥ 1`, and Universal Behzad–Vizing Total Coloring Conjecture (TCC) for ALL `(p, n) ∈ ℕ_{≥1}^2`
+
+1. **Complete Exact Total Chromatic Number `χ''(H_p^3)` for ALL `p ≥ 1` (Zero Exceptions)**:
+   - `total_chromatic_hanoi_n3_odd_exact`, `total_chromatic_hanoi_n3_exact_ge_4`, `total_chromatic_hanoi_n3_complete`: closes ALL odd `p ≥ 5` via the 3-palette modular-residue + `k2mCol_s57` + 4-avoidance total coloring (`χ''(H_p^3) = 3p - 5 = Δ + 1`, Type 1), completing `χ''(H_p^3)` for EVERY `p ≥ 1` (`p = 1 → 1`, `p = 2 → 3`, `p = 3 → 4`, `p ≥ 4 → 3p - 5`).
+2. **Complete 2-Parameter Chromatic Index `χ'(H_p^n)` & Vizing Class-1 Classification for ALL `p ≥ 2, n ≥ 1`**:
+   - `hanoi_rank_tail_edge_coloring_s69`: unified minimal-ISA rank-pair (`colorEvenRank_s69` + `colorOddEvenPair_s69`) and odd-tail 3-rank embedding (`tail3State_s69` directly into `hanoi_n3_chromatic_index_odd_exact`) engine for arbitrary starting rank `r0`.
+   - `hanoi_chromatic_index_class1_all_pn`, `hanoi_n1_odd_chromatic_index_exact_s69`, `hanoi_chromatic_index_all_pn_complete`, `hanoi_class1_iff_all_pn`: proves `H_p^n` (`p ≥ 2, n ≥ 1`) is Class 2 (`χ' = p = Δ + 1`) iff `n = 1 ∧ 3 ≤ p ∧ p % 2 = 1`, and Class 1 (`χ' = hanoiMaxDeg p n = Δ`) for EVERY other `(p, n)`!
+3. **Exact Type-1 `χ''(H_p^n)` for ALL Odd `p ≥ 3, n ≥ 1` & Universal Behzad–Vizing TCC for ALL `(p, n) ∈ ℕ_{≥1}^2`**:
+   - `total_chromatic_hanoi_odd_p_all_n_exact`: exact Type-1 `χ''(H_p^n) = hanoiMaxDeg p n + 1 = Δ(H_p^n) + 1` for EVERY odd `p ≥ 3` and EVERY `n ≥ 1` via coordinate-sum `(M = p)` vertex + rank-0 coloring combined with `hanoi_rank_tail_edge_coloring_s69 (r0 := 1)`.
+   - `total_chromatic_hanoi_even_p_all_n_tcc`, `total_chromatic_hanoi_tcc_all_pn`: proves the Behzad–Vizing Total Coloring Conjecture `χ''(H_p^n) ≤ Δ(H_p^n) + 2` for EVERY SINGLE Hanoi graph `H_p^n` (`p ≥ 1, n ≥ 1`)!
+-/
+
+
+/-! ### Track 1: Complete Exact Type-1 Total Chromatic Number `χ''(H_p^3)` for ALL `p ≥ 1` -/
+
+-- ============================================================
+-- 1. Order-Independent 4-Avoidance Picker & Modular Helpers
+-- ============================================================
+
+def pickAvoid4_s69 (b1 b2 b3 b4 : Nat) : Nat :=
+  let ok (o : Nat) : Bool := o != b1 && o != b2 && o != b3 && o != b4
+  if ok 0 then 0 else if ok 1 then 1 else if ok 2 then 2 else if ok 3 then 3 else 4
+
+theorem pickAvoid4_s69_lt (b1 b2 b3 b4 : Nat) : pickAvoid4_s69 b1 b2 b3 b4 < 5 := by
+  unfold pickAvoid4_s69; dsimp only
+  split <;> try omega
+  split <;> try omega
+  split <;> try omega
+  split <;> omega
+
+theorem pickAvoid4_s69_ne (b1 b2 b3 b4 : Nat) :
+    pickAvoid4_s69 b1 b2 b3 b4 ≠ b1 ∧ pickAvoid4_s69 b1 b2 b3 b4 ≠ b2 ∧
+    pickAvoid4_s69 b1 b2 b3 b4 ≠ b3 ∧ pickAvoid4_s69 b1 b2 b3 b4 ≠ b4 := by
+  unfold pickAvoid4_s69; dsimp only
+  let ok : Nat → Bool := fun o => o != b1 && o != b2 && o != b3 && o != b4
+  have hok : ∀ o, ok o = true ↔ o ≠ b1 ∧ o ≠ b2 ∧ o ≠ b3 ∧ o ≠ b4 := fun o => by
+    dsimp only [ok]; simp only [Bool.and_eq_true, bne_iff_ne]
+    constructor
+    · rintro ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩; exact ⟨h1, h2, h3, h4⟩
+    · rintro ⟨h1, h2, h3, h4⟩; exact ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
+  by_cases h0 : ok 0 = true
+  · rw [ite_eq_left h0]; exact (hok 0).mp h0
+  · rw [ite_eq_right h0]
+    by_cases h1 : ok 1 = true
+    · rw [ite_eq_left h1]; exact (hok 1).mp h1
+    · rw [ite_eq_right h1]
+      by_cases h2 : ok 2 = true
+      · rw [ite_eq_left h2]; exact (hok 2).mp h2
+      · rw [ite_eq_right h2]
+        by_cases h3 : ok 3 = true
+        · rw [ite_eq_left h3]; exact (hok 3).mp h3
+        · rw [ite_eq_right h3]
+          have hf : ∀ o, ok o ≠ true → o = b1 ∨ o = b2 ∨ o = b3 ∨ o = b4 := fun o ho => by
+            apply Classical.byContradiction; intro hnot
+            exact ho ((hok o).mpr ⟨fun e => hnot (Or.inl e), fun e => hnot (Or.inr (Or.inl e)),
+              fun e => hnot (Or.inr (Or.inr (Or.inl e))), fun e => hnot (Or.inr (Or.inr (Or.inr e)))⟩)
+          have c0 := hf 0 h0; have c1 := hf 1 h1; have c2 := hf 2 h2; have c3 := hf 3 h3
+          refine ⟨?_, ?_, ?_, ?_⟩ <;> intro h4 <;> omega
+
+theorem pickAvoid4_s69_symm34 (b1 b2 b3 b4 : Nat) :
+    pickAvoid4_s69 b1 b2 b3 b4 = pickAvoid4_s69 b1 b2 b4 b3 := by
+  unfold pickAvoid4_s69; dsimp only
+  have hok : ∀ o, (o != b1 && o != b2 && o != b3 && o != b4) = (o != b1 && o != b2 && o != b4 && o != b3) := fun o => by
+    cases (o != b1) <;> cases (o != b2) <;> cases (o != b3) <;> cases (o != b4) <;> rfl
+  simp only [hok]
+
+private theorem mod_neg_add_cancel_s69 {p x : Nat} (hp : 1 ≤ p) :
+    (x + (p - 1) * x) % p = 0 := by
+  have h : x + (p - 1) * x = p * x := by
+    have : 1 + (p - 1) = p := by omega
+    calc x + (p - 1) * x = 1 * x + (p - 1) * x := by rw [Nat.one_mul]
+      _ = (1 + (p - 1)) * x := (Nat.add_mul 1 (p - 1) x).symm
+      _ = p * x := by rw [this]
+  rw [h, Nat.mul_mod_right]
+
+private theorem mod_neg_inj_s69 {p c x y : Nat} (hp : 1 ≤ p) (hx : x < p) (hy : y < p)
+    (heq : (c + (p - 1) * x) % p = (c + (p - 1) * y) % p) : x = y := by
+  have hadd : (x + y + (c + (p - 1) * x)) % p = (x + y + (c + (p - 1) * y)) % p := by
+    rw [Nat.add_mod (x + y), heq, ← Nat.add_mod]
+  have hl : (x + y + (c + (p - 1) * x)) % p = (c + y) % p := by
+    have h1 : x + y + (c + (p - 1) * x) = (c + y) + (x + (p - 1) * x) := by omega
+    rw [h1, Nat.add_mod (c + y), mod_neg_add_cancel_s69 hp, Nat.add_zero, Nat.mod_mod]
+  have hr : (x + y + (c + (p - 1) * y)) % p = (c + x) % p := by
+    have h1 : x + y + (c + (p - 1) * y) = (c + x) + (y + (p - 1) * y) := by omega
+    rw [h1, Nat.add_mod (c + x), mod_neg_add_cancel_s69 hp, Nat.add_zero, Nat.mod_mod]
+  rw [hl, hr] at hadd
+  exact (mod_add_inj_s56 (by omega) hy hx hadd).symm
+
+-- ============================================================
+-- 2. Explicit Type-1 `(3 * p - 5)`-Total Coloring for ALL Odd `p = 2 * r + 1` (`r ≥ 2`)
+-- ============================================================
+
+def uOdd_s69 (p a1 a2 b c : Nat) : Nat :=
+  (a1 + a2 + (p - 1) * b + (p - 1) * c + 3) % p
+
+def vc3OddVal_s69 (r a b c : Nat) : Nat :=
+  let p := 2 * r + 1
+  let u := uOdd_s69 p a a b c
+  if u = 0 then (2 * c) % p
+  else if u = 1 then
+    if b ≠ c then (b + c) % p else (2 * c + 1) % p
+  else (2 * p - 3) + (u - 2)
+
+def ec3OddVal_s69 (r a1 b1 c1 a2 b2 c2 : Nat) : Nat :=
+  let p := 2 * r + 1
+  if c1 ≠ c2 then
+    (c1 + c2) % p
+  else if b1 ≠ b2 then
+    let col := k2mCol_s57 r (skipIdx a1 b1) (skipIdx a1 b2)
+    if col < p - 3 then p + col
+    else if a1 ≠ c1 then (a1 + c1) % p
+    else pickAvoid4_s69 ((2 * c1) % p) ((2 * c1) % p) ((b1 + c1) % p) ((b2 + c1) % p)
+  else
+    let u := uOdd_s69 p a1 a2 b1 c1
+    if u = 0 then (2 * c1) % p
+    else if u = 1 then
+      if b1 ≠ c1 then (b1 + c1) % p
+      else if a1 = (c1 + 1) % p ∨ a2 = (c1 + 1) % p then
+        pickAvoid4_s69 ((2 * c1) % p) ((2 * c1 + 1) % p) ((a1 + c1) % p) ((a2 + c1) % p)
+      else (2 * c1 + 1) % p
+    else (2 * p - 3) + (u - 2)
+
+theorem vc3OddVal_s69_lt {r a b c : Nat} (hr : 2 ≤ r) :
+    vc3OddVal_s69 r a b c < 3 * (2 * r + 1) - 5 := by
+  unfold vc3OddVal_s69; dsimp only
+  have hu := Nat.mod_lt (a + a + (2 * r + 1 - 1) * b + (2 * r + 1 - 1) * c + 3) (by omega : 0 < 2 * r + 1)
+  have h2c := Nat.mod_lt (2 * c) (by omega : 0 < 2 * r + 1)
+  have hbc := Nat.mod_lt (b + c) (by omega : 0 < 2 * r + 1)
+  have h2c1 := Nat.mod_lt (2 * c + 1) (by omega : 0 < 2 * r + 1)
+  unfold uOdd_s69
+  split
+  · omega
+  · split
+    · split <;> omega
+    · omega
+
+theorem ec3OddVal_s69_lt {r a1 b1 c1 a2 b2 c2 : Nat} (hr : 2 ≤ r) :
+    ec3OddVal_s69 r a1 b1 c1 a2 b2 c2 < 3 * (2 * r + 1) - 5 := by
+  unfold ec3OddVal_s69; dsimp only
+  by_cases hc : c1 ≠ c2
+  · rw [ite_eq_left hc]; have := Nat.mod_lt (c1 + c2) (by omega : 0 < 2 * r + 1); omega
+  · rw [ite_eq_right hc]
+    by_cases hb : b1 ≠ b2
+    · rw [ite_eq_left hb]
+      split
+      · omega
+      · split
+        · have := Nat.mod_lt (a1 + c1) (by omega : 0 < 2 * r + 1); omega
+        · have := pickAvoid4_s69_lt ((2 * c1) % (2 * r + 1)) ((2 * c1) % (2 * r + 1)) ((b1 + c1) % (2 * r + 1)) ((b2 + c1) % (2 * r + 1)); omega
+    · rw [ite_eq_right hb]
+      have hu := Nat.mod_lt (a1 + a2 + (2 * r + 1 - 1) * b1 + (2 * r + 1 - 1) * c1 + 3) (by omega : 0 < 2 * r + 1)
+      unfold uOdd_s69
+      split
+      · have := Nat.mod_lt (2 * c1) (by omega : 0 < 2 * r + 1); omega
+      · split
+        · split
+          · have := Nat.mod_lt (b1 + c1) (by omega : 0 < 2 * r + 1); omega
+          · split
+            · have := pickAvoid4_s69_lt ((2 * c1) % (2 * r + 1)) ((2 * c1 + 1) % (2 * r + 1)) ((a1 + c1) % (2 * r + 1)) ((a2 + c1) % (2 * r + 1)); omega
+            · have := Nat.mod_lt (2 * c1 + 1) (by omega : 0 < 2 * r + 1); omega
+        · omega
+
+theorem ec3OddVal_s69_symm {r a1 b1 c1 a2 b2 c2 : Nat}
+    (hadj : (b1 = b2 ∧ c1 = c2 ∧ a1 ≠ a2) ∨ (a1 = a2 ∧ c1 = c2 ∧ b1 ≠ b2) ∨ (a1 = a2 ∧ b1 = b2 ∧ c1 ≠ c2)) :
+    ec3OddVal_s69 r a1 b1 c1 a2 b2 c2 = ec3OddVal_s69 r a2 b2 c2 a1 b1 c1 := by
+  unfold ec3OddVal_s69; dsimp only
+  rcases hadj with ⟨hb, hc, _⟩ | ⟨ha, hc, hb⟩ | ⟨_, _, hc⟩
+  · rw [ite_eq_right (not_ne_s57 hc), ite_eq_right (not_ne_s57 hc.symm),
+        ite_eq_right (not_ne_s57 hb), ite_eq_right (not_ne_s57 hb.symm), hb, hc]
+    have hu : uOdd_s69 (2 * r + 1) a1 a2 b2 c2 = uOdd_s69 (2 * r + 1) a2 a1 b2 c2 := by
+      unfold uOdd_s69; congr 1; omega
+    rw [hu]
+    by_cases h0 : uOdd_s69 (2 * r + 1) a2 a1 b2 c2 = 0
+    · rw [ite_eq_left h0, ite_eq_left h0]
+    · rw [ite_eq_right h0, ite_eq_right h0]
+      by_cases h1 : uOdd_s69 (2 * r + 1) a2 a1 b2 c2 = 1
+      · rw [ite_eq_left h1, ite_eq_left h1]
+        by_cases hbc : b2 ≠ c2
+        · rw [ite_eq_left hbc, ite_eq_left hbc]
+        · rw [ite_eq_right hbc, ite_eq_right hbc]
+          have hor : (a1 = (c2 + 1) % (2 * r + 1) ∨ a2 = (c2 + 1) % (2 * r + 1)) ↔
+                     (a2 = (c2 + 1) % (2 * r + 1) ∨ a1 = (c2 + 1) % (2 * r + 1)) := Or.comm
+          by_cases h : a1 = (c2 + 1) % (2 * r + 1) ∨ a2 = (c2 + 1) % (2 * r + 1)
+          · rw [ite_eq_left h, ite_eq_left (hor.mp h), pickAvoid4_s69_symm34]
+          · rw [ite_eq_right h, ite_eq_right (fun e => h (hor.mpr e))]
+      · rw [ite_eq_right h1, ite_eq_right h1]
+  · rw [ite_eq_right (not_ne_s57 hc), ite_eq_right (not_ne_s57 hc.symm),
+        ite_eq_left hb, ite_eq_left (Ne.symm hb), ha, hc, k2mCol_s57_symm]
+    by_cases hlt : k2mCol_s57 r (skipIdx a2 b2) (skipIdx a2 b1) < 2 * r + 1 - 3
+    · rw [ite_eq_left hlt, ite_eq_left hlt]
+    · rw [ite_eq_right hlt, ite_eq_right hlt]
+      by_cases hac : a2 ≠ c2
+      · rw [ite_eq_left hac, ite_eq_left hac]
+      · rw [ite_eq_right hac, ite_eq_right hac, pickAvoid4_s69_symm34]
+  · rw [ite_eq_left hc, ite_eq_left (Ne.symm hc), Nat.add_comm]
+
+-- Key modular contradiction for disc-2 vertex colors:
+-- If `uOdd p a a b c1 = 0`, `uOdd p a a b c2 = 1`, and `(2 * c1) % p = (b + c2) % p`, then `a = c2`!
+private theorem uOdd_disc2_no_cross_s69 {p a b c1 c2 : Nat} (hp : 5 ≤ p) (hodd : p % 2 = 1)
+    (ha : a < p) (hb : b < p) (hc1 : c1 < p) (hc2 : c2 < p)
+    (h0 : uOdd_s69 p a a b c1 = 0) (h1 : uOdd_s69 p a a b c2 = 1)
+    (heq : (2 * c1) % p = (b + c2) % p) : a = c2 := by
+  let K := a + a + (p - 1) * b + 3
+  have hK1 : (K + (p - 1) * c1) % p = 0 := by
+    have : K + (p - 1) * c1 = a + a + (p - 1) * b + (p - 1) * c1 + 3 := by dsimp only [K]; omega
+    rw [this]; exact h0
+  have hK2 : (K + (p - 1) * c2) % p = 1 := by
+    have : K + (p - 1) * c2 = a + a + (p - 1) * b + (p - 1) * c2 + 3 := by dsimp only [K]; omega
+    rw [this]; exact h1
+  have hc1_K : c1 % p = K % p := by
+    have h1' : (c1 + (K + (p - 1) * c1)) % p = c1 % p := by
+      rw [Nat.add_mod c1, hK1, Nat.add_zero, Nat.mod_mod]
+    have h2' : (c1 + (K + (p - 1) * c1)) % p = K % p := by
+      rw [show c1 + (K + (p - 1) * c1) = K + (c1 + (p - 1) * c1) by omega,
+          Nat.add_mod K, mod_neg_add_cancel_s69 (by omega), Nat.add_zero, Nat.mod_mod]
+    exact h1'.symm.trans h2'
+  have hc2_K : (c2 + 1) % p = K % p := by
+    have h1' : (c2 + (K + (p - 1) * c2)) % p = (c2 + 1) % p := by
+      have h1m : 1 % p = 1 := Nat.mod_eq_of_lt (by omega)
+      rw [Nat.add_mod c2, hK2, ← h1m, ← Nat.add_mod, h1m]
+    have h2' : (c2 + (K + (p - 1) * c2)) % p = K % p := by
+      rw [show c2 + (K + (p - 1) * c2) = K + (c2 + (p - 1) * c2) by omega,
+          Nat.add_mod K, mod_neg_add_cancel_s69 (by omega), Nat.add_zero, Nat.mod_mod]
+    exact h1'.symm.trans h2'
+  have hc1_eq : c1 = (c2 + 1) % p := by
+    rw [← Nat.mod_eq_of_lt hc1, hc1_K, ← hc2_K]
+  have hb_eq : b = (c2 + 2) % p := by
+    have h2c1 : (2 * c1) % p = (c2 + (c2 + 2) % p) % p := by
+      rw [hc1_eq, Nat.mul_mod 2, Nat.mod_mod, ← Nat.mul_mod,
+          Nat.add_mod c2, Nat.mod_mod, ← Nat.add_mod]
+      congr 1; omega
+    rw [h2c1, Nat.add_comm b c2] at heq
+    exact (mod_add_inj_s56 (by omega) (Nat.mod_lt _ (by omega)) hb heq).symm
+  have h2a : (2 * a + 3) % p = (2 * c2 + 3) % p := by
+    have hl : (b + K) % p = (2 * a + 3) % p := by
+      dsimp only [K]
+      rw [show b + (a + a + (p - 1) * b + 3) = (2 * a + 3) + (b + (p - 1) * b) by omega,
+          Nat.add_mod (2 * a + 3), mod_neg_add_cancel_s69 (by omega), Nat.add_zero, Nat.mod_mod]
+    have hr : (b + K) % p = (2 * c2 + 3) % p := by
+      rw [Nat.add_mod b K, ← hc2_K, hb_eq, Nat.mod_mod, ← Nat.add_mod]
+      congr 1; omega
+    exact hl.symm.trans hr
+  have h2a_eq : (2 * a) % p = (2 * c2) % p := by
+    have h3 : (3 + (2 * a) % p) % p = (3 + (2 * c2) % p) % p := by
+      rw [Nat.add_mod 3 ((2 * a) % p), Nat.mod_mod, ← Nat.add_mod,
+          Nat.add_mod 3 ((2 * c2) % p), Nat.mod_mod, ← Nat.add_mod,
+          Nat.add_comm 3 (2 * a), Nat.add_comm 3 (2 * c2), h2a]
+    exact mod_add_inj_s56 (by omega) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) h3
+  exact mod_two_mul_inj_s56 hodd ha hc2 h2a_eq
+
+theorem vc3OddVal_s69_proper {r a1 b1 c1 a2 b2 c2 : Nat} (hr : 2 ≤ r)
+    (ha1 : a1 < 2 * r + 1) (hb1 : b1 < 2 * r + 1) (hc1 : c1 < 2 * r + 1)
+    (ha2 : a2 < 2 * r + 1) (hb2 : b2 < 2 * r + 1) (hc2 : c2 < 2 * r + 1)
+    (hadj : (b1 = b2 ∧ c1 = c2 ∧ a1 ≠ a2) ∨
+            (a1 = a2 ∧ c1 = c2 ∧ b1 ≠ b2 ∧ b1 ≠ a1 ∧ b2 ≠ a1) ∨
+            (a1 = a2 ∧ b1 = b2 ∧ c1 ≠ c2 ∧ c1 ≠ a1 ∧ c2 ≠ a1 ∧ c1 ≠ b1 ∧ c2 ≠ b1)) :
+    vc3OddVal_s69 r a1 b1 c1 ≠ vc3OddVal_s69 r a2 b2 c2 := by
+  intro heq
+  unfold vc3OddVal_s69 at heq; dsimp only at heq
+  generalize hp_def : 2 * r + 1 = p at *
+  have hp5 : 5 ≤ p := by omega
+  have hodd : p % 2 = 1 := by omega
+  have hR_lt : ∀ x, x % p < 2 * p - 3 := fun x => by have := Nat.mod_lt x (by omega : 0 < p); omega
+  rcases hadj with ⟨hb, hc, ha⟩ | ⟨ha, hc, hb, hba1, hba2⟩ | ⟨ha, hb, hc, hca1, hca2, hcb1, hcb2⟩
+  · -- Disc-0 move: `b1 = b2, c1 = c2, a1 ≠ a2` -> `u1 ≠ u2`!
+    rw [hb, hc] at heq
+    generalize hu1 : uOdd_s69 p a1 a1 b2 c2 = u1 at heq
+    generalize hu2 : uOdd_s69 p a2 a2 b2 c2 = u2 at heq
+    have hune : u1 ≠ u2 := fun e => by
+      rw [← hu1, ← hu2] at e; unfold uOdd_s69 at e
+      have h1 : (((p - 1) * b2 + (p - 1) * c2 + 3) + (2 * a1) % p) % p =
+                (((p - 1) * b2 + (p - 1) * c2 + 3) + (2 * a2) % p) % p := by
+        rw [Nat.add_mod _ ((2 * a1) % p), Nat.mod_mod, ← Nat.add_mod,
+            Nat.add_mod _ ((2 * a2) % p), Nat.mod_mod, ← Nat.add_mod]
+        have he1 : ((p - 1) * b2 + (p - 1) * c2 + 3) + 2 * a1 = a1 + a1 + (p - 1) * b2 + (p - 1) * c2 + 3 := by omega
+        have he2 : ((p - 1) * b2 + (p - 1) * c2 + 3) + 2 * a2 = a2 + a2 + (p - 1) * b2 + (p - 1) * c2 + 3 := by omega
+        rw [he1, he2]; exact e
+      have h2 := mod_add_inj_s56 (by omega) (Nat.mod_lt _ (by omega)) (Nat.mod_lt _ (by omega)) h1
+      exact ha (mod_two_mul_inj_s56 hodd ha1 ha2 h2)
+    by_cases h10 : u1 = 0 <;> by_cases h20 : u2 = 0
+    · exact hune (h10.trans h20.symm)
+    · rw [ite_eq_left h10, ite_eq_right h20] at heq
+      by_cases h21 : u2 = 1
+      · rw [ite_eq_left h21] at heq
+        by_cases hbc : b2 ≠ c2
+        · rw [ite_eq_left hbc] at heq
+          rw [show 2 * c2 = c2 + c2 by omega, Nat.add_comm b2 c2] at heq
+          exact hbc (mod_add_inj_s56 (by omega) hc2 hb2 heq).symm
+        · rw [ite_eq_right hbc] at heq
+          rw [show 2 * c2 = 2 * c2 + 0 by omega] at heq
+          have := mod_add_inj_s56 (by omega) (by omega : 0 < p) (by omega : 1 < p) heq; omega
+      · rw [ite_eq_right h21] at heq; have := hR_lt (2 * c2); omega
+    · rw [ite_eq_right h10, ite_eq_left h20] at heq
+      by_cases h11 : u1 = 1
+      · rw [ite_eq_left h11] at heq
+        by_cases hbc : b2 ≠ c2
+        · rw [ite_eq_left hbc] at heq
+          rw [show 2 * c2 = c2 + c2 by omega, Nat.add_comm b2 c2] at heq
+          exact hbc (mod_add_inj_s56 (by omega) hb2 hc2 heq)
+        · rw [ite_eq_right hbc] at heq
+          rw [show 2 * c2 = 2 * c2 + 0 by omega] at heq
+          have := mod_add_inj_s56 (by omega) (by omega : 1 < p) (by omega : 0 < p) heq; omega
+      · rw [ite_eq_right h11] at heq; have := hR_lt (2 * c2); omega
+    · rw [ite_eq_right h10, ite_eq_right h20] at heq
+      by_cases h11 : u1 = 1 <;> by_cases h21 : u2 = 1
+      · exact hune (h11.trans h21.symm)
+      · rw [ite_eq_left h11, ite_eq_right h21] at heq; split at heq <;> have := hR_lt (b2 + c2) <;> have := hR_lt (2 * c2 + 1) <;> omega
+      · rw [ite_eq_right h11, ite_eq_left h21] at heq; split at heq <;> have := hR_lt (b2 + c2) <;> have := hR_lt (2 * c2 + 1) <;> omega
+      · rw [ite_eq_right h11, ite_eq_right h21] at heq; omega
+  · -- Disc-1 move: `a1 = a2, c1 = c2, b1 ≠ b2, b1 ≠ a1, b2 ≠ a1` -> `u1 ≠ u2`!
+    rw [ha, hc] at heq
+    generalize hu1 : uOdd_s69 p a2 a2 b1 c2 = u1 at heq
+    generalize hu2 : uOdd_s69 p a2 a2 b2 c2 = u2 at heq
+    have hune : u1 ≠ u2 := fun e => by
+      rw [← hu1, ← hu2] at e; unfold uOdd_s69 at e
+      have h1 : (a2 + a2 + (p - 1) * c2 + 3 + (p - 1) * b1) % p =
+                (a2 + a2 + (p - 1) * c2 + 3 + (p - 1) * b2) % p := by
+        rw [show a2 + a2 + (p - 1) * c2 + 3 + (p - 1) * b1 = a2 + a2 + (p - 1) * b1 + (p - 1) * c2 + 3 by omega,
+            show a2 + a2 + (p - 1) * c2 + 3 + (p - 1) * b2 = a2 + a2 + (p - 1) * b2 + (p - 1) * c2 + 3 by omega]
+        exact e
+      exact hb (mod_neg_inj_s69 (by omega) hb1 hb2 h1)
+    by_cases h10 : u1 = 0 <;> by_cases h20 : u2 = 0
+    · exact hune (h10.trans h20.symm)
+    · rw [ite_eq_left h10, ite_eq_right h20] at heq
+      by_cases h21 : u2 = 1
+      · rw [ite_eq_left h21] at heq
+        by_cases hbc2 : b2 ≠ c2
+        · rw [ite_eq_left hbc2] at heq
+          rw [show 2 * c2 = c2 + c2 by omega, Nat.add_comm b2 c2] at heq
+          exact hbc2 (mod_add_inj_s56 (by omega) hc2 hb2 heq).symm
+        · rw [ite_eq_right hbc2] at heq
+          rw [show 2 * c2 = 2 * c2 + 0 by omega] at heq
+          have := mod_add_inj_s56 (by omega) (by omega : 0 < p) (by omega : 1 < p) heq; omega
+      · rw [ite_eq_right h21] at heq; have := hR_lt (2 * c2); omega
+    · rw [ite_eq_right h10, ite_eq_left h20] at heq
+      by_cases h11 : u1 = 1
+      · rw [ite_eq_left h11] at heq
+        by_cases hbc1 : b1 ≠ c2
+        · rw [ite_eq_left hbc1] at heq
+          rw [show 2 * c2 = c2 + c2 by omega, Nat.add_comm b1 c2] at heq
+          exact hbc1 (mod_add_inj_s56 (by omega) hb1 hc2 heq)
+        · rw [ite_eq_right hbc1] at heq
+          rw [show 2 * c2 = 2 * c2 + 0 by omega] at heq
+          have := mod_add_inj_s56 (by omega) (by omega : 1 < p) (by omega : 0 < p) heq; omega
+      · rw [ite_eq_right h11] at heq; have := hR_lt (2 * c2); omega
+    · rw [ite_eq_right h10, ite_eq_right h20] at heq
+      by_cases h11 : u1 = 1 <;> by_cases h21 : u2 = 1
+      · exact hune (h11.trans h21.symm)
+      · rw [ite_eq_left h11, ite_eq_right h21] at heq; split at heq <;> have := hR_lt (b1 + c2) <;> have := hR_lt (2 * c2 + 1) <;> omega
+      · rw [ite_eq_right h11, ite_eq_left h21] at heq; split at heq <;> have := hR_lt (b2 + c2) <;> have := hR_lt (2 * c2 + 1) <;> omega
+      · rw [ite_eq_right h11, ite_eq_right h21] at heq; omega
+  · -- Disc-2 move: `a1 = a2, b1 = b2, c1 ≠ c2, c1,c2 ∉ {a1, b1}` -> `u1 ≠ u2` AND `b1 ≠ c1, b2 ≠ c2`!
+    rw [ha, hb] at heq
+    generalize hu1 : uOdd_s69 p a2 a2 b2 c1 = u1 at heq
+    generalize hu2 : uOdd_s69 p a2 a2 b2 c2 = u2 at heq
+    have hune : u1 ≠ u2 := fun e => by
+      rw [← hu1, ← hu2] at e; unfold uOdd_s69 at e
+      have h1 : (a2 + a2 + (p - 1) * b2 + 3 + (p - 1) * c1) % p =
+                (a2 + a2 + (p - 1) * b2 + 3 + (p - 1) * c2) % p := by
+        rw [show a2 + a2 + (p - 1) * b2 + 3 + (p - 1) * c1 = a2 + a2 + (p - 1) * b2 + (p - 1) * c1 + 3 by omega,
+            show a2 + a2 + (p - 1) * b2 + 3 + (p - 1) * c2 = a2 + a2 + (p - 1) * b2 + (p - 1) * c2 + 3 by omega]
+        exact e
+      exact hc (mod_neg_inj_s69 (by omega) hc1 hc2 h1)
+    have hbc1 : b2 ≠ c1 := by omega
+    have hbc2 : b2 ≠ c2 := by omega
+    by_cases h10 : u1 = 0 <;> by_cases h20 : u2 = 0
+    · exact hune (h10.trans h20.symm)
+    · rw [ite_eq_left h10, ite_eq_right h20] at heq
+      by_cases h21 : u2 = 1
+      · rw [ite_eq_left h21, ite_eq_left hbc2] at heq
+        have hca := uOdd_disc2_no_cross_s69 hp5 hodd ha2 hb2 hc1 hc2 (hu1.trans h10) (hu2.trans h21) heq
+        omega
+      · rw [ite_eq_right h21] at heq; have := hR_lt (2 * c1); omega
+    · rw [ite_eq_right h10, ite_eq_left h20] at heq
+      by_cases h11 : u1 = 1
+      · rw [ite_eq_left h11, ite_eq_left hbc1] at heq
+        have hca := uOdd_disc2_no_cross_s69 hp5 hodd ha2 hb2 hc2 hc1 (hu2.trans h20) (hu1.trans h11) heq.symm
+        omega
+      · rw [ite_eq_right h11] at heq; have := hR_lt (2 * c2); omega
+    · rw [ite_eq_right h10, ite_eq_right h20] at heq
+      by_cases h11 : u1 = 1 <;> by_cases h21 : u2 = 1
+      · exact hune (h11.trans h21.symm)
+      · rw [ite_eq_left h11, ite_eq_left hbc1, ite_eq_right h21] at heq; have := hR_lt (b2 + c1); omega
+      · rw [ite_eq_right h11, ite_eq_left h21, ite_eq_left hbc2] at heq; have := hR_lt (b2 + c2); omega
+      · rw [ite_eq_right h11, ite_eq_right h21] at heq; omega
+
+-- Helper: `ec3OddVal_s69` on disc-0 move vs `vc3OddVal_s69` / disc-1 / disc-2!
+theorem ec3OddVal_s69_ne_vc {r a b c a1 b1 c1 : Nat} (hr : 2 ≤ r)
+    (ha : a < 2 * r + 1) (hb : b < 2 * r + 1) (hc : c < 2 * r + 1)
+    (ha1 : a1 < 2 * r + 1) (_hb1 : b1 < 2 * r + 1) (hc1 : c1 < 2 * r + 1)
+    (hadj : (b = b1 ∧ c = c1 ∧ a ≠ a1) ∨
+            (a = a1 ∧ c = c1 ∧ b ≠ b1 ∧ b ≠ a ∧ b1 ≠ a) ∨
+            (a = a1 ∧ b = b1 ∧ c ≠ c1 ∧ c ≠ a ∧ c1 ≠ a ∧ c ≠ b ∧ c1 ≠ b)) :
+    ec3OddVal_s69 r a b c a1 b1 c1 ≠ vc3OddVal_s69 r a b c := by
+  intro heq
+  unfold ec3OddVal_s69 vc3OddVal_s69 at heq; dsimp only at heq
+  generalize hp_def : 2 * r + 1 = p at *
+  have hp5 : 5 ≤ p := by omega
+  have hR_lt : ∀ x, x % p < 2 * p - 3 := fun x => by have := Nat.mod_lt x (by omega : 0 < p); omega
+  rcases hadj with ⟨hbe, hce, hane⟩ | ⟨hae, hce, hbne, hba, hb1a⟩ | ⟨hae, hbe, hcne, hca, hc1a, hcb, hc1b⟩
+  · -- Disc-0 edge vs vc: `ue = uOdd p a a1 b c ≠ uOdd p a a b c = uv`!
+    rw [ite_eq_right (not_ne_s57 hce), ite_eq_right (not_ne_s57 hbe)] at heq
+    generalize hue : uOdd_s69 p a a1 b c = ue at heq
+    generalize huv : uOdd_s69 p a a b c = uv at heq
+    have hune : ue ≠ uv := fun e => by
+      rw [← hue, ← huv] at e; unfold uOdd_s69 at e
+      have h1 : ((a + (p - 1) * b + (p - 1) * c + 3) + a1) % p =
+                ((a + (p - 1) * b + (p - 1) * c + 3) + a) % p := by
+        rw [show a + (p - 1) * b + (p - 1) * c + 3 + a1 = a + a1 + (p - 1) * b + (p - 1) * c + 3 by omega,
+            show a + (p - 1) * b + (p - 1) * c + 3 + a = a + a + (p - 1) * b + (p - 1) * c + 3 by omega]
+        exact e
+      exact hane (mod_add_inj_s56 (by omega) ha1 ha h1).symm
+    by_cases he0 : ue = 0 <;> by_cases hv0 : uv = 0
+    · exact hune (he0.trans hv0.symm)
+    · rw [ite_eq_left he0, ite_eq_right hv0] at heq
+      by_cases hv1 : uv = 1
+      · rw [ite_eq_left hv1] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq
+          rw [show 2 * c = c + c by omega, Nat.add_comm b c] at heq
+          exact hbc (mod_add_inj_s56 (by omega) hc hb heq).symm
+        · rw [ite_eq_right hbc] at heq
+          rw [show 2 * c = 2 * c + 0 by omega] at heq
+          have := mod_add_inj_s56 (by omega) (by omega : 0 < p) (by omega : 1 < p) heq; omega
+      · rw [ite_eq_right hv1] at heq; have := hR_lt (2 * c); omega
+    · rw [ite_eq_right he0, ite_eq_left hv0] at heq
+      by_cases he1 : ue = 1
+      · rw [ite_eq_left he1] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq
+          rw [show 2 * c = c + c by omega, Nat.add_comm b c] at heq
+          exact hbc (mod_add_inj_s56 (by omega) hb hc heq)
+        · rw [ite_eq_right hbc] at heq
+          by_cases hsp : a = (c + 1) % p ∨ a1 = (c + 1) % p
+          · rw [ite_eq_left hsp] at heq
+            exact (pickAvoid4_s69_ne ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((a1 + c) % p)).1 heq
+          · rw [ite_eq_right hsp] at heq
+            rw [show 2 * c = 2 * c + 0 by omega] at heq
+            have := mod_add_inj_s56 (by omega) (by omega : 1 < p) (by omega : 0 < p) heq; omega
+      · rw [ite_eq_right he1] at heq; have := hR_lt (2 * c); omega
+    · rw [ite_eq_right he0, ite_eq_right hv0] at heq
+      by_cases he1 : ue = 1 <;> by_cases hv1 : uv = 1
+      · exact hune (he1.trans hv1.symm)
+      · rw [ite_eq_left he1, ite_eq_right hv1] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq; have := hR_lt (b + c); omega
+        · rw [ite_eq_right hbc] at heq
+          split at heq
+          · have := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((a1 + c) % p); omega
+          · have := hR_lt (2 * c + 1); omega
+      · rw [ite_eq_right he1, ite_eq_left hv1] at heq
+        split at heq <;> have := hR_lt (b + c) <;> have := hR_lt (2 * c + 1) <;> omega
+      · rw [ite_eq_right he1, ite_eq_right hv1] at heq; omega
+  · -- Disc-1 edge vs vc
+    rw [ite_eq_right (not_ne_s57 hce), ite_eq_left hbne] at heq
+    by_cases hcol : k2mCol_s57 r (skipIdx a b) (skipIdx a b1) < p - 3
+    · rw [ite_eq_left hcol] at heq
+      -- LHS is in P1 = {p .. 2*p - 4}, while vc is in R = {0..p-1} or P0 = {2*p-3 .. 3*p-6}!
+      have h1 := Nat.mod_lt (2 * c) (by omega : 0 < p)
+      have h2 := Nat.mod_lt (b + c) (by omega : 0 < p)
+      have h3 := Nat.mod_lt (2 * c + 1) (by omega : 0 < p)
+      split at heq; omega
+      split at heq
+      · split at heq <;> omega
+      · omega
+    · rw [ite_eq_right hcol] at heq
+      by_cases hac : a ≠ c
+      · rw [ite_eq_left hac] at heq
+        by_cases hv0 : uOdd_s69 p a a b c = 0
+        · rw [ite_eq_left hv0] at heq
+          rw [show 2 * c = c + c by omega, Nat.add_comm a c] at heq
+          exact hac (mod_add_inj_s56 (by omega) ha hc heq)
+        · rw [ite_eq_right hv0] at heq
+          by_cases hv1 : uOdd_s69 p a a b c = 1
+          · rw [ite_eq_left hv1] at heq
+            by_cases hbc : b ≠ c
+            · rw [ite_eq_left hbc] at heq
+              rw [Nat.add_comm a c, Nat.add_comm b c] at heq
+              exact hba (mod_add_inj_s56 (by omega) ha hb heq).symm
+            · rw [ite_eq_right hbc] at heq
+              -- `b = c`, `uOdd p a a c c = 1`, AND `(a + c) % p = (2 * c + 1) % p`!
+              -- From `(a + c) % p = (c + (c + 1) % p) % p`: `a = (c + 1) % p`!
+              -- Plug into `uOdd p a a c c = (2a + 2(p-1)c + 3) % p = (2(c+1) + 2(p-1)c + 3) % p = 5 % p ≠ 1` (Wait: `5 % p = 0` at `p = 5`, `5` at `p ≥ 7`, NEVER `1`!!)!
+              have hbc_eq : b = c := Classical.byContradiction hbc
+              have ha_eq : a = (c + 1) % p := by
+                have hrw : (2 * c + 1) % p = (c + (c + 1) % p) % p := by
+                  rw [Nat.add_mod c, Nat.mod_mod, ← Nat.add_mod]; congr 1; omega
+                rw [hrw, Nat.add_comm a c] at heq
+                exact mod_add_inj_s56 (by omega) ha (Nat.mod_lt _ (by omega)) heq
+              have hu_val : uOdd_s69 p a a b c = 5 % p := by
+                unfold uOdd_s69; rw [hbc_eq, ha_eq]
+                have h2c : (2 * ((c + 1) % p) + (p - 1) * c + (p - 1) * c + 3) % p = 5 % p := by
+                  have h1' : (2 * ((c + 1) % p) + ((p - 1) * c + (p - 1) * c + 3)) % p =
+                      (2 * (c + 1) + ((p - 1) * c + (p - 1) * c + 3)) % p := by
+                    rw [Nat.add_mod (2 * ((c + 1) % p)), Nat.mul_mod 2, Nat.mod_mod, ← Nat.mul_mod, ← Nat.add_mod]
+                  have h2' : 2 * ((c + 1) % p) + (p - 1) * c + (p - 1) * c + 3 =
+                      2 * ((c + 1) % p) + ((p - 1) * c + (p - 1) * c + 3) := by omega
+                  rw [h2', h1']
+                  rw [show 2 * (c + 1) + ((p - 1) * c + (p - 1) * c + 3) =
+                      5 + (c + (p - 1) * c) + (c + (p - 1) * c) by omega]
+                  rw [Nat.add_mod (5 + (c + (p - 1) * c)), mod_neg_add_cancel_s69 (by omega), Nat.add_zero, Nat.mod_mod,
+                      Nat.add_mod 5, mod_neg_add_cancel_s69 (by omega), Nat.add_zero, Nat.mod_mod]
+                rw [show (c + 1) % p + (c + 1) % p = 2 * ((c + 1) % p) by omega]; exact h2c
+              rw [hu_val] at hv1
+              by_cases hp5e : p = 5
+              · rw [hp5e] at hv1; omega
+              · rw [Nat.mod_eq_of_lt (by omega)] at hv1; omega
+          · rw [ite_eq_right hv1] at heq; have := hR_lt (a + c); omega
+      · rw [ite_eq_right hac] at heq
+        have hac_eq : a = c := Classical.byContradiction hac
+        have hne := pickAvoid4_s69_ne ((2 * c) % p) ((2 * c) % p) ((b + c) % p) ((b1 + c) % p)
+        have hlt := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c) % p) ((b + c) % p) ((b1 + c) % p)
+        have hbc : b ≠ c := by omega
+        by_cases hv0 : uOdd_s69 p a a b c = 0
+        · rw [ite_eq_left hv0] at heq; exact hne.1 heq
+        · rw [ite_eq_right hv0] at heq
+          by_cases hv1 : uOdd_s69 p a a b c = 1
+          · rw [ite_eq_left hv1, ite_eq_left hbc] at heq; exact hne.2.2.1 heq
+          · rw [ite_eq_right hv1] at heq; omega
+  · -- Disc-2 edge vs vc: LHS = `(c + c1) % p`, `c ≠ c1, c1 ≠ a, c1 ≠ b, b ≠ c`!
+    rw [ite_eq_left hcne] at heq
+    have hbc : b ≠ c := by omega
+    by_cases hv0 : uOdd_s69 p a a b c = 0
+    · rw [ite_eq_left hv0] at heq
+      rw [show 2 * c = c + c by omega] at heq
+      exact hcne (mod_add_inj_s56 (by omega) hc1 hc heq).symm
+    · rw [ite_eq_right hv0] at heq
+      by_cases hv1 : uOdd_s69 p a a b c = 1
+      · rw [ite_eq_left hv1, ite_eq_left hbc] at heq
+        rw [Nat.add_comm b c] at heq
+        exact hc1b (mod_add_inj_s56 (by omega) hc1 hb heq)
+      · rw [ite_eq_right hv1] at heq; have := hR_lt (c + c1); omega
+
+-- Helper: proper edge coloring for `ec3OddVal_s69` (all 9 disc-pair combinations!)
+theorem ec3OddVal_s69_proper {r a b c a1 b1 c1 a2 b2 c2 : Nat} (hr : 2 ≤ r)
+    (ha : a < 2 * r + 1) (hb : b < 2 * r + 1) (hc : c < 2 * r + 1)
+    (ha1 : a1 < 2 * r + 1) (hb1 : b1 < 2 * r + 1) (hc1 : c1 < 2 * r + 1)
+    (ha2 : a2 < 2 * r + 1) (hb2 : b2 < 2 * r + 1) (hc2 : c2 < 2 * r + 1)
+    (hadj1 : (b = b1 ∧ c = c1 ∧ a ≠ a1) ∨
+             (a = a1 ∧ c = c1 ∧ b ≠ b1 ∧ b ≠ a ∧ b1 ≠ a) ∨
+             (a = a1 ∧ b = b1 ∧ c ≠ c1 ∧ c ≠ a ∧ c1 ≠ a ∧ c ≠ b ∧ c1 ≠ b))
+    (hadj2 : (b = b2 ∧ c = c2 ∧ a ≠ a2) ∨
+             (a = a2 ∧ c = c2 ∧ b ≠ b2 ∧ b ≠ a ∧ b2 ≠ a) ∨
+             (a = a2 ∧ b = b2 ∧ c ≠ c2 ∧ c ≠ a ∧ c2 ≠ a ∧ c ≠ b ∧ c2 ≠ b))
+    (hne : a1 ≠ a2 ∨ b1 ≠ b2 ∨ c1 ≠ c2) :
+    ec3OddVal_s69 r a b c a1 b1 c1 ≠ ec3OddVal_s69 r a b c a2 b2 c2 := by
+  generalize hp_def : 2 * r + 1 = p at ha hb hc ha1 hb1 hc1 ha2 hb2 hc2
+  have hp5 : 5 ≤ p := by omega
+  have hR_lt : ∀ x, x % p < p := fun x => Nat.mod_lt x (by omega)
+  -- Helper: disc-0 vs disc-1
+  have hd0_d1 : ∀ (x1 y2 : Nat), x1 < p → y2 < p → a ≠ x1 → b ≠ y2 → b ≠ a → y2 ≠ a →
+      ec3OddVal_s69 r a b c x1 b c ≠ ec3OddVal_s69 r a b c a y2 c := by
+    intro x1 y2 hx1 hy2 hax1 hby2 hba hy2a heq
+    unfold ec3OddVal_s69 at heq; dsimp only at heq
+    rw [hp_def] at heq
+    rw [ite_eq_right (not_ne_s57 rfl), ite_eq_right (not_ne_s57 rfl),
+        ite_eq_right (not_ne_s57 rfl), ite_eq_left hby2] at heq
+    by_cases hcol : k2mCol_s57 r (skipIdx a b) (skipIdx a y2) < p - 3
+    · rw [ite_eq_left hcol] at heq
+      -- RHS ∈ {p .. 2p-4}; LHS is in R = {0..p-1} or P0 = {2p-3 .. 3p-6}!
+      have h1 := hR_lt (2 * c); have h2 := hR_lt (b + c); have h3 := hR_lt (2 * c + 1)
+      have h4 := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((x1 + c) % p)
+      split at heq; omega
+      split at heq
+      · split at heq; omega
+        split at heq <;> omega
+      · omega
+    · rw [ite_eq_right hcol] at heq
+      by_cases hac : a ≠ c
+      · rw [ite_eq_left hac] at heq
+        by_cases h0 : uOdd_s69 p a x1 b c = 0
+        · rw [ite_eq_left h0] at heq
+          rw [show 2 * c = c + c by omega, Nat.add_comm a c] at heq
+          exact hac (mod_add_inj_s56 (by omega) hc ha heq).symm
+        · rw [ite_eq_right h0] at heq
+          by_cases h1 : uOdd_s69 p a x1 b c = 1
+          · rw [ite_eq_left h1] at heq
+            by_cases hbc : b ≠ c
+            · rw [ite_eq_left hbc] at heq
+              rw [Nat.add_comm b c, Nat.add_comm a c] at heq
+              exact hba (mod_add_inj_s56 (by omega) hb ha heq)
+            · rw [ite_eq_right hbc] at heq
+              by_cases hsp : a = (c + 1) % p ∨ x1 = (c + 1) % p
+              · rw [ite_eq_left hsp] at heq
+                exact (pickAvoid4_s69_ne ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((x1 + c) % p)).2.2.1 heq
+              · rw [ite_eq_right hsp] at heq
+                have hrw : (2 * c + 1) % p = (c + (c + 1) % p) % p := by
+                  rw [Nat.add_mod c, Nat.mod_mod, ← Nat.add_mod]; congr 1; omega
+                rw [hrw, Nat.add_comm a c] at heq
+                exact hsp (Or.inl (mod_add_inj_s56 (by omega) (Nat.mod_lt _ (by omega)) ha heq).symm)
+          · rw [ite_eq_right h1] at heq; have := hR_lt (a + c); omega
+      · rw [ite_eq_right hac] at heq
+        have hac_eq : a = c := Classical.byContradiction hac
+        have hbc : b ≠ c := by omega
+        have hne4 := pickAvoid4_s69_ne ((2 * c) % p) ((2 * c) % p) ((b + c) % p) ((y2 + c) % p)
+        have hlt4 := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c) % p) ((b + c) % p) ((y2 + c) % p)
+        by_cases h0 : uOdd_s69 p a x1 b c = 0
+        · rw [ite_eq_left h0] at heq; exact hne4.1 heq.symm
+        · rw [ite_eq_right h0] at heq
+          by_cases h1 : uOdd_s69 p a x1 b c = 1
+          · rw [ite_eq_left h1, ite_eq_left hbc] at heq; exact hne4.2.2.1 heq.symm
+          · rw [ite_eq_right h1] at heq; omega
+  -- Helper: disc-0 vs disc-2
+  have hd0_d2 : ∀ (x1 z2 : Nat), x1 < p → z2 < p → a ≠ x1 → c ≠ z2 → c ≠ a → z2 ≠ a → c ≠ b → z2 ≠ b →
+      ec3OddVal_s69 r a b c x1 b c ≠ ec3OddVal_s69 r a b c a b z2 := by
+    intro x1 z2 _ hz2 _ hcz2 _ _ hcb hz2b heq
+    unfold ec3OddVal_s69 at heq; dsimp only at heq; rw [hp_def] at heq
+    rw [ite_eq_right (not_ne_s57 rfl), ite_eq_right (not_ne_s57 rfl), ite_eq_left hcz2] at heq
+    have hbc : b ≠ c := Ne.symm hcb
+    by_cases h0 : uOdd_s69 p a x1 b c = 0
+    · rw [ite_eq_left h0] at heq
+      rw [show 2 * c = c + c by omega] at heq
+      exact hcz2 (mod_add_inj_s56 (by omega) hc hz2 heq)
+    · rw [ite_eq_right h0] at heq
+      by_cases h1 : uOdd_s69 p a x1 b c = 1
+      · rw [ite_eq_left h1, ite_eq_left hbc] at heq
+        rw [Nat.add_comm b c] at heq
+        exact hz2b (mod_add_inj_s56 (by omega) hb hz2 heq).symm
+      · rw [ite_eq_right h1] at heq; have := hR_lt (c + z2); omega
+  -- Helper: disc-1 vs disc-2
+  have hd1_d2 : ∀ (y1 z2 : Nat), y1 < p → z2 < p → b ≠ y1 → b ≠ a → y1 ≠ a → c ≠ z2 → c ≠ a → z2 ≠ a → c ≠ b → z2 ≠ b →
+      ec3OddVal_s69 r a b c a y1 c ≠ ec3OddVal_s69 r a b c a b z2 := by
+    intro y1 z2 _ hz2 hby1 _ _ hcz2 hca hz2a _ _ heq
+    unfold ec3OddVal_s69 at heq; dsimp only at heq; rw [hp_def] at heq
+    rw [ite_eq_right (not_ne_s57 rfl), ite_eq_left hby1, ite_eq_left hcz2] at heq
+    by_cases hcol : k2mCol_s57 r (skipIdx a b) (skipIdx a y1) < p - 3
+    · rw [ite_eq_left hcol] at heq; have := hR_lt (c + z2); omega
+    · rw [ite_eq_right hcol, ite_eq_left (Ne.symm hca)] at heq
+      rw [Nat.add_comm a c] at heq
+      exact hz2a (mod_add_inj_s56 (by omega) ha hz2 heq).symm
+  -- Dispatch all 9 cases!
+  rcases hadj1 with ⟨hb1e, hc1e, ha1ne⟩ | ⟨ha1e, hc1e, hb1ne, hba1, hb1a⟩ | ⟨ha1e, hb1e, hc1ne, hca1, hc1a, hcb1, hc1b⟩ <;>
+  rcases hadj2 with ⟨hb2e, hc2e, ha2ne⟩ | ⟨ha2e, hc2e, hb2ne, hba2, hb2a⟩ | ⟨ha2e, hb2e, hc2ne, hca2, hc2a, hcb2, hc2b⟩
+  · -- Both disc-0
+    have ha12 : a1 ≠ a2 := by rcases hne with h | h | h; exact h; omega; omega
+    intro heq; unfold ec3OddVal_s69 at heq; dsimp only at heq; rw [hp_def] at heq
+    rw [ite_eq_right (not_ne_s57 hc1e), ite_eq_right (not_ne_s57 hc2e),
+        ite_eq_right (not_ne_s57 hb1e), ite_eq_right (not_ne_s57 hb2e)] at heq
+    generalize hu1 : uOdd_s69 p a a1 b c = u1 at heq
+    generalize hu2 : uOdd_s69 p a a2 b c = u2 at heq
+    have hune : u1 ≠ u2 := fun e => by
+      rw [← hu1, ← hu2] at e; unfold uOdd_s69 at e
+      have h1 : ((a + (p - 1) * b + (p - 1) * c + 3) + a1) % p =
+                ((a + (p - 1) * b + (p - 1) * c + 3) + a2) % p := by
+        rw [show a + (p - 1) * b + (p - 1) * c + 3 + a1 = a + a1 + (p - 1) * b + (p - 1) * c + 3 by omega,
+            show a + (p - 1) * b + (p - 1) * c + 3 + a2 = a + a2 + (p - 1) * b + (p - 1) * c + 3 by omega]
+        exact e
+      exact ha12 (mod_add_inj_s56 (by omega) ha1 ha2 h1)
+    by_cases h10 : u1 = 0 <;> by_cases h20 : u2 = 0
+    · exact hune (h10.trans h20.symm)
+    · rw [ite_eq_left h10, ite_eq_right h20] at heq
+      by_cases h21 : u2 = 1
+      · rw [ite_eq_left h21] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq
+          rw [show 2 * c = c + c by omega, Nat.add_comm b c] at heq
+          exact hbc (mod_add_inj_s56 (by omega) hc hb heq).symm
+        · rw [ite_eq_right hbc] at heq
+          by_cases hsp : a = (c + 1) % p ∨ a2 = (c + 1) % p
+          · rw [ite_eq_left hsp] at heq
+            exact (pickAvoid4_s69_ne ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((a2 + c) % p)).1 heq.symm
+          · rw [ite_eq_right hsp] at heq
+            rw [show 2 * c = 2 * c + 0 by omega] at heq
+            have := mod_add_inj_s56 (by omega) (by omega : 0 < p) (by omega : 1 < p) heq; omega
+      · rw [ite_eq_right h21] at heq; have := hR_lt (2 * c); omega
+    · rw [ite_eq_right h10, ite_eq_left h20] at heq
+      by_cases h11 : u1 = 1
+      · rw [ite_eq_left h11] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq
+          rw [show 2 * c = c + c by omega, Nat.add_comm b c] at heq
+          exact hbc (mod_add_inj_s56 (by omega) hb hc heq)
+        · rw [ite_eq_right hbc] at heq
+          by_cases hsp : a = (c + 1) % p ∨ a1 = (c + 1) % p
+          · rw [ite_eq_left hsp] at heq
+            exact (pickAvoid4_s69_ne ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((a1 + c) % p)).1 heq
+          · rw [ite_eq_right hsp] at heq
+            rw [show 2 * c = 2 * c + 0 by omega] at heq
+            have := mod_add_inj_s56 (by omega) (by omega : 1 < p) (by omega : 0 < p) heq; omega
+      · rw [ite_eq_right h11] at heq; have := hR_lt (2 * c); omega
+    · rw [ite_eq_right h10, ite_eq_right h20] at heq
+      by_cases h11 : u1 = 1 <;> by_cases h21 : u2 = 1
+      · exact hune (h11.trans h21.symm)
+      · rw [ite_eq_left h11, ite_eq_right h21] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq; have := hR_lt (b + c); omega
+        · rw [ite_eq_right hbc] at heq
+          split at heq
+          · have := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((a1 + c) % p); omega
+          · have := hR_lt (2 * c + 1); omega
+      · rw [ite_eq_right h11, ite_eq_left h21] at heq
+        by_cases hbc : b ≠ c
+        · rw [ite_eq_left hbc] at heq; have := hR_lt (b + c); omega
+        · rw [ite_eq_right hbc] at heq
+          split at heq
+          · have := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c + 1) % p) ((a + c) % p) ((a2 + c) % p); omega
+          · have := hR_lt (2 * c + 1); omega
+      · rw [ite_eq_right h11, ite_eq_right h21] at heq; omega
+  · rw [← hb1e, ← hc1e, ← ha2e, ← hc2e]; exact hd0_d1 a1 b2 ha1 hb2 ha1ne hb2ne hba2 hb2a
+  · rw [← hb1e, ← hc1e, ← ha2e, ← hb2e]; exact hd0_d2 a1 c2 ha1 hc2 ha1ne hc2ne hca2 hc2a hcb2 hc2b
+  · rw [← ha1e, ← hc1e, ← hb2e, ← hc2e]; exact Ne.symm (hd0_d1 a2 b1 ha2 hb1 ha2ne hb1ne hba1 hb1a)
+  · -- Both disc-1
+    have hb12 : b1 ≠ b2 := by rcases hne with h | h | h; omega; exact h; omega
+    intro heq; unfold ec3OddVal_s69 at heq; dsimp only at heq; rw [hp_def] at heq
+    rw [ite_eq_right (not_ne_s57 hc1e), ite_eq_right (not_ne_s57 hc2e),
+        ite_eq_left hb1ne, ite_eq_left hb2ne] at heq
+    have hk_ne : k2mCol_s57 r (skipIdx a b) (skipIdx a b1) ≠ k2mCol_s57 r (skipIdx a b) (skipIdx a b2) := fun e =>
+      hb12 (skipIdx_inj_s57 hb1a hb2a (k2mCol_s57_proper (by omega)
+        (by have := skipIdx_lt_s57 ha hb hba1; omega)
+        (by have := skipIdx_lt_s57 ha hb1 hb1a; omega)
+        (by have := skipIdx_lt_s57 ha hb2 hb2a; omega)
+        (fun e' => hb1ne (skipIdx_inj_s57 hba1 hb1a e'))
+        (fun e' => hb2ne (skipIdx_inj_s57 hba2 hb2a e')) e))
+    have hk1_lt := k2mCol_s57_lt (m := r) (x := skipIdx a b) (y := skipIdx a b1) (by omega)
+    have hk2_lt := k2mCol_s57_lt (m := r) (x := skipIdx a b) (y := skipIdx a b2) (by omega)
+    by_cases h1 : k2mCol_s57 r (skipIdx a b) (skipIdx a b1) < p - 3 <;>
+    by_cases h2 : k2mCol_s57 r (skipIdx a b) (skipIdx a b2) < p - 3
+    · rw [ite_eq_left h1, ite_eq_left h2] at heq; exact hk_ne (by omega)
+    · rw [ite_eq_left h1, ite_eq_right h2] at heq
+      split at heq
+      · have := hR_lt (a + c); omega
+      · have := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c) % p) ((b + c) % p) ((b2 + c) % p); omega
+    · rw [ite_eq_right h1, ite_eq_left h2] at heq
+      split at heq
+      · have := hR_lt (a + c); omega
+      · have := pickAvoid4_s69_lt ((2 * c) % p) ((2 * c) % p) ((b + c) % p) ((b1 + c) % p); omega
+    · exact hk_ne (by omega)
+  · rw [← ha1e, ← hc1e, ← ha2e, ← hb2e]; exact hd1_d2 b1 c2 hb1 hc2 hb1ne hba1 hb1a hc2ne hca2 hc2a hcb2 hc2b
+  · rw [← ha1e, ← hb1e, ← hb2e, ← hc2e]; exact Ne.symm (hd0_d2 a2 c1 ha2 hc1 ha2ne hc1ne hca1 hc1a hcb1 hc1b)
+  · rw [← ha1e, ← hb1e, ← ha2e, ← hc2e]; exact Ne.symm (hd1_d2 b2 c1 hb2 hc1 hb2ne hba2 hb2a hc1ne hca1 hc1a hcb1 hc1b)
+  · -- Both disc-2
+    have hc12 : c1 ≠ c2 := by rcases hne with h | h | h; omega; omega; exact h
+    intro heq; unfold ec3OddVal_s69 at heq; dsimp only at heq; rw [hp_def] at heq
+    rw [ite_eq_left hc1ne, ite_eq_left hc2ne] at heq
+    exact hc12 (mod_add_inj_s56 (by omega) hc1 hc2 heq)
+
+-- ============================================================
+-- 3. Complete Exact Total Chromatic Number `χ''(H_p^3)` for ALL `p ≥ 1`
+-- ============================================================
+
+private theorem hanoi3_adj_coords_s69 {p : Nat} {u v : State p 3}
+    (hadj : HanoiAdj (p := p) (n := 3) u v) :
+    ((u ⟨1, by decide⟩).val = (v ⟨1, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val ∧
+     (u ⟨0, by decide⟩).val ≠ (v ⟨0, by decide⟩).val) ∨
+    ((u ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val ∧
+     (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val ∧
+     (u ⟨1, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧
+     (v ⟨1, by decide⟩).val ≠ (u ⟨0, by decide⟩).val) ∨
+    ((u ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val ∧
+     (u ⟨1, by decide⟩).val = (v ⟨1, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val ≠ (v ⟨2, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧
+     (v ⟨2, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val ≠ (u ⟨1, by decide⟩).val ∧
+     (v ⟨2, by decide⟩).val ≠ (u ⟨1, by decide⟩).val) := by
+  have h10 : (⟨1, by decide⟩ : Fin 3) ≠ ⟨0, by decide⟩ := by decide
+  have h20 : (⟨2, by decide⟩ : Fin 3) ≠ ⟨0, by decide⟩ := by decide
+  have h01 : (⟨0, by decide⟩ : Fin 3) ≠ ⟨1, by decide⟩ := by decide
+  have h21 : (⟨2, by decide⟩ : Fin 3) ≠ ⟨1, by decide⟩ := by decide
+  have h02 : (⟨0, by decide⟩ : Fin 3) ≠ ⟨2, by decide⟩ := by decide
+  have h12 : (⟨1, by decide⟩ : Fin 3) ≠ ⟨2, by decide⟩ := by decide
+  obtain ⟨d, hd_ne, hd_eq, htop⟩ := hadj
+  match d with
+  | ⟨0, _⟩ =>
+      exact Or.inl ⟨congrArg Fin.val (hd_eq ⟨1, by decide⟩ h10),
+        congrArg Fin.val (hd_eq ⟨2, by decide⟩ h20), fun e => hd_ne (Fin.ext e)⟩
+  | ⟨1, _⟩ =>
+      have ht0 := htop ⟨0, by decide⟩ Nat.zero_lt_one
+      exact Or.inr (Or.inl ⟨congrArg Fin.val (hd_eq ⟨0, by decide⟩ h01),
+        congrArg Fin.val (hd_eq ⟨2, by decide⟩ h21), fun e => hd_ne (Fin.ext e),
+        fun e => ht0.1 (Fin.ext e.symm), fun e => ht0.2 (Fin.ext e.symm)⟩)
+  | ⟨2, _⟩ =>
+      have ht0 := htop ⟨0, by decide⟩ (Nat.zero_lt_succ 1)
+      have ht1 := htop ⟨1, by decide⟩ (Nat.lt_succ_self 1)
+      exact Or.inr (Or.inr ⟨congrArg Fin.val (hd_eq ⟨0, by decide⟩ h02),
+        congrArg Fin.val (hd_eq ⟨1, by decide⟩ h12), fun e => hd_ne (Fin.ext e),
+        fun e => ht0.1 (Fin.ext e.symm), fun e => ht0.2 (Fin.ext e.symm),
+        fun e => ht1.1 (Fin.ext e.symm), fun e => ht1.2 (Fin.ext e.symm)⟩)
+
+/-- **Exact Type-1 Total Chromatic Number of ALL Odd-`p` 3-Disc Hanoi Graphs (`v27.0.0`)**:
+    For ALL odd `p ≥ 5`, `χ''(H_p^3) = 3 * p - 5 = Δ(H_p^3) + 1`! -/
+theorem total_chromatic_hanoi_n3_odd_exact {p : Nat} (hp : 5 ≤ p) (hodd : p % 2 = 1) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 3)) (3 * p - 5) := by
+  obtain ⟨r, rfl⟩ : ∃ r, p = 2 * r + 1 := ⟨p / 2, by omega⟩
+  have hr : 2 ≤ r := by omega
+  let vc : State (2 * r + 1) 3 → Fin (3 * (2 * r + 1) - 5) := fun u =>
+    ⟨vc3OddVal_s69 r (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val,
+      vc3OddVal_s69_lt hr⟩
+  let ec : State (2 * r + 1) 3 → State (2 * r + 1) 3 → Fin (3 * (2 * r + 1) - 5) := fun u v =>
+    ⟨ec3OddVal_s69 r (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val
+      (v ⟨0, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨2, by decide⟩).val,
+      ec3OddVal_s69_lt hr⟩
+  constructor
+  · refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+    · intro u v hadj heq
+      exact vc3OddVal_s69_proper hr
+        (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (u ⟨2, by decide⟩).isLt
+        (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt (v ⟨2, by decide⟩).isLt
+        (hanoi3_adj_coords_s69 hadj) (congrArg Fin.val heq)
+    · intro u v hadj
+      apply Fin.ext
+      rcases hanoi3_adj_coords_s69 hadj with ⟨hb, hc, ha⟩ | ⟨ha, hc, hb, _, _⟩ | ⟨ha, hb, hc, _, _, _, _⟩
+      · exact ec3OddVal_s69_symm (Or.inl ⟨hb, hc, ha⟩)
+      · exact ec3OddVal_s69_symm (Or.inr (Or.inl ⟨ha, hc, hb⟩))
+      · exact ec3OddVal_s69_symm (Or.inr (Or.inr ⟨ha, hb, hc⟩))
+    · intro u v w huv huw hvw heq
+      have hne : (v ⟨0, by decide⟩).val ≠ (w ⟨0, by decide⟩).val ∨
+                 (v ⟨1, by decide⟩).val ≠ (w ⟨1, by decide⟩).val ∨
+                 (v ⟨2, by decide⟩).val ≠ (w ⟨2, by decide⟩).val := by
+        apply Classical.byContradiction; intro hnot
+        exact hvw (funext fun i => match i with
+          | ⟨0, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inl h))
+          | ⟨1, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inr (Or.inl h)))
+          | ⟨2, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inr (Or.inr h))))
+      exact ec3OddVal_s69_proper hr
+        (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (u ⟨2, by decide⟩).isLt
+        (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt (v ⟨2, by decide⟩).isLt
+        (w ⟨0, by decide⟩).isLt (w ⟨1, by decide⟩).isLt (w ⟨2, by decide⟩).isLt
+        (hanoi3_adj_coords_s69 huv) (hanoi3_adj_coords_s69 huw) hne (congrArg Fin.val heq)
+    · intro u v hadj
+      refine ⟨fun heq => ec3OddVal_s69_ne_vc hr
+        (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (u ⟨2, by decide⟩).isLt
+        (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt (v ⟨2, by decide⟩).isLt
+        (hanoi3_adj_coords_s69 hadj) (congrArg Fin.val heq), fun heq => ?_⟩
+      have hsym : ec u v = ec v u := by
+        apply Fin.ext
+        rcases hanoi3_adj_coords_s69 hadj with ⟨hb, hc, ha⟩ | ⟨ha, hc, hb, _, _⟩ | ⟨ha, hb, hc, _, _, _, _⟩
+        · exact ec3OddVal_s69_symm (Or.inl ⟨hb, hc, ha⟩)
+        · exact ec3OddVal_s69_symm (Or.inr (Or.inl ⟨ha, hc, hb⟩))
+        · exact ec3OddVal_s69_symm (Or.inr (Or.inr ⟨ha, hb, hc⟩))
+      rw [hsym] at heq
+      exact ec3OddVal_s69_ne_vc hr
+        (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt (v ⟨2, by decide⟩).isLt
+        (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (u ⟨2, by decide⟩).isLt
+        (hanoi3_adj_coords_s69 (hanoiAdj_symm hadj)) (congrArg Fin.val heq)
+  · intro k' vc' ec' ht'
+    exact total_chromatic_hanoi_n3_ge_s68 (by omega) vc' ec' ht'
+
+/-- **Exact Type-1 Total Chromatic Number of ALL `H_p^3` for `p ≥ 4` (`v27.0.0`)**:
+    `χ''(H_p^3) = 3 * p - 5 = Δ(H_p^3) + 1` for ALL `p ≥ 4` (both even and odd!). -/
+theorem total_chromatic_hanoi_n3_exact_ge_4 {p : Nat} (hp : 4 ≤ p) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 3)) (3 * p - 5) := by
+  by_cases he : p % 2 = 0
+  · exact total_chromatic_hanoi_n3_even_exact hp he
+  · exact total_chromatic_hanoi_n3_odd_exact (by omega) (by omega)
+
+/-- **Complete Exact Total Chromatic Number of ALL 3-Disc Hanoi Graphs `H_p^3` (`v27.0.0`)**:
+    - `p = 1`: `χ''(H_1^3) = 1` (`= Δ + 1`, Type 1);
+    - `p = 2`: `χ''(H_2^3) = 3` (`= Δ + 2`, Type 2 since `H_2^3 ≅ 4 K_2`);
+    - `p = 3`: `χ''(H_3^3) = 4` (`= Δ + 1`, Type 1);
+    - `p ≥ 4`: `χ''(H_p^3) = 3 * p - 5` (`= Δ + 1`, Type 1) — ZERO remaining exceptions! -/
+theorem total_chromatic_hanoi_n3_complete {p : Nat} (hp : 1 ≤ p) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 3))
+      (if p = 1 then 1 else if p = 2 then 3 else if p = 3 then 4 else 3 * p - 5) := by
+  have htcc := total_chromatic_hanoi_n3_tcc_complete hp
+  by_cases hp1 : p = 1
+  · rw [ite_eq_left hp1]; subst hp1; exact htcc.1 rfl
+  · rw [ite_eq_right hp1]
+    by_cases hp2 : p = 2
+    · rw [ite_eq_left hp2]; subst hp2; exact htcc.2.1 rfl
+    · rw [ite_eq_right hp2]
+      by_cases hp3 : p = 3
+      · rw [ite_eq_left hp3]; subst hp3; exact htcc.2.2.1 rfl
+      · rw [ite_eq_right hp3]; exact total_chromatic_hanoi_n3_exact_ge_4 (by omega)
+
+/-!
+# Section 1.69 — Track 2: Complete 2-Parameter Chromatic Index `χ'(H_p^n)` for ALL `(p, n) ∈ ℕ_{≥1}^2`
+
+Proves the complete classification of the chromatic index `χ'(H_p^n)` for EVERY `p ≥ 1, n ≥ 1`:
+- `p = 1`: `χ'(H_1^n) = 0 = Δ(H_1^n)` (Class 1, edgeless)
+- `n = 1, p ≥ 3, p` odd: `χ'(H_p^1) = p = Δ(H_p^1) + 1` (Class 2, odd complete graph `K_p`)
+- **ALL OTHER `(p, n) ∈ ℕ_{≥1}^2`**: `χ'(H_p^n) = Δ(H_p^n) = hanoiMaxDeg p n` (**Class 1**)!
+
+In particular, `hanoi_class1_iff_all_pn` proves that `H_p^n` is Class 1 if and only if
+`¬(n = 1 ∧ 3 ≤ p ∧ p % 2 = 1)`.
+
+Also exports the unified rank-tail edge-coloring engine `hanoi_rank_tail_edge_coloring_s69`
+for arbitrary starting rank `r0`, reused directly by Track 3 (`r0 = 1`) for exact odd-`p`
+total chromatic numbers and universal Behzad–Vizing TCC across ALL `(p, n)`.
+-/
+
+-- ============================================================
+-- Part 1: Universal Lower Bound `χ'(H_p^n) ≥ Δ(H_p^n)`
+-- ============================================================
+
+theorem hanoi_chromatic_index_ge_maxDeg_s69 {p n k' : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n)
+    {f : State p n → State p n → Fin k'}
+    (hf : IsProperEdgeColoring (HanoiAdj (p := p) (n := n)) k' f) :
+    hanoiMaxDeg p n ≤ k' := by
+  obtain ⟨⟨u, hu⟩, _⟩ := hanoi_max_deg_exact (p := p) (n := n) hp hn
+  let N := (allStates p n).filter (hanoiAdjB_s37 u)
+  have hN_nd : N.Nodup := nodup_filter _ (allStates_nodup (p := p) n)
+  have hN_adj : ∀ v ∈ N, HanoiAdj u v := fun v hv => by
+    have hv' := (List.mem_filter.mp hv).2
+    exact (hanoiAdjB_s37_iff u v).mp hv'
+  have hle := chromatic_index_ge_deg hf u N hN_nd hN_adj
+  dsimp only [N] at hle
+  unfold degOf at hu
+  omega
+
+-- ============================================================
+-- Part 2: Minimal-ISA Move & Rank Primitives
+-- ============================================================
+
+/-- Explicit move predicate: `u` and `v` differ precisely at disc `d`, which is legal to move. -/
+def HanoiMoveAt_s69 {p n : Nat} (u v : State p n) (d : Fin n) : Prop :=
+  u d ≠ v d ∧
+  (∀ i : Fin n, i ≠ d → u i = v i) ∧
+  (∀ i : Fin n, i.val < d.val → u i ≠ u d ∧ u i ≠ v d)
+
+theorem hanoiMoveAt_s69_symm {p n : Nat} {u v : State p n} {d : Fin n}
+    (h : HanoiMoveAt_s69 u v d) : HanoiMoveAt_s69 v u d := by
+  obtain ⟨hne, heq, hlt⟩ := h
+  refine ⟨Ne.symm hne, fun i hi => (heq i hi).symm, fun i hi => ?_⟩
+  have heqi : u i = v i := heq i (fun e => by subst e; omega)
+  have ⟨h1, h2⟩ := hlt i hi
+  rw [← heqi]
+  exact ⟨h2, h1⟩
+
+theorem hanoiMoveAt_s69_unique {p n : Nat} {u v : State p n} {d1 d2 : Fin n}
+    (h1 : HanoiMoveAt_s69 u v d1) (h2 : HanoiMoveAt_s69 u v d2) : d1 = d2 := by
+  by_cases h : d1 = d2
+  · exact h
+  · exact absurd (h2.2.1 d1 h) h1.1
+
+theorem hanoiAdj_iff_moveAt_s69 {p n : Nat} (u v : State p n) :
+    HanoiAdj u v ↔ ∃ d : Fin n, HanoiMoveAt_s69 u v d := Iff.rfl
+
+/-- Whether peg `q` is occupied by some disc strictly smaller than `d` in state `u`. -/
+def pegSeenBefore_s69 {p n : Nat} (u : State p n) (d : Nat) (q : Fin p) : Bool :=
+  (List.finRange n).any (fun i => decide (i.val < d) && (u i == q))
+
+theorem pegSeenBefore_s69_iff {p n : Nat} (u : State p n) (d : Nat) (q : Fin p) :
+    pegSeenBefore_s69 u d q = true ↔ ∃ i : Fin n, i.val < d ∧ u i = q := by
+  unfold pegSeenBefore_s69
+  rw [List.any_eq_true]
+  constructor
+  · rintro ⟨i, _, hi⟩
+    rw [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hi
+    exact ⟨i, hi.1, hi.2⟩
+  · rintro ⟨i, hlt, heq⟩
+    refine ⟨i, List.mem_finRange i, ?_⟩
+    rw [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+    exact ⟨hlt, heq⟩
+
+theorem pegSeenBefore_s69_false_iff {p n : Nat} (u : State p n) (d : Nat) (q : Fin p) :
+    pegSeenBefore_s69 u d q = false ↔ ∀ i : Fin n, i.val < d → u i ≠ q := by
+  constructor
+  · intro hf i hlt heq
+    have ht : pegSeenBefore_s69 u d q = true := (pegSeenBefore_s69_iff u d q).mpr ⟨i, hlt, heq⟩
+    rw [hf] at ht; cases ht
+  · intro hall
+    cases h : pegSeenBefore_s69 u d q with
+    | false => rfl
+    | true =>
+        obtain ⟨i, hlt, heq⟩ := (pegSeenBefore_s69_iff u d q).mp h
+        exact absurd heq (hall i hlt)
+
+theorem pegSeenBefore_s69_eq_of_prefix {p n : Nat} {u v : State p n} {d : Nat}
+    (hpref : ∀ i : Fin n, i.val < d → u i = v i) (q : Fin p) :
+    pegSeenBefore_s69 u d q = pegSeenBefore_s69 v d q := by
+  cases hu : pegSeenBefore_s69 u d q with
+  | true =>
+      obtain ⟨i, hlt, heq⟩ := (pegSeenBefore_s69_iff u d q).mp hu
+      exact ((pegSeenBefore_s69_iff v d q).mpr ⟨i, hlt, (hpref i hlt).symm.trans heq⟩).symm
+  | false =>
+      symm
+      rw [pegSeenBefore_s69_false_iff]
+      intro i hlt heq
+      exact (pegSeenBefore_s69_false_iff u d q).mp hu i hlt ((hpref i hlt).trans heq)
+
+/-- Number of distinct pegs occupied by discs `< d` in state `u`. -/
+def rankOf_s69 {p n : Nat} (u : State p n) (d : Nat) : Nat :=
+  ((List.finRange p).filter (pegSeenBefore_s69 u d)).length
+
+/-- Order-preserving index of peg `q` among pegs NOT occupied by discs `< d`. -/
+def rankIdx_s69 {p n : Nat} (u : State p n) (d : Nat) (q : Fin p) : Nat :=
+  ((List.finRange p).filter (fun x => decide (x.val < q.val) && !pegSeenBefore_s69 u d x)).length
+
+theorem rankOf_s69_eq_of_prefix {p n : Nat} {u v : State p n} {d : Nat}
+    (hpref : ∀ i : Fin n, i.val < d → u i = v i) :
+    rankOf_s69 u d = rankOf_s69 v d := by
+  unfold rankOf_s69
+  congr 1
+  apply List.filter_congr
+  intro q _
+  exact pegSeenBefore_s69_eq_of_prefix hpref q
+
+theorem rankIdx_s69_eq_of_prefix {p n : Nat} {u v : State p n} {d : Nat}
+    (hpref : ∀ i : Fin n, i.val < d → u i = v i) (q : Fin p) :
+    rankIdx_s69 u d q = rankIdx_s69 v d q := by
+  unfold rankIdx_s69
+  congr 1
+  apply List.filter_congr
+  intro x _
+  rw [pegSeenBefore_s69_eq_of_prefix hpref x]
+
+-- Basic filter length helpers
+private theorem filter_add_not_len_s69 {α : Type} (xs : List α) (P : α → Bool) :
+    (xs.filter P).length + (xs.filter (fun x => !P x)).length = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons a t ih =>
+      cases h : P a <;> simp [List.filter, h] <;> omega
+
+private theorem filter_le_of_imp_s69 {α : Type} (xs : List α) (P Q : α → Bool)
+    (h : ∀ x ∈ xs, P x = true → Q x = true) :
+    (xs.filter P).length ≤ (xs.filter Q).length := by
+  induction xs with
+  | nil => exact Nat.le_refl 0
+  | cons a t ih =>
+      have iht := ih (fun x hx => h x (List.mem_cons_of_mem a hx))
+      cases hp : P a with
+      | false =>
+          cases hq : Q a <;> simp [List.filter, hp, hq] <;> omega
+      | true =>
+          have hq : Q a = true := h a (List.mem_cons_self ..) hp
+          simp [List.filter, hp, hq]
+          omega
+
+private theorem filter_lt_of_imp_witness_s69 {α : Type} (xs : List α) (P Q : α → Bool)
+    (h : ∀ x ∈ xs, P x = true → Q x = true)
+    {w : α} (hw : w ∈ xs) (hpw : P w = false) (hqw : Q w = true) :
+    (xs.filter P).length < (xs.filter Q).length := by
+  induction xs with
+  | nil => cases hw
+  | cons a t ih =>
+      rcases List.mem_cons.mp hw with rfl | hwt
+      · simp [List.filter, hpw, hqw]
+        have := filter_le_of_imp_s69 t P Q (fun x hx => h x (List.mem_cons_of_mem w hx))
+        omega
+      · have iht := ih (fun x hx => h x (List.mem_cons_of_mem a hx)) hwt
+        cases hp : P a with
+        | false =>
+            cases hq : Q a <;> simp [List.filter, hp, hq] <;> omega
+        | true =>
+            have hq : Q a = true := h a (List.mem_cons_self ..) hp
+            simp [List.filter, hp, hq]
+            omega
+
+private theorem filter_eq_of_imp_len_s69 {α : Type} (xs : List α) (P Q : α → Bool)
+    (h : ∀ x ∈ xs, P x = true → Q x = true)
+    (hlen : (xs.filter P).length = (xs.filter Q).length) :
+    ∀ x ∈ xs, P x = Q x := by
+  intro x hx
+  cases hp : P x with
+  | true => exact (h x hx hp).symm
+  | false =>
+      cases hq : Q x with
+      | false => rfl
+      | true =>
+          have hlt := filter_lt_of_imp_witness_s69 xs P Q h hx hp hq
+          omega
+
+private theorem filter_succ_of_single_add_s69 {α : Type} (xs : List α) (hnd : xs.Nodup)
+    (P Q : α → Bool) (w : α) (hw : w ∈ xs)
+    (hiff : ∀ x ∈ xs, Q x = true ↔ P x = true ∨ x = w) :
+    (xs.filter Q).length ≤ (xs.filter P).length + 1 := by
+  induction xs with
+  | nil => cases hw
+  | cons a t ih =>
+      have hnd_t : t.Nodup := (List.nodup_cons.mp hnd).2
+      have ha_not_t : a ∉ t := (List.nodup_cons.mp hnd).1
+      rcases List.mem_cons.mp hw with rfl | hwt
+      · have hle : (t.filter Q).length ≤ (t.filter P).length :=
+          filter_le_of_imp_s69 t Q P (fun x hx hqx => by
+            rcases (hiff x (List.mem_cons_of_mem w hx)).mp hqx with hpx | rfl
+            · exact hpx
+            · exact absurd hx ha_not_t)
+        cases hp : P w <;> cases hq : Q w <;> simp [List.filter, hp, hq] <;> omega
+      · have hne : a ≠ w := fun e => ha_not_t (e ▸ hwt)
+        have hqp : Q a = P a := by
+          cases hq : Q a with
+          | true =>
+              rcases (hiff a (List.mem_cons_self ..)).mp hq with hp | he
+              · exact hp.symm
+              · exact absurd he hne
+          | false =>
+              cases hp : P a with
+              | false => rfl
+              | true =>
+                  have := (hiff a (List.mem_cons_self ..)).mpr (Or.inl hp)
+                  rw [hq] at this; cases this
+        have iht := ih hnd_t hwt (fun x hx => hiff x (List.mem_cons_of_mem a hx))
+        cases hp : P a <;> simp [List.filter, hqp, hp] <;> omega
+
+theorem rankOf_s69_zero {p n : Nat} (u : State p n) : rankOf_s69 u 0 = 0 := by
+  unfold rankOf_s69
+  have hnil : (List.finRange p).filter (pegSeenBefore_s69 u 0) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro q _ h
+    obtain ⟨i, hlt, _⟩ := (pegSeenBefore_s69_iff u 0 q).mp h
+    omega
+  rw [hnil]; rfl
+
+theorem rankOf_s69_le {p n : Nat} (u : State p n) (d : Nat) : rankOf_s69 u d ≤ d := by
+  induction d with
+  | zero => rw [rankOf_s69_zero]; exact Nat.le_refl 0
+  | succ k ih =>
+      by_cases hk : k < n
+      · have hstep : rankOf_s69 u (k + 1) ≤ rankOf_s69 u k + 1 := by
+          unfold rankOf_s69
+          refine filter_succ_of_single_add_s69 (List.finRange p) (List.nodup_finRange p)
+            (pegSeenBefore_s69 u k) (pegSeenBefore_s69 u (k + 1)) (u ⟨k, hk⟩) (List.mem_finRange _) ?_
+          intro q _
+          rw [pegSeenBefore_s69_iff, pegSeenBefore_s69_iff]
+          constructor
+          · rintro ⟨i, hlt, heq⟩
+            by_cases hik : i.val < k
+            · exact Or.inl ⟨i, hik, heq⟩
+            · have heqi : i = ⟨k, hk⟩ := Fin.ext (show i.val = k by omega)
+              rw [heqi] at heq; exact Or.inr heq.symm
+          · rintro (⟨i, hlt, heq⟩ | rfl)
+            · exact ⟨i, by omega, heq⟩
+            · exact ⟨⟨k, hk⟩, Nat.lt_succ_self k, rfl⟩
+        omega
+      · have heq : rankOf_s69 u (k + 1) = rankOf_s69 u k := by
+          unfold rankOf_s69; congr 1
+          apply List.filter_congr; intro q _
+          cases h1 : pegSeenBefore_s69 u (k + 1) q with
+          | true =>
+              obtain ⟨i, hlt, heq⟩ := (pegSeenBefore_s69_iff u (k + 1) q).mp h1
+              exact ((pegSeenBefore_s69_iff u k q).mpr ⟨i, by omega, heq⟩).symm
+          | false =>
+              symm; rw [pegSeenBefore_s69_false_iff]
+              intro i hlt heq
+              exact (pegSeenBefore_s69_false_iff u (k + 1) q).mp h1 i (by omega) heq
+        omega
+
+theorem rankOf_s69_mono {p n : Nat} (u : State p n) {d1 d2 : Nat} (hle : d1 ≤ d2) :
+    rankOf_s69 u d1 ≤ rankOf_s69 u d2 := by
+  unfold rankOf_s69
+  apply filter_le_of_imp_s69
+  intro q _ h
+  obtain ⟨i, hlt, heq⟩ := (pegSeenBefore_s69_iff u d1 q).mp h
+  exact (pegSeenBefore_s69_iff u d2 q).mpr ⟨i, by omega, heq⟩
+
+theorem rankOf_s69_le_sub_two_of_move {p n : Nat} {u v : State p n} {d : Fin n}
+    (hm : HanoiMoveAt_s69 u v d) : rankOf_s69 u d.val + 2 ≤ p := by
+  have h1 : pegSeenBefore_s69 u d.val (u d) = false :=
+    (pegSeenBefore_s69_false_iff u d.val (u d)).mpr (fun i hi => (hm.2.2 i hi).1)
+  have h2 : pegSeenBefore_s69 u d.val (v d) = false :=
+    (pegSeenBefore_s69_false_iff u d.val (v d)).mpr (fun i hi => (hm.2.2 i hi).2)
+  have hsum := filter_add_not_len_s69 (List.finRange p) (pegSeenBefore_s69 u d.val)
+  rw [List.length_finRange] at hsum
+  have hnot_ge2 : 2 ≤ ((List.finRange p).filter (fun x => !pegSeenBefore_s69 u d.val x)).length := by
+    have hmem1 : u d ∈ (List.finRange p).filter (fun x => !pegSeenBefore_s69 u d.val x) :=
+      List.mem_filter.mpr ⟨List.mem_finRange _, by simp [h1]⟩
+    have hmem2 : v d ∈ (List.finRange p).filter (fun x => !pegSeenBefore_s69 u d.val x) :=
+      List.mem_filter.mpr ⟨List.mem_finRange _, by simp [h2]⟩
+    have hnd : ([u d, v d] : List (Fin p)).Nodup := by
+      simp [List.nodup_cons, hm.1]
+    have hsub : ∀ x ∈ ([u d, v d] : List (Fin p)), x ∈ (List.finRange p).filter (fun x => !pegSeenBefore_s69 u d.val x) := by
+      intro x hx; simp at hx; rcases hx with rfl | rfl <;> assumption
+    have := nodup_length_le_of_subset [u d, v d] _ hnd hsub
+    simpa using this
+  unfold rankOf_s69; omega
+
+theorem rankOf_s69_lt_min_of_move {p n : Nat} {u v : State p n} {d : Fin n}
+    (hm : HanoiMoveAt_s69 u v d) : rankOf_s69 u d.val < min n (p - 1) := by
+  have h1 := rankOf_s69_le u d.val
+  have h2 := rankOf_s69_le_sub_two_of_move hm
+  have hd := d.isLt
+  omega
+
+theorem rankOf_s69_strict_mono_moves {p n : Nat} {u : State p n} {d1 d2 : Fin n}
+    (hlt : d1.val < d2.val) (h1 : pegSeenBefore_s69 u d1.val (u d1) = false) :
+    rankOf_s69 u d1.val < rankOf_s69 u d2.val := by
+  unfold rankOf_s69
+  refine filter_lt_of_imp_witness_s69 (List.finRange p)
+    (pegSeenBefore_s69 u d1.val) (pegSeenBefore_s69 u d2.val) ?_
+    (List.mem_finRange (u d1)) h1 ?_
+  · intro q _ hq
+    obtain ⟨i, hi, heq⟩ := (pegSeenBefore_s69_iff u d1.val q).mp hq
+    exact (pegSeenBefore_s69_iff u d2.val q).mpr ⟨i, by omega, heq⟩
+  · exact (pegSeenBefore_s69_iff u d2.val (u d1)).mpr ⟨d1, hlt, rfl⟩
+
+theorem rankIdx_s69_lt {p n : Nat} (u : State p n) (d : Nat) {q : Fin p}
+    (hns : pegSeenBefore_s69 u d q = false) :
+    rankIdx_s69 u d q < p - rankOf_s69 u d := by
+  have hsum := filter_add_not_len_s69 (List.finRange p) (pegSeenBefore_s69 u d)
+  rw [List.length_finRange] at hsum
+  have hlt : rankIdx_s69 u d q < ((List.finRange p).filter (fun x => !pegSeenBefore_s69 u d x)).length := by
+    unfold rankIdx_s69
+    refine filter_lt_of_imp_witness_s69 (List.finRange p)
+      (fun x => decide (x.val < q.val) && !pegSeenBefore_s69 u d x)
+      (fun x => !pegSeenBefore_s69 u d x) ?_ (List.mem_finRange q) ?_ ?_
+    · intro x _ hx; rw [Bool.and_eq_true] at hx; exact hx.2
+    · simp [hns]
+    · simp [hns]
+  unfold rankOf_s69 at *; omega
+
+theorem rankIdx_s69_lt_of_lt {p n : Nat} (u : State p n) (d : Nat) {q1 q2 : Fin p}
+    (hlt : q1.val < q2.val) (h1 : pegSeenBefore_s69 u d q1 = false) :
+    rankIdx_s69 u d q1 < rankIdx_s69 u d q2 := by
+  unfold rankIdx_s69
+  refine filter_lt_of_imp_witness_s69 (List.finRange p)
+    (fun x => decide (x.val < q1.val) && !pegSeenBefore_s69 u d x)
+    (fun x => decide (x.val < q2.val) && !pegSeenBefore_s69 u d x) ?_
+    (List.mem_finRange q1) ?_ ?_
+  · intro x _ hx
+    rw [Bool.and_eq_true, decide_eq_true_eq] at hx
+    rw [Bool.and_eq_true, decide_eq_true_eq]
+    exact ⟨by omega, hx.2⟩
+  · simp
+  · rw [Bool.and_eq_true, decide_eq_true_eq]; exact ⟨hlt, by simp [h1]⟩
+
+theorem rankIdx_s69_inj {p n : Nat} (u : State p n) (d : Nat) {q1 q2 : Fin p}
+    (h1 : pegSeenBefore_s69 u d q1 = false) (h2 : pegSeenBefore_s69 u d q2 = false)
+    (heq : rankIdx_s69 u d q1 = rankIdx_s69 u d q2) : q1 = q2 := by
+  by_cases hlt : q1.val < q2.val
+  · have := rankIdx_s69_lt_of_lt u d hlt h1; omega
+  · by_cases hgt : q2.val < q1.val
+    · have := rankIdx_s69_lt_of_lt u d hgt h2; omega
+    · exact Fin.ext (by omega)
+
+-- ============================================================
+-- Part 3: First Disc at Rank `k` & Consecutive-Rank Pair Engine
+-- ============================================================
+
+/-- List of discs `i` that are the first appearance of a new peg at rank `k`. -/
+def firstDiscsAtRank_s69 {p n : Nat} (u : State p n) (k : Nat) : List (Fin n) :=
+  (List.finRange n).filter (fun i => decide (rankOf_s69 u i.val = k) && !pegSeenBefore_s69 u i.val (u i))
+
+theorem firstDiscsAtRank_s69_unique {p n : Nat} (u : State p n) (k : Nat) {i1 i2 : Fin n}
+    (h1 : i1 ∈ firstDiscsAtRank_s69 u k) (h2 : i2 ∈ firstDiscsAtRank_s69 u k) : i1 = i2 := by
+  have p1 := (List.mem_filter.mp h1).2
+  have p2 := (List.mem_filter.mp h2).2
+  rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at p1 p2
+  by_cases hlt : i1.val < i2.val
+  · have := rankOf_s69_strict_mono_moves hlt p1.2; omega
+  · by_cases hgt : i2.val < i1.val
+    · have := rankOf_s69_strict_mono_moves hgt p2.2; omega
+    · exact Fin.ext (by omega)
+
+theorem firstDiscsAtRank_s69_exists {p n : Nat} (u : State p n) {d : Nat} {k : Nat}
+    (hd : d ≤ n) (hk : k < rankOf_s69 u d) :
+    ∃ i : Fin n, i.val < d ∧ i ∈ firstDiscsAtRank_s69 u k := by
+  induction d with
+  | zero => rw [rankOf_s69_zero] at hk; omega
+  | succ m ih =>
+      by_cases hkm : k < rankOf_s69 u m
+      · obtain ⟨i, hi, hmem⟩ := ih (by omega) hkm
+        exact ⟨i, by omega, hmem⟩
+      · have hm_lt : m < n := by omega
+        have hstep : rankOf_s69 u (m + 1) ≤ rankOf_s69 u m + 1 := by
+          unfold rankOf_s69
+          refine filter_succ_of_single_add_s69 (List.finRange p) (List.nodup_finRange p)
+            (pegSeenBefore_s69 u m) (pegSeenBefore_s69 u (m + 1)) (u ⟨m, hm_lt⟩) (List.mem_finRange _) ?_
+          intro q _
+          rw [pegSeenBefore_s69_iff, pegSeenBefore_s69_iff]
+          constructor
+          · rintro ⟨i, hlt, heq⟩
+            by_cases him : i.val < m
+            · exact Or.inl ⟨i, him, heq⟩
+            · have : i = ⟨m, hm_lt⟩ := Fin.ext (show i.val = m by omega)
+              rw [this] at heq; exact Or.inr heq.symm
+          · rintro (⟨i, hlt, heq⟩ | rfl)
+            · exact ⟨i, by omega, heq⟩
+            · exact ⟨⟨m, hm_lt⟩, Nat.lt_succ_self m, rfl⟩
+        have hrk : rankOf_s69 u m = k := by omega
+        have hns : pegSeenBefore_s69 u m (u ⟨m, hm_lt⟩) = false := by
+          cases hs : pegSeenBefore_s69 u m (u ⟨m, hm_lt⟩) with
+          | false => rfl
+          | true =>
+              have heq_r : rankOf_s69 u (m + 1) = rankOf_s69 u m := by
+                unfold rankOf_s69; congr 1
+                apply List.filter_congr; intro q _
+                cases h1 : pegSeenBefore_s69 u (m + 1) q with
+                | true =>
+                    obtain ⟨i, hlt, heq⟩ := (pegSeenBefore_s69_iff u (m + 1) q).mp h1
+                    by_cases him : i.val < m
+                    · exact ((pegSeenBefore_s69_iff u m q).mpr ⟨i, him, heq⟩).symm
+                    · have : i = ⟨m, hm_lt⟩ := Fin.ext (show i.val = m by omega)
+                      rw [this] at heq; rw [← heq]; exact hs.symm
+                | false =>
+                    symm; rw [pegSeenBefore_s69_false_iff]
+                    intro i hlt heq
+                    exact (pegSeenBefore_s69_false_iff u (m + 1) q).mp h1 i (by omega) heq
+              omega
+        refine ⟨⟨m, hm_lt⟩, Nat.lt_succ_self m, ?_⟩
+        unfold firstDiscsAtRank_s69
+        rw [List.mem_filter]
+        refine ⟨List.mem_finRange _, ?_⟩
+        rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+        exact ⟨hrk, hns⟩
+
+/-- The compressed peg index `a < p - k` of the first disc at rank `k` (or `0` if none). -/
+def pegIdxAtRank_s69 {p n : Nat} (u : State p n) (k : Nat) : Nat :=
+  match firstDiscsAtRank_s69 u k with
+  | [] => 0
+  | i :: _ => rankIdx_s69 u i.val (u i)
+
+theorem pegIdxAtRank_s69_eq_of_mem {p n : Nat} (u : State p n) (k : Nat) {i : Fin n}
+    (hi : i ∈ firstDiscsAtRank_s69 u k) :
+    pegIdxAtRank_s69 u k = rankIdx_s69 u i.val (u i) := by
+  unfold pegIdxAtRank_s69
+  cases h : firstDiscsAtRank_s69 u k with
+  | nil => rw [h] at hi; cases hi
+  | cons j rest =>
+      have hj : j ∈ firstDiscsAtRank_s69 u k := by rw [h]; exact List.mem_cons_self ..
+      have heq : j = i := firstDiscsAtRank_s69_unique u k hj hi
+      rw [heq]
+
+theorem pegIdxAtRank_s69_symm_of_gt {p n : Nat} {u v : State p n} {d : Fin n} {k : Nat}
+    (hm : HanoiMoveAt_s69 u v d) (hk : k < rankOf_s69 u d.val) :
+    pegIdxAtRank_s69 u k = pegIdxAtRank_s69 v k := by
+  obtain ⟨i, hi_lt, hi_mem⟩ := firstDiscsAtRank_s69_exists u (Nat.le_of_lt d.isLt) hk
+  have hpref_i : ∀ j : Fin n, j.val < i.val → u j = v j := fun j hj =>
+    hm.2.1 j (fun e => by subst e; omega)
+  have hui : u i = v i := hm.2.1 i (fun e => by subst e; omega)
+  have hi_mem_v : i ∈ firstDiscsAtRank_s69 v k := by
+    have p1 := (List.mem_filter.mp hi_mem).2
+    rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at p1
+    unfold firstDiscsAtRank_s69
+    rw [List.mem_filter]
+    refine ⟨List.mem_finRange _, ?_⟩
+    rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+    rw [← rankOf_s69_eq_of_prefix hpref_i, ← hui, ← pegSeenBefore_s69_eq_of_prefix hpref_i]
+    exact p1
+  rw [pegIdxAtRank_s69_eq_of_mem u k hi_mem, pegIdxAtRank_s69_eq_of_mem v k hi_mem_v,
+      ← hui, rankIdx_s69_eq_of_prefix hpref_i]
+
+/-- Color a single EVEN-available-peg rank `k` (`p - k = 2 * m ≥ 2`): uses `2 * m - 1 = p - k - 1` colors. -/
+def colorEvenRank_s69 {p n : Nat} (u v : State p n) (d : Fin n) (m : Nat) : Nat :=
+  k2mCol_s57 m (rankIdx_s69 u d.val (u d)) (rankIdx_s69 u d.val (v d))
+
+/-- Color an ODD-EVEN rank pair `(k, k + 1)` with `p - k = 2 * m + 1 ≥ 3`:
+    uses `4 * m - 1 = (p - k - 1) + (p - k - 2)` colors. -/
+def colorOddEvenPair_s69 {p n : Nat} (u v : State p n) (d : Fin n) (k m : Nat) : Nat :=
+  let s := 2 * m + 1
+  if rankOf_s69 u d.val = k then
+    (rankIdx_s69 u d.val (u d) + rankIdx_s69 u d.val (v d)) % s
+  else
+    let c := k2mCol_s57 m (rankIdx_s69 u d.val (u d)) (rankIdx_s69 u d.val (v d))
+    if c < 2 * m - 2 then s + c
+    else (2 * pegIdxAtRank_s69 u k) % s
+
+theorem colorOddEvenPair_s69_lt {p n : Nat} {u v : State p n} {d : Fin n} {k m : Nat}
+    (hm_pos : 1 ≤ m) :
+    colorOddEvenPair_s69 u v d k m < 4 * m - 1 := by
+  unfold colorOddEvenPair_s69; dsimp only
+  by_cases hr : rankOf_s69 u d.val = k
+  · rw [ite_eq_left hr]
+    have := Nat.mod_lt (rankIdx_s69 u d.val (u d) + rankIdx_s69 u d.val (v d)) (by omega : 0 < 2 * m + 1)
+    omega
+  · rw [ite_eq_right hr]
+    by_cases hc : k2mCol_s57 m (rankIdx_s69 u d.val (u d)) (rankIdx_s69 u d.val (v d)) < 2 * m - 2
+    · rw [ite_eq_left hc]; omega
+    · rw [ite_eq_right hc]
+      have := Nat.mod_lt (2 * pegIdxAtRank_s69 u k) (by omega : 0 < 2 * m + 1)
+      omega
+
+theorem colorOddEvenPair_s69_symm {p n : Nat} {u v : State p n} {d : Fin n} {k m : Nat}
+    (hm : HanoiMoveAt_s69 u v d) (hr : rankOf_s69 u d.val = k ∨ rankOf_s69 u d.val = k + 1) :
+    colorOddEvenPair_s69 u v d k m = colorOddEvenPair_s69 v u d k m := by
+  have hpref : ∀ i : Fin n, i.val < d.val → u i = v i := fun i hi =>
+    hm.2.1 i (fun e => by subst e; omega)
+  have hreq : rankOf_s69 u d.val = rankOf_s69 v d.val := rankOf_s69_eq_of_prefix hpref
+  have hidx_u : rankIdx_s69 u d.val (u d) = rankIdx_s69 v d.val (u d) := rankIdx_s69_eq_of_prefix hpref (u d)
+  have hidx_v : rankIdx_s69 u d.val (v d) = rankIdx_s69 v d.val (v d) := rankIdx_s69_eq_of_prefix hpref (v d)
+  unfold colorOddEvenPair_s69; dsimp only
+  rcases hr with hr0 | hr1
+  · rw [ite_eq_left hr0, ite_eq_left (hreq.symm.trans hr0), hidx_u, hidx_v, Nat.add_comm]
+  · have hne : rankOf_s69 u d.val ≠ k := by omega
+    have hnev : rankOf_s69 v d.val ≠ k := by omega
+    rw [ite_eq_right hne, ite_eq_right hnev, hidx_u, hidx_v, k2mCol_s57_symm,
+        pegIdxAtRank_s69_symm_of_gt hm (by omega)]
+
+theorem colorOddEvenPair_s69_proper {p n : Nat} {u v1 v2 : State p n} {d1 d2 : Fin n} {k m : Nat}
+    (hm_pos : 1 ≤ m) (hpk : p - k = 2 * m + 1)
+    (hm1 : HanoiMoveAt_s69 u v1 d1) (hm2 : HanoiMoveAt_s69 u v2 d2)
+    (hr1 : rankOf_s69 u d1.val = k ∨ rankOf_s69 u d1.val = k + 1)
+    (hr2 : rankOf_s69 u d2.val = k ∨ rankOf_s69 u d2.val = k + 1)
+    (hne : v1 ≠ v2) :
+    colorOddEvenPair_s69 u v1 d1 k m ≠ colorOddEvenPair_s69 u v2 d2 k m := by
+  have hns1u : pegSeenBefore_s69 u d1.val (u d1) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm1.2.2 i hi).1)
+  have hns1v : pegSeenBefore_s69 u d1.val (v1 d1) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm1.2.2 i hi).2)
+  have hns2u : pegSeenBefore_s69 u d2.val (u d2) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm2.2.2 i hi).1)
+  have hns2v : pegSeenBefore_s69 u d2.val (v2 d2) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm2.2.2 i hi).2)
+  have hcross : ∀ (da db : Fin n) (va vb : State p n),
+      HanoiMoveAt_s69 u va da → HanoiMoveAt_s69 u vb db →
+      rankOf_s69 u da.val = k → rankOf_s69 u db.val = k + 1 →
+      colorOddEvenPair_s69 u va da k m ≠ colorOddEvenPair_s69 u vb db k m := by
+    intro da db va vb hma hmb hra hrb heq
+    have hnsau : pegSeenBefore_s69 u da.val (u da) = false :=
+      (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hma.2.2 i hi).1)
+    have hnsav : pegSeenBefore_s69 u da.val (va da) = false :=
+      (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hma.2.2 i hi).2)
+    have hda_mem : da ∈ firstDiscsAtRank_s69 u k := by
+      unfold firstDiscsAtRank_s69; rw [List.mem_filter]
+      refine ⟨List.mem_finRange _, ?_⟩
+      rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+      exact ⟨hra, hnsau⟩
+    have hpeg : pegIdxAtRank_s69 u k = rankIdx_s69 u da.val (u da) :=
+      pegIdxAtRank_s69_eq_of_mem u k hda_mem
+    unfold colorOddEvenPair_s69 at heq; dsimp only at heq
+    rw [ite_eq_left hra, ite_eq_right (by omega : rankOf_s69 u db.val ≠ k), hpeg] at heq
+    by_cases hc : k2mCol_s57 m (rankIdx_s69 u db.val (u db)) (rankIdx_s69 u db.val (vb db)) < 2 * m - 2
+    · rw [ite_eq_left hc] at heq
+      have := Nat.mod_lt (rankIdx_s69 u da.val (u da) + rankIdx_s69 u da.val (va da)) (by omega : 0 < 2 * m + 1)
+      omega
+    · rw [ite_eq_right hc] at heq
+      rw [show 2 * rankIdx_s69 u da.val (u da) = rankIdx_s69 u da.val (u da) + rankIdx_s69 u da.val (u da) by omega] at heq
+      have hlt_u : rankIdx_s69 u da.val (u da) < 2 * m + 1 := by
+        have := rankIdx_s69_lt u da.val hnsau; omega
+      have hlt_v : rankIdx_s69 u da.val (va da) < 2 * m + 1 := by
+        have := rankIdx_s69_lt u da.val hnsav; omega
+      have hinj := mod_add_inj_s56 (by omega : 0 < 2 * m + 1) hlt_v hlt_u heq
+      exact hma.1 (rankIdx_s69_inj u da.val hnsav hnsau hinj).symm
+  rcases hr1 with hr1a | hr1b <;> rcases hr2 with hr2a | hr2b
+  · -- Both rank k -> d1 = d2!
+    have hd : d1 = d2 := by
+      by_cases hlt : d1.val < d2.val
+      · have := rankOf_s69_strict_mono_moves hlt hns1u; omega
+      · by_cases hgt : d2.val < d1.val
+        · have := rankOf_s69_strict_mono_moves hgt hns2u; omega
+        · exact Fin.ext (by omega)
+    subst hd
+    have hvd : v1 d1 ≠ v2 d1 := fun e => hne (funext fun i => by
+      by_cases hi : i = d1
+      · subst hi; exact e
+      · exact (hm1.2.1 i hi).symm.trans (hm2.2.1 i hi))
+    intro heq; unfold colorOddEvenPair_s69 at heq; dsimp only at heq
+    rw [ite_eq_left hr1a, ite_eq_left hr1a] at heq
+    have hlt1 : rankIdx_s69 u d1.val (v1 d1) < 2 * m + 1 := by have := rankIdx_s69_lt u d1.val hns1v; omega
+    have hlt2 : rankIdx_s69 u d1.val (v2 d1) < 2 * m + 1 := by have := rankIdx_s69_lt u d1.val hns2v; omega
+    have hinj := mod_add_inj_s56 (by omega : 0 < 2 * m + 1) hlt1 hlt2 heq
+    exact hvd (rankIdx_s69_inj u d1.val hns1v hns2v hinj)
+  · exact hcross d1 d2 v1 v2 hm1 hm2 hr1a hr2b
+  · exact Ne.symm (hcross d2 d1 v2 v1 hm2 hm1 hr2a hr1b)
+  · -- Both rank k + 1 -> d1 = d2!
+    have hd : d1 = d2 := by
+      by_cases hlt : d1.val < d2.val
+      · have := rankOf_s69_strict_mono_moves hlt hns1u; omega
+      · by_cases hgt : d2.val < d1.val
+        · have := rankOf_s69_strict_mono_moves hgt hns2u; omega
+        · exact Fin.ext (by omega)
+    subst hd
+    have hvd : v1 d1 ≠ v2 d1 := fun e => hne (funext fun i => by
+      by_cases hi : i = d1
+      · subst hi; exact e
+      · exact (hm1.2.1 i hi).symm.trans (hm2.2.1 i hi))
+    intro heq; unfold colorOddEvenPair_s69 at heq; dsimp only at heq
+    have hnek : rankOf_s69 u d1.val ≠ k := by omega
+    rw [ite_eq_right hnek, ite_eq_right hnek] at heq
+    have hlt_u : rankIdx_s69 u d1.val (u d1) < 2 * m := by have := rankIdx_s69_lt u d1.val hns1u; omega
+    have hlt_1 : rankIdx_s69 u d1.val (v1 d1) < 2 * m := by have := rankIdx_s69_lt u d1.val hns1v; omega
+    have hlt_2 : rankIdx_s69 u d1.val (v2 d1) < 2 * m := by have := rankIdx_s69_lt u d1.val hns2v; omega
+    have hne1 : rankIdx_s69 u d1.val (u d1) ≠ rankIdx_s69 u d1.val (v1 d1) := fun e =>
+      hm1.1 (rankIdx_s69_inj u d1.val hns1u hns1v e)
+    have hne2 : rankIdx_s69 u d1.val (u d1) ≠ rankIdx_s69 u d1.val (v2 d1) := fun e =>
+      hm2.1 (rankIdx_s69_inj u d1.val hns1u hns2v e)
+    have hk_ne : k2mCol_s57 m (rankIdx_s69 u d1.val (u d1)) (rankIdx_s69 u d1.val (v1 d1)) ≠
+                 k2mCol_s57 m (rankIdx_s69 u d1.val (u d1)) (rankIdx_s69 u d1.val (v2 d1)) := fun e =>
+      hvd (rankIdx_s69_inj u d1.val hns1v hns2v (k2mCol_s57_proper hm_pos hlt_u hlt_1 hlt_2 hne1 hne2 e))
+    have hk1_lt := k2mCol_s57_lt (m := m) (x := rankIdx_s69 u d1.val (u d1)) (y := rankIdx_s69 u d1.val (v1 d1)) hm_pos
+    have hk2_lt := k2mCol_s57_lt (m := m) (x := rankIdx_s69 u d1.val (u d1)) (y := rankIdx_s69 u d1.val (v2 d1)) hm_pos
+    by_cases hc1 : k2mCol_s57 m (rankIdx_s69 u d1.val (u d1)) (rankIdx_s69 u d1.val (v1 d1)) < 2 * m - 2 <;>
+    by_cases hc2 : k2mCol_s57 m (rankIdx_s69 u d1.val (u d1)) (rankIdx_s69 u d1.val (v2 d1)) < 2 * m - 2
+    · rw [ite_eq_left hc1, ite_eq_left hc2] at heq; exact hk_ne (by omega)
+    · rw [ite_eq_left hc1, ite_eq_right hc2] at heq
+      have := Nat.mod_lt (2 * pegIdxAtRank_s69 u k) (by omega : 0 < 2 * m + 1); omega
+    · rw [ite_eq_right hc1, ite_eq_left hc2] at heq
+      have := Nat.mod_lt (2 * pegIdxAtRank_s69 u k) (by omega : 0 < 2 * m + 1); omega
+    · exact hk_ne (by omega)
+
+-- ============================================================
+-- Part 4: Odd-Tail 3-Rank Embedding into `H_{2r+1}^3`
+-- ============================================================
+
+/-- First disc index `i` at which `rankOf_s69 u i.val = t0` (i.e. all first `t0` distinct pegs have appeared). -/
+def tailStartDisc_s69 {p n : Nat} (u : State p n) (t0 : Nat) : Nat :=
+  match firstDiscsAtRank_s69 u t0 with
+  | [] => n
+  | i :: _ => i.val
+
+/-- Whether peg `q` is among the first `t0` distinct pegs of `u`. -/
+def inFirstPegs_s69 {p n : Nat} (u : State p n) (t0 : Nat) (q : Fin p) : Bool :=
+  pegSeenBefore_s69 u (tailStartDisc_s69 u t0) q
+
+/-- Compressed index of `q` among pegs NOT in the first `t0` distinct pegs of `u`. -/
+def tailCompIdx_s69 {p n : Nat} (u : State p n) (t0 : Nat) (q : Fin p) : Nat :=
+  rankIdx_s69 u (tailStartDisc_s69 u t0) q
+
+/-- The list of discs `i : Fin n` whose peg is NOT among the first `t0` distinct pegs of `u`. -/
+def tailDiscs_s69 {p n : Nat} (u : State p n) (t0 : Nat) : List (Fin n) :=
+  (List.finRange n).filter (fun i => !inFirstPegs_s69 u t0 (u i))
+
+theorem tailStartDisc_s69_lt_of_rank_ge {p n : Nat} {u : State p n} {d : Fin n} {t0 : Nat}
+    (hns : pegSeenBefore_s69 u d.val (u d) = false) (hr : t0 ≤ rankOf_s69 u d.val) :
+    tailStartDisc_s69 u t0 ≤ d.val ∧ rankOf_s69 u (tailStartDisc_s69 u t0) = t0 := by
+  by_cases heq : rankOf_s69 u d.val = t0
+  · have hmem : d ∈ firstDiscsAtRank_s69 u t0 := by
+      unfold firstDiscsAtRank_s69; rw [List.mem_filter]
+      refine ⟨List.mem_finRange _, ?_⟩
+      rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+      exact ⟨heq, hns⟩
+    unfold tailStartDisc_s69
+    cases h : firstDiscsAtRank_s69 u t0 with
+    | nil => rw [h] at hmem; cases hmem
+    | cons j _ =>
+        have hj : j ∈ firstDiscsAtRank_s69 u t0 := by rw [h]; exact List.mem_cons_self ..
+        have hjd : j = d := firstDiscsAtRank_s69_unique u t0 hj hmem
+        subst hjd; exact ⟨Nat.le_refl _, heq⟩
+  · have hlt : t0 < rankOf_s69 u d.val := by omega
+    obtain ⟨i, hi_lt, hi_mem⟩ := firstDiscsAtRank_s69_exists u (Nat.le_of_lt d.isLt) hlt
+    have hi_r : rankOf_s69 u i.val = t0 := by
+      have p1 := (List.mem_filter.mp hi_mem).2
+      rw [Bool.and_eq_true, decide_eq_true_eq] at p1; exact p1.1
+    unfold tailStartDisc_s69
+    cases h : firstDiscsAtRank_s69 u t0 with
+    | nil => rw [h] at hi_mem; cases hi_mem
+    | cons j _ =>
+        have hj : j ∈ firstDiscsAtRank_s69 u t0 := by rw [h]; exact List.mem_cons_self ..
+        have hji : j = i := firstDiscsAtRank_s69_unique u t0 hj hi_mem
+        subst hji; exact ⟨Nat.le_of_lt hi_lt, hi_r⟩
+
+theorem tailStartDisc_s69_eq_of_move {p n : Nat} {u v : State p n} {d : Fin n} {t0 : Nat}
+    (hm : HanoiMoveAt_s69 u v d) (hr : t0 ≤ rankOf_s69 u d.val) :
+    tailStartDisc_s69 u t0 = tailStartDisc_s69 v t0 := by
+  have hns_u : pegSeenBefore_s69 u d.val (u d) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm.2.2 i hi).1)
+  have hns_v : pegSeenBefore_s69 v d.val (v d) = false := by
+    rw [pegSeenBefore_s69_false_iff]
+    intro i hi
+    have heqi := hm.2.1 i (fun e => by subst e; omega)
+    rw [← heqi]; exact (hm.2.2 i hi).2
+  have hpref_d : ∀ i : Fin n, i.val < d.val → u i = v i := fun i hi =>
+    hm.2.1 i (fun e => by subst e; omega)
+  have hrd : rankOf_s69 u d.val = rankOf_s69 v d.val := rankOf_s69_eq_of_prefix hpref_d
+  by_cases heq : rankOf_s69 u d.val = t0
+  · have hmem_u : d ∈ firstDiscsAtRank_s69 u t0 := by
+      unfold firstDiscsAtRank_s69; rw [List.mem_filter]
+      exact ⟨List.mem_finRange _, by rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']; exact ⟨heq, hns_u⟩⟩
+    have hmem_v : d ∈ firstDiscsAtRank_s69 v t0 := by
+      unfold firstDiscsAtRank_s69; rw [List.mem_filter]
+      exact ⟨List.mem_finRange _, by rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']; exact ⟨hrd.symm.trans heq, hns_v⟩⟩
+    unfold tailStartDisc_s69
+    cases hu : firstDiscsAtRank_s69 u t0 with
+    | nil => rw [hu] at hmem_u; cases hmem_u
+    | cons ju _ =>
+        cases hv : firstDiscsAtRank_s69 v t0 with
+        | nil => rw [hv] at hmem_v; cases hmem_v
+        | cons jv _ =>
+            have h1 := firstDiscsAtRank_s69_unique u t0 (by rw [hu]; exact List.mem_cons_self ..) hmem_u
+            have h2 := firstDiscsAtRank_s69_unique v t0 (by rw [hv]; exact List.mem_cons_self ..) hmem_v
+            rw [h1, h2]
+  · have hlt : t0 < rankOf_s69 u d.val := by omega
+    obtain ⟨i, hi_lt, hi_mem_u⟩ := firstDiscsAtRank_s69_exists u (Nat.le_of_lt d.isLt) hlt
+    have hpref_i : ∀ j : Fin n, j.val < i.val → u j = v j := fun j hj =>
+      hm.2.1 j (fun e => by subst e; omega)
+    have hui : u i = v i := hm.2.1 i (fun e => by subst e; omega)
+    have hi_mem_v : i ∈ firstDiscsAtRank_s69 v t0 := by
+      have p1 := (List.mem_filter.mp hi_mem_u).2
+      rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at p1
+      unfold firstDiscsAtRank_s69; rw [List.mem_filter]
+      refine ⟨List.mem_finRange _, ?_⟩
+      rw [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true']
+      rw [← rankOf_s69_eq_of_prefix hpref_i, ← hui, ← pegSeenBefore_s69_eq_of_prefix hpref_i]
+      exact p1
+    unfold tailStartDisc_s69
+    cases hu : firstDiscsAtRank_s69 u t0 with
+    | nil => rw [hu] at hi_mem_u; cases hi_mem_u
+    | cons ju _ =>
+        cases hv : firstDiscsAtRank_s69 v t0 with
+        | nil => rw [hv] at hi_mem_v; cases hi_mem_v
+        | cons jv _ =>
+            have h1 := firstDiscsAtRank_s69_unique u t0 (by rw [hu]; exact List.mem_cons_self ..) hi_mem_u
+            have h2 := firstDiscsAtRank_s69_unique v t0 (by rw [hv]; exact List.mem_cons_self ..) hi_mem_v
+            rw [h1, h2]
+
+theorem inFirstPegs_s69_eq_of_move {p n : Nat} {u v : State p n} {d : Fin n} {t0 : Nat}
+    (hm : HanoiMoveAt_s69 u v d) (hr : t0 ≤ rankOf_s69 u d.val) (q : Fin p) :
+    inFirstPegs_s69 u t0 q = inFirstPegs_s69 v t0 q := by
+  have hns_u : pegSeenBefore_s69 u d.val (u d) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm.2.2 i hi).1)
+  have hts_le := (tailStartDisc_s69_lt_of_rank_ge hns_u hr).1
+  have hts_eq := tailStartDisc_s69_eq_of_move hm hr
+  unfold inFirstPegs_s69
+  rw [← hts_eq]
+  exact pegSeenBefore_s69_eq_of_prefix (fun i hi => hm.2.1 i (fun e => by subst e; omega)) q
+
+theorem tailCompIdx_s69_eq_of_move {p n : Nat} {u v : State p n} {d : Fin n} {t0 : Nat}
+    (hm : HanoiMoveAt_s69 u v d) (hr : t0 ≤ rankOf_s69 u d.val) (q : Fin p) :
+    tailCompIdx_s69 u t0 q = tailCompIdx_s69 v t0 q := by
+  have hns_u : pegSeenBefore_s69 u d.val (u d) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm.2.2 i hi).1)
+  have hts_le := (tailStartDisc_s69_lt_of_rank_ge hns_u hr).1
+  have hts_eq := tailStartDisc_s69_eq_of_move hm hr
+  unfold tailCompIdx_s69
+  rw [← hts_eq]
+  exact rankIdx_s69_eq_of_prefix (fun i hi => hm.2.1 i (fun e => by subst e; omega)) q
+
+theorem tailDiscs_s69_eq_of_move {p n : Nat} {u v : State p n} {d : Fin n} {t0 : Nat}
+    (hm : HanoiMoveAt_s69 u v d) (hr : t0 ≤ rankOf_s69 u d.val) :
+    tailDiscs_s69 u t0 = tailDiscs_s69 v t0 := by
+  have hns_u : pegSeenBefore_s69 u d.val (u d) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm.2.2 i hi).1)
+  have hts_le := (tailStartDisc_s69_lt_of_rank_ge hns_u hr).1
+  have hfp_ud : inFirstPegs_s69 u t0 (u d) = false := by
+    unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm.2.2 i (by omega)).1
+  have hfp_vd : inFirstPegs_s69 u t0 (v d) = false := by
+    unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm.2.2 i (by omega)).2
+  unfold tailDiscs_s69
+  apply List.filter_congr
+  intro i _
+  rw [← inFirstPegs_s69_eq_of_move hm hr (v i)]
+  by_cases hid : i = d
+  · subst hid; simp [hfp_ud, hfp_vd]
+  · rw [hm.2.1 i hid]
+
+/-- Embed the tail discs outside the first `t0 = n - 3` pegs into `State (2 * r + 1) 3`. -/
+def tail3State_s69 {p n : Nat} (t0 r : Nat) (u : State p n) : State (2 * r + 1) 3 :=
+  fun slot =>
+    let L := tailDiscs_s69 u t0
+    let idx :=
+      match L[slot.val]? with
+      | none => 0
+      | some i => tailCompIdx_s69 u t0 (u i)
+    if h : idx < 2 * r + 1 then ⟨idx, h⟩ else ⟨0, by omega⟩
+
+private theorem nodup_map_of_inj_s69 {α β : Type} {f : α → β}
+    (hinj : ∀ x y, f x = f y → x = y) : ∀ {xs : List α}, xs.Nodup → (xs.map f).Nodup
+  | [], _ => List.nodup_nil
+  | a :: t, hnd => by
+      rw [List.nodup_cons] at hnd
+      simp only [List.map, List.nodup_cons]
+      refine ⟨fun hmem => ?_, nodup_map_of_inj_s69 hinj hnd.2⟩
+      obtain ⟨b, hb, hab⟩ := List.mem_map.mp hmem
+      exact hnd.1 ((hinj b a hab) ▸ hb)
+
+-- Helper: `tailDiscs_s69 u (n - 3)` has length ≤ 3 whenever `rankOf_s69 u (tailStartDisc_s69 u (n - 3)) = n - 3`
+private theorem tailDiscs_s69_len_le_three {p n : Nat} (u : State p n) (hn3 : 3 ≤ n)
+    (htr : rankOf_s69 u (tailStartDisc_s69 u (n - 3)) = n - 3) :
+    (tailDiscs_s69 u (n - 3)).length ≤ 3 := by
+  have hts_ge : n - 3 ≤ tailStartDisc_s69 u (n - 3) := by
+    have := rankOf_s69_le u (tailStartDisc_s69 u (n - 3)); omega
+  have hsub : ∀ i ∈ tailDiscs_s69 u (n - 3),
+      i ∈ (List.finRange n).filter (fun j : Fin n => decide (n - 3 ≤ j.val)) := by
+    intro i hi
+    have hp := (List.mem_filter.mp hi).2
+    rw [Bool.not_eq_true'] at hp
+    rw [List.mem_filter]
+    refine ⟨List.mem_finRange i, ?_⟩
+    rw [decide_eq_true_eq]
+    by_cases hlt : i.val < tailStartDisc_s69 u (n - 3)
+    · have ht : inFirstPegs_s69 u (n - 3) (u i) = true :=
+        (pegSeenBefore_s69_iff u (tailStartDisc_s69 u (n - 3)) (u i)).mpr ⟨i, hlt, rfl⟩
+      rw [hp] at ht; cases ht
+    · omega
+  have hnd : (tailDiscs_s69 u (n - 3)).Nodup := nodup_filter _ (List.nodup_finRange n)
+  have hle := nodup_length_le_of_subset _ _ hnd hsub
+  have hlen3 : ((List.finRange n).filter (fun j : Fin n => decide (n - 3 ≤ j.val))).length ≤ 3 := by
+    have hsub2 : ∀ j ∈ (List.finRange n).filter (fun j : Fin n => decide (n - 3 ≤ j.val)),
+        j.val ∈ [n - 3, n - 2, n - 1] := by
+      intro j hj
+      have hjv := decide_eq_true_eq.mp (List.mem_filter.mp hj).2
+      have hlt := j.isLt
+      simp; omega
+    have hnd2 : (((List.finRange n).filter (fun j : Fin n => decide (n - 3 ≤ j.val))).map Fin.val).Nodup := by
+      have h1 : ((List.finRange n).filter (fun j : Fin n => decide (n - 3 ≤ j.val))).Nodup :=
+        nodup_filter _ (List.nodup_finRange n)
+      exact nodup_map_of_inj_s69 (fun a b hab => Fin.ext hab) h1
+    have hle2 := nodup_length_le_of_subset _ _ hnd2 (fun x hx => by
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
+      exact hsub2 j hj)
+    rw [List.length_map] at hle2
+    exact Nat.le_trans hle2 (Nat.le_refl 3)
+  omega
+
+-- Helper: `tailDiscs_s69` is strictly sorted by `.val` (as a filter of `List.finRange n`)
+private theorem finRange_getElem_lt_s69 {n : Nat} {P : Fin n → Bool}
+    {i j : Nat} (hi : i < ((List.finRange n).filter P).length)
+    (hj : j < ((List.finRange n).filter P).length) (hij : i < j) :
+    (((List.finRange n).filter P)[i]'hi).val < (((List.finRange n).filter P)[j]'hj).val := by
+  have gen : ∀ (xs : List (Fin n)), (∀ a b (ha : a < xs.length) (hb : b < xs.length), a < b → (xs[a]'ha).val < (xs[b]'hb).val) →
+      ∀ (i j : Nat) (hi : i < (xs.filter P).length) (hj : j < (xs.filter P).length),
+      i < j → ((xs.filter P)[i]'hi).val < ((xs.filter P)[j]'hj).val := by
+    intro xs
+    induction xs with
+    | nil => intro _ i _ hi; simp at hi
+    | cons x t ih =>
+        intro hord i j hi hj hij
+        have hord_t : ∀ a b (ha : a < t.length) (hb : b < t.length), a < b → (t[a]'ha).val < (t[b]'hb).val :=
+          fun a b ha hb hab => hord (a + 1) (b + 1) (Nat.succ_lt_succ ha) (Nat.succ_lt_succ hb) (Nat.succ_lt_succ hab)
+        cases hp : P x with
+        | false =>
+            simp only [List.filter, hp] at hi hj ⊢
+            exact ih hord_t i j hi hj hij
+        | true =>
+            simp only [List.filter, hp] at hi hj ⊢
+            cases i with
+            | zero =>
+                cases j with
+                | zero => omega
+                | succ j' =>
+                    simp only [List.getElem_cons_zero, List.getElem_cons_succ]
+                    have hmem : ((t.filter P)[j']'(by simp [List.length_cons] at hj; omega)) ∈ t :=
+                      (List.mem_filter.mp (List.getElem_mem ..)).1
+                    obtain ⟨k, hk, heqk⟩ := List.getElem_of_mem hmem
+                    rw [← heqk]
+                    exact hord 0 (k + 1) (Nat.zero_lt_succ _) (Nat.succ_lt_succ hk) (Nat.zero_lt_succ k)
+            | succ i' =>
+                cases j with
+                | zero => omega
+                | succ j' =>
+                    simp only [List.getElem_cons_succ]
+                    exact ih hord_t i' j' (by simp [List.length_cons] at hi; omega) (by simp [List.length_cons] at hj; omega) (by omega)
+  exact gen (List.finRange n) (fun a b ha hb hab => by simp [List.getElem_finRange]; exact hab) i j hi hj hij
+
+/-- Key Embedding Lemma: a move `HanoiMoveAt_s69 u v d` with `n - 3 ≤ rankOf_s69 u d.val`
+    maps directly to a legal move in `H_{2r+1}^3` under `tail3State_s69`! -/
+theorem tail3State_s69_adj {p n r : Nat} (hn3 : 3 ≤ n) (hpr : p - (n - 3) = 2 * r + 1)
+    {u v : State p n} {d : Fin n}
+    (hm : HanoiMoveAt_s69 u v d) (hr : n - 3 ≤ rankOf_s69 u d.val) :
+    HanoiAdj (tail3State_s69 (n - 3) r u) (tail3State_s69 (n - 3) r v) := by
+  have hns_u : pegSeenBefore_s69 u d.val (u d) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm.2.2 i hi).1)
+  have ⟨hts_le, hts_r⟩ := tailStartDisc_s69_lt_of_rank_ge hns_u hr
+  have hfp_ud : inFirstPegs_s69 u (n - 3) (u d) = false := by
+    unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm.2.2 i (by omega)).1
+  have hfp_vd : inFirstPegs_s69 u (n - 3) (v d) = false := by
+    unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm.2.2 i (by omega)).2
+  have hd_mem : d ∈ tailDiscs_s69 u (n - 3) :=
+    List.mem_filter.mpr ⟨List.mem_finRange d, by simp [hfp_ud]⟩
+  obtain ⟨k, hk_lt, hkd⟩ := List.getElem_of_mem hd_mem
+  have hlen3 := tailDiscs_s69_len_le_three u hn3 hts_r
+  have hk3 : k < 3 := by omega
+  have hL_eq : tailDiscs_s69 u (n - 3) = tailDiscs_s69 v (n - 3) := tailDiscs_s69_eq_of_move hm hr
+  have hidx_lt_u : tailCompIdx_s69 u (n - 3) (u d) < 2 * r + 1 := by
+    unfold tailCompIdx_s69; have := rankIdx_s69_lt u (tailStartDisc_s69 u (n - 3)) hfp_ud; omega
+  have hidx_lt_v : tailCompIdx_s69 u (n - 3) (v d) < 2 * r + 1 := by
+    unfold tailCompIdx_s69; have := rankIdx_s69_lt u (tailStartDisc_s69 u (n - 3)) hfp_vd; omega
+  refine ⟨⟨k, hk3⟩, ?_, ?_, ?_⟩
+  · -- Differs at slot `k`
+    intro heq
+    have hval := congrArg Fin.val heq
+    unfold tail3State_s69 at hval; dsimp only at hval
+    rw [← hL_eq, List.getElem?_eq_getElem hk_lt] at hval; dsimp only at hval
+    rw [hkd] at hval
+    have hidx_lt_v' : tailCompIdx_s69 v (n - 3) (v d) < 2 * r + 1 := by
+      rw [← tailCompIdx_s69_eq_of_move hm hr (v d)]; exact hidx_lt_v
+    rw [dite_eq_left hidx_lt_u, dite_eq_left hidx_lt_v'] at hval
+    dsimp only at hval
+    rw [← tailCompIdx_s69_eq_of_move hm hr (v d)] at hval
+    exact hm.1 (rankIdx_s69_inj u (tailStartDisc_s69 u (n - 3)) hfp_ud hfp_vd hval)
+  · -- Equal at all slots `j ≠ k`
+    intro j hj
+    apply Fin.ext
+    unfold tail3State_s69; dsimp only
+    rw [← hL_eq]
+    by_cases hjl : j.val < (tailDiscs_s69 u (n - 3)).length
+    · rw [List.getElem?_eq_getElem hjl]; dsimp only
+      let dj := (tailDiscs_s69 u (n - 3))[j.val]'hjl
+      have hdj_ne : dj ≠ d := fun e => by
+        have hjk : j.val = k := by
+          by_cases hlt : j.val < k
+          · have hord := finRange_getElem_lt_s69 (P := fun i => !inFirstPegs_s69 u (n - 3) (u i)) hjl hk_lt hlt
+            change dj.val < ((tailDiscs_s69 u (n - 3))[k]'hk_lt).val at hord
+            rw [hkd] at hord
+            have : dj.val = d.val := congrArg Fin.val e; omega
+          · by_cases hgt : k < j.val
+            · have hord := finRange_getElem_lt_s69 (P := fun i => !inFirstPegs_s69 u (n - 3) (u i)) hk_lt hjl hgt
+              change ((tailDiscs_s69 u (n - 3))[k]'hk_lt).val < dj.val at hord
+              rw [hkd] at hord
+              have : dj.val = d.val := congrArg Fin.val e; omega
+            · omega
+        exact hj (Fin.ext hjk)
+      change (if h : tailCompIdx_s69 u (n - 3) (u dj) < 2 * r + 1 then (⟨tailCompIdx_s69 u (n - 3) (u dj), h⟩ : Fin (2 * r + 1)) else ⟨0, by omega⟩).val =
+             (if h : tailCompIdx_s69 v (n - 3) (v dj) < 2 * r + 1 then (⟨tailCompIdx_s69 v (n - 3) (v dj), h⟩ : Fin (2 * r + 1)) else ⟨0, by omega⟩).val
+      rw [← hm.2.1 dj hdj_ne, ← tailCompIdx_s69_eq_of_move hm hr (u dj)]
+    · rw [List.getElem?_eq_none (by omega)]
+  · -- Strictly smaller slots `< k` have pegs distinct from both `u d` and `v d`
+    intro j hj
+    dsimp only at hj
+    have hjl : j.val < (tailDiscs_s69 u (n - 3)).length := by omega
+    let dj := (tailDiscs_s69 u (n - 3))[j.val]'hjl
+    have hdj_lt : dj.val < d.val := by
+      have hord := finRange_getElem_lt_s69 (P := fun i => !inFirstPegs_s69 u (n - 3) (u i)) hjl hk_lt hj
+      change dj.val < ((tailDiscs_s69 u (n - 3))[k]'hk_lt).val at hord
+      rw [hkd] at hord; exact hord
+    have hfp_dj : inFirstPegs_s69 u (n - 3) (u dj) = false := by
+      have hmem : dj ∈ tailDiscs_s69 u (n - 3) := List.getElem_mem ..
+      have hp := (List.mem_filter.mp hmem).2
+      rw [Bool.not_eq_true'] at hp; exact hp
+    have hidx_lt_dj : tailCompIdx_s69 u (n - 3) (u dj) < 2 * r + 1 := by
+      unfold tailCompIdx_s69; have := rankIdx_s69_lt u (tailStartDisc_s69 u (n - 3)) hfp_dj; omega
+    constructor
+    · intro heq
+      have hval := congrArg Fin.val heq
+      unfold tail3State_s69 at hval; dsimp only at hval
+      rw [List.getElem?_eq_getElem hjl, List.getElem?_eq_getElem hk_lt] at hval; dsimp only at hval
+      rw [hkd, dite_eq_left hidx_lt_dj, dite_eq_left hidx_lt_u] at hval
+      exact (hm.2.2 dj hdj_lt).1 (rankIdx_s69_inj u (tailStartDisc_s69 u (n - 3)) hfp_dj hfp_ud hval)
+    · intro heq
+      have hval := congrArg Fin.val heq
+      unfold tail3State_s69 at hval; dsimp only at hval
+      rw [← hL_eq, List.getElem?_eq_getElem hjl, List.getElem?_eq_getElem hk_lt] at hval; dsimp only at hval
+      rw [hkd] at hval
+      have hidx_lt_v' : tailCompIdx_s69 v (n - 3) (v d) < 2 * r + 1 := by
+        rw [← tailCompIdx_s69_eq_of_move hm hr (v d)]; exact hidx_lt_v
+      rw [dite_eq_left hidx_lt_dj, dite_eq_left hidx_lt_v'] at hval
+      dsimp only at hval
+      rw [← tailCompIdx_s69_eq_of_move hm hr (v d)] at hval
+      exact (hm.2.2 dj hdj_lt).2 (rankIdx_s69_inj u (tailStartDisc_s69 u (n - 3)) hfp_dj hfp_vd hval)
+
+/-- Injectivity of `tail3State_s69` on distinct neighbors of `u` moving tail discs (`rank ≥ n - 3`). -/
+theorem tail3State_s69_ne_of_ne {p n r : Nat} (hn3 : 3 ≤ n) (hpr : p - (n - 3) = 2 * r + 1)
+    {u v1 v2 : State p n} {d1 d2 : Fin n}
+    (hm1 : HanoiMoveAt_s69 u v1 d1) (hm2 : HanoiMoveAt_s69 u v2 d2)
+    (hr1 : n - 3 ≤ rankOf_s69 u d1.val) (hr2 : n - 3 ≤ rankOf_s69 u d2.val)
+    (hne : v1 ≠ v2) :
+    tail3State_s69 (n - 3) r v1 ≠ tail3State_s69 (n - 3) r v2 := by
+  have hns1 : pegSeenBefore_s69 u d1.val (u d1) = false :=
+    (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm1.2.2 i hi).1)
+  have ⟨hts_le1, hts_r1⟩ := tailStartDisc_s69_lt_of_rank_ge hns1 hr1
+  have hfp_ud1 : inFirstPegs_s69 u (n - 3) (u d1) = false := by
+    unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm1.2.2 i (by omega)).1
+  have hfp_vd1 : inFirstPegs_s69 u (n - 3) (v1 d1) = false := by
+    unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm1.2.2 i (by omega)).2
+  have hd1_mem : d1 ∈ tailDiscs_s69 u (n - 3) :=
+    List.mem_filter.mpr ⟨List.mem_finRange d1, by simp [hfp_ud1]⟩
+  obtain ⟨k1, hk1_lt, hk1d⟩ := List.getElem_of_mem hd1_mem
+  have hlen3 := tailDiscs_s69_len_le_three u hn3 hts_r1
+  have hk1_3 : k1 < 3 := by omega
+  have hL1 := tailDiscs_s69_eq_of_move hm1 hr1
+  have hL2 := tailDiscs_s69_eq_of_move hm2 hr2
+  intro heq
+  have hval := congrArg (fun s => (s ⟨k1, hk1_3⟩).val) heq
+  unfold tail3State_s69 at hval; dsimp only at hval
+  rw [← hL1, ← hL2, List.getElem?_eq_getElem hk1_lt] at hval; dsimp only at hval
+  rw [hk1d] at hval
+  have hidx1 : tailCompIdx_s69 u (n - 3) (v1 d1) < 2 * r + 1 := by
+    unfold tailCompIdx_s69; have := rankIdx_s69_lt u (tailStartDisc_s69 u (n - 3)) hfp_vd1; omega
+  have hidx1' : tailCompIdx_s69 v1 (n - 3) (v1 d1) < 2 * r + 1 := by
+    rw [← tailCompIdx_s69_eq_of_move hm1 hr1 (v1 d1)]; exact hidx1
+  by_cases hd12 : d1 = d2
+  · subst hd12
+    have hfp_v2d1 : inFirstPegs_s69 u (n - 3) (v2 d1) = false := by
+      unfold inFirstPegs_s69; rw [pegSeenBefore_s69_false_iff]
+      intro i hi; exact (hm2.2.2 i (by omega)).2
+    have hidx2 : tailCompIdx_s69 u (n - 3) (v2 d1) < 2 * r + 1 := by
+      unfold tailCompIdx_s69; have := rankIdx_s69_lt u (tailStartDisc_s69 u (n - 3)) hfp_v2d1; omega
+    have hidx2' : tailCompIdx_s69 v2 (n - 3) (v2 d1) < 2 * r + 1 := by
+      rw [← tailCompIdx_s69_eq_of_move hm2 hr2 (v2 d1)]; exact hidx2
+    rw [dite_eq_left hidx1', dite_eq_left hidx2'] at hval
+    dsimp only at hval
+    rw [← tailCompIdx_s69_eq_of_move hm1 hr1 (v1 d1), ← tailCompIdx_s69_eq_of_move hm2 hr2 (v2 d1)] at hval
+    have hvd := rankIdx_s69_inj u (tailStartDisc_s69 u (n - 3)) hfp_vd1 hfp_v2d1 hval
+    exact hne (funext fun i => by
+      by_cases hi : i = d1
+      · subst hi; exact hvd
+      · exact (hm1.2.1 i hi).symm.trans (hm2.2.1 i hi))
+  · have hidx_u : tailCompIdx_s69 u (n - 3) (u d1) < 2 * r + 1 := by
+      unfold tailCompIdx_s69; have := rankIdx_s69_lt u (tailStartDisc_s69 u (n - 3)) hfp_ud1; omega
+    have hidx_u' : tailCompIdx_s69 v2 (n - 3) (v2 d1) < 2 * r + 1 := by
+      rw [← hm2.2.1 d1 hd12, ← tailCompIdx_s69_eq_of_move hm2 hr2 (u d1)]; exact hidx_u
+    rw [dite_eq_left hidx1', dite_eq_left hidx_u'] at hval
+    dsimp only at hval
+    rw [← tailCompIdx_s69_eq_of_move hm1 hr1 (v1 d1), ← hm2.2.1 d1 hd12, ← tailCompIdx_s69_eq_of_move hm2 hr2 (u d1)] at hval
+    exact hm1.1 (rankIdx_s69_inj u (tailStartDisc_s69 u (n - 3)) hfp_vd1 hfp_ud1 hval).symm
+
+-- ============================================================
+-- Part 5: Unified Rank-Tail Edge-Coloring Engine
+-- ============================================================
+
+/-- Total degree budget of ranks `a, a + 1, ..., b - 1` in `H_p^n`: `Σ_{k=a}^{b-1} (p - k - 1)`. -/
+def rankDeltaSum_s69 (p a : Nat) : Nat → Nat
+  | 0 => 0
+  | b + 1 => if b < a then 0 else rankDeltaSum_s69 p a b + (p - b - 1)
+
+theorem rankDeltaSum_s69_self (p a : Nat) : rankDeltaSum_s69 p a a = 0 := by
+  cases a with
+  | zero => rfl
+  | succ k => simp [rankDeltaSum_s69]
+
+theorem rankDeltaSum_s69_step_left {p a b : Nat} (hab : a < b) :
+    rankDeltaSum_s69 p a b = (p - a - 1) + rankDeltaSum_s69 p (a + 1) b := by
+  induction b with
+  | zero => omega
+  | succ m ih =>
+      by_cases h : m = a
+      · subst h
+        simp [rankDeltaSum_s69, rankDeltaSum_s69_self]
+      · dsimp only [rankDeltaSum_s69]
+        rw [ite_eq_right (by omega : ¬(m < a)), ite_eq_right (by omega : ¬(m < a + 1)), ih (by omega)]
+        omega
+
+theorem rankDeltaSum_s69_split {p a b c : Nat} (hab : a ≤ b) (hbc : b ≤ c) :
+    rankDeltaSum_s69 p a c = rankDeltaSum_s69 p a b + rankDeltaSum_s69 p b c := by
+  induction c with
+  | zero =>
+      have : a = 0 := by omega
+      have : b = 0 := by omega
+      subst_vars; rfl
+  | succ m ih =>
+      by_cases hbm : b = m + 1
+      · subst hbm; rw [rankDeltaSum_s69_self]; omega
+      · dsimp only [rankDeltaSum_s69]
+        rw [ite_eq_right (by omega : ¬(m < a)), ite_eq_right (by omega : ¬(m < b)), ih (by omega)]
+        omega
+
+theorem rankDeltaSum_s69_eq_hanoiMaxDeg {p n : Nat} (hp : 2 ≤ p) :
+    rankDeltaSum_s69 p 0 (min n (p - 1)) = hanoiMaxDeg p n := by
+  unfold hanoiMaxDeg
+  generalize hR : min n (p - 1) = R
+  have hRp : R ≤ p - 1 := by omega
+  clear hR n
+  induction R with
+  | zero => simp [rankDeltaSum_s69]
+  | succ m ih =>
+      have ih' := ih (by omega)
+      unfold rankDeltaSum_s69
+      rw [ite_eq_right (by omega : ¬(m < 0)), ih']
+      have hev1 : (m * (m + 1)) % 2 = 0 := by
+        by_cases h : m % 2 = 0
+        · obtain ⟨q, rfl⟩ : ∃ q, m = 2 * q := ⟨m / 2, by omega⟩
+          rw [Nat.mul_assoc]; omega
+        · obtain ⟨q, rfl⟩ : ∃ q, m = 2 * q + 1 := ⟨m / 2, by omega⟩
+          rw [show 2 * q + 1 + 1 = 2 * (q + 1) by omega, Nat.mul_left_comm]; omega
+      have hev2 : ((m + 1) * (m + 2)) % 2 = 0 := by
+        by_cases h : m % 2 = 0
+        · obtain ⟨q, rfl⟩ : ∃ q, m = 2 * q := ⟨m / 2, by omega⟩
+          rw [show 2 * q + 2 = 2 * (q + 1) by omega, Nat.mul_left_comm]; omega
+        · obtain ⟨q, rfl⟩ : ∃ q, m = 2 * q + 1 := ⟨m / 2, by omega⟩
+          rw [show 2 * q + 1 + 1 = 2 * (q + 1) by omega, Nat.mul_assoc]; omega
+      have htri : (m + 1) * (m + 2) / 2 = m * (m + 1) / 2 + (m + 1) := by
+        have hmul : (m + 1) * (m + 2) = m * (m + 1) + 2 * (m + 1) := by
+          rw [Nat.mul_add (m + 1) m 2, Nat.mul_comm (m + 1) m, Nat.mul_comm (m + 1) 2]
+        omega
+      have hmp : m * (m + 1) / 2 ≤ m * p := by
+        have h1 : m * (m + 1) ≤ m * (2 * p) := Nat.mul_le_mul_left m (by omega)
+        rw [show m * (2 * p) = 2 * (m * p) by rw [Nat.mul_left_comm]] at h1
+        omega
+      have hmp2 : (m + 1) * (m + 2) / 2 ≤ (m + 1) * p := by
+        have h1 : (m + 1) * (m + 2) ≤ (m + 1) * (2 * p) := Nat.mul_le_mul_left (m + 1) (by omega)
+        rw [show (m + 1) * (2 * p) = 2 * ((m + 1) * p) by rw [Nat.mul_left_comm]] at h1
+        omega
+      dsimp only
+      rw [Nat.add_mul m 1 p, Nat.one_mul, show m + 1 + 1 = m + 2 by omega, htri]
+      omega
+
+/-- Extract the moving disc of an edge `u ~ v` (returns `⟨0, _⟩` if none, never used outside `HanoiMoveAt`). -/
+def movingDisc_s69 {p n : Nat} (hn : 1 ≤ n) (u v : State p n) : Fin n :=
+  match (List.finRange n).filter (fun i => u i != v i) with
+  | [] => ⟨0, hn⟩
+  | d :: _ => d
+
+theorem movingDisc_s69_eq {p n : Nat} (hn : 1 ≤ n) {u v : State p n} {d : Fin n}
+    (hm : HanoiMoveAt_s69 u v d) : movingDisc_s69 hn u v = d := by
+  unfold movingDisc_s69
+  have hmem : d ∈ (List.finRange n).filter (fun i => u i != v i) :=
+    List.mem_filter.mpr ⟨List.mem_finRange d, by simp [hm.1]⟩
+  cases h : (List.finRange n).filter (fun i => u i != v i) with
+  | nil => rw [h] at hmem; cases hmem
+  | cons j _ =>
+      have hj : j ∈ (List.finRange n).filter (fun i => u i != v i) := by rw [h]; exact List.mem_cons_self ..
+      have hne : u j ≠ v j := by
+        have hp := (List.mem_filter.mp hj).2
+        simp at hp; exact hp
+      by_cases hjd : j = d
+      · exact hjd
+      · exact absurd (hm.2.1 j hjd) hne
+
+/-- **Unified Rank-Tail Edge-Coloring Engine**:
+    Colors all edges of `H_p^n` whose moving disc has `rankOf_s69 u d.val ≥ r0` using
+    EXACTLY `rankDeltaSum_s69 p r0 (min n (p - 1))` colors!
+    Covers BOTH Track 2 (`r0 = 0`) AND Track 3 (`r0 = 1`) in one theorem! -/
+theorem hanoi_rank_tail_edge_coloring_s69 {p n r0 : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n)
+    (hr0 : r0 ≤ min n (p - 1))
+    (hvalid : min n (p - 1) = p - 1 ∨ (p - min n (p - 1)) % 2 = 1 ∨ r0 + 3 ≤ min n (p - 1)) :
+    ∃ f : State p n → State p n → Nat,
+      (∀ u v d, HanoiMoveAt_s69 u v d → r0 ≤ rankOf_s69 u d.val →
+        f u v < rankDeltaSum_s69 p r0 (min n (p - 1))) ∧
+      (∀ u v d, HanoiMoveAt_s69 u v d → r0 ≤ rankOf_s69 u d.val → f u v = f v u) ∧
+      (∀ u v1 v2 d1 d2, HanoiMoveAt_s69 u v1 d1 → HanoiMoveAt_s69 u v2 d2 →
+        r0 ≤ rankOf_s69 u d1.val → r0 ≤ rankOf_s69 u d2.val → v1 ≠ v2 → f u v1 ≠ f u v2) := by
+  -- Strong induction on `len = min n (p - 1) - r0`!
+  suffices hgen : ∀ len r0, r0 + len = min n (p - 1) →
+      (min n (p - 1) = p - 1 ∨ (p - min n (p - 1)) % 2 = 1 ∨ r0 + 3 ≤ min n (p - 1)) →
+      ∃ f : State p n → State p n → Nat,
+        (∀ u v d, HanoiMoveAt_s69 u v d → r0 ≤ rankOf_s69 u d.val →
+          f u v < rankDeltaSum_s69 p r0 (min n (p - 1))) ∧
+        (∀ u v d, HanoiMoveAt_s69 u v d → r0 ≤ rankOf_s69 u d.val → f u v = f v u) ∧
+        (∀ u v1 v2 d1 d2, HanoiMoveAt_s69 u v1 d1 → HanoiMoveAt_s69 u v2 d2 →
+          r0 ≤ rankOf_s69 u d1.val → r0 ≤ rankOf_s69 u d2.val → v1 ≠ v2 → f u v1 ≠ f u v2) by
+    exact hgen (min n (p - 1) - r0) r0 (by omega) hvalid
+  intro len
+  induction len using Nat.strongRecOn with
+  | ind len ih =>
+    intro r0 hlen hval
+    by_cases h0 : len = 0
+    · -- Base case: no ranks left (`r0 = min n (p - 1)`)
+      refine ⟨fun _ _ => 0, ?_, fun _ _ _ _ _ => rfl, ?_⟩
+      · intro u v d hm hr; have := rankOf_s69_lt_min_of_move hm; omega
+      · intro u v1 v2 d1 _ hm1 _ hr1; have := rankOf_s69_lt_min_of_move hm1; omega
+    · by_cases hodd3 : len = 3 ∧ min n (p - 1) < p - 1 ∧ (p - min n (p - 1)) % 2 = 0
+      · -- Base case: Odd-Tail 3-Rank Embedding (`r0 = n - 3`, `t = p - (n - 3) = 2r + 1 ≥ 5`)!
+        obtain ⟨hlen3, hlt_p, heven_pn⟩ := hodd3
+        have hn_lt : n < p - 1 := by omega
+        have hmin_n : min n (p - 1) = n := by omega
+        have hn3 : 3 ≤ n := by omega
+        have hr0_eq : r0 = n - 3 := by omega
+        let t := p - (n - 3)
+        have ht5 : 5 ≤ t := by dsimp only [t]; omega
+        have ht_odd : t % 2 = 1 := by dsimp only [t]; omega
+        obtain ⟨r, hr_eq⟩ : ∃ r, t = 2 * r + 1 := ⟨t / 2, by omega⟩
+        have hpr : p - (n - 3) = 2 * r + 1 := hr_eq
+        obtain ⟨⟨c3, hc3_symm, hc3_prop⟩, _⟩ :=
+          hanoi_n3_chromatic_index_odd_exact (p := 2 * r + 1) (by omega) (by omega)
+        have hsum3 : rankDeltaSum_s69 p r0 (min n (p - 1)) = 3 * (2 * r + 1) - 6 := by
+          rw [hr0_eq, hmin_n]
+          rw [rankDeltaSum_s69_step_left (by omega : n - 3 < n),
+              rankDeltaSum_s69_step_left (by omega : n - 3 + 1 < n),
+              rankDeltaSum_s69_step_left (by omega : n - 3 + 1 + 1 < n),
+              show n - 3 + 1 + 1 + 1 = n by omega, rankDeltaSum_s69_self]
+          omega
+        refine ⟨fun u v => (c3 (tail3State_s69 (n - 3) r u) (tail3State_s69 (n - 3) r v)).val, ?_, ?_, ?_⟩
+        · intro u v d _ _; rw [hsum3]; exact (c3 _ _).isLt
+        · intro u v d hm hr
+          have hadj := tail3State_s69_adj hn3 hpr hm (by omega)
+          exact congrArg Fin.val (hc3_symm _ _ hadj)
+        · intro u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne
+          have hadj1 := tail3State_s69_adj hn3 hpr hm1 (by omega)
+          have hadj2 := tail3State_s69_adj hn3 hpr hm2 (by omega)
+          have hne3 := tail3State_s69_ne_of_ne hn3 hpr hm1 hm2 (by omega) (by omega) hne
+          intro heq
+          exact hc3_prop _ _ _ hadj1 hadj2 hne3 (Fin.ext heq)
+      · by_cases hpe : (p - r0) % 2 = 0
+        · -- Step A: Peel off single EVEN rank `r0` (`p - r0 = 2 * m ≥ 2`)!
+          have hpr0_ge2 : 2 ≤ p - r0 := by omega
+          obtain ⟨m, hm_eq⟩ : ∃ m, p - r0 = 2 * m := ⟨(p - r0) / 2, by omega⟩
+          have hm_pos : 1 ≤ m := by omega
+          have hval_next : min n (p - 1) = p - 1 ∨ (p - min n (p - 1)) % 2 = 1 ∨ (r0 + 1) + 3 ≤ min n (p - 1) := by
+            rcases hval with h1 | h2 | h3
+            · exact Or.inl h1
+            · exact Or.inr (Or.inl h2)
+            · by_cases hlt_p : min n (p - 1) < p - 1
+              · by_cases hev : (p - min n (p - 1)) % 2 = 0
+                · -- Here `p - r0` is even and `p - min` is even, so `len = min - r0` is EVEN!
+                  -- Since `len ≥ 3` and `len` is even, `len ≥ 4`, so `(r0 + 1) + 3 ≤ min`!
+                  exact Or.inr (Or.inr (by omega))
+                · exact Or.inr (Or.inl (by omega))
+              · exact Or.inl (by omega)
+          obtain ⟨f_rest, hlt_r, hsym_r, hprop_r⟩ :=
+            ih (len - 1) (by omega) (r0 + 1) (by omega) hval_next
+          have hstep_sum := rankDeltaSum_s69_step_left (p := p) (a := r0) (b := min n (p - 1)) (by omega)
+          refine ⟨fun u v =>
+            let d := movingDisc_s69 hn u v
+            if rankOf_s69 u d.val = r0 then colorEvenRank_s69 u v d m
+            else (p - r0 - 1) + f_rest u v, ?_, ?_, ?_⟩
+          · intro u v d hm hr
+            dsimp only
+            rw [movingDisc_s69_eq hn hm]
+            by_cases hreq : rankOf_s69 u d.val = r0
+            · rw [ite_eq_left hreq, hstep_sum]
+              have := k2mCol_s57_lt (m := m) (x := rankIdx_s69 u d.val (u d)) (y := rankIdx_s69 u d.val (v d)) hm_pos
+              unfold colorEvenRank_s69; omega
+            · rw [ite_eq_right hreq, hstep_sum]
+              have := hlt_r u v d hm (by omega); omega
+          · intro u v d hm hr
+            dsimp only
+            rw [movingDisc_s69_eq hn hm, movingDisc_s69_eq hn (hanoiMoveAt_s69_symm hm)]
+            have hpref : ∀ i : Fin n, i.val < d.val → u i = v i := fun i hi =>
+              hm.2.1 i (fun e => by subst e; omega)
+            have hreq_uv := rankOf_s69_eq_of_prefix hpref
+            by_cases hreq : rankOf_s69 u d.val = r0
+            · rw [ite_eq_left hreq, ite_eq_left (hreq_uv.symm.trans hreq)]
+              unfold colorEvenRank_s69
+              rw [rankIdx_s69_eq_of_prefix hpref (u d), rankIdx_s69_eq_of_prefix hpref (v d), k2mCol_s57_symm]
+            · rw [ite_eq_right hreq, ite_eq_right (by omega : rankOf_s69 v d.val ≠ r0)]
+              rw [hsym_r u v d hm (by omega)]
+          · intro u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne
+            dsimp only
+            rw [movingDisc_s69_eq hn hm1, movingDisc_s69_eq hn hm2]
+            by_cases h1 : rankOf_s69 u d1.val = r0 <;> by_cases h2 : rankOf_s69 u d2.val = r0
+            · rw [ite_eq_left h1, ite_eq_left h2]
+              have hns1u : pegSeenBefore_s69 u d1.val (u d1) = false :=
+                (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm1.2.2 i hi).1)
+              have hns2u : pegSeenBefore_s69 u d2.val (u d2) = false :=
+                (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm2.2.2 i hi).1)
+              have hd : d1 = d2 := by
+                by_cases hlt : d1.val < d2.val
+                · have := rankOf_s69_strict_mono_moves hlt hns1u; omega
+                · by_cases hgt : d2.val < d1.val
+                  · have := rankOf_s69_strict_mono_moves hgt hns2u; omega
+                  · exact Fin.ext (by omega)
+              subst hd
+              have hns1v : pegSeenBefore_s69 u d1.val (v1 d1) = false :=
+                (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm1.2.2 i hi).2)
+              have hns2v : pegSeenBefore_s69 u d1.val (v2 d1) = false :=
+                (pegSeenBefore_s69_false_iff _ _ _).mpr (fun i hi => (hm2.2.2 i hi).2)
+              have hvd : v1 d1 ≠ v2 d1 := fun e => hne (funext fun i => by
+                by_cases hi : i = d1
+                · subst hi; exact e
+                · exact (hm1.2.1 i hi).symm.trans (hm2.2.1 i hi))
+              intro heq; unfold colorEvenRank_s69 at heq
+              have hlt_u : rankIdx_s69 u d1.val (u d1) < 2 * m := by have := rankIdx_s69_lt u d1.val hns1u; omega
+              have hlt_1 : rankIdx_s69 u d1.val (v1 d1) < 2 * m := by have := rankIdx_s69_lt u d1.val hns1v; omega
+              have hlt_2 : rankIdx_s69 u d1.val (v2 d1) < 2 * m := by have := rankIdx_s69_lt u d1.val hns2v; omega
+              have hne1 : rankIdx_s69 u d1.val (u d1) ≠ rankIdx_s69 u d1.val (v1 d1) := fun e =>
+                hm1.1 (rankIdx_s69_inj u d1.val hns1u hns1v e)
+              have hne2 : rankIdx_s69 u d1.val (u d1) ≠ rankIdx_s69 u d1.val (v2 d1) := fun e =>
+                hm2.1 (rankIdx_s69_inj u d1.val hns1u hns2v e)
+              exact hvd (rankIdx_s69_inj u d1.val hns1v hns2v
+                (k2mCol_s57_proper hm_pos hlt_u hlt_1 hlt_2 hne1 hne2 heq))
+            · rw [ite_eq_left h1, ite_eq_right h2]
+              have := k2mCol_s57_lt (m := m) (x := rankIdx_s69 u d1.val (u d1)) (y := rankIdx_s69 u d1.val (v1 d1)) hm_pos
+              unfold colorEvenRank_s69; omega
+            · rw [ite_eq_right h1, ite_eq_left h2]
+              have := k2mCol_s57_lt (m := m) (x := rankIdx_s69 u d2.val (u d2)) (y := rankIdx_s69 u d2.val (v2 d2)) hm_pos
+              unfold colorEvenRank_s69; omega
+            · rw [ite_eq_right h1, ite_eq_right h2]
+              intro heq
+              exact hprop_r u v1 v2 d1 d2 hm1 hm2 (by omega) (by omega) hne (by omega)
+        · -- Step B: Peel off ODD-EVEN rank pair `(r0, r0 + 1)` (`p - r0 = 2 * m + 1 ≥ 3`)!
+          have hlen_ge2 : 2 ≤ len := by
+            rcases hval with h1 | h2 | h3 <;> omega
+          have hpr0_ge3 : 3 ≤ p - r0 := by omega
+          obtain ⟨m, hm_eq⟩ : ∃ m, p - r0 = 2 * m + 1 := ⟨(p - r0) / 2, by omega⟩
+          have hm_pos : 1 ≤ m := by omega
+          have hval_next : min n (p - 1) = p - 1 ∨ (p - min n (p - 1)) % 2 = 1 ∨ (r0 + 2) + 3 ≤ min n (p - 1) := by
+            rcases hval with h1 | h2 | h3
+            · exact Or.inl h1
+            · exact Or.inr (Or.inl h2)
+            · by_cases hlt_p : min n (p - 1) < p - 1
+              · by_cases hev : (p - min n (p - 1)) % 2 = 0
+                · -- Here `p - r0` is odd and `p - min` is even, so `len` is ODD!
+                  -- Since `len ≥ 3` and `len ≠ 3` (by `¬hodd3`), `len ≥ 5`, so `(r0 + 2) + 3 ≤ min`!
+                  have hne3 : len ≠ 3 := fun e => hodd3 ⟨e, hlt_p, hev⟩
+                  exact Or.inr (Or.inr (by omega))
+                · exact Or.inr (Or.inl (by omega))
+              · exact Or.inl (by omega)
+          obtain ⟨f_rest, hlt_r, hsym_r, hprop_r⟩ :=
+            ih (len - 2) (by omega) (r0 + 2) (by omega) hval_next
+          have hstep2 : rankDeltaSum_s69 p r0 (min n (p - 1)) =
+              (4 * m - 1) + rankDeltaSum_s69 p (r0 + 2) (min n (p - 1)) := by
+            rw [rankDeltaSum_s69_step_left (by omega : r0 < min n (p - 1)),
+                rankDeltaSum_s69_step_left (by omega : r0 + 1 < min n (p - 1)),
+                show r0 + 1 + 1 = r0 + 2 by omega]
+            omega
+          refine ⟨fun u v =>
+            let d := movingDisc_s69 hn u v
+            if rankOf_s69 u d.val = r0 ∨ rankOf_s69 u d.val = r0 + 1 then
+              colorOddEvenPair_s69 u v d r0 m
+            else (4 * m - 1) + f_rest u v, ?_, ?_, ?_⟩
+          · intro u v d hm hr
+            dsimp only
+            rw [movingDisc_s69_eq hn hm]
+            by_cases hpair : rankOf_s69 u d.val = r0 ∨ rankOf_s69 u d.val = r0 + 1
+            · rw [ite_eq_left hpair, hstep2]
+              have := colorOddEvenPair_s69_lt (u := u) (v := v) (d := d) (k := r0) hm_pos
+              omega
+            · rw [ite_eq_right hpair, hstep2]
+              have := hlt_r u v d hm (by omega); omega
+          · intro u v d hm hr
+            dsimp only
+            rw [movingDisc_s69_eq hn hm, movingDisc_s69_eq hn (hanoiMoveAt_s69_symm hm)]
+            have hpref : ∀ i : Fin n, i.val < d.val → u i = v i := fun i hi =>
+              hm.2.1 i (fun e => by subst e; omega)
+            have hreq_uv := rankOf_s69_eq_of_prefix hpref
+            by_cases hpair : rankOf_s69 u d.val = r0 ∨ rankOf_s69 u d.val = r0 + 1
+            · have hpair_v : rankOf_s69 v d.val = r0 ∨ rankOf_s69 v d.val = r0 + 1 := by omega
+              rw [ite_eq_left hpair, ite_eq_left hpair_v]
+              exact colorOddEvenPair_s69_symm hm hpair
+            · have hpair_v : ¬(rankOf_s69 v d.val = r0 ∨ rankOf_s69 v d.val = r0 + 1) := by omega
+              rw [ite_eq_right hpair, ite_eq_right hpair_v, hsym_r u v d hm (by omega)]
+          · intro u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne
+            dsimp only
+            rw [movingDisc_s69_eq hn hm1, movingDisc_s69_eq hn hm2]
+            by_cases h1 : rankOf_s69 u d1.val = r0 ∨ rankOf_s69 u d1.val = r0 + 1 <;>
+            by_cases h2 : rankOf_s69 u d2.val = r0 ∨ rankOf_s69 u d2.val = r0 + 1
+            · rw [ite_eq_left h1, ite_eq_left h2]
+              exact colorOddEvenPair_s69_proper hm_pos hm_eq hm1 hm2 h1 h2 hne
+            · rw [ite_eq_left h1, ite_eq_right h2]
+              have := colorOddEvenPair_s69_lt (u := u) (v := v1) (d := d1) (k := r0) hm_pos
+              omega
+            · rw [ite_eq_right h1, ite_eq_left h2]
+              have := colorOddEvenPair_s69_lt (u := u) (v := v2) (d := d2) (k := r0) hm_pos
+              omega
+            · rw [ite_eq_right h1, ite_eq_right h2]
+              intro heq
+              exact hprop_r u v1 v2 d1 d2 hm1 hm2 (by omega) (by omega) hne (by omega)
+
+-- ============================================================
+-- Part 6: Headline Theorems — Complete 2-Parameter `χ'(H_p^n)`!
+-- ============================================================
+
+/-- **Class 1 for ALL `(p, n)` with `p ≥ 2, n ≥ 1` except `(n = 1, p ≥ 3 odd)`**:
+    `χ'(H_p^n) = hanoiMaxDeg p n = Δ(H_p^n)`. -/
+theorem hanoi_chromatic_index_class1_all_pn {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n)
+    (hnot_odd_k : ¬(n = 1 ∧ 3 ≤ p ∧ p % 2 = 1)) :
+    HasChromaticIndex (HanoiAdj (p := p) (n := n)) (hanoiMaxDeg p n) := by
+  have hp2 : 2 ≤ p := hp
+  by_cases hn1 : n = 1
+  · subst hn1
+    have hpe : p % 2 = 0 := by omega
+    obtain ⟨m, rfl⟩ : ∃ m, p = 2 * m := ⟨p / 2, by omega⟩
+    have hm_pos : 1 ≤ m := by omega
+    have hmax : hanoiMaxDeg (2 * m) 1 = 2 * m - 1 := by
+      unfold hanoiMaxDeg; dsimp only
+      have : min 1 (2 * m - 1) = 1 := by omega
+      rw [this]; omega
+    rw [hmax]
+    constructor
+    · refine ⟨fun u v => ⟨k2mCol_s57 m (u ⟨0, by decide⟩).val (v ⟨0, by decide⟩).val,
+          k2mCol_s57_lt hm_pos⟩, ?_, ?_⟩
+      · intro u v _; apply Fin.ext; dsimp only; exact k2mCol_s57_symm m _ _
+      · intro u v1 v2 ⟨d1, hd1_ne, _, _⟩ ⟨d2, hd2_ne, _, _⟩ hne heq
+        have hd1 : d1 = ⟨0, by decide⟩ := Fin.ext (by omega)
+        have hd2 : d2 = ⟨0, by decide⟩ := Fin.ext (by omega)
+        subst hd1; subst hd2
+        have hv12 : (v1 ⟨0, by decide⟩).val ≠ (v2 ⟨0, by decide⟩).val := fun e =>
+          hne (funext fun i => by have hi : i = ⟨0, by decide⟩ := Fin.ext (by omega); subst hi; exact Fin.ext e)
+        have hval := congrArg Fin.val heq
+        exact hv12 (k2mCol_s57_proper hm_pos (u ⟨0, by decide⟩).isLt (v1 ⟨0, by decide⟩).isLt (v2 ⟨0, by decide⟩).isLt
+          (fun e => hd1_ne (Fin.ext e)) (fun e => hd2_ne (Fin.ext e)) hval)
+    · intro k' f hf
+      rw [← hmax]
+      exact hanoi_chromatic_index_ge_maxDeg_s69 hp2 hn hf
+  · by_cases hn2 : n = 2
+    · subst hn2
+      have hmax : hanoiMaxDeg p 2 = 2 * p - 3 := by
+        unfold hanoiMaxDeg; dsimp only
+        by_cases hp2e : p = 2
+        · subst hp2e; decide
+        · have : min 2 (p - 1) = 2 := by omega
+          rw [this]
+      rw [hmax]
+      exact hanoi_n2_chromatic_index_complete hp2
+    · -- General case: `2 ≤ p` and `3 ≤ n`!
+      have hn3 : 3 ≤ n := by omega
+      have hval : min n (p - 1) = p - 1 ∨ (p - min n (p - 1)) % 2 = 1 ∨ 0 + 3 ≤ min n (p - 1) := by
+        by_cases hlt : n < p - 1
+        · exact Or.inr (Or.inr (by omega))
+        · exact Or.inl (by omega)
+      obtain ⟨f, hlt, hsym, hprop⟩ :=
+        hanoi_rank_tail_edge_coloring_s69 (p := p) (n := n) (r0 := 0) hp2 hn (Nat.zero_le _) hval
+      have hsum : rankDeltaSum_s69 p 0 (min n (p - 1)) = hanoiMaxDeg p n :=
+        rankDeltaSum_s69_eq_hanoiMaxDeg hp2
+      have hpos : 0 < hanoiMaxDeg p n := by
+        rw [← hsum, rankDeltaSum_s69_step_left (by omega : 0 < min n (p - 1))]; omega
+      constructor
+      · refine ⟨fun u v => if h : f u v < hanoiMaxDeg p n then ⟨f u v, h⟩ else ⟨0, hpos⟩, ?_, ?_⟩
+        · intro u v ⟨d, hm⟩
+          have hlt1 : f u v < hanoiMaxDeg p n := hsum ▸ hlt u v d hm (Nat.zero_le _)
+          have hlt2 : f v u < hanoiMaxDeg p n := hsum ▸ hlt v u d (hanoiMoveAt_s69_symm hm) (Nat.zero_le _)
+          dsimp only
+          rw [dite_eq_left hlt1, dite_eq_left hlt2]
+          exact Fin.ext (hsym u v d hm (Nat.zero_le _))
+        · intro u v1 v2 ⟨d1, hm1⟩ ⟨d2, hm2⟩ hne heq
+          have hlt1 : f u v1 < hanoiMaxDeg p n := hsum ▸ hlt u v1 d1 hm1 (Nat.zero_le _)
+          have hlt2 : f u v2 < hanoiMaxDeg p n := hsum ▸ hlt u v2 d2 hm2 (Nat.zero_le _)
+          dsimp only at heq
+          rw [dite_eq_left hlt1, dite_eq_left hlt2] at heq
+          exact hprop u v1 v2 d1 d2 hm1 hm2 (Nat.zero_le _) (Nat.zero_le _) hne (congrArg Fin.val heq)
+      · intro k' f' hf'
+        exact hanoi_chromatic_index_ge_maxDeg_s69 hp2 hn hf'
+
+/-- **Odd `K_p` Class 2 (`n = 1, p ≥ 3` odd)**: `χ'(H_p^1) = p = Δ(H_p^1) + 1`. -/
+theorem hanoi_n1_odd_chromatic_index_exact_s69 {p : Nat} (hp : 3 ≤ p) (hodd : p % 2 = 1) :
+    HasChromaticIndex (HanoiAdj (p := p) (n := 1)) p := by
+  constructor
+  · refine ⟨fun u v => ⟨((u ⟨0, by decide⟩).val + (v ⟨0, by decide⟩).val) % p,
+        Nat.mod_lt _ (by omega)⟩, ?_, ?_⟩
+    · intro u v _; apply Fin.ext; dsimp only; rw [Nat.add_comm]
+    · intro u v1 v2 _ _ hne heq
+      have hv12 : (v1 ⟨0, by decide⟩).val ≠ (v2 ⟨0, by decide⟩).val := fun e =>
+        hne (funext fun i => by have hi : i = ⟨0, by decide⟩ := Fin.ext (by omega); subst hi; exact Fin.ext e)
+      have hval := congrArg Fin.val heq; dsimp only at hval
+      exact hv12 (mod_add_inj_s56 (by omega) (v1 ⟨0, by decide⟩).isLt (v2 ⟨0, by decide⟩).isLt hval)
+  · -- Lower bound: in `K_p` with odd `p`, each color class is a matching of size `≤ (p - 1)/2`,
+    -- so `k'` colors cover at most `k' * ((p - 1) / 2)` edges, while `|E(K_p)| = p * (p - 1) / 2`!
+    intro k' f ⟨hsym, hprop⟩
+    by_cases hlt : k' < p
+    · -- Actually `k' ≥ p - 1` by degree bound, so `k' = p - 1`!
+      have hge : p - 1 ≤ k' := by
+        have hmax : hanoiMaxDeg p 1 = p - 1 := by
+          unfold hanoiMaxDeg; dsimp only
+          have hmin : min 1 (p - 1) = 1 := by omega
+          rw [hmin]; omega
+        rw [← hmax]
+        exact hanoi_chromatic_index_ge_maxDeg_s69 (by omega) (by decide) ⟨hsym, hprop⟩
+      have hk_eq : k' = p - 1 := by omega
+      subst hk_eq
+      -- If `K_p` (odd `p`) is `(p - 1)`-edge-colored, every vertex has degree `p - 1`,
+      -- so EVERY vertex is incident to an edge of color `⟨0, _⟩`!
+      -- Thus color `0` induces a fixed-point-free involution on `Fin p`, impossible for odd `p`!
+      have h0_lt : 0 < p - 1 := by omega
+      let c0 : Fin (p - 1) := ⟨0, h0_lt⟩
+      let st : Fin p → State p 1 := fun q _ => q
+      have hadj_st : ∀ x y : Fin p, x ≠ y → HanoiAdj (st x) (st y) := fun x y hxy =>
+        ⟨⟨0, by decide⟩, hxy, fun i hi => absurd (Fin.ext (by omega)) hi, fun i hi => by omega⟩
+      -- For every `x : Fin p`, there is a unique `y ≠ x` with `f (st x) (st y) = c0`!
+      have hex : ∀ x : Fin p, ∃ y : Fin p, y ≠ x ∧ f (st x) (st y) = c0 := by
+        intro x
+        let others := (List.finRange p).filter (fun y => y != x)
+        have hnd_o : others.Nodup := nodup_filter _ (List.nodup_finRange p)
+        have hlen_o : others.length = p - 1 := by
+          have hsum := filter_add_not_len_s69 (List.finRange p) (fun y => y != x)
+          rw [List.length_finRange] at hsum
+          have h1 : ((List.finRange p).filter (fun y => !(y != x))).length = 1 := by
+            have hsub1 : ∀ y ∈ (List.finRange p).filter (fun y => !(y != x)), y ∈ [x] := by
+              intro y hy; have hp := (List.mem_filter.mp hy).2; simp at hp ⊢; exact hp
+            have hsub2 : ∀ y ∈ [x], y ∈ (List.finRange p).filter (fun y => !(y != x)) := by
+              intro y hy; simp at hy; subst hy; exact List.mem_filter.mpr ⟨List.mem_finRange y, by simp⟩
+            have h1a := nodup_length_le_of_subset _ _ (nodup_filter _ (List.nodup_finRange p)) hsub1
+            have h1b := nodup_length_le_of_subset _ _ (by simp : ([x] : List (Fin p)).Nodup) hsub2
+            simp at h1a h1b; omega
+          dsimp only [others]; omega
+        have hnd_map : (others.map (fun y => f (st x) (st y))).Nodup := by
+          have gen : ∀ xs : List (Fin p), xs.Nodup → (∀ y ∈ xs, y ≠ x) →
+              (xs.map (fun y => f (st x) (st y))).Nodup := by
+            intro xs hxs hall
+            induction xs with
+            | nil => exact List.nodup_nil
+            | cons a t ih =>
+                rw [List.nodup_cons] at hxs
+                simp only [List.map, List.nodup_cons]
+                refine ⟨?_, ih hxs.2 (fun y hy => hall y (List.mem_cons_of_mem a hy))⟩
+                intro hmem
+                obtain ⟨b, hb, hab⟩ := List.mem_map.mp hmem
+                have hne_ab : st b ≠ st a := fun e => by
+                  have hba : b = a := congrFun e ⟨0, by decide⟩
+                  exact hxs.1 (hba ▸ hb)
+                exact hprop (st x) (st b) (st a)
+                  (hadj_st x b (Ne.symm (hall b (List.mem_cons_of_mem a hb))))
+                  (hadj_st x a (Ne.symm (hall a (List.mem_cons_self ..))))
+                  hne_ab hab
+          exact gen others hnd_o (fun y hy => by have := (List.mem_filter.mp hy).2; simp at this; exact this)
+        have hmem_c0 : c0 ∈ others.map (fun y => f (st x) (st y)) := by
+          exact Classical.byContradiction fun hnc0 => by
+            have hsub : ∀ c ∈ others.map (fun y => f (st x) (st y)),
+                c ∈ (List.finRange (p - 1)).filter (fun c => c != c0) := by
+              intro c hc
+              rw [List.mem_filter]
+              refine ⟨List.mem_finRange c, ?_⟩
+              simp; intro e; subst e; exact hnc0 hc
+            have hle := nodup_length_le_of_subset _ _ hnd_map hsub
+            have hsum := filter_add_not_len_s69 (List.finRange (p - 1)) (fun c => c != c0)
+            rw [List.length_finRange] at hsum
+            have hge1 : 1 ≤ ((List.finRange (p - 1)).filter (fun c => !(c != c0))).length := by
+              have : c0 ∈ (List.finRange (p - 1)).filter (fun c => !(c != c0)) :=
+                List.mem_filter.mpr ⟨List.mem_finRange c0, by simp⟩
+              cases hf0 : (List.finRange (p - 1)).filter (fun c => !(c != c0)) with
+              | nil => rw [hf0] at this; cases this
+              | cons _ _ => simp
+            rw [List.length_map, hlen_o] at hle
+            omega
+        obtain ⟨y, hy_mem, hy_c0⟩ := List.mem_map.mp hmem_c0
+        have hy_ne : y ≠ x := by have := (List.mem_filter.mp hy_mem).2; simp at this; exact this
+        exact ⟨y, hy_ne, hy_c0⟩
+      -- Count pairs `{x, y}` with `x < y` and `f (st x) (st y) = c0`:
+      -- Every `x` has a unique partner `g x ≠ x` with `g (g x) = x`, so `p` must be EVEN!
+      let g : Fin p → Fin p := fun x => Classical.choose (hex x)
+      have hg_ne : ∀ x, g x ≠ x := fun x => (Classical.choose_spec (hex x)).1
+      have hg_c0 : ∀ x, f (st x) (st (g x)) = c0 := fun x => (Classical.choose_spec (hex x)).2
+      have hg_inv : ∀ x, g (g x) = x := fun x =>
+        Classical.byContradiction fun hne => by
+          have h1 : f (st (g x)) (st (g (g x))) = c0 := hg_c0 (g x)
+          have h2 : f (st (g x)) (st x) = c0 :=
+            (hsym (st x) (st (g x)) (hadj_st x (g x) (Ne.symm (hg_ne x)))).symm.trans (hg_c0 x)
+          have hst_ne : st (g (g x)) ≠ st x := fun e => hne (congrFun e ⟨0, by decide⟩)
+          exact hprop (st (g x)) (st (g (g x))) (st x)
+            (hadj_st (g x) (g (g x)) (Ne.symm (hg_ne (g x))))
+            (hadj_st (g x) x (hg_ne x))
+            hst_ne (h1.trans h2.symm)
+      -- Partition `List.finRange p` into `A = {x | x < g x}` and `B = {x | g x < x}`: `g` bijects `A ↔ B`!
+      let A := (List.finRange p).filter (fun x => decide (x.val < (g x).val))
+      let B := (List.finRange p).filter (fun x => !decide (x.val < (g x).val))
+      have hAB_sum : A.length + B.length = p := by
+        have := filter_add_not_len_s69 (List.finRange p) (fun x => decide (x.val < (g x).val))
+        rw [List.length_finRange] at this; exact this
+      have hg_inj : ∀ x y, g x = g y → x = y := fun x y h => by
+        rw [← hg_inv x, ← hg_inv y, h]
+      have hA_le_B : A.length ≤ B.length := by
+        have hnd : (A.map g).Nodup := nodup_map_of_inj_s69 hg_inj (nodup_filter _ (List.nodup_finRange p))
+        have hsub : ∀ y ∈ A.map g, y ∈ B := by
+          intro y hy
+          obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+          have hlt := decide_eq_true_eq.mp (List.mem_filter.mp hx).2
+          refine List.mem_filter.mpr ⟨List.mem_finRange _, ?_⟩
+          rw [Bool.not_eq_true', decide_eq_false_iff_not, hg_inv]; omega
+        have := nodup_length_le_of_subset _ _ hnd hsub
+        rwa [List.length_map] at this
+      have hB_le_A : B.length ≤ A.length := by
+        have hnd : (B.map g).Nodup := nodup_map_of_inj_s69 hg_inj (nodup_filter _ (List.nodup_finRange p))
+        have hsub : ∀ y ∈ B.map g, y ∈ A := by
+          intro y hy
+          obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hy
+          have hge := (List.mem_filter.mp hx).2
+          rw [Bool.not_eq_true', decide_eq_false_iff_not] at hge
+          have hne := hg_ne x
+          refine List.mem_filter.mpr ⟨List.mem_finRange _, ?_⟩
+          rw [decide_eq_true_eq, hg_inv]
+          have : (g x).val ≠ x.val := fun e => hne (Fin.ext e)
+          omega
+        have := nodup_length_le_of_subset _ _ hnd hsub
+        rwa [List.length_map] at this
+      omega
+    · omega
+
+/-- **COMPLETE 2-PARAMETER CHROMATIC INDEX OF ALL HANOI GRAPHS `H_p^n` (`p ≥ 2, n ≥ 1`)**:
+    `χ'(H_p^n) = p` if `n = 1 ∧ 3 ≤ p ∧ p % 2 = 1` (Class 2),
+    and `χ'(H_p^n) = hanoiMaxDeg p n = Δ(H_p^n)` (Class 1) for EVERY other `(p, n)` with `p ≥ 2, n ≥ 1`! -/
+theorem hanoi_chromatic_index_all_pn_complete {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasChromaticIndex (HanoiAdj (p := p) (n := n))
+      (if n = 1 ∧ 3 ≤ p ∧ p % 2 = 1 then p else hanoiMaxDeg p n) := by
+  by_cases h : n = 1 ∧ 3 ≤ p ∧ p % 2 = 1
+  · rw [ite_eq_left h]
+    obtain ⟨rfl, hp3, hodd⟩ := h
+    exact hanoi_n1_odd_chromatic_index_exact_s69 hp3 hodd
+  · rw [ite_eq_right h]
+    exact hanoi_chromatic_index_class1_all_pn hp hn h
+
+/-- **COMPLETE VIZING CLASS-1 CHARACTERIZATION OF ALL HANOI GRAPHS `H_p^n` (`p ≥ 2, n ≥ 1`)**:
+    `H_p^n` is Class 1 (`χ'(H_p^n) = Δ(H_p^n)`) if and only if `¬(n = 1 ∧ 3 ≤ p ∧ p % 2 = 1)`. -/
+theorem hanoi_class1_iff_all_pn {p n : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n) :
+    HasChromaticIndex (HanoiAdj (p := p) (n := n)) (hanoiMaxDeg p n) ↔
+      ¬(n = 1 ∧ 3 ≤ p ∧ p % 2 = 1) := by
+  constructor
+  · intro hci ⟨hn1, hp3, hodd⟩
+    subst hn1
+    have hmax : hanoiMaxDeg p 1 = p - 1 := by
+      unfold hanoiMaxDeg; dsimp only
+      have hmin : min 1 (p - 1) = 1 := by omega
+      rw [hmin]; omega
+    rw [hmax] at hci
+    have hodd_ci := hanoi_n1_odd_chromatic_index_exact_s69 hp3 hodd
+    have hle := hodd_ci.2 (p - 1) (Classical.choose hci.1) (Classical.choose_spec hci.1)
+    omega
+  · exact hanoi_chromatic_index_class1_all_pn hp hn
+
+/-!
+# Section 1.69 — Track 3: Complete Exact Odd-`p` Total Chromatic Number & Universal Behzad–Vizing TCC for ALL `(p, n) ∈ ℕ_{≥1}^2`
+
+Proves TWO complete 2-parameter infinite-family theorems using Track 1 (`n = 3`) and
+Track 2's unified rank-tail engine `hanoi_rank_tail_edge_coloring_s69` at `r0 = 1`:
+1. **Exact Type-1 Total Chromatic Number for ALL odd `p ≥ 3` and ALL `n ≥ 1`**:
+   `χ''(H_p^n) = Δ(H_p^n) + 1 = hanoiMaxDeg p n + 1` (`total_chromatic_hanoi_odd_p_all_n_exact`).
+2. **Universal Behzad–Vizing Total Coloring Conjecture (TCC) for EVERY `(p, n) ∈ ℕ_{≥1}^2`**:
+   `χ''(H_p^n) ≤ Δ(H_p^n) + 2 = hanoiMaxDeg p n + 2` (`total_chromatic_hanoi_even_p_all_n_tcc`,
+   `total_chromatic_hanoi_tcc_all_pn`).
+-/
+
+-- ============================================================
+-- Part 1: Universal Lower Bound `χ''(H_p^n) ≥ Δ(H_p^n) + 1` & Color-Budget Lifting
+-- ============================================================
+
+theorem total_chromatic_hanoi_ge_maxDeg_succ_s69 {p n k' : Nat} (hp : 2 ≤ p) (hn : 1 ≤ n)
+    (vc : State p n → Fin k') (ec : State p n → State p n → Fin k')
+    (ht : IsTotalColoring (HanoiAdj (p := p) (n := n)) k' vc ec) :
+    hanoiMaxDeg p n + 1 ≤ k' := by
+  obtain ⟨⟨u, hu⟩, _⟩ := hanoi_max_deg_exact (p := p) (n := n) hp hn
+  let N := (allStates p n).filter (hanoiAdjB_s37 u)
+  have hN_nd : N.Nodup := nodup_filter _ (allStates_nodup (p := p) n)
+  have hN_adj : ∀ v ∈ N, HanoiAdj u v := fun v hv =>
+    (hanoiAdjB_s37_iff u v).mp (List.mem_filter.mp hv).2
+  have hle := total_chromatic_ge_deg_succ ht u N hN_nd hN_adj
+  unfold degOf at hu
+  dsimp only [N] at hle
+  omega
+
+theorem isTotalColoring_mono_s69 {α : Type} {Adj : α → α → Prop} {k1 k2 : Nat}
+    (hle : k1 ≤ k2) {vc : α → Fin k1} {ec : α → α → Fin k1}
+    (ht : IsTotalColoring Adj k1 vc ec) :
+    ∃ vc2 ec2, IsTotalColoring Adj k2 vc2 ec2 := by
+  refine ⟨fun u => ⟨(vc u).val, Nat.lt_of_lt_of_le (vc u).isLt hle⟩,
+          fun u v => ⟨(ec u v).val, Nat.lt_of_lt_of_le (ec u v).isLt hle⟩,
+          ?_, ⟨?_, ?_⟩, ?_⟩
+  · intro u v hadj heq; have h := congrArg Fin.val heq; dsimp only at h; exact ht.1 u v hadj (Fin.ext h)
+  · intro u v hadj; apply Fin.ext; dsimp only; exact congrArg Fin.val (ht.2.1.1 u v hadj)
+  · intro u v w huv huw hvw heq; have h := congrArg Fin.val heq; dsimp only at h; exact ht.2.1.2 u v w huv huw hvw (Fin.ext h)
+  · intro u v hadj
+    exact ⟨fun heq => by have h := congrArg Fin.val heq; dsimp only at h; exact (ht.2.2 u v hadj).1 (Fin.ext h),
+           fun heq => by have h := congrArg Fin.val heq; dsimp only at h; exact (ht.2.2 u v hadj).2 (Fin.ext h)⟩
+
+-- ============================================================
+-- Part 2: Coordinate-Sum Invariant & Unified `(M, r0 = 1)` Total-Coloring Engine
+-- ============================================================
+
+/-- Sum of peg coordinates of all `n` discs in state `u`. -/
+def sumAll_s69 {p n : Nat} (u : State p n) : Nat :=
+  (List.finRange n).foldl (fun acc i => acc + (u i).val) 0
+
+private theorem foldl_add_shift_s69 {α : Type} (xs : List α) (g : α → Nat) (init : Nat) :
+    xs.foldl (fun acc i => acc + g i) init = init + xs.foldl (fun acc i => acc + g i) 0 := by
+  induction xs generalizing init with
+  | nil => simp
+  | cons a t ih =>
+      simp only [List.foldl]
+      rw [ih (init + g a), ih (0 + g a)]
+      omega
+
+private theorem foldl_add_eq_of_eq_s69 {α : Type} (xs : List α) (g1 g2 : α → Nat)
+    (heq : ∀ i ∈ xs, g1 i = g2 i) :
+    xs.foldl (fun acc i => acc + g1 i) 0 = xs.foldl (fun acc i => acc + g2 i) 0 := by
+  induction xs with
+  | nil => rfl
+  | cons a t ih =>
+      simp only [List.foldl]
+      rw [foldl_add_shift_s69 t g1, foldl_add_shift_s69 t g2,
+          heq a (List.mem_cons_self ..), ih (fun i hi => heq i (List.mem_cons_of_mem a hi))]
+
+private theorem foldl_add_single_diff_s69 {α : Type} (xs : List α) (hnd : xs.Nodup)
+    (g1 g2 : α → Nat) (d : α) (hd : d ∈ xs) (heq : ∀ i ∈ xs, i ≠ d → g1 i = g2 i) :
+    xs.foldl (fun acc i => acc + g1 i) 0 + g2 d = xs.foldl (fun acc i => acc + g2 i) 0 + g1 d := by
+  induction xs with
+  | nil => cases hd
+  | cons a t ih =>
+      rw [List.nodup_cons] at hnd
+      simp only [List.foldl]
+      rw [foldl_add_shift_s69 t g1, foldl_add_shift_s69 t g2]
+      rcases List.mem_cons.mp hd with rfl | hdt
+      · have hrest := foldl_add_eq_of_eq_s69 t g1 g2 (fun i hi =>
+          heq i (List.mem_cons_of_mem d hi) (fun e => hnd.1 (e ▸ hi)))
+        omega
+      · have hne : a ≠ d := fun e => hnd.1 (e ▸ hdt)
+        have ha_eq : g1 a = g2 a := heq a (List.mem_cons_self ..) hne
+        have iht := ih hnd.2 hdt (fun i hi hid => heq i (List.mem_cons_of_mem a hi) hid)
+        omega
+
+theorem sumAll_s69_single_diff {p n : Nat} {u v : State p n} {d : Fin n}
+    (heq : ∀ i : Fin n, i ≠ d → u i = v i) :
+    sumAll_s69 u + (v d).val = sumAll_s69 v + (u d).val := by
+  unfold sumAll_s69
+  exact foldl_add_single_diff_s69 (List.finRange n) (List.nodup_finRange n)
+    (fun i => (u i).val) (fun i => (v i).val) d (List.mem_finRange d)
+    (fun i _ hid => congrArg Fin.val (heq i hid))
+
+/-- **Unified `(M, r0 = 1)` Total-Coloring Engine (`p ≥ 2, n ≥ 4, M ≥ p, M` odd)**:
+    Uses `M` colors `{0 .. M - 1}` for all vertices + rank-0 edges, and
+    `rankDeltaSum_s69 p 1 (min n (p - 1))` colors `{M .. M + Δ - (p - 1) - 1}`
+    from Track 2's `hanoi_rank_tail_edge_coloring_s69` for all edges of rank `≥ 1`. -/
+theorem hanoi_total_coloring_from_rank1_s69 {p n M : Nat}
+    (hp : 2 ≤ p) (hn4 : 4 ≤ n) (hMp : p ≤ M) (hModd : M % 2 = 1) :
+    ∃ vc ec, IsTotalColoring (HanoiAdj (p := p) (n := n))
+      (M + rankDeltaSum_s69 p 1 (min n (p - 1))) vc ec := by
+  have hn : 1 ≤ n := by omega
+  have hMpos : 0 < M := by omega
+  have hr0_le : 1 ≤ min n (p - 1) := by omega
+  have hval : min n (p - 1) = p - 1 ∨ (p - min n (p - 1)) % 2 = 1 ∨ 1 + 3 ≤ min n (p - 1) := by
+    by_cases hlt : n < p - 1
+    · exact Or.inr (Or.inr (by omega))
+    · exact Or.inl (by omega)
+  obtain ⟨f_tail, hlt_t, hsym_t, hprop_t⟩ :=
+    hanoi_rank_tail_edge_coloring_s69 (p := p) (n := n) (r0 := 1) hp hn hr0_le hval
+  let K := M + rankDeltaSum_s69 p 1 (min n (p - 1))
+  have hKpos : 0 < K := by dsimp only [K]; omega
+  let vc : State p n → Fin K := fun u =>
+    ⟨((u ⟨0, hn⟩).val + sumAll_s69 u) % M, by have := Nat.mod_lt ((u ⟨0, hn⟩).val + sumAll_s69 u) hMpos; dsimp only [K]; omega⟩
+  let ecVal : State p n → State p n → Nat := fun u v =>
+    let d := movingDisc_s69 hn u v
+    if d.val = 0 then ((v ⟨0, hn⟩).val + sumAll_s69 u) % M
+    else M + f_tail u v
+  let ec : State p n → State p n → Fin K := fun u v =>
+    if h : ecVal u v < K then ⟨ecVal u v, h⟩ else ⟨0, hKpos⟩
+  have hecVal_lt : ∀ u v d, HanoiMoveAt_s69 u v d → ecVal u v < K := by
+    intro u v d hm
+    dsimp only [ecVal]
+    rw [movingDisc_s69_eq hn hm]
+    by_cases hd0 : d.val = 0
+    · rw [ite_eq_left hd0]
+      have := Nat.mod_lt ((v ⟨0, hn⟩).val + sumAll_s69 u) hMpos
+      dsimp only [K]; omega
+    · rw [ite_eq_right hd0]
+      have hr1 : 1 ≤ rankOf_s69 u d.val := by
+        have hlt0 : (⟨0, hn⟩ : Fin n).val < d.val := Nat.pos_of_ne_zero hd0
+        have hns0 : pegSeenBefore_s69 u 0 (u ⟨0, hn⟩) = false := by
+          rw [pegSeenBefore_s69_false_iff]; intro i hi; omega
+        have hlt_r := rankOf_s69_strict_mono_moves (d1 := ⟨0, hn⟩) (d2 := d) hlt0 hns0
+        rw [rankOf_s69_zero] at hlt_r; omega
+      have := hlt_t u v d hm hr1
+      dsimp only [K]; omega
+  have hsum_mod_eq : ∀ u v : State p n, ∀ d : Fin n, HanoiMoveAt_s69 u v d →
+      d.val = 0 → ((v ⟨0, hn⟩).val + sumAll_s69 u) = ((u ⟨0, hn⟩).val + sumAll_s69 v) := by
+    intro u v d hm hd0
+    have hd_eq : d = ⟨0, hn⟩ := Fin.ext hd0
+    subst hd_eq
+    have hdiff := sumAll_s69_single_diff hm.2.1
+    omega
+  refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+  · -- 1. Proper vertex coloring
+    intro u v ⟨d, hm⟩ heq
+    have hval := congrArg Fin.val heq
+    dsimp only [vc] at hval
+    have hdiff := sumAll_s69_single_diff hm.2.1
+    by_cases hd0 : d.val = 0
+    · have hd_eq : d = ⟨0, hn⟩ := Fin.ext hd0
+      subst hd_eq
+      -- `sumAll u = (u 0).val + S_tail`, `sumAll v = (v 0).val + S_tail`!
+      have hu_lt : (u ⟨0, hn⟩).val < M := Nat.lt_of_lt_of_le (u ⟨0, hn⟩).isLt hMp
+      have hv_lt : (v ⟨0, hn⟩).val < M := Nat.lt_of_lt_of_le (v ⟨0, hn⟩).isLt hMp
+      -- Add `(v 0)` to both sides:
+      -- `((u 0) + sumAll u + (v 0)) % M = ((v 0) + sumAll v + (v 0)) % M`
+      -- LHS = `(2 * (u 0) + sumAll v) % M`, RHS = `(2 * (v 0) + sumAll v) % M`!
+      have hadd : (sumAll_s69 v + (2 * (u ⟨0, hn⟩).val) % M) % M =
+                  (sumAll_s69 v + (2 * (v ⟨0, hn⟩).val) % M) % M := by
+        rw [Nat.add_mod (sumAll_s69 v) ((2 * (u ⟨0, hn⟩).val) % M), Nat.mod_mod, ← Nat.add_mod,
+            Nat.add_mod (sumAll_s69 v) ((2 * (v ⟨0, hn⟩).val) % M), Nat.mod_mod, ← Nat.add_mod]
+        have hL : sumAll_s69 v + 2 * (u ⟨0, hn⟩).val = ((u ⟨0, hn⟩).val + sumAll_s69 u) + (v ⟨0, hn⟩).val := by omega
+        have hR : sumAll_s69 v + 2 * (v ⟨0, hn⟩).val = ((v ⟨0, hn⟩).val + sumAll_s69 v) + (v ⟨0, hn⟩).val := by omega
+        rw [hL, hR, Nat.add_mod _ (v ⟨0, hn⟩).val, hval, ← Nat.add_mod]
+      have h2eq := mod_add_inj_s56 hMpos (Nat.mod_lt _ hMpos) (Nat.mod_lt _ hMpos) hadd
+      exact hm.1 (Fin.ext (mod_two_mul_inj_s56 hModd hu_lt hv_lt h2eq))
+    · -- `d.val ≠ 0`, so `u 0 = v 0`!
+      have h0ne : (⟨0, hn⟩ : Fin n) ≠ d := fun e => hd0 (congrArg Fin.val e).symm
+      have hu0v0 : u ⟨0, hn⟩ = v ⟨0, hn⟩ := hm.2.1 ⟨0, hn⟩ h0ne
+      have hu_lt : (u d).val < M := Nat.lt_of_lt_of_le (u d).isLt hMp
+      have hv_lt : (v d).val < M := Nat.lt_of_lt_of_le (v d).isLt hMp
+      -- Add `(v d)` to both sides:
+      -- `((u 0) + sumAll u + (v d)) % M = ((v 0) + sumAll v + (v d)) % M`
+      -- LHS = `((u 0) + sumAll v + (u d)) % M`!
+      have hadd : (((u ⟨0, hn⟩).val + sumAll_s69 v) + (u d).val) % M =
+                  (((u ⟨0, hn⟩).val + sumAll_s69 v) + (v d).val) % M := by
+        have hL : (u ⟨0, hn⟩).val + sumAll_s69 v + (u d).val = ((u ⟨0, hn⟩).val + sumAll_s69 u) + (v d).val := by omega
+        have hR : (u ⟨0, hn⟩).val + sumAll_s69 v + (v d).val = ((v ⟨0, hn⟩).val + sumAll_s69 v) + (v d).val := by rw [hu0v0]
+        rw [hL, hR, Nat.add_mod _ (v d).val, hval, ← Nat.add_mod]
+      exact hm.1 (Fin.ext (mod_add_inj_s56 hMpos hu_lt hv_lt hadd))
+  · -- 2. Edge symmetry
+    intro u v ⟨d, hm⟩
+    have hlt1 := hecVal_lt u v d hm
+    have hlt2 := hecVal_lt v u d (hanoiMoveAt_s69_symm hm)
+    dsimp only [ec]
+    rw [dite_eq_left hlt1, dite_eq_left hlt2]
+    apply Fin.ext; dsimp only [ecVal]
+    rw [movingDisc_s69_eq hn hm, movingDisc_s69_eq hn (hanoiMoveAt_s69_symm hm)]
+    by_cases hd0 : d.val = 0
+    · rw [ite_eq_left hd0, ite_eq_left hd0, hsum_mod_eq u v d hm hd0]
+    · rw [ite_eq_right hd0, ite_eq_right hd0]
+      have hr1 : 1 ≤ rankOf_s69 u d.val := by
+        have hns0 : pegSeenBefore_s69 u 0 (u ⟨0, hn⟩) = false := by
+          rw [pegSeenBefore_s69_false_iff]; intro i hi; omega
+        have hlt_r := rankOf_s69_strict_mono_moves (d1 := ⟨0, hn⟩) (d2 := d) (Nat.pos_of_ne_zero hd0) hns0
+        rw [rankOf_s69_zero] at hlt_r; omega
+      rw [hsym_t u v d hm hr1]
+  · -- 3. Proper edge coloring
+    intro u v1 v2 ⟨d1, hm1⟩ ⟨d2, hm2⟩ hne heq
+    have hlt1 := hecVal_lt u v1 d1 hm1
+    have hlt2 := hecVal_lt u v2 d2 hm2
+    dsimp only [ec] at heq
+    rw [dite_eq_left hlt1, dite_eq_left hlt2] at heq
+    have hval := congrArg Fin.val heq
+    dsimp only [ecVal] at hval
+    rw [movingDisc_s69_eq hn hm1, movingDisc_s69_eq hn hm2] at hval
+    by_cases h1 : d1.val = 0 <;> by_cases h2 : d2.val = 0
+    · rw [ite_eq_left h1, ite_eq_left h2] at hval
+      have hd1 : d1 = ⟨0, hn⟩ := Fin.ext h1
+      have hd2 : d2 = ⟨0, hn⟩ := Fin.ext h2
+      subst hd1; subst hd2
+      rw [Nat.add_comm (v1 ⟨0, hn⟩).val, Nat.add_comm (v2 ⟨0, hn⟩).val] at hval
+      have hv1_lt : (v1 ⟨0, hn⟩).val < M := Nat.lt_of_lt_of_le (v1 ⟨0, hn⟩).isLt hMp
+      have hv2_lt : (v2 ⟨0, hn⟩).val < M := Nat.lt_of_lt_of_le (v2 ⟨0, hn⟩).isLt hMp
+      have heq0 := Fin.ext (mod_add_inj_s56 hMpos hv1_lt hv2_lt hval)
+      exact hne (funext fun i => by
+        by_cases hi : i = ⟨0, hn⟩
+        · subst hi; exact heq0
+        · exact (hm1.2.1 i hi).symm.trans (hm2.2.1 i hi))
+    · rw [ite_eq_left h1, ite_eq_right h2] at hval
+      have := Nat.mod_lt ((v1 ⟨0, hn⟩).val + sumAll_s69 u) hMpos; omega
+    · rw [ite_eq_right h1, ite_eq_left h2] at hval
+      have := Nat.mod_lt ((v2 ⟨0, hn⟩).val + sumAll_s69 u) hMpos; omega
+    · rw [ite_eq_right h1, ite_eq_right h2] at hval
+      have hns0 : pegSeenBefore_s69 u 0 (u ⟨0, hn⟩) = false := by
+        rw [pegSeenBefore_s69_false_iff]; intro i hi; omega
+      have hr1 : 1 ≤ rankOf_s69 u d1.val := by
+        have := rankOf_s69_strict_mono_moves (d1 := ⟨0, hn⟩) (d2 := d1) (Nat.pos_of_ne_zero h1) hns0
+        rw [rankOf_s69_zero] at this; omega
+      have hr2 : 1 ≤ rankOf_s69 u d2.val := by
+        have := rankOf_s69_strict_mono_moves (d1 := ⟨0, hn⟩) (d2 := d2) (Nat.pos_of_ne_zero h2) hns0
+        rw [rankOf_s69_zero] at this; omega
+      exact hprop_t u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne (by omega)
+  · -- 4. Edge-vertex incidence
+    have hinc_one : ∀ u v d, HanoiMoveAt_s69 u v d → ec u v ≠ vc u := by
+      intro u v d hm heq
+      have hlt1 := hecVal_lt u v d hm
+      dsimp only [ec, vc] at heq
+      rw [dite_eq_left hlt1] at heq
+      have hval := congrArg Fin.val heq
+      dsimp only [ecVal] at hval
+      rw [movingDisc_s69_eq hn hm] at hval
+      by_cases hd0 : d.val = 0
+      · rw [ite_eq_left hd0] at hval
+        have hd_eq : d = ⟨0, hn⟩ := Fin.ext hd0
+        subst hd_eq
+        rw [Nat.add_comm (v ⟨0, hn⟩).val, Nat.add_comm (u ⟨0, hn⟩).val] at hval
+        have hv_lt : (v ⟨0, hn⟩).val < M := Nat.lt_of_lt_of_le (v ⟨0, hn⟩).isLt hMp
+        have hu_lt : (u ⟨0, hn⟩).val < M := Nat.lt_of_lt_of_le (u ⟨0, hn⟩).isLt hMp
+        exact hm.1 (Fin.ext (mod_add_inj_s56 hMpos hv_lt hu_lt hval)).symm
+      · rw [ite_eq_right hd0] at hval
+        have := Nat.mod_lt ((u ⟨0, hn⟩).val + sumAll_s69 u) hMpos; omega
+    intro u v ⟨d, hm⟩
+    refine ⟨hinc_one u v d hm, fun heq => ?_⟩
+    have hsym_uv : ec u v = ec v u := by
+      have hlt1 := hecVal_lt u v d hm
+      have hlt2 := hecVal_lt v u d (hanoiMoveAt_s69_symm hm)
+      dsimp only [ec]
+      rw [dite_eq_left hlt1, dite_eq_left hlt2]
+      apply Fin.ext; dsimp only [ecVal]
+      rw [movingDisc_s69_eq hn hm, movingDisc_s69_eq hn (hanoiMoveAt_s69_symm hm)]
+      by_cases hd0 : d.val = 0
+      · rw [ite_eq_left hd0, ite_eq_left hd0, hsum_mod_eq u v d hm hd0]
+      · rw [ite_eq_right hd0, ite_eq_right hd0]
+        have hns0 : pegSeenBefore_s69 u 0 (u ⟨0, hn⟩) = false := by
+          rw [pegSeenBefore_s69_false_iff]; intro i hi; omega
+        have hr1 : 1 ≤ rankOf_s69 u d.val := by
+          have := rankOf_s69_strict_mono_moves (d1 := ⟨0, hn⟩) (d2 := d) (Nat.pos_of_ne_zero hd0) hns0
+          rw [rankOf_s69_zero] at this; omega
+        rw [hsym_t u v d hm hr1]
+    rw [hsym_uv] at heq
+    exact hinc_one v u d (hanoiMoveAt_s69_symm hm) heq
+
+-- Helper: `K_p` (`n = 1`) total coloring with odd `M ≥ p`
+private theorem hanoi_n1_total_coloring_s69 {p M : Nat} (_hp : 2 ≤ p) (hMp : p ≤ M) (hModd : M % 2 = 1) :
+    ∃ vc ec, IsTotalColoring (HanoiAdj (p := p) (n := 1)) M vc ec := by
+  have hMpos : 0 < M := by omega
+  refine ⟨fun u => ⟨(2 * (u ⟨0, by decide⟩).val) % M, Nat.mod_lt _ hMpos⟩,
+          fun u v => ⟨((u ⟨0, by decide⟩).val + (v ⟨0, by decide⟩).val) % M, Nat.mod_lt _ hMpos⟩,
+          ?_, ⟨?_, ?_⟩, ?_⟩
+  · intro u v ⟨d, hd_ne, _, _⟩ heq
+    have hd : d = ⟨0, by decide⟩ := Fin.ext (by omega)
+    subst hd
+    have hval := congrArg Fin.val heq; dsimp only at hval
+    have hu_lt : (u ⟨0, by decide⟩).val < M := Nat.lt_of_lt_of_le (u ⟨0, by decide⟩).isLt hMp
+    have hv_lt : (v ⟨0, by decide⟩).val < M := Nat.lt_of_lt_of_le (v ⟨0, by decide⟩).isLt hMp
+    exact hd_ne (Fin.ext (mod_two_mul_inj_s56 hModd hu_lt hv_lt hval))
+  · intro u v _; apply Fin.ext; dsimp only; rw [Nat.add_comm]
+  · intro u v1 v2 _ _ hne heq
+    have hval := congrArg Fin.val heq; dsimp only at hval
+    have hv1_lt : (v1 ⟨0, by decide⟩).val < M := Nat.lt_of_lt_of_le (v1 ⟨0, by decide⟩).isLt hMp
+    have hv2_lt : (v2 ⟨0, by decide⟩).val < M := Nat.lt_of_lt_of_le (v2 ⟨0, by decide⟩).isLt hMp
+    have heq0 := Fin.ext (mod_add_inj_s56 hMpos hv1_lt hv2_lt hval)
+    exact hne (funext fun i => by have hi : i = ⟨0, by decide⟩ := Fin.ext (by omega); subst hi; exact heq0)
+  · intro u v ⟨d, hd_ne, _, _⟩
+    have hd : d = ⟨0, by decide⟩ := Fin.ext (by omega)
+    subst hd
+    have hu_lt : (u ⟨0, by decide⟩).val < M := Nat.lt_of_lt_of_le (u ⟨0, by decide⟩).isLt hMp
+    have hv_lt : (v ⟨0, by decide⟩).val < M := Nat.lt_of_lt_of_le (v ⟨0, by decide⟩).isLt hMp
+    constructor
+    · intro heq
+      have hval := congrArg Fin.val heq; dsimp only at hval
+      rw [show 2 * (u ⟨0, by decide⟩).val = (u ⟨0, by decide⟩).val + (u ⟨0, by decide⟩).val by omega] at hval
+      exact hd_ne (Fin.ext (mod_add_inj_s56 hMpos hv_lt hu_lt hval)).symm
+    · intro heq
+      have hval := congrArg Fin.val heq; dsimp only at hval
+      rw [show 2 * (v ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val + (v ⟨0, by decide⟩).val by omega,
+          Nat.add_comm (u ⟨0, by decide⟩).val] at hval
+      exact hd_ne (Fin.ext (mod_add_inj_s56 hMpos hu_lt hv_lt hval))
+
+-- ============================================================
+-- Part 3: Headline Theorems — Exact Odd-`p` Type-1 & Universal Behzad–Vizing TCC!
+-- ============================================================
+
+/-- **EXACT TYPE-1 TOTAL CHROMATIC NUMBER FOR ALL ODD `p ≥ 3` AND ALL `n ≥ 1` (`v27.0.0`)**:
+    `χ''(H_p^n) = Δ(H_p^n) + 1 = hanoiMaxDeg p n + 1` for EVERY odd `p ≥ 3` and EVERY `n ≥ 1`! -/
+theorem total_chromatic_hanoi_odd_p_all_n_exact {p n : Nat}
+    (hp : 3 ≤ p) (hodd : p % 2 = 1) (hn : 1 ≤ n) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := n)) (hanoiMaxDeg p n + 1) := by
+  by_cases hn1 : n = 1
+  · subst hn1
+    have hmax : hanoiMaxDeg p 1 + 1 = p := by
+      unfold hanoiMaxDeg; dsimp only
+      have hmin : min 1 (p - 1) = 1 := by omega
+      rw [hmin]; omega
+    constructor
+    · rw [hmax]
+      exact hanoi_n1_total_coloring_s69 (by omega) (Nat.le_refl p) hodd
+    · exact fun k' vc ec ht => total_chromatic_hanoi_ge_maxDeg_succ_s69 (by omega) hn vc ec ht
+  · by_cases hn2 : n = 2
+    · subst hn2
+      have hmax : hanoiMaxDeg p 2 + 1 = 2 * p - 2 := by
+        unfold hanoiMaxDeg; dsimp only
+        have hmin : min 2 (p - 1) = 2 := by omega
+        rw [hmin]; omega
+      rw [hmax]
+      exact total_chromatic_hanoi_n2_exact_ge_3 hp
+    · by_cases hn3 : n = 3
+      · subst hn3
+        by_cases hp3 : p = 3
+        · subst hp3
+          have hmax : hanoiMaxDeg 3 3 + 1 = 4 := by decide
+          rw [hmax]
+          have h3 := total_chromatic_hanoi_n3_complete (p := 3) (by decide)
+          simpa using h3
+        · have hmax : hanoiMaxDeg p 3 + 1 = 3 * p - 5 := by
+            unfold hanoiMaxDeg; dsimp only
+            have hmin : min 3 (p - 1) = 3 := by omega
+            rw [hmin]; omega
+          rw [hmax]
+          exact total_chromatic_hanoi_n3_odd_exact (by omega) hodd
+      · -- General case: `n ≥ 4`, odd `p ≥ 3`!
+        have hn4 : 4 ≤ n := by omega
+        have hsum : p + rankDeltaSum_s69 p 1 (min n (p - 1)) = hanoiMaxDeg p n + 1 := by
+          rw [← rankDeltaSum_s69_eq_hanoiMaxDeg (p := p) (n := n) (by omega),
+              rankDeltaSum_s69_step_left (by omega : 0 < min n (p - 1)), Nat.zero_add]
+          omega
+        constructor
+        · rw [← hsum]
+          exact hanoi_total_coloring_from_rank1_s69 (by omega) hn4 (Nat.le_refl p) hodd
+        · exact fun k' vc ec ht => total_chromatic_hanoi_ge_maxDeg_succ_s69 (by omega) hn vc ec ht
+
+/-- **BEHZAD–VIZING TOTAL COLORING CONJECTURE FOR ALL EVEN `p ≥ 2` AND ALL `n ≥ 1` (`v27.0.0`)**:
+    `χ''(H_p^n) ≤ Δ(H_p^n) + 2 = hanoiMaxDeg p n + 2` for EVERY even `p ≥ 2` and EVERY `n ≥ 1`! -/
+theorem total_chromatic_hanoi_even_p_all_n_tcc {p n : Nat}
+    (hp : 2 ≤ p) (heven : p % 2 = 0) (hn : 1 ≤ n) :
+    ∃ vc ec, IsTotalColoring (HanoiAdj (p := p) (n := n)) (hanoiMaxDeg p n + 2) vc ec := by
+  by_cases hn1 : n = 1
+  · subst hn1
+    have hmax : hanoiMaxDeg p 1 + 2 = p + 1 := by
+      unfold hanoiMaxDeg; dsimp only
+      have hmin : min 1 (p - 1) = 1 := by omega
+      rw [hmin]; omega
+    rw [hmax]
+    exact hanoi_n1_total_coloring_s69 hp (by omega) (by omega)
+  · by_cases hn2 : n = 2
+    · subst hn2
+      by_cases hp2 : p = 2
+      · subst hp2
+        have hmax : hanoiMaxDeg 2 2 + 2 = 3 := by decide
+        rw [hmax]
+        -- In `H_2^2`, disc 1 can never move (only 2 pegs), so every edge moves disc 0!
+        refine ⟨fun u => ⟨(2 * (u ⟨0, by decide⟩).val) % 3, Nat.mod_lt _ (by decide)⟩,
+                fun u v => ⟨((u ⟨0, by decide⟩).val + (v ⟨0, by decide⟩).val) % 3, Nat.mod_lt _ (by decide)⟩,
+                ?_, ⟨?_, ?_⟩, ?_⟩
+        · intro u v ⟨d, hd_ne, _, hd_lt⟩ heq
+          have hd0 : d = ⟨0, by decide⟩ := by
+            match d with
+            | ⟨0, _⟩ => rfl
+            | ⟨1, _⟩ =>
+                have ⟨h1, h2⟩ := hd_lt ⟨0, by decide⟩ Nat.zero_lt_one
+                have h0u := (u ⟨0, by decide⟩).isLt
+                have h1u := (u ⟨1, by decide⟩).isLt
+                have h1v := (v ⟨1, by decide⟩).isLt
+                have hne1 : (u ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => h1 (Fin.ext e)
+                have hne2 : (u ⟨0, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => h2 (Fin.ext e)
+                have hne3 : (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+                omega
+          subst hd0
+          have hval := congrArg Fin.val heq; dsimp only at hval
+          exact hd_ne (Fin.ext (mod_two_mul_inj_s56 (by decide)
+            (Nat.lt_trans (u ⟨0, by decide⟩).isLt (by decide))
+            (Nat.lt_trans (v ⟨0, by decide⟩).isLt (by decide)) hval))
+        · intro u v _; apply Fin.ext; dsimp only; rw [Nat.add_comm]
+        · intro u v1 v2 ⟨d1, hd1_ne, hd1_eq, hd1_lt⟩ ⟨d2, hd2_ne, hd2_eq, hd2_lt⟩ hne heq
+          have hd0 : ∀ (w : State 2 2) (d : Fin 2), w d ≠ u d →
+              (∀ i : Fin 2, i.val < d.val → u i ≠ u d ∧ u i ≠ w d) → d = ⟨0, by decide⟩ := by
+            intro w d hne_w hlt_w
+            match d with
+            | ⟨0, _⟩ => rfl
+            | ⟨1, _⟩ =>
+                have ⟨h1, h2⟩ := hlt_w ⟨0, by decide⟩ Nat.zero_lt_one
+                have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (w ⟨1, by decide⟩).isLt
+                have : (u ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => h1 (Fin.ext e)
+                have : (u ⟨0, by decide⟩).val ≠ (w ⟨1, by decide⟩).val := fun e => h2 (Fin.ext e)
+                have : (w ⟨1, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => hne_w (Fin.ext e)
+                omega
+          have h10 := hd0 v1 d1 (Ne.symm hd1_ne) hd1_lt
+          have h20 := hd0 v2 d2 (Ne.symm hd2_ne) hd2_lt
+          subst h10; subst h20
+          have hval := congrArg Fin.val heq; dsimp only at hval
+          have hv0 := Fin.ext (mod_add_inj_s56 (by decide)
+            (Nat.lt_trans (v1 ⟨0, by decide⟩).isLt (by decide))
+            (Nat.lt_trans (v2 ⟨0, by decide⟩).isLt (by decide)) hval)
+          exact hne (funext fun i => by
+            by_cases hi : i = ⟨0, by decide⟩
+            · subst hi; exact hv0
+            · exact (hd1_eq i hi).symm.trans (hd2_eq i hi))
+        · intro u v ⟨d, hd_ne, _, hd_lt⟩
+          have hd0 : d = ⟨0, by decide⟩ := by
+            match d with
+            | ⟨0, _⟩ => rfl
+            | ⟨1, _⟩ =>
+                have ⟨h1, h2⟩ := hd_lt ⟨0, by decide⟩ Nat.zero_lt_one
+                have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt
+                have : (u ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => h1 (Fin.ext e)
+                have : (u ⟨0, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => h2 (Fin.ext e)
+                have : (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+                omega
+          subst hd0
+          constructor
+          · intro heq
+            have hval := congrArg Fin.val heq; dsimp only at hval
+            rw [show 2 * (u ⟨0, by decide⟩).val = (u ⟨0, by decide⟩).val + (u ⟨0, by decide⟩).val by omega] at hval
+            exact hd_ne (Fin.ext (mod_add_inj_s56 (by decide)
+              (Nat.lt_trans (v ⟨0, by decide⟩).isLt (by decide))
+              (Nat.lt_trans (u ⟨0, by decide⟩).isLt (by decide)) hval)).symm
+          · intro heq
+            have hval := congrArg Fin.val heq; dsimp only at hval
+            rw [show 2 * (v ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val + (v ⟨0, by decide⟩).val by omega,
+                Nat.add_comm (u ⟨0, by decide⟩).val] at hval
+            exact hd_ne (Fin.ext (mod_add_inj_s56 (by decide)
+              (Nat.lt_trans (u ⟨0, by decide⟩).isLt (by decide))
+              (Nat.lt_trans (v ⟨0, by decide⟩).isLt (by decide)) hval))
+      · -- Even `p ≥ 4`, `n = 2`: lift exact `(2p - 2)`-total coloring to `2p - 1 = Δ + 2`!
+        obtain ⟨vc, ec, ht⟩ := (total_chromatic_hanoi_n2_exact_ge_3 (p := p) (by omega)).1
+        have hmax : 2 * p - 2 ≤ hanoiMaxDeg p 2 + 2 := by
+          unfold hanoiMaxDeg; dsimp only
+          have hmin : min 2 (p - 1) = 2 := by omega
+          rw [hmin]; omega
+        exact isTotalColoring_mono_s69 hmax ht
+    · by_cases hn3 : n = 3
+      · subst hn3
+        by_cases hp2 : p = 2
+        · subst hp2
+          have hmax : hanoiMaxDeg 2 3 + 2 = 3 := by decide
+          rw [hmax]
+          have h2 := (total_chromatic_hanoi_n3_complete (p := 2) (by decide)).1
+          simpa using h2
+        · obtain ⟨vc, ec, ht⟩ := (total_chromatic_hanoi_n3_even_exact (p := p) (by omega) heven).1
+          have hmax : 3 * p - 5 ≤ hanoiMaxDeg p 3 + 2 := by
+            unfold hanoiMaxDeg; dsimp only
+            have hmin : min 3 (p - 1) = 3 := by omega
+            rw [hmin]; omega
+          exact isTotalColoring_mono_s69 hmax ht
+      · -- General case: `n ≥ 4`, even `p ≥ 2`!
+        have hn4 : 4 ≤ n := by omega
+        have hsum : (p + 1) + rankDeltaSum_s69 p 1 (min n (p - 1)) = hanoiMaxDeg p n + 2 := by
+          rw [← rankDeltaSum_s69_eq_hanoiMaxDeg (p := p) (n := n) hp,
+              rankDeltaSum_s69_step_left (by omega : 0 < min n (p - 1)), Nat.zero_add]
+          omega
+        rw [← hsum]
+        exact hanoi_total_coloring_from_rank1_s69 hp hn4 (by omega) (by omega)
+
+/-- **UNIVERSAL BEHZAD–VIZING TOTAL COLORING CONJECTURE (TCC) FOR ALL HANOI GRAPHS `H_p^n` (`v27.0.0`)**:
+    For EVERY `p ≥ 1` and EVERY `n ≥ 1`, `H_p^n` admits a proper `(Δ(H_p^n) + 2)`-total coloring
+    (i.e. `χ''(H_p^n) ≤ hanoiMaxDeg p n + 2`)! -/
+theorem total_chromatic_hanoi_tcc_all_pn {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n) :
+    ∃ vc ec, IsTotalColoring (HanoiAdj (p := p) (n := n)) (hanoiMaxDeg p n + 2) vc ec := by
+  by_cases hp1 : p = 1
+  · subst hp1
+    have hmax : hanoiMaxDeg 1 n + 2 = 2 := by unfold hanoiMaxDeg; simp
+    rw [hmax]
+    have hno_edge : ∀ u v : State 1 n, ¬HanoiAdj u v := fun u v ⟨d, hd_ne, _, _⟩ => by
+      have h1 := (u d).isLt; have h2 := (v d).isLt
+      exact hd_ne (Fin.ext (by omega))
+    refine ⟨fun _ => ⟨0, by decide⟩, fun _ _ => ⟨0, by decide⟩,
+            fun u v h => absurd h (hno_edge u v),
+            ⟨fun u v h => absurd h (hno_edge u v),
+             fun u v _ h => absurd h (hno_edge u v)⟩,
+            fun u v h => absurd h (hno_edge u v)⟩
+  · by_cases heven : p % 2 = 0
+    · exact total_chromatic_hanoi_even_p_all_n_tcc (by omega) heven hn
+    · obtain ⟨vc, ec, ht⟩ := (total_chromatic_hanoi_odd_p_all_n_exact (p := p) (n := n) (by omega) (by omega) hn).1
+      exact isTotalColoring_mono_s69 (Nat.le_succ _) ht
+
 end HanoiSierpinski

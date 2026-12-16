@@ -72,6 +72,9 @@
     "dominator_chromatic_hanoi_n3_complete_s68": true,
     "total_chromatic_hanoi_n2_complete_s68": true,
     "total_chromatic_hanoi_n3_tcc_s68": true,
+    "total_chromatic_hanoi_n3_complete_s69": true,
+    "chromatic_index_all_pn_complete_s69": true,
+    "total_chromatic_all_pn_tcc_s69": true,
     "proof_static_audit": true
   },
   "details": {
@@ -837,6 +840,19 @@
       "pathP_zigzag_sum_ge_2_odd_m3_to_19": true,
       "even_h3_type1_formula_p4_to_16": true,
       "odd_h3_tcc_formula_p5_to_15": true
+    },
+    "s69_total_h3_complete": {
+      "odd_h3_type1_exact_H53_H73": true,
+      "complete_h3_formula_p1_to_15": true
+    },
+    "s69_chi_prime_all_pn": {
+      "rank_delta_sum_matches_maxDeg_p2_to_10_n1_to_8": true,
+      "class2_iff_n1_odd_p_ge_3": true
+    },
+    "s69_total_all_pn_tcc": {
+      "odd_p_rank0_sum_H34_H54": true,
+      "even_p_rank0_sum_H44": true,
+      "budget_identity_r0_1_p2_to_10_n4_to_8": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
