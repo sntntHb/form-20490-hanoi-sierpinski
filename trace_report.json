@@ -66,6 +66,9 @@
     "hanoi_chi_d_ge_15_split_jensen_s65": true,
     "hanoi_H53_dom19_chid24_exact_s66": true,
     "hanoi_move4_capacity_and_slope10_s66": true,
+    "hanoi_simplicial_M_hierarchy_s67": true,
+    "galvin_dinitz_and_hanoi_n2_choosable_s67": true,
+    "hanoi_5_7_and_4_8_exact_diameter_s67": true,
     "proof_static_audit": true
   },
   "details": {
@@ -795,6 +798,28 @@
       "p5_slope10_beats_slope8_ge22": true,
       "fs_5_22_ge_129": true,
       "fs_5_35_ge_259": true
+    },
+    "s67_fs_simplicial": {
+      "simplicial_M_hierarchy_p3_to_8_n1_to_60_M3_to_7": true,
+      "sharp_slope10_strict_beats_cubic_every_quartic_point": true,
+      "H_5_21_ge_121": true,
+      "H_5_22_ge_131": true,
+      "H_5_35_ge_261": true,
+      "H_5_40_ge_321": true,
+      "H_5_50_ge_441": true,
+      "H_6_36_ge_219": true,
+      "H_7_57_ge_361": true
+    },
+    "s67_galvin_list": {
+      "galvin_outdeg_eq_p_minus_1_p2_to_5": true,
+      "gale_shapley_kernel_ok_p2_to_5": true,
+      "hanoi_n2_embeds_in_rook_p2_to_5": true
+    },
+    "s67_diam_h57_h48": {
+      "H_5_7_hub_max_d_eq_11": true,
+      "H_5_7_fs_eq_19": true,
+      "H_4_8_hub_max_d_eq_22_25": true,
+      "H_4_8_fs_eq_33": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

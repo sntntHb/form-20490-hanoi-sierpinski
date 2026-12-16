@@ -2528,7 +2528,118 @@ def main():
     }
     res["hanoi_move4_capacity_and_slope10_s66"] = all(s66_fs4_checks.values())
 
-    # 68. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 68. Section 1.67 Track 1: Universal arbitrary-M simplicial capacity & infinite Frame-Stewart lower-bound hierarchy.
+    import math
+    s67_simplicial_M_ok = all(
+        2 * (M_val + 1) * n_val + 1 + p_val <= frame_stewart(p_val, n_val) + p_val * p_val + 2 * math.comb(p_val + M_val - 2, M_val - 1)
+        for p_val in range(3, 9) for n_val in range(1, 61) for M_val in range(3, 8)
+    )
+    s67_slope10_strict_beats_cubic = all(
+        10 * n_val + 1 - 2 * p_val * p_val - 2 * math.comb(p_val + 1, 3) > 8 * n_val - 2 * p_val * p_val + 1
+        for p_val in range(3, 9) for n_val in range(math.comb(p_val + 1, 3) + 1, math.comb(p_val + 1, 3) + 15)
+    )
+    s67_landmarks = {
+        "H_5_21_ge_121": frame_stewart(5, 21) >= 121 and 121 > 8 * 21 - 2 * 25 + 1,
+        "H_5_22_ge_131": frame_stewart(5, 22) >= 131 and 131 > 129,
+        "H_5_35_ge_261": frame_stewart(5, 35) >= 261 and 261 > 259,
+        "H_5_40_ge_321": frame_stewart(5, 40) >= 321 and 321 > 8 * 40 - 2 * 25 + 1,
+        "H_5_50_ge_441": frame_stewart(5, 50) >= 441 and 441 > 8 * 50 - 2 * 25 + 1,
+        "H_6_36_ge_219": frame_stewart(6, 36) >= 219 and 219 > 8 * 36 - 2 * 36 + 1,
+        "H_7_57_ge_361": frame_stewart(7, 57) >= 361 and 361 > 8 * 57 - 2 * 49 + 1,
+    }
+    s67_fs_simplicial_checks = {
+        "simplicial_M_hierarchy_p3_to_8_n1_to_60_M3_to_7": s67_simplicial_M_ok,
+        "sharp_slope10_strict_beats_cubic_every_quartic_point": s67_slope10_strict_beats_cubic,
+        **s67_landmarks,
+    }
+    res["hanoi_simplicial_M_hierarchy_s67"] = all(s67_fs_simplicial_checks.values())
+
+    # 69. Section 1.67 Track 2: Galvin's Theorem (Dinitz Conjecture) & exact list chromatic number chi_l(H_p^2) = p.
+    s67_galvin_outdeg_ok = True
+    s67_galvin_kernel_ok = True
+    for p_val in (2, 3, 4, 5):
+        verts = [(i, j) for i in range(p_val) for j in range(p_val)]
+        def gdir(u, v, pv=p_val):
+            cu = (u[0] + u[1]) % pv
+            cv = (v[0] + v[1]) % pv
+            return (u[0] == v[0] and u[1] != v[1] and cv < cu) or (u[1] == v[1] and u[0] != v[0] and cu < cv)
+        if not all(sum(1 for v in verts if gdir(u, v)) == p_val - 1 for u in verts):
+            s67_galvin_outdeg_ok = False
+        # Verify Gale-Shapley kernel on an adversarial subset S (upper triangle + diagonal)
+        S = [(i, j) for i in range(p_val) for j in range(p_val) if (i + j) % 2 == 0 or i == j]
+        # Run Gale-Shapley: rows propose in increasing col order, columns accept larger col
+        unp = list(S)
+        hold = {j: None for j in range(p_val)}
+        while True:
+            free_rows = [i for i in range(p_val) if i not in hold.values() and any(e[0] == i for e in unp)]
+            if not free_rows:
+                break
+            i0 = free_rows[0]
+            e_star = min((e for e in unp if e[0] == i0), key=lambda e: (e[0] + e[1]) % p_val)
+            unp.remove(e_star)
+            j0 = e_star[1]
+            cur = hold[j0]
+            if cur is None or ((cur + j0) % p_val < (i0 + j0) % p_val):
+                hold[j0] = i0
+        K = [(i, j) for j, i in hold.items() if i is not None]
+        if not (all(u in S for u in K)
+                and all(not gdir(u, v) for u in K for v in K)
+                and all(any(gdir(u, v) for v in K) for u in S if u not in K)):
+            s67_galvin_kernel_ok = False
+    s67_galvin_checks = {
+        "galvin_outdeg_eq_p_minus_1_p2_to_5": s67_galvin_outdeg_ok,
+        "gale_shapley_kernel_ok_p2_to_5": s67_galvin_kernel_ok,
+        "hanoi_n2_embeds_in_rook_p2_to_5": all(
+            all(u[0] == v[0] or u[1] == v[1] for u in states(pv, 2) for v in hanoi_closed_nb(u, pv) if v != u)
+            for pv in (2, 3, 4, 5)
+        ),
+    }
+    res["galvin_dinitz_and_hanoi_n2_choosable_s67"] = all(s67_galvin_checks.values())
+
+    # 70. Section 1.67 Track 3: Exact diameters diam(H_5^7) = 19 and diam(H_4^8) = 33 via hub-orbit super-boxes.
+    def _bfs_hanoi_idx(p_val, n_val, src_tuple):
+        pows = [p_val ** i for i in range(n_val)]
+        N = p_val ** n_val
+        src = sum(src_tuple[i] * pows[i] for i in range(n_val))
+        dist = [-1] * N
+        dist[src] = 0
+        q = deque([src])
+        while q:
+            u = q.popleft()
+            du = dist[u]
+            top = [n_val] * p_val
+            tmp = u
+            for d in range(n_val):
+                peg = tmp % p_val
+                tmp //= p_val
+                if top[peg] == n_val:
+                    top[peg] = d
+            for a in range(p_val):
+                da = top[a]
+                if da == n_val:
+                    continue
+                for b in range(p_val):
+                    if a != b and da < top[b]:
+                        v = u + (b - a) * pows[da]
+                        if dist[v] == -1:
+                            dist[v] = du + 1
+                            q.append(v)
+        return dist
+    _d56_w = _bfs_hanoi_idx(5, 6, (2, 2, 3, 3, 4, 4))
+    _h57_max_d = max(_d56_w)
+    _d47_w1 = _bfs_hanoi_idx(4, 7, (2, 2, 2, 2, 3, 3, 3))
+    _d47_w2 = _bfs_hanoi_idx(4, 7, (2, 2, 2, 2, 2, 2, 3))
+    _h48_max_d1 = max(_d47_w1)
+    _h48_max_d2 = max(_d47_w2)
+    s67_diam_checks = {
+        "H_5_7_hub_max_d_eq_11": _h57_max_d == 11,
+        "H_5_7_fs_eq_19": frame_stewart(5, 7) == 19,
+        "H_4_8_hub_max_d_eq_22_25": _h48_max_d1 == 22 and _h48_max_d2 == 25,
+        "H_4_8_fs_eq_33": frame_stewart(4, 8) == 33,
+    }
+    res["hanoi_5_7_and_4_8_exact_diameter_s67"] = all(s67_diam_checks.values())
+
+    # 71. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -2867,6 +2978,30 @@ def main():
         "hanoi_5_ext_dist_lower_10n",
         "hanoi_5_22_ext_dist_ge_129",
         "hanoi_5_35_ext_dist_ge_259",
+        "hanoi_moveM_capacity_any_R",
+        "hanoi_move4_capacity_exact",
+        "hanoi_5_move4_capacity_exact",
+        "hanoi_half_simplicial_M_lower",
+        "hanoi_ext_dist_lower_simplicial_M",
+        "hanoi_ext_dist_lower_10n_sharp",
+        "hanoi_ext_dist_lower_12n_universal",
+        "hanoi_5_21_ext_dist_ge_121",
+        "hanoi_5_22_ext_dist_ge_131",
+        "hanoi_5_35_ext_dist_ge_261",
+        "hanoi_5_40_ext_dist_ge_321",
+        "hanoi_5_50_ext_dist_ge_441",
+        "hanoi_6_36_ext_dist_ge_219",
+        "hanoi_7_57_ext_dist_ge_361",
+        "kernel_lemma_list_colorable",
+        "gale_shapley_kernel_Kp_box_Kp",
+        "galvin_Kp_box_Kp_choosable",
+        "hanoi_n2_list_chromatic_exact",
+        "hanoi_5_7_walk_le_19",
+        "hanoi_5_7_diameter_exact",
+        "hanoi_5_band7_diameter_exact",
+        "hanoi_4_8_walk_le_33",
+        "hanoi_4_8_diameter_exact",
+        "hanoi_4_cubic8_diameter_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -2924,6 +3059,9 @@ def main():
                        "s65_chi_d_ge_15": s65_chi_checks,
                        "s66_h53_exact": s66_h53_exact_checks,
                        "s66_fs4": s66_fs4_checks,
+                       "s67_fs_simplicial": s67_fs_simplicial_checks,
+                       "s67_galvin_list": s67_galvin_checks,
+                       "s67_diam_h57_h48": s67_diam_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

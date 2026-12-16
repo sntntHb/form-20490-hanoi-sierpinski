@@ -81092,4 +81092,3790 @@ theorem hanoi_5_35_ext_dist_ge_259 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
   have h := hanoi_5_ext_dist_lower_10n (by decide : 1 ≤ 35) a b hab hw
   omega
 
+
+/-!
+## Section 1.67 (`v25.0.0`): Universal Arbitrary-`M` Simplicial Frame–Stewart Hierarchy, Galvin's Theorem (`χ_ℓ(H_p^2) = p`), and Exact Diameters `diam(H_5^7) = 19` & `diam(H_4^8) = 33`
+
+1. **Universal Arbitrary-`M` Simplicial Capacity & Infinite Frame–Stewart Lower-Bound Hierarchy**:
+   - `hanoi_moveM_capacity_any_R`: `|ds| + C(|R| + dM, dM + 2) ≤ C(p + dM, dM + 2)` for ALL `M = dM + 3 ≥ 3`, ALL `p ≥ 2`, and ANY nodup forbidden peg list `R` (removing the `a ∈ R` restriction via double induction on `(dM, p)`).
+   - `hanoi_move4_capacity_exact` & `hanoi_5_move4_capacity_exact`: sharp exact 4-move capacity `|ds| ≤ C(p + 1, 3) - 1` (`|ds| ≤ 19` for `p = 5`, sharpening `v24.0.0`'s `20`).
+   - `hanoi_half_simplicial_M_lower` & `hanoi_ext_dist_lower_simplicial_M`: for ALL `p ≥ 3, n ≥ 1, M ≥ 3`, `2(M + 1)n + 1 + p ≤ k + p^2 + 2·C(p + M - 2, M - 1)`, achieving every even slope `2(M + 1) → ∞`.
+   - `hanoi_ext_dist_lower_10n_sharp`, `hanoi_ext_dist_lower_12n_universal`, and world-first quartic landmarks `H_5^{21} ≥ 121`, `H_5^{22} ≥ 131`, `H_5^{35} ≥ 261`, `H_5^{40} ≥ 321`, `H_5^{50} ≥ 441`, `H_6^{36} ≥ 219`, `H_7^{57} ≥ 361`.
+2. **Galvin's Theorem (Dinitz Conjecture) & Complete Exact List Chromatic Number of ALL 2-Disc Hanoi Graphs**:
+   - `kernel_lemma_list_colorable` (Bondy–Boppana–Siegel Kernel Lemma).
+   - `gale_shapley_kernel_Kp_box_Kp` (Gale–Shapley Stable Matching Kernel Theorem for Galvin's orientation of `K_p □ K_p`).
+   - `galvin_Kp_box_Kp_choosable`: `χ_ℓ(K_p □ K_p) = p` for ALL `p ≥ 1`.
+   - `hanoi_n2_list_chromatic_exact`: `χ_ℓ(H_p^2) = p` for ALL `p ≥ 1` (resolving the list chromatic number of every 2-disc Hanoi graph!).
+3. **Exact Diameters `diam(H_5^7) = 19` and `diam(H_4^8) = 33`**:
+   - `hanoi_5_7_walk_le_19`, `hanoi_5_7_diameter_exact`, `hanoi_5_band7_diameter_exact`: `diam(H_5^n) = frameStewart 5 n` for ALL `1 ≤ n ≤ 7` (closing `19 ≤ diam(H_5^7) ≤ 31`).
+   - `hanoi_4_8_walk_le_33`, `hanoi_4_8_diameter_exact`, `hanoi_4_cubic8_diameter_exact`: `diam(H_4^n) = frameStewart 4 n` for ALL `1 ≤ n ≤ 8` (slashing the 38-move gap `33 ≤ diam(H_4^8) ≤ 71` to exact `33`).
+-/
+
+
+/-!
+## Section 1.67 — Track 1: Universal Arbitrary-`M` Simplicial Capacity Theorem &
+Infinite Beyond-Cubic Frame–Stewart Lower-Bound Hierarchy
+-/
+
+-- ============================================================
+-- 1. Pure-Core Binomial Coefficients `choose_s67`
+-- ============================================================
+
+def choose_s67 : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _ + 1 => 0
+  | n + 1, k + 1 => choose_s67 n k + choose_s67 n (k + 1)
+
+theorem choose_s67_zero_right (n : Nat) : choose_s67 n 0 = 1 := by
+  cases n <;> rfl
+
+theorem choose_s67_lt : ∀ {n k : Nat}, n < k → choose_s67 n k = 0 := by
+  intro n
+  induction n with
+  | zero =>
+      intro k hk
+      cases k with
+      | zero => omega
+      | succ k' => rfl
+  | succ n ih =>
+      intro k hk
+      cases k with
+      | zero => omega
+      | succ k' =>
+          simp only [choose_s67]
+          rw [ih (by omega), ih (by omega)]
+
+theorem choose_s67_self : ∀ n : Nat, choose_s67 n n = 1 := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      simp only [choose_s67]
+      rw [ih, choose_s67_lt (Nat.lt_succ_self n)]
+
+theorem choose_s67_mono : ∀ {m n k : Nat}, m ≤ n → choose_s67 m k ≤ choose_s67 n k := by
+  intro m n
+  induction n with
+  | zero =>
+      intro k h
+      have hm : m = 0 := by omega
+      subst hm; exact Nat.le_refl _
+  | succ n ih =>
+      intro k h
+      by_cases heq : m = n + 1
+      · subst heq; exact Nat.le_refl _
+      · have hle : m ≤ n := by omega
+        have hstep : choose_s67 n k ≤ choose_s67 (n + 1) k := by
+          cases k with
+          | zero => simp [choose_s67]
+          | succ k' => simp only [choose_s67]; omega
+        exact Nat.le_trans (ih hle) hstep
+
+theorem choose_s67_one : ∀ n : Nat, choose_s67 n 1 = n := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [choose_s67, choose_s67_zero_right, ih]; omega
+
+theorem choose_s67_two : ∀ n : Nat, 2 * choose_s67 n 2 = n * (n - 1) := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      have hrec : choose_s67 (n + 1) 2 = choose_s67 n 1 + choose_s67 n 2 := rfl
+      rw [hrec, choose_s67_one]
+      cases n with
+      | zero => rfl
+      | succ m =>
+          have hsub : m + 1 + 1 - 1 = m + 1 := by omega
+          have hsub2 : m + 1 - 1 = m := by omega
+          rw [hsub]
+          rw [hsub2] at ih
+          have hmul : (m + 1 + 1) * (m + 1) = (m + 1) * m + 2 * (m + 1) := by
+            rw [Nat.add_mul, Nat.one_mul, Nat.mul_succ]; omega
+          omega
+
+theorem choose_s67_three : ∀ n : Nat, 6 * choose_s67 (n + 1) 3 = (n + 1) * n * (n - 1) := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      have hrec : choose_s67 (n + 1 + 1) 3 = choose_s67 (n + 1) 2 + choose_s67 (n + 1) 3 := rfl
+      rw [hrec]
+      have h2 := choose_s67_two (n + 1)
+      have hsub1 : n + 1 - 1 = n := by omega
+      rw [hsub1] at h2 ⊢
+      have hmul : 6 * (choose_s67 (n + 1) 2 + choose_s67 (n + 1) 3) =
+          3 * (2 * choose_s67 (n + 1) 2) + 6 * choose_s67 (n + 1) 3 := by omega
+      rw [hmul, h2, ih]
+      cases n with
+      | zero => rfl
+      | succ m =>
+          have hsub3 : m + 1 - 1 = m := by omega
+          rw [hsub3]
+          have e2 : (m + 1 + 1 + 1) * (m + 1 + 1) * (m + 1) =
+              (m + 1 + 1) * (m + 1) * (3 + m) := by
+            have : m + 1 + 1 + 1 = 3 + m := by omega
+            rw [this, Nat.mul_comm (3 + m), Nat.mul_assoc, Nat.mul_comm (3 + m), ← Nat.mul_assoc]
+          rw [e2]
+          let A := (m + 1 + 1) * (m + 1)
+          change 3 * A + A * m = A * (3 + m)
+          rw [Nat.mul_add, Nat.mul_comm A 3]
+
+theorem choose_s67_four : ∀ n : Nat,
+    24 * choose_s67 (n + 2) 4 = (n + 2) * (n + 1) * n * (n - 1) := by
+  intro n
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      have hrec : choose_s67 (n + 1 + 2) 4 = choose_s67 (n + 2) 3 + choose_s67 (n + 2) 4 := rfl
+      rw [hrec]
+      have h3 := choose_s67_three (n + 1)
+      have hsub1 : n + 1 - 1 = n := by omega
+      rw [hsub1] at h3 ⊢
+      have hmul : 24 * (choose_s67 (n + 2) 3 + choose_s67 (n + 2) 4) =
+          4 * (6 * choose_s67 (n + 2) 3) + 24 * choose_s67 (n + 2) 4 := by omega
+      rw [hmul, h3, ih]
+      cases n with
+      | zero => rfl
+      | succ m =>
+          have hsub3 : m + 1 - 1 = m := by omega
+          rw [hsub3]
+          have h3eq : m + 1 + 2 = m + 1 + 1 + 1 := by omega
+          rw [h3eq]
+          have e1 : (m + 1 + 1 + 1 + 1) * (m + 1 + 1 + 1) * (m + 1 + 1) * (m + 1) =
+              (m + 1 + 1 + 1) * (m + 1 + 1) * (m + 1) * (4 + m) := by
+            have : m + 1 + 1 + 1 + 1 = 4 + m := by omega
+            rw [this]
+            calc (4 + m) * (m + 1 + 1 + 1) * (m + 1 + 1) * (m + 1)
+                = (m + 1 + 1 + 1) * (4 + m) * (m + 1 + 1) * (m + 1) := by rw [Nat.mul_comm (4 + m)]
+              _ = (m + 1 + 1 + 1) * ((4 + m) * (m + 1 + 1)) * (m + 1) := by rw [Nat.mul_assoc (m + 1 + 1 + 1)]
+              _ = (m + 1 + 1 + 1) * ((m + 1 + 1) * (4 + m)) * (m + 1) := by rw [Nat.mul_comm (4 + m)]
+              _ = (m + 1 + 1 + 1) * (m + 1 + 1) * (4 + m) * (m + 1) := by rw [← Nat.mul_assoc (m + 1 + 1 + 1)]
+              _ = (m + 1 + 1 + 1) * (m + 1 + 1) * ((4 + m) * (m + 1)) := by rw [Nat.mul_assoc ((m + 1 + 1 + 1) * (m + 1 + 1))]
+              _ = (m + 1 + 1 + 1) * (m + 1 + 1) * ((m + 1) * (4 + m)) := by rw [Nat.mul_comm (4 + m)]
+              _ = (m + 1 + 1 + 1) * (m + 1 + 1) * (m + 1) * (4 + m) := by rw [← Nat.mul_assoc ((m + 1 + 1 + 1) * (m + 1 + 1))]
+          rw [e1]
+          let A := (m + 1 + 1 + 1) * (m + 1 + 1) * (m + 1)
+          change 4 * A + A * m = A * (4 + m)
+          rw [Nat.mul_add, Nat.mul_comm A 4]
+
+theorem mem_erase_of_ne_s67 {α : Type} [BEq α] [LawfulBEq α] {a b : α} {l : List α}
+    (hne : a ≠ b) (hm : a ∈ l) : a ∈ l.erase b := by
+  induction l with
+  | nil => cases hm
+  | cons x xs ih =>
+      simp only [List.erase_cons]
+      by_cases hxb : x = b
+      · subst hxb; simp only [beq_self_eq_true, ↓reduceIte]
+        cases List.mem_cons.mp hm with
+        | inl e => exact absurd e hne
+        | inr h => exact h
+      · have hbf : (x == b) = false := beq_false_of_ne hxb
+        simp only [hbf, Bool.false_eq_true, ↓reduceIte]
+        cases List.mem_cons.mp hm with
+        | inl e => subst e; exact List.mem_cons_self ..
+        | inr h => exact List.mem_cons_of_mem _ (ih h)
+
+-- ============================================================
+-- 2. General Helper: Any disc `d < L` moved strictly before `τ = max(moveTimes W L)`
+--    (Works even when `v L = a`, i.e., without assuming `v L ≠ a`!)
+-- ============================================================
+
+theorem disc_lt_L_before_tau_any_s67 {p n : Nat} {a : Fin p} {v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    {d L : Fin n} (hdL : d.val < L.val)
+    {tau : Nat} (htau : tau ∈ moveTimes W L) :
+    1 ≤ countDiscMoves (W.take tau (Nat.le_of_lt (moveTimes_lt W L htau))) d ∧
+    W.stateAt (tau + 1) (moveTimes_lt W L htau) d = W.stateAt tau (Nat.le_of_lt (moveTimes_lt W L htau)) d ∧
+    W.stateAt tau (Nat.le_of_lt (moveTimes_lt W L htau)) d ≠ W.stateAt tau (Nat.le_of_lt (moveTimes_lt W L htau)) L ∧
+    W.stateAt tau (Nat.le_of_lt (moveTimes_lt W L htau)) d ≠ W.stateAt (tau + 1) (moveTimes_lt W L htau) L := by
+  have htk : tau ≤ k := Nat.le_of_lt (moveTimes_lt W L htau)
+  have hstep := moveTimes_step W L htau
+  have hdne : d ≠ L := fun e => by subst e; exact Nat.lt_irrefl _ hdL
+  have hsame : W.stateAt (tau + 1) (moveTimes_lt W L htau) d = W.stateAt tau htk d := (hstep.2.1 d hdne).symm
+  have htop := hstep.2.2 d hdL
+  -- Pick the FIRST move `r0` of `L` in `W`: `r0 ≤ tau`, and before `r0` disc `L` stays at `a`,
+  -- so `W.stateAt r0 L = a`, hence `W.stateAt r0 d ≠ a` ⇒ `d` moved in `W.take r0 ⊆ W.take tau`!
+  obtain ⟨r0, hr0, _, hr0_min⟩ := exists_first_move_s64 W L (fun _ => true) ⟨tau, htau, rfl⟩
+  have hr0_le : r0 ≤ tau := hr0_min tau htau rfl
+  have hr0_k : r0 ≤ k := Nat.le_trans hr0_le htk
+  have hL_r0 : W.stateAt r0 hr0_k L = a := by
+    have heq := stateAt_eq_of_no_move W L 0 r0 (Nat.zero_le r0) hr0_k (fun r hr hrange => by
+      have := hr0_min r hr rfl; omega)
+    rw [W.stateAt_zero] at heq; exact heq.symm
+  have hd_ne_a_r0 : W.stateAt r0 hr0_k d ≠ a := by
+    have htop0 := (moveTimes_step W L hr0).2.2 d hdL
+    rw [hL_r0] at htop0; exact htop0.1
+  have hpre : 1 ≤ countDiscMoves (W.take tau htk) d := by
+    by_cases hz : countDiscMoves (W.take tau htk) d = 0
+    · exfalso
+      have heq := stateAt_eq_of_no_move (W.take tau htk) d 0 r0 (Nat.zero_le r0) hr0_le (fun r hr _ => by
+        have hlen : (moveTimes (W.take tau htk) d).length = 0 := by rw [moveTimes_length]; exact hz
+        cases hmt : moveTimes (W.take tau htk) d with
+        | nil => rw [hmt] at hr; cases hr
+        | cons _ _ => rw [hmt] at hlen; simp at hlen)
+      rw [WalkData.take_stateAt, WalkData.take_stateAt, W.stateAt_zero] at heq
+      exact hd_ne_a_r0 heq.symm
+    · omega
+  exact ⟨hpre, hsame, htop.1, htop.2⟩
+
+-- ============================================================
+-- 3. THE UNIVERSAL ARBITRARY-M SIMPLICIAL CAPACITY THEOREM
+-- ============================================================
+
+set_option maxHeartbeats 800000 in
+/-- **Universal Arbitrary-`M` Simplicial Capacity Theorem (`v25.0.0`)**:
+    For ALL `dM : Nat` (i.e., `M = dM + 3 ≥ 3`), ALL `p, n : Nat`, ANY nodup avoided-peg list `R`
+    (WITHOUT requiring `a ∈ R`), ANY legal Hanoi walk `W : extState a ~> v` in `H_p^n`, and ANY
+    nodup disc list `ds` avoiding `R` at `v` with `1 ≤ countDiscMoves W d ≤ dM + 3`:
+      `|ds| + C(|R| + dM, dM + 2) ≤ C(p + dM, dM + 2)`. -/
+theorem hanoi_moveM_capacity_any_R : ∀ (dM p n : Nat) {a : Fin p} {v : State p n} {k : Nat}
+    (R : List (Fin p)), R.Nodup →
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k) →
+    (ds : List (Fin n)) → ds.Nodup →
+    (∀ d ∈ ds, v d ∉ R) →
+    (∀ d ∈ ds, 1 ≤ countDiscMoves W d) →
+    (∀ d ∈ ds, countDiscMoves W d ≤ dM + 3) →
+    ds.length + choose_s67 (R.length + dM) (dM + 2) ≤ choose_s67 (p + dM) (dM + 2) := by
+  intro dM
+  induction dM with
+  | zero =>
+      intro p n a v k R hR_nd W ds hds_nd havoid hmove hcap
+      have h3 := hanoi_move3_capacity_any_R R hR_nd W ds hds_nd havoid hmove hcap
+      have hcR := choose_s67_two R.length
+      have hcp := choose_s67_two p
+      have e0 : (0 : Nat) + 2 = 2 := rfl
+      simp only [Nat.add_zero, e0]
+      omega
+  | succ dM ihM =>
+      intro p
+      induction p with
+      | zero =>
+          intro n a; exact Fin.elim0 a
+      | succ p' ihP =>
+          intro n a v k R hR_nd W ds hds_nd havoid hmove hcap
+          by_cases hds_nil : ds = []
+          · subst hds_nil
+            have hR_le : R.length ≤ p' + 1 := by
+              have h := nodup_length_le_of_subset R (List.finRange (p' + 1)) hR_nd (fun x _ => List.mem_finRange x)
+              simpa [List.length_finRange] using h
+            simp only [List.length_nil, Nat.zero_add]
+            exact choose_s67_mono (by omega)
+          -- `ds ≠ []` ⇒ `p' ≥ 1` and `R.length ≤ p'`!
+          have hp'_pos : 0 < p' := by
+            cases hds_c : ds with
+            | nil => exact absurd hds_c hds_nil
+            | cons d₀ _ =>
+                have hd₀ : d₀ ∈ ds := by rw [hds_c]; exact List.mem_cons_self ..
+                have hpos : 1 ≤ (moveTimes W d₀).length := by rw [moveTimes_length]; exact hmove d₀ hd₀
+                cases hmt : moveTimes W d₀ with
+                | nil => rw [hmt] at hpos; simp at hpos
+                | cons r _ =>
+                    have hr : r ∈ moveTimes W d₀ := by rw [hmt]; exact List.mem_cons_self ..
+                    have hne := (moveTimes_step W d₀ hr).1
+                    have hlt1 := (W.stateAt r (Nat.le_of_lt (moveTimes_lt W d₀ hr)) d₀).isLt
+                    have hlt2 := (W.stateAt (r + 1) (moveTimes_lt W d₀ hr) d₀).isLt
+                    have hvn : (W.stateAt r (Nat.le_of_lt (moveTimes_lt W d₀ hr)) d₀).val ≠
+                        (W.stateAt (r + 1) (moveTimes_lt W d₀ hr) d₀).val := fun e => hne (Fin.ext e)
+                    omega
+          have hR_le_p' : R.length ≤ p' := by
+            cases hds_c : ds with
+            | nil => exact absurd hds_c hds_nil
+            | cons d₀ _ =>
+                have hd₀ : d₀ ∈ ds := by rw [hds_c]; exact List.mem_cons_self ..
+                have hvd : v d₀ ∉ R := havoid d₀ hd₀
+                have hnd_cons : (v d₀ :: R).Nodup := List.nodup_cons.mpr ⟨hvd, hR_nd⟩
+                have hle := nodup_length_le_of_subset (v d₀ :: R) (List.finRange (p' + 1)) hnd_cons (fun x _ => List.mem_finRange x)
+                simp only [List.length_cons, List.length_finRange] at hle; omega
+          -- Active ending pegs `Q0` and largest disc `L q` + last-move time `τ q` per peg:
+          let Q0 := (List.finRange (p' + 1)).filter (fun q => decide (∃ d ∈ ds, v d = q))
+          have hQ0_ne : Q0 ≠ [] := by
+            intro hnil
+            cases hds_c : ds with
+            | nil => exact hds_nil hds_c
+            | cons d₀ _ =>
+                have hd₀ : d₀ ∈ ds := by rw [hds_c]; exact List.mem_cons_self ..
+                have hm : v d₀ ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d₀, hd₀, rfl⟩⟩
+                rw [hnil] at hm; cases hm
+          let S : Fin (p' + 1) → List (Fin n) := fun q => ds.filter (fun d => decide (v d = q))
+          have hS_nd : ∀ q, (S q).Nodup := fun q => nodup_filter_fin _ ds hds_nd
+          have hS_ne : ∀ q ∈ Q0, S q ≠ [] := fun q hq hnil => by
+            obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq).2
+            have hm : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true hvd⟩
+            rw [hnil] at hm; cases hm
+          -- Extract `(L q, τ q)` for each `q ∈ Q0` via `Classical.choose`:
+          have hLT_ex : ∀ q : Fin (p' + 1), ∃ pair : Fin n × Nat,
+              q ∈ Q0 →
+                pair.1 ∈ S q ∧ (∀ x ∈ S q, x.val ≤ pair.1.val) ∧
+                pair.2 ∈ moveTimes W pair.1 ∧ (∀ r ∈ moveTimes W pair.1, r ≤ pair.2) := fun q => by
+            by_cases hq : q ∈ Q0
+            · obtain ⟨Lmax, hLm, hLmax⟩ := exists_list_max_fin (S q) (hS_ne q hq)
+              have hLds : Lmax ∈ ds := (List.mem_filter.mp hLm).1
+              have hpos : 1 ≤ (moveTimes W Lmax).length := by rw [moveTimes_length]; exact hmove Lmax hLds
+              cases hmt : moveTimes W Lmax with
+              | nil => rw [hmt] at hpos; simp at hpos
+              | cons r₀ _ =>
+                  have hr₀ : r₀ ∈ moveTimes W Lmax := by rw [hmt]; exact List.mem_cons_self ..
+                  obtain ⟨tmax, htm, _, htmax⟩ := exists_last_move_s64 W Lmax (fun _ => true) ⟨r₀, hr₀, rfl⟩
+                  exact ⟨(Lmax, tmax), fun _ => ⟨hLm, hLmax, htm, fun r hr => htmax r hr rfl⟩⟩
+            · cases hds_c : ds with
+              | nil => exact absurd hds_c hds_nil
+              | cons d₀ _ => exact ⟨(d₀, 0), fun h => absurd h hq⟩
+          let L : Fin (p' + 1) → Fin n := fun q => (Classical.choose (hLT_ex q)).1
+          let tau : Fin (p' + 1) → Nat := fun q => (Classical.choose (hLT_ex q)).2
+          have hLT : ∀ q ∈ Q0, L q ∈ S q ∧ (∀ x ∈ S q, x.val ≤ (L q).val) ∧
+              tau q ∈ moveTimes W (L q) ∧ (∀ r ∈ moveTimes W (L q), r ≤ tau q) :=
+            fun q hq => Classical.choose_spec (hLT_ex q) hq
+          -- Pick `q₀ ∈ Q0` minimizing `tau q`:
+          obtain ⟨q₀, hq0_Q0, hq0_min⟩ := exists_min_on_list_s54 Q0 tau hQ0_ne
+          have hq0_notR : q₀ ∉ R := by
+            obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2
+            exact hvd ▸ havoid d hd
+          let L₀ := L q₀
+          let τ₀ := tau q₀
+          have hL0_S : L₀ ∈ S q₀ := (hLT q₀ hq0_Q0).1
+          have hL0_ds : L₀ ∈ ds := (List.mem_filter.mp hL0_S).1
+          have hL0_v : v L₀ = q₀ := of_decide_eq_true (List.mem_filter.mp hL0_S).2
+          have hL0_max : ∀ x ∈ S q₀, x.val ≤ L₀.val := (hLT q₀ hq0_Q0).2.1
+          have htau0 : τ₀ ∈ moveTimes W L₀ := (hLT q₀ hq0_Q0).2.2.1
+          have htau0_max : ∀ r ∈ moveTimes W L₀, r ≤ τ₀ := (hLT q₀ hq0_Q0).2.2.2
+          have ht0k : τ₀ ≤ k := Nat.le_of_lt (moveTimes_lt W L₀ htau0)
+          have ht0k1 : τ₀ + 1 ≤ k := moveTimes_lt W L₀ htau0
+          have hL0_post : ∀ t (ht : t ≤ k), τ₀ < t → W.stateAt t ht L₀ = q₀ := fun t ht hgt => by
+            have heq := stateAt_eq_of_no_move W L₀ t k ht (Nat.le_refl k) (fun r hr _ => by have := htau0_max r hr; omega)
+            rw [W.stateAt_len, hL0_v] at heq; exact heq
+          let s₀ := W.stateAt τ₀ ht0k L₀
+          have hs0_ne : s₀ ≠ q₀ := by
+            have h1 := (moveTimes_step W L₀ htau0).1
+            rw [hL0_post (τ₀ + 1) ht0k1 (Nat.lt_succ_self _)] at h1; exact h1
+          -- Key helper: EVERY `d ∈ ds` with `v d ≠ q₀` makes `≥ 1` move strictly after `τ₀` (in `W.drop (τ₀ + 1)` AND `W.drop τ₀`)!
+          have hdrop_rem : ∀ d ∈ ds, v d ≠ q₀ →
+              1 ≤ countDiscMoves (W.drop (τ₀ + 1) ht0k1) d ∧ 1 ≤ countDiscMoves (W.drop τ₀ ht0k) d := by
+            intro d hd hvd_ne
+            let q := v d
+            have hq_Q0 : q ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d, hd, rfl⟩⟩
+            have hLq_S := (hLT q hq_Q0).1
+            have hLq_v : v (L q) = q := of_decide_eq_true (List.mem_filter.mp hLq_S).2
+            have htauq := (hLT q hq_Q0).2.2.1
+            have htauq_ge : τ₀ ≤ tau q := hq0_min q hq_Q0
+            have hLq_ne_L0 : L q ≠ L₀ := fun e => hvd_ne (by dsimp only [q] at hLq_v; rw [← hLq_v, e, hL0_v])
+            have htauq_ne : tau q ≠ τ₀ := fun e => by
+              have hstep0 := moveTimes_step W L₀ htau0
+              have hstepq := moveTimes_step W (L q) (e ▸ htauq)
+              exact hstepq.1 (hstep0.2.1 (L q) hLq_ne_L0)
+            have htauq_gt : τ₀ < tau q := by omega
+            have hdrop1 : 1 ≤ countDiscMoves (W.drop (τ₀ + 1) ht0k1) d := by
+              by_cases hdLq : d = L q
+              · have hmem : tau q - (τ₀ + 1) ∈ moveTimes (W.drop (τ₀ + 1) ht0k1) d := by
+                  rw [hdLq]
+                  have hlt_q : tau q < k := moveTimes_lt W (L q) htauq
+                  have hlt_d : tau q - (τ₀ + 1) < k - (τ₀ + 1) := by omega
+                  apply moveTimes_mem_of_ne_s66 (W.drop (τ₀ + 1) ht0k1) (L q) (tau q - (τ₀ + 1)) hlt_d
+                  rw [WalkData.drop_stateAt, WalkData.drop_stateAt]
+                  have hi1 : τ₀ + 1 + (tau q - (τ₀ + 1)) = tau q := by omega
+                  have hi2 : τ₀ + 1 + (tau q - (τ₀ + 1) + 1) = tau q + 1 := by omega
+                  rw [stateAt_congr_idx W _ (Nat.le_of_lt hlt_q) hi1, stateAt_congr_idx W _ hlt_q hi2]
+                  exact (moveTimes_step W (L q) htauq).1
+                have hlen := moveTimes_length (W.drop (τ₀ + 1) ht0k1) d
+                cases hmt : moveTimes (W.drop (τ₀ + 1) ht0k1) d with
+                | nil => rw [hmt] at hmem; cases hmem
+                | cons _ _ => rw [hmt] at hlen; simp at hlen; omega
+              · have hd_S : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true rfl⟩
+                have hd_lt : d.val < (L q).val := by
+                  have hle := (hLT q hq_Q0).2.1 d hd_S
+                  have hvn : d.val ≠ (L q).val := fun e => hdLq (Fin.ext e)
+                  omega
+                have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt htauq
+                have hLq_after : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) (L q) = q := by
+                  have heq := stateAt_eq_of_no_move W (L q) (tau q + 1) k (moveTimes_lt W (L q) htauq) (Nat.le_refl k)
+                    (fun r hr _ => by have := (hLT q hq_Q0).2.2.2 r hr; omega)
+                  rw [W.stateAt_len, hLq_v] at heq; exact heq
+                have hd_ne_q : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) d ≠ q := by
+                  rw [hinfo.2.1]; exact fun e => hinfo.2.2.2 (e.trans hLq_after.symm)
+                by_cases hz : countDiscMoves (W.drop (τ₀ + 1) ht0k1) d = 0
+                · exfalso
+                  have hlt_q : tau q + 1 ≤ k := moveTimes_lt W (L q) htauq
+                  have heq := stateAt_eq_of_no_move (W.drop (τ₀ + 1) ht0k1) d (tau q + 1 - (τ₀ + 1)) (k - (τ₀ + 1))
+                    (by omega) (Nat.le_refl _) (fun r hr _ => by
+                      have hlen : (moveTimes (W.drop (τ₀ + 1) ht0k1) d).length = 0 := by rw [moveTimes_length]; exact hz
+                      cases hmt : moveTimes (W.drop (τ₀ + 1) ht0k1) d with
+                      | nil => rw [hmt] at hr; cases hr
+                      | cons _ _ => rw [hmt] at hlen; simp at hlen)
+                  rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at heq
+                  have hi1 : τ₀ + 1 + (tau q + 1 - (τ₀ + 1)) = tau q + 1 := by omega
+                  have hi2 : τ₀ + 1 + (k - (τ₀ + 1)) = k := by omega
+                  rw [stateAt_congr_idx W _ hlt_q hi1, stateAt_congr_idx W _ (Nat.le_refl k) hi2, W.stateAt_len] at heq
+                  exact hd_ne_q heq
+                · omega
+            have hdrop0 : 1 ≤ countDiscMoves (W.drop τ₀ ht0k) d := by
+              have hle := countDiscMoves_drop_succ_le_s66 W ht0k1 d; omega
+            exact ⟨hdrop1, hdrop0⟩
+          -- Partition `ds` into `U₀ = S q₀`, `T₀`, `C₀`, `B₀`:
+          let U₀ := S q₀
+          let rem := ds.filter (fun d => !decide (v d = q₀))
+          have hds_U_rem : U₀.length + rem.length = ds.length := filter_add_not_len ds (fun d => decide (v d = q₀))
+          let visQ0 : Fin n → Bool := fun d => decide (∃ t, ∃ ht : t ≤ k, τ₀ < t ∧ W.stateAt t ht d = q₀)
+          let T₀ := rem.filter visQ0
+          let rem' := rem.filter (fun d => !visQ0 d)
+          have hrem_split : T₀.length + rem'.length = rem.length := filter_add_not_len rem visQ0
+          let isA : Fin n → Bool := fun d => decide (W.stateAt (τ₀ + 1) ht0k1 d = a)
+          let B₀ := rem'.filter isA
+          let C₀ := rem'.filter (fun d => !isA d)
+          have hrem'_split : B₀.length + C₀.length = rem'.length := filter_add_not_len rem' isA
+          have hU0_nd : U₀.Nodup := hS_nd q₀
+          have hrem_nd : rem.Nodup := nodup_filter_fin _ ds hds_nd
+          have hT0_nd : T₀.Nodup := nodup_filter_fin _ rem hrem_nd
+          have hrem'_nd : rem'.Nodup := nodup_filter_fin _ rem hrem_nd
+          have hB0_nd : B₀.Nodup := nodup_filter_fin _ rem' hrem'_nd
+          have hC0_nd : C₀.Nodup := nodup_filter_fin _ rem' hrem'_nd
+          -- Properties of `d ∈ U₀.erase L₀`:
+          have hU0e_props : ∀ d ∈ U₀.erase L₀,
+              W.stateAt τ₀ ht0k d ≠ q₀ ∧ W.stateAt τ₀ ht0k d ≠ s₀ ∧
+              1 ≤ countDiscMoves (W.take τ₀ ht0k) d ∧ countDiscMoves (W.take τ₀ ht0k) d ≤ dM + 3 := by
+            intro d hd
+            have hdU0 : d ∈ U₀ := List.mem_of_mem_erase hd
+            have hdds : d ∈ ds := (List.mem_filter.mp hdU0).1
+            have hdv : v d = q₀ := of_decide_eq_true (List.mem_filter.mp hdU0).2
+            have hdne : d ≠ L₀ := fun e => not_mem_erase_self_of_nodup hU0_nd (e ▸ hd)
+            have hdlt : d.val < L₀.val := by
+              have := hL0_max d hdU0; have hvn : d.val ≠ L₀.val := fun e => hdne (Fin.ext e); omega
+            have hinfo := disc_lt_L_before_tau_any_s67 W hdlt htau0
+            have hd_ne_q0 : W.stateAt τ₀ ht0k d ≠ q₀ := by
+              have h := hinfo.2.2.2; rw [hL0_post (τ₀ + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+            have hdrop_pos : 1 ≤ countDiscMoves (W.drop τ₀ ht0k) d := by
+              by_cases hz : countDiscMoves (W.drop τ₀ ht0k) d = 0
+              · exfalso
+                have heq := countDiscMoves_zero_eq (W.drop τ₀ ht0k) d hz
+                rw [hdv] at heq; exact hd_ne_q0 heq
+              · omega
+            have hsp := countDiscMoves_splitAt W τ₀ ht0k d
+            have hle := hcap d hdds
+            exact ⟨hd_ne_q0, hinfo.2.2.1, hinfo.1, by omega⟩
+          -- Properties of `d ∈ T₀`:
+          have hT0_props : ∀ d ∈ T₀,
+              W.stateAt τ₀ ht0k d ≠ q₀ ∧ W.stateAt τ₀ ht0k d ≠ s₀ ∧
+              1 ≤ countDiscMoves (W.take τ₀ ht0k) d ∧ countDiscMoves (W.take τ₀ ht0k) d ≤ dM + 3 := by
+            intro d hd
+            have hdrem : d ∈ rem := (List.mem_filter.mp hd).1
+            have hdds : d ∈ ds := (List.mem_filter.mp hdrem).1
+            have hdv_ne : v d ≠ q₀ := by
+              have h := (List.mem_filter.mp hdrem).2
+              intro e; rw [e] at h; simp at h
+            obtain ⟨tv, htvk, htv_gt, htv_eq⟩ := of_decide_eq_true (List.mem_filter.mp hd).2
+            have hd_ne_L0 : d ≠ L₀ := fun e => hdv_ne (e ▸ hL0_v)
+            have htv_ne_k : W.stateAt tv htvk d ≠ W.stateAt k (Nat.le_refl k) d := by
+              rw [htv_eq, W.stateAt_len]; exact hdv_ne.symm
+            obtain ⟨r_off, hr_off, hr_off_ge, _⟩ := exists_move_between_s64 W d htvk (Nat.le_refl k) htv_ne_k
+            obtain ⟨sd, hsd_mem, hsd_b, hsd_min⟩ := exists_first_move_s64 W d (fun r => decide (tv ≤ r))
+              ⟨r_off, hr_off, decide_eq_true hr_off_ge⟩
+            have hsd_ge : tv ≤ sd := of_decide_eq_true hsd_b
+            have hsd_k : sd ≤ k := Nat.le_of_lt (moveTimes_lt W d hsd_mem)
+            have hd_sd : W.stateAt sd hsd_k d = q₀ := by
+              have heq := stateAt_eq_of_no_move W d tv sd hsd_ge hsd_k
+                (fun r hr hrange => by have := hsd_min r hr (decide_eq_true hrange.1); omega)
+              rw [htv_eq] at heq; exact heq.symm
+            have hd_lt_L0 : d.val < L₀.val := by
+              apply Classical.byContradiction; intro hnot
+              have hvn : d.val ≠ L₀.val := fun e => hd_ne_L0 (Fin.ext e)
+              have htop := ((moveTimes_step W d hsd_mem).2.2 L₀ (by omega)).1
+              rw [hd_sd] at htop; exact htop (hL0_post sd hsd_k (by omega))
+            have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt_L0 htau0
+            have hd_ne_q0 : W.stateAt τ₀ ht0k d ≠ q₀ := by
+              have h := hinfo.2.2.2; rw [hL0_post (τ₀ + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+            have hdrop_pos := (hdrop_rem d hdds hdv_ne).2
+            have hsp := countDiscMoves_splitAt W τ₀ ht0k d
+            have hle := hcap d hdds
+            exact ⟨hd_ne_q0, hinfo.2.2.1, hinfo.1, by omega⟩
+          -- Properties of `d ∈ C₀`:
+          have hC0_props : ∀ d ∈ C₀,
+              W.stateAt τ₀ ht0k d ≠ q₀ ∧ W.stateAt τ₀ ht0k d ≠ a ∧
+              1 ≤ countDiscMoves (W.take τ₀ ht0k) d ∧ countDiscMoves (W.take τ₀ ht0k) d ≤ dM + 3 := by
+            intro d hd
+            have hdrem' : d ∈ rem' := (List.mem_filter.mp hd).1
+            have hdrem : d ∈ rem := (List.mem_filter.mp hdrem').1
+            have hdds : d ∈ ds := (List.mem_filter.mp hdrem).1
+            have hdv_ne : v d ≠ q₀ := by
+              have h := (List.mem_filter.mp hdrem).2
+              intro e; rw [e] at h; simp at h
+            have hd_ne_L0 : d ≠ L₀ := fun e => hdv_ne (e ▸ hL0_v)
+            have hsame : W.stateAt (τ₀ + 1) ht0k1 d = W.stateAt τ₀ ht0k d := ((moveTimes_step W L₀ htau0).2.1 d hd_ne_L0).symm
+            have hd_ne_a : W.stateAt τ₀ ht0k d ≠ a := by
+              have h := (List.mem_filter.mp hd).2
+              dsimp only [isA] at h
+              intro e; rw [hsame, e] at h; simp at h
+            have hd_ne_q0 : W.stateAt τ₀ ht0k d ≠ q₀ := by
+              have h := (List.mem_filter.mp hdrem').2
+              dsimp only [visQ0] at h
+              intro e
+              have htr : decide (∃ t, ∃ ht : t ≤ k, τ₀ < t ∧ W.stateAt t ht d = q₀) = true :=
+                decide_eq_true ⟨τ₀ + 1, ht0k1, Nat.lt_succ_self τ₀, hsame.trans e⟩
+              rw [htr] at h; simp at h
+            have hpre_pos : 1 ≤ countDiscMoves (W.take τ₀ ht0k) d := by
+              by_cases hz : countDiscMoves (W.take τ₀ ht0k) d = 0
+              · exfalso
+                have heq := countDiscMoves_zero_eq (W.take τ₀ ht0k) d hz
+                exact hd_ne_a heq.symm
+              · omega
+            have hdrop_pos := (hdrop_rem d hdds hdv_ne).2
+            have hsp := countDiscMoves_splitAt W τ₀ ht0k d
+            have hle := hcap d hdds
+            exact ⟨hd_ne_q0, hd_ne_a, hpre_pos, by omega⟩
+          -- Bound 1: `U₀.length + T₀.length + C₀.length ≤ choose_s67 (p' + 1 + dM) (dM + 2)` via `ihM`:
+          have hUTC_disj1 : ∀ x ∈ U₀, ∀ y ∈ T₀, x ≠ y := fun x hx y hy heq => by
+            subst heq
+            have h1 : v x = q₀ := of_decide_eq_true (List.mem_filter.mp hx).2
+            have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2
+            rw [h1] at h2; simp at h2
+          have hUTC_disj2 : ∀ x ∈ U₀, ∀ y ∈ C₀, x ≠ y := fun x hx y hy heq => by
+            subst heq
+            have h1 : v x = q₀ := of_decide_eq_true (List.mem_filter.mp hx).2
+            have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2
+            rw [h1] at h2; simp at h2
+          have hUTC_disj3 : ∀ x ∈ T₀, ∀ y ∈ C₀, x ≠ y := fun x hx y hy heq => by
+            subst heq
+            have h1 := (List.mem_filter.mp hx).2
+            have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2
+            rw [h1] at h2; simp at h2
+          have hB1 : U₀.length + T₀.length + C₀.length ≤ choose_s67 (p' + 1 + dM) (dM + 2) := by
+            by_cases hs0a : s₀ = a
+            · -- Case 1 (`s₀ = a`): `(U₀.erase L₀) ++ T₀ ++ C₀` avoids `[q₀, a]` (length 2)!
+              let M0 := (U₀.erase L₀) ++ (T₀ ++ C₀)
+              have hTC_nd : (T₀ ++ C₀).Nodup := List.nodup_append.mpr ⟨hT0_nd, hC0_nd, hUTC_disj3⟩
+              have hM0_nd : M0.Nodup := List.nodup_append.mpr ⟨nodup_erase_of_nodup hU0_nd, hTC_nd, fun x hx y hy => by
+                have hxU := List.mem_of_mem_erase hx
+                cases List.mem_append.mp hy with
+                | inl hT => exact hUTC_disj1 x hxU y hT
+                | inr hC => exact hUTC_disj2 x hxU y hC⟩
+              have hq0a : q₀ ≠ a := hs0a ▸ hs0_ne.symm
+              have hR0_nd : ([q₀, a] : List (Fin (p' + 1))).Nodup :=
+                List.nodup_cons.mpr ⟨by simp [hq0a], List.nodup_cons.mpr ⟨List.not_mem_nil, List.nodup_nil⟩⟩
+              have hrec := ihM (p' + 1) n [q₀, a] hR0_nd (W.take τ₀ ht0k) M0 hM0_nd
+                (fun d hd => by
+                  intro hm; simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+                  cases List.mem_append.mp hd with
+                  | inl hU =>
+                      have hp := hU0e_props d hU
+                      rcases hm with e | e
+                      · exact hp.1 e
+                      · exact hp.2.1 (e.trans hs0a.symm)
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT =>
+                          have hp := hT0_props d hT
+                          rcases hm with e | e
+                          · exact hp.1 e
+                          · exact hp.2.1 (e.trans hs0a.symm)
+                      | inr hC =>
+                          have hp := hC0_props d hC
+                          rcases hm with e | e
+                          · exact hp.1 e
+                          · exact hp.2.1 e)
+                (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU => exact (hU0e_props d hU).2.2.1
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => exact (hT0_props d hT).2.2.1
+                      | inr hC => exact (hC0_props d hC).2.2.1)
+                (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU => exact (hU0e_props d hU).2.2.2
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => exact (hT0_props d hT).2.2.2
+                      | inr hC => exact (hC0_props d hC).2.2.2)
+              have hlen : M0.length + 1 = U₀.length + T₀.length + C₀.length := by
+                dsimp only [M0]; rw [List.length_append, List.length_append]
+                have hL0_U0 : L₀ ∈ U₀ := hL0_S
+                have he := erase_length_of_mem hL0_U0; omega
+              simp only [List.length_cons, List.length_nil] at hrec
+              have hc1 : choose_s67 (0 + 1 + 1 + dM) (dM + 2) = 1 := by
+                have e : 0 + 1 + 1 + dM = dM + 2 := by omega
+                rw [e]; exact choose_s67_self (dM + 2)
+              rw [hc1] at hrec; omega
+            · -- Case 2 (`s₀ ≠ a`): `L₀` itself makes `1..dM+3` moves in `W.take τ₀`, so `U₀ ++ T₀ ++ C₀` avoids `[q₀]`!
+              let M0 := U₀ ++ (T₀ ++ C₀)
+              have hTC_nd : (T₀ ++ C₀).Nodup := List.nodup_append.mpr ⟨hT0_nd, hC0_nd, hUTC_disj3⟩
+              have hM0_nd : M0.Nodup := List.nodup_append.mpr ⟨hU0_nd, hTC_nd, fun x hx y hy => by
+                cases List.mem_append.mp hy with
+                | inl hT => exact hUTC_disj1 x hx y hT
+                | inr hC => exact hUTC_disj2 x hx y hC⟩
+              have hL0_pre : 1 ≤ countDiscMoves (W.take τ₀ ht0k) L₀ := by
+                by_cases hz : countDiscMoves (W.take τ₀ ht0k) L₀ = 0
+                · exfalso
+                  have heq := countDiscMoves_zero_eq (W.take τ₀ ht0k) L₀ hz
+                  exact hs0a heq.symm
+                · omega
+              have hL0_drop : 1 ≤ countDiscMoves (W.drop τ₀ ht0k) L₀ := by
+                have hmem : 0 ∈ moveTimes (W.drop τ₀ ht0k) L₀ := by
+                  have hlt : 0 < k - τ₀ := by omega
+                  apply moveTimes_mem_of_ne_s66 (W.drop τ₀ ht0k) L₀ 0 hlt
+                  rw [WalkData.drop_stateAt, WalkData.drop_stateAt]
+                  have hi0 : τ₀ + 0 = τ₀ := Nat.add_zero τ₀
+                  rw [stateAt_congr_idx W _ ht0k hi0]
+                  exact (moveTimes_step W L₀ htau0).1
+                have hlen := moveTimes_length (W.drop τ₀ ht0k) L₀
+                cases hmt : moveTimes (W.drop τ₀ ht0k) L₀ with
+                | nil => rw [hmt] at hmem; cases hmem
+                | cons _ _ => rw [hmt] at hlen; simp at hlen; omega
+              have hL0_cap3 : countDiscMoves (W.take τ₀ ht0k) L₀ ≤ dM + 3 := by
+                have hsp := countDiscMoves_splitAt W τ₀ ht0k L₀
+                have hle := hcap L₀ hL0_ds; omega
+              have hR0_nd : ([q₀] : List (Fin (p' + 1))).Nodup :=
+                List.nodup_cons.mpr ⟨List.not_mem_nil, List.nodup_nil⟩
+              have hrec := ihM (p' + 1) n [q₀] hR0_nd (W.take τ₀ ht0k) M0 hM0_nd
+                (fun d hd => by
+                  intro hm; simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+                  cases List.mem_append.mp hd with
+                  | inl hU =>
+                      by_cases hdL : d = L₀
+                      · subst hdL; exact hs0_ne hm
+                      · have hmem_e : d ∈ U₀.erase L₀ := mem_erase_of_ne_s67 hdL hU
+                        exact (hU0e_props d hmem_e).1 hm
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => exact (hT0_props d hT).1 hm
+                      | inr hC => exact (hC0_props d hC).1 hm)
+                (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU =>
+                      by_cases hdL : d = L₀
+                      · subst hdL; exact hL0_pre
+                      · exact (hU0e_props d (mem_erase_of_ne_s67 hdL hU)).2.2.1
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => exact (hT0_props d hT).2.2.1
+                      | inr hC => exact (hC0_props d hC).2.2.1)
+                (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU =>
+                      by_cases hdL : d = L₀
+                      · subst hdL; exact hL0_cap3
+                      · exact (hU0e_props d (mem_erase_of_ne_s67 hdL hU)).2.2.2
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => exact (hT0_props d hT).2.2.2
+                      | inr hC => exact (hC0_props d hC).2.2.2)
+              have hlen : M0.length = U₀.length + T₀.length + C₀.length := by
+                dsimp only [M0]; rw [List.length_append, List.length_append]; omega
+              simp only [List.length_cons, List.length_nil] at hrec
+              have hc0 : choose_s67 (0 + 1 + dM) (dM + 2) = 0 := choose_s67_lt (by omega)
+              rw [hc0, hlen] at hrec; omega
+          -- Bound 2: `B₀.length + choose_s67 (R.length + dM + 1) (dM + 3) ≤ choose_s67 (p' + dM + 1) (dM + 3)`:
+          have hB2 : B₀.length + choose_s67 (R.length + dM + 1) (dM + 3) ≤
+              choose_s67 (p' + dM + 1) (dM + 3) := by
+            by_cases hq0a : q₀ = a
+            · -- Subcase 2a (`q₀ = a`): `B₀ = []`!
+              have hB0_nil : B₀ = [] := by
+                cases hB : B₀ with
+                | nil => rfl
+                | cons d _ =>
+                    exfalso
+                    have hdB : d ∈ B₀ := by rw [hB]; exact List.mem_cons_self ..
+                    have hdrem' : d ∈ rem' := (List.mem_filter.mp hdB).1
+                    have hda : W.stateAt (τ₀ + 1) ht0k1 d = a := of_decide_eq_true (List.mem_filter.mp hdB).2
+                    have hnot : (!visQ0 d) = true := (List.mem_filter.mp hdrem').2
+                    have htr : visQ0 d = true := decide_eq_true ⟨τ₀ + 1, ht0k1, Nat.lt_succ_self τ₀, hda.trans hq0a.symm⟩
+                    rw [htr] at hnot; simp at hnot
+              rw [hB0_nil, List.length_nil, Nat.zero_add]
+              exact choose_s67_mono (by omega)
+            · -- Subcase 2b (`q₀ ≠ a`): restrict `W.drop (τ₀ + 1)` to `B₀` and delete peg `q₀`, apply `ihP`!
+              obtain ⟨ι, hmono, him, _⟩ := exists_strict_enum_s66 B₀ hB0_nd
+              let Wpost := W.drop (τ₀ + 1) ht0k1
+              obtain ⟨k', Wres, hcnt_res, hst_res, _⟩ := walkData_restrict_discs ι hmono Wpost
+              have hstart_eq : restrictState_s66 ι (W.stateAt (τ₀ + 1) ht0k1) = extState a := by
+                funext i; dsimp only [restrictState_s66, extState]
+                exact of_decide_eq_true (List.mem_filter.mp (him i)).2
+              let Wres' : WalkData (HanoiAdj (p := p' + 1) (n := B₀.length))
+                  (extState a) (restrictState_s66 ι v) k' :=
+                Wres.castStart hstart_eq
+              have havoid_q0 : ∀ (t' : Nat) (ht' : t' ≤ k') (i : Fin B₀.length), Wres'.stateAt t' ht' i ≠ q₀ := by
+                intro t' ht' i
+                rw [stateAt_castStart_s66]
+                obtain ⟨t, ht, hst⟩ := hst_res t' ht'
+                rw [hst i, WalkData.drop_stateAt]
+                have hiB := him i
+                have hirem' : ι i ∈ rem' := (List.mem_filter.mp hiB).1
+                have hnot : (!visQ0 (ι i)) = true := (List.mem_filter.mp hirem').2
+                intro heq
+                have htr : visQ0 (ι i) = true := decide_eq_true ⟨τ₀ + 1 + t, by omega, by omega, heq⟩
+                rw [htr] at hnot; simp at hnot
+              obtain ⟨Wdel, hcnt_del, _⟩ := walkData_delete_peg q₀ hp'_pos Wres' havoid_q0
+              have hdel_start : delPegState_s66 q₀ hp'_pos (extState (n := B₀.length) a) =
+                  extState (n := B₀.length) (delPeg_s66 q₀ a hp'_pos) := by
+                funext i; rfl
+              let Wfin : WalkData (HanoiAdj (p := p') (n := B₀.length))
+                  (extState (delPeg_s66 q₀ a hp'_pos)) (delPegState_s66 q₀ hp'_pos (restrictState_s66 ι v)) k' :=
+                Wdel.castStart hdel_start
+              let R' := R.map (fun x => delPeg_s66 q₀ x hp'_pos)
+              have hR'_nd : R'.Nodup := by
+                have hgen : ∀ (L : List (Fin (p' + 1))), L.Nodup → (∀ x ∈ L, x ≠ q₀) →
+                    (L.map (fun x => delPeg_s66 q₀ x hp'_pos)).Nodup := fun L => by
+                  induction L with
+                  | nil => intro _ _; exact List.nodup_nil
+                  | cons x xs ih =>
+                      intro hnd hall
+                      obtain ⟨hnot, hnd_xs⟩ := List.nodup_cons.mp hnd
+                      refine List.nodup_cons.mpr ⟨?_, ih hnd_xs (fun y hy => hall y (List.mem_cons_of_mem _ hy))⟩
+                      intro hm
+                      obtain ⟨y, hy, heq⟩ := List.mem_map.mp hm
+                      have hxy := delPeg_s66_inj q₀ hp'_pos (hall y (List.mem_cons_of_mem _ hy))
+                        (hall x (List.mem_cons_self ..)) heq
+                      exact hnot (hxy ▸ hy)
+                exact hgen R hR_nd (fun x hx e => hq0_notR (e ▸ hx))
+              have hrecP := ihP B₀.length R' hR'_nd Wfin (List.finRange B₀.length) (List.nodup_finRange _)
+                (fun i _ => by
+                  intro hm
+                  obtain ⟨x, hxR, heq⟩ := List.mem_map.mp hm
+                  have hiB := him i
+                  have hirem : ι i ∈ rem := (List.mem_filter.mp (List.mem_filter.mp hiB).1).1
+                  have hids : ι i ∈ ds := (List.mem_filter.mp hirem).1
+                  have hiv_ne : v (ι i) ≠ q₀ := by
+                    have h := (List.mem_filter.mp hirem).2; intro e; rw [e] at h; simp at h
+                  have hx_ne : x ≠ q₀ := fun e => hq0_notR (e ▸ hxR)
+                  have hvx : x = v (ι i) := delPeg_s66_inj q₀ hp'_pos hx_ne hiv_ne heq
+                  exact havoid (ι i) hids (hvx ▸ hxR))
+                (fun i _ => by
+                  rw [countDiscMoves_castStart_s66, hcnt_del i, countDiscMoves_castStart_s66, hcnt_res i]
+                  have hiB := him i
+                  have hirem : ι i ∈ rem := (List.mem_filter.mp (List.mem_filter.mp hiB).1).1
+                  have hids : ι i ∈ ds := (List.mem_filter.mp hirem).1
+                  have hiv_ne : v (ι i) ≠ q₀ := by
+                    have h := (List.mem_filter.mp hirem).2; intro e; rw [e] at h; simp at h
+                  exact (hdrop_rem (ι i) hids hiv_ne).1)
+                (fun i _ => by
+                  rw [countDiscMoves_castStart_s66, hcnt_del i, countDiscMoves_castStart_s66, hcnt_res i]
+                  have hiB := him i
+                  have hids : ι i ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hiB).1).1).1
+                  have hsp := countDiscMoves_splitAt W (τ₀ + 1) ht0k1 (ι i)
+                  have hle := hcap (ι i) hids
+                  dsimp only [Wpost]; omega)
+              have hR'_len : R'.length = R.length := List.length_map ..
+              rw [List.length_finRange, hR'_len] at hrecP
+              have e1 : R.length + (dM + 1) = R.length + dM + 1 := by omega
+              have e2 : p' + (dM + 1) = p' + dM + 1 := by omega
+              have e3 : dM + 1 + 2 = dM + 3 := by omega
+              rw [e1, e2, e3] at hrecP
+              exact hrecP
+          -- Combine `hB1` and `hB2` via Pascal's identity!
+          have hpascal : choose_s67 (p' + 1 + dM) (dM + 2) + choose_s67 (p' + 1 + dM) (dM + 3) =
+              choose_s67 (p' + 1 + (dM + 1)) (dM + 3) := by
+            have e1 : p' + 1 + (dM + 1) = (p' + 1 + dM) + 1 := by omega
+            have e2 : dM + 3 = (dM + 2) + 1 := by omega
+            rw [e1, e2]; rfl
+          have hmono_p : choose_s67 (p' + dM + 1) (dM + 3) = choose_s67 (p' + 1 + dM) (dM + 3) := by
+            congr 1; omega
+          have hR_eq : R.length + (dM + 1) = R.length + dM + 1 := by omega
+          have h3_eq : dM + 1 + 2 = dM + 3 := by omega
+          rw [hR_eq, h3_eq]
+          rw [hmono_p] at hB2
+          omega
+
+-- ============================================================
+-- 4. Exact Sharp Universal 4-Move Capacity & 5-Peg Exact 19
+-- ============================================================
+
+/-- **Exact Sharp Universal 4-Move Capacity Theorem (`v25.0.0`)**:
+    For ALL `p ≥ 2`, ANY nodup `R ∋ a`, ANY walk `W : extState a ~> v` in `H_p^n`, and ANY nodup `ds`
+    avoiding `R` at `v` with `countDiscMoves W d ≤ 4`:
+      `|ds| + C(|R| + 1, 3) ≤ C(p + 1, 3)`, equivalently
+      `6 * |ds| + (|R| + 1) * |R| * (|R| - 1) ≤ (p + 1) * p * (p - 1)`. -/
+theorem hanoi_move4_capacity_exact {p n : Nat} {a : Fin p} {v : State p n} {k : Nat}
+    (R : List (Fin p)) (hR_nd : R.Nodup) (haR : a ∈ R)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hds_nd : ds.Nodup)
+    (havoid : ∀ d ∈ ds, v d ∉ R)
+    (hcap : ∀ d ∈ ds, countDiscMoves W d ≤ 4) :
+    ds.length + choose_s67 (R.length + 1) 3 ≤ choose_s67 (p + 1) 3 ∧
+    6 * ds.length + (R.length + 1) * R.length * (R.length - 1) ≤ (p + 1) * p * (p - 1) := by
+  have hmove : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+    by_cases hz : countDiscMoves W d = 0
+    · exfalso
+      have heq := countDiscMoves_zero_eq W d hz
+      exact havoid d hd (heq.symm ▸ haR)
+    · omega
+  have h1 : ds.length + choose_s67 (R.length + 1) 3 ≤ choose_s67 (p + 1) 3 :=
+    hanoi_moveM_capacity_any_R 1 p n R hR_nd W ds hds_nd havoid hmove hcap
+  have hcR := choose_s67_three R.length
+  have hcp := choose_s67_three p
+  exact ⟨h1, by omega⟩
+
+/-- **Exact 5-Peg 4-Move Capacity (`v25.0.0`, sharpening `v24.0.0`'s 20 to exact 19)**:
+    For ANY walk `W : extState a ~> v` in `H_5^n`, `a ≠ b`, and ANY nodup `ds` avoiding `{a, b}`
+    with `countDiscMoves W d ≤ 4`, `ds.length ≤ 19` (sharp: attained by `FS(5, 20)`). -/
+theorem hanoi_5_move4_capacity_exact {n k : Nat} {v : State 5 n}
+    (a b : Fin 5) (hab : a ≠ b)
+    (W : WalkData (HanoiAdj (p := 5) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hds_nd : ds.Nodup)
+    (havoid : ∀ d ∈ ds, v d ≠ a ∧ v d ≠ b)
+    (hcap : ∀ d ∈ ds, countDiscMoves W d ≤ 4) :
+    ds.length ≤ 19 := by
+  have hR_nd : ([a, b] : List (Fin 5)).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hab], List.nodup_cons.mpr ⟨List.not_mem_nil, List.nodup_nil⟩⟩
+  have h := (hanoi_move4_capacity_exact [a, b] hR_nd (List.mem_cons_self ..) W ds hds_nd
+    (fun d hd hm => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+      rcases hm with e | e
+      · exact (havoid d hd).1 e
+      · exact (havoid d hd).2 e) hcap).2
+  simp only [List.length_cons, List.length_nil] at h; omega
+
+-- ============================================================
+-- 5. Infinite Universal Simplicial Frame–Stewart Lower-Bound Hierarchy
+-- ============================================================
+
+def truncSum_s67 {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (ds : List (Fin n)) (M : Nat) : Nat :=
+  (ds.map (fun d => min (countDiscMoves W d) M)).sum
+
+theorem truncSum_le_sum_s67 {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (ds : List (Fin n)) (M : Nat) :
+    truncSum_s67 W ds M ≤ (ds.map (countDiscMoves W)).sum := by
+  dsimp only [truncSum_s67]
+  induction ds with
+  | nil => simp
+  | cons d rest ih =>
+      simp only [List.map_cons, List.sum_cons]
+      have hmin : min (countDiscMoves W d) M ≤ countDiscMoves W d := Nat.min_le_left _ _
+      omega
+
+theorem truncSum_step_s67 {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (ds : List (Fin n)) (M : Nat) :
+    truncSum_s67 W ds (M + 1) + (ds.filter (fun d => decide (countDiscMoves W d ≤ M))).length =
+    truncSum_s67 W ds M + ds.length := by
+  dsimp only [truncSum_s67]
+  induction ds with
+  | nil => simp
+  | cons d rest ih =>
+      simp only [List.map_cons, List.sum_cons, List.filter_cons, List.length_cons]
+      by_cases hle : countDiscMoves W d ≤ M
+      · simp only [decide_eq_true hle, ↓reduceIte, List.length_cons]
+        have h1 : min (countDiscMoves W d) (M + 1) = countDiscMoves W d := Nat.min_eq_left (by omega)
+        have h2 : min (countDiscMoves W d) M = countDiscMoves W d := Nat.min_eq_left hle
+        rw [h1, h2]; omega
+      · simp only [decide_eq_false hle, Bool.false_eq_true, ↓reduceIte]
+        have h1 : min (countDiscMoves W d) (M + 1) = M + 1 := Nat.min_eq_right (by omega)
+        have h2 : min (countDiscMoves W d) M = M := Nat.min_eq_right (by omega)
+        rw [h1, h2]; omega
+
+theorem truncSum_4_base_s67 {p n : Nat} {a c : Fin p} {v : State p n} {k : Nat}
+    (hp : 3 ≤ p) (hac : a ≠ c)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hds_nd : ds.Nodup) (havoid : ∀ d ∈ ds, v d ≠ a ∧ v d ≠ c) :
+    4 * ds.length + 4 ≤ truncSum_s67 W ds 4 + p ^ 2 := by
+  let c1 := (ds.filter (fun d => decide (countDiscMoves W d = 1))).length
+  let c2 := (ds.filter (fun d => decide (countDiscMoves W d = 2))).length
+  let c3 := (ds.filter (fun d => decide (countDiscMoves W d = 3))).length
+  let c123 := (ds.filter (fun d => decide (countDiscMoves W d ≤ 3))).length
+  have hmove : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+    by_cases hz : countDiscMoves W d = 0
+    · exfalso; exact (havoid d hd).1 (countDiscMoves_zero_eq W d hz).symm
+    · omega
+  have hlin : truncSum_s67 W ds 4 + 3 * c1 + 2 * c2 + c3 = 4 * ds.length := by
+    dsimp only [truncSum_s67, c1, c2, c3]
+    clear hds_nd havoid
+    induction ds with
+    | nil => simp
+    | cons d rest ih =>
+        have hd1 : 1 ≤ countDiscMoves W d := hmove d (List.mem_cons_self ..)
+        have ih' := ih (fun x hx => hmove x (List.mem_cons_of_mem _ hx))
+        simp only [List.map_cons, List.sum_cons, List.filter_cons, List.length_cons]
+        by_cases h1 : countDiscMoves W d = 1
+        · simp [h1]; omega
+        · by_cases h2 : countDiscMoves W d = 2
+          · simp [h2]; omega
+          · by_cases h3 : countDiscMoves W d = 3
+            · simp [h3]; omega
+            · have hge4 : 4 ≤ countDiscMoves W d := by omega
+              have hm4 : min (countDiscMoves W d) 4 = 4 := Nat.min_eq_right hge4
+              simp [h1, h2, h3, hm4]; omega
+  have hc123_eq : c1 + c2 + c3 = c123 := by
+    dsimp only [c1, c2, c3, c123]
+    clear hds_nd havoid hlin
+    induction ds with
+    | nil => simp
+    | cons d rest ih =>
+        have hd1 : 1 ≤ countDiscMoves W d := hmove d (List.mem_cons_self ..)
+        have ih' := ih (fun x hx => hmove x (List.mem_cons_of_mem _ hx))
+        simp only [List.filter_cons]
+        by_cases h1 : countDiscMoves W d = 1
+        · simp [h1]; omega
+        · by_cases h2 : countDiscMoves W d = 2
+          · simp [h2]; omega
+          · by_cases h3 : countDiscMoves W d = 3
+            · simp [h3]; omega
+            · have hgt : ¬(countDiscMoves W d ≤ 3) := by omega
+              simp [h1, h2, h3, hgt]; omega
+  have hc1_le : c1 ≤ p - 2 := hanoi_half_c1_le hac W ds hds_nd havoid
+  have hc2_le : c2 ≤ (p - 1) * (p - 2) / 2 := hanoi_half_c2_le W ds hds_nd havoid
+  have hR_nd : ([a, c] : List (Fin p)).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hac], List.nodup_cons.mpr ⟨List.not_mem_nil, List.nodup_nil⟩⟩
+  have hc123_le : 2 * c123 + 2 ≤ p * (p - 1) := by
+    have h := hanoi_move3_capacity [a, c] hR_nd (List.mem_cons_self ..) W
+      (ds.filter (fun d => decide (countDiscMoves W d ≤ 3))) (nodup_filter_fin _ ds hds_nd)
+      (fun d hd hm => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+        rcases hm with e | e
+        · exact (havoid d (List.mem_filter.mp hd).1).1 e
+        · exact (havoid d (List.mem_filter.mp hd).1).2 e)
+      (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+    simpa [c123] using h
+  -- Arithmetic: `3*c1 + 2*c2 + c3 = 2*c1 + c2 + c123`, so `2*(3*c1 + 2*c2 + c3) = 4*c1 + 2*c2 + 2*c123`:
+  -- `4*(p-2) + (p-1)*(p-2) + (p*(p-1) - 2) = 2*p^2 - 8`!
+  have hmul_id : 4 * (p - 2) + (p - 1) * (p - 2) + p * (p - 1) = 2 * p ^ 2 - 6 := by
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 3 := ⟨p - 3, by omega⟩
+    have h1 : q + 3 - 2 = q + 1 := by omega
+    have h2 : q + 3 - 1 = q + 2 := by omega
+    rw [h1, h2, Nat.pow_two]
+    simp only [Nat.add_mul, Nat.mul_add]; omega
+  have hc2_mul : 2 * c2 ≤ (p - 1) * (p - 2) := by omega
+  omega
+
+/-- **Universal Half-Walk Arbitrary-`M` Simplicial Lower Bound (`v25.0.0`)**:
+    For ALL `p ≥ 3`, ALL `n`, ALL `dM : Nat` (slope `dM + 4`), and ANY half-walk `W : extState a ~> v`
+    avoiding `{a, c}` (`a ≠ c`):
+      `(dM + 4) * |ds| + 4 + choose_s67 (p + 1) 2 ≤ (ds.map (countDiscMoves W)).sum + p^2 + choose_s67 (p + dM + 1) (dM + 2)`. -/
+theorem hanoi_half_simplicial_M_lower {p n : Nat} {a c : Fin p} {v : State p n} {k : Nat}
+    (hp : 3 ≤ p) (hac : a ≠ c)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hds_nd : ds.Nodup) (havoid : ∀ d ∈ ds, v d ≠ a ∧ v d ≠ c) :
+    ∀ dM : Nat,
+      (dM + 4) * ds.length + 4 + dM + choose_s67 (p + 1) 2 ≤
+      truncSum_s67 W ds (dM + 4) + p ^ 2 + choose_s67 (p + dM + 1) (dM + 2) := by
+  intro dM
+  induction dM with
+  | zero =>
+      have h0 := truncSum_4_base_s67 hp hac W ds hds_nd havoid
+      have e1 : p + 0 + 1 = p + 1 := by omega
+      have e2 : (0 : Nat) + 2 = 2 := rfl
+      have e3 : (0 : Nat) + 4 = 4 := rfl
+      rw [e1, e2, e3]; omega
+  | succ dM ih =>
+      have hstep := truncSum_step_s67 W ds (dM + 4)
+      have hR_nd : ([a, c] : List (Fin p)).Nodup :=
+        List.nodup_cons.mpr ⟨by simp [hac], List.nodup_cons.mpr ⟨List.not_mem_nil, List.nodup_nil⟩⟩
+      let S_le := ds.filter (fun d => decide (countDiscMoves W d ≤ dM + 4))
+      have hcapM := hanoi_moveM_capacity_any_R (dM + 1) p n [a, c] hR_nd W S_le (nodup_filter_fin _ ds hds_nd)
+        (fun d hd hm => by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+          rcases hm with e | e
+          · exact (havoid d (List.mem_filter.mp hd).1).1 e
+          · exact (havoid d (List.mem_filter.mp hd).1).2 e)
+        (fun d hd => by
+          by_cases hz : countDiscMoves W d = 0
+          · exfalso; exact (havoid d (List.mem_filter.mp hd).1).1 (countDiscMoves_zero_eq W d hz).symm
+          · omega)
+        (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+      simp only [List.length_cons, List.length_nil] at hcapM
+      have hc1 : choose_s67 (0 + 1 + 1 + (dM + 1)) (dM + 1 + 2) = 1 := by
+        have e : 0 + 1 + 1 + (dM + 1) = dM + 3 := by omega
+        have e2 : dM + 1 + 2 = dM + 3 := by omega
+        rw [e, e2]; exact choose_s67_self (dM + 3)
+      rw [hc1] at hcapM
+      have hpascal : choose_s67 (p + dM + 1) (dM + 2) + choose_s67 (p + dM + 1) (dM + 3) =
+          choose_s67 (p + (dM + 1) + 1) (dM + 1 + 2) := by
+        have e1 : p + (dM + 1) + 1 = (p + dM + 1) + 1 := by omega
+        have e2 : dM + 1 + 2 = (dM + 2) + 1 := by omega
+        rw [e1, e2]; rfl
+      have heq1 : p + (dM + 1) = p + dM + 1 := by omega
+      have heq2 : dM + 1 + 2 = dM + 3 := by omega
+      rw [heq1, heq2] at hcapM
+      have hmul : (dM + 1 + 4) * ds.length = (dM + 4) * ds.length + ds.length := by
+        have e : dM + 1 + 4 = (dM + 4) + 1 := by omega
+        rw [e, Nat.add_mul, Nat.one_mul]
+      have hts_eq : dM + 1 + 4 = dM + 4 + 1 := by omega
+      rw [hts_eq, hmul]
+      dsimp only [S_le] at hcapM
+      omega
+
+private theorem choose_s67_pos : ∀ n k, k ≤ n → 1 ≤ choose_s67 n k
+  | _, 0, _ => by simp [choose_s67]
+  | 0, k + 1, h => by omega
+  | n + 1, k + 1, h => by
+      have ih := choose_s67_pos n k (by omega)
+      change 1 ≤ choose_s67 n k + choose_s67 n (k + 1)
+      omega
+
+/-- **Infinite Universal Simplicial Frame–Stewart Lower-Bound Hierarchy (`v25.0.0`)**:
+    For ALL `p ≥ 3`, ALL `n ≥ 1`, and EVERY `M ≥ 3` (achieving every even slope `2*(M+1)`):
+      `2 * (M + 1) * n + 1 + p ≤ k + p^2 + 2 * choose_s67 (p + M - 2) (M - 1)`. -/
+theorem hanoi_ext_dist_lower_simplicial_M {p n k : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n)
+    (M : Nat) (hM : 3 ≤ M)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 * (M + 1) * n + 1 + p ≤ k + p ^ 2 + 2 * choose_s67 (p + M - 2) (M - 1) := by
+  obtain ⟨dM, rfl⟩ : ∃ dM, M = dM + 3 := ⟨M - 3, by omega⟩
+  have hcp1 : 2 * choose_s67 (p + 1) 2 = p ^ 2 + p := by
+    have h2 := choose_s67_two (p + 1)
+    have hs : p + 1 - 1 = p := by omega
+    rw [hs, Nat.add_mul, Nat.one_mul, ← Nat.pow_two] at h2; exact h2
+  have hle_const : 4 + dM + choose_s67 (p + 1) 2 ≤ p ^ 2 + choose_s67 (p + dM + 1) (dM + 2) := by
+    have hp4 : 4 ≤ p ^ 2 := by have : 9 ≤ p * p := Nat.mul_le_mul hp hp; rw [Nat.pow_two]; omega
+    have hch : dM + choose_s67 (p + 1) 2 ≤ choose_s67 (p + dM + 1) (dM + 2) := by
+      clear hM
+      induction dM with
+      | zero => simp
+      | succ d ih =>
+          have hpos : 1 ≤ choose_s67 (p + d + 1) (d + 3) := choose_s67_pos _ _ (by omega)
+          have h1 : choose_s67 (p + d + 1) (d + 2) + 1 ≤ choose_s67 (p + d + 2) (d + 3) := by
+            have e : choose_s67 (p + d + 2) (d + 3) = choose_s67 (p + d + 1) (d + 2) + choose_s67 (p + d + 1) (d + 3) := rfl
+            omega
+          have e2 : p + (d + 1) + 1 = p + d + 2 := by omega
+          have e3 : d + 1 + 2 = d + 3 := by omega
+          rw [e2, e3]; omega
+    omega
+  let B := p ^ 2 + choose_s67 (p + dM + 1) (dM + 2) - (4 + dM + choose_s67 (p + 1) 2)
+  have hhalf : ∀ (a₀ c₀ : Fin p) (v : State p n) (k₀ : Nat), a₀ ≠ c₀ →
+      (W₀ : WalkData (HanoiAdj (p := p) (n := n)) (extState a₀) v k₀) →
+      (ds : List (Fin n)) → ds.Nodup → ds.length = n - 1 →
+      (∀ d ∈ ds, v d ≠ a₀ ∧ v d ≠ c₀) →
+      (dM + 4) * (n - 1) ≤ (ds.map (countDiscMoves W₀)).sum + B := by
+    intro a₀ c₀ v k₀ hac W₀ ds hnd hlen hav
+    have hlb := hanoi_half_simplicial_M_lower hp hac W₀ ds hnd hav dM
+    have htr := truncSum_le_sum_s67 W₀ ds (dM + 4)
+    rw [hlen] at hlb; dsimp only [B]; omega
+  have hlift := hanoi_ext_dist_lift_half hn a b hab hw hhalf
+  have heq_a : p + (dM + 3) - 2 = p + dM + 1 := by omega
+  have heq_b : dM + 3 - 1 = dM + 2 := by omega
+  rw [heq_a, heq_b]
+  have hmul : 2 * (dM + 3 + 1) * n = 2 * ((dM + 4) * (n - 1)) + 2 * dM + 8 := by
+    have e1 : dM + 3 + 1 = dM + 4 := by omega
+    have e2 : n = (n - 1) + 1 := by omega
+    rw [e1]
+    calc 2 * (dM + 4) * n
+        = 2 * (dM + 4) * ((n - 1) + 1) := by rw [← e2]
+      _ = 2 * (dM + 4) * (n - 1) + 2 * (dM + 4) * 1 := Nat.mul_add _ _ _
+      _ = 2 * ((dM + 4) * (n - 1)) + 2 * dM + 8 := by rw [Nat.mul_assoc, Nat.mul_one]; omega
+  rw [hmul]
+  dsimp only [B] at hlift
+  omega
+
+-- ============================================================
+-- 6. Sharp Slope-10, Universal Slope-12, & World-First Quartic Landmarks
+-- ============================================================
+
+/-- **Sharp Universal Beyond-Cubic Slope-10 Frame–Stewart Lower Bound (`v25.0.0`)**:
+    For ALL `p ≥ 3` and ALL `n ≥ 1`, every `extState a ~> extState b` walk of length `k` satisfies
+      `10 * n + 1 ≤ k + 2 * p^2 + 2 * choose_s67 (p + 1) 3`,
+    strictly beating the cubic slope-8 bound `8 * n - 2 * p^2 + 1` by `2 * (n - C(p+1, 3))`
+    at EVERY SINGLE quartic point `n > C(p + 1, 3)` for ALL `p ≥ 3`! -/
+theorem hanoi_ext_dist_lower_10n_sharp {p n k : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    10 * n + 1 ≤ k + 2 * p ^ 2 + 2 * choose_s67 (p + 1) 3 := by
+  have h := hanoi_ext_dist_lower_simplicial_M hp hn 4 (by omega) a b hab hw
+  have hsub1 : p + 4 - 2 = p + 2 := by omega
+  have hsub2 : 4 - 1 = 3 := rfl
+  rw [hsub1, hsub2] at h
+  have hpas : choose_s67 (p + 2) 3 = choose_s67 (p + 1) 2 + choose_s67 (p + 1) 3 := rfl
+  have hc2 : 2 * choose_s67 (p + 1) 2 = p ^ 2 + p := by
+    have h2 := choose_s67_two (p + 1)
+    have hs : p + 1 - 1 = p := by omega
+    rw [hs, Nat.add_mul, Nat.one_mul, ← Nat.pow_two] at h2; exact h2
+  rw [hpas] at h; omega
+
+/-- **Universal Beyond-Cubic Slope-12 Frame–Stewart Lower Bound (`v25.0.0`)**:
+    For ALL `p ≥ 3` and ALL `n ≥ 1`:
+      `12 * n + 1 ≤ k + 2 * p^2 + 2 * choose_s67 (p + 1) 3 + 2 * choose_s67 (p + 2) 4`. -/
+theorem hanoi_ext_dist_lower_12n_universal {p n k : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    12 * n + 1 ≤ k + 2 * p ^ 2 + 2 * choose_s67 (p + 1) 3 + 2 * choose_s67 (p + 2) 4 := by
+  have h := hanoi_ext_dist_lower_simplicial_M hp hn 5 (by omega) a b hab hw
+  have hsub1 : p + 5 - 2 = p + 3 := by omega
+  have hsub2 : 5 - 1 = 4 := rfl
+  rw [hsub1, hsub2] at h
+  have hpas1 : choose_s67 (p + 3) 4 = choose_s67 (p + 2) 3 + choose_s67 (p + 2) 4 := rfl
+  have hpas2 : choose_s67 (p + 2) 3 = choose_s67 (p + 1) 2 + choose_s67 (p + 1) 3 := rfl
+  have hc2 : 2 * choose_s67 (p + 1) 2 = p ^ 2 + p := by
+    have h2 := choose_s67_two (p + 1)
+    have hs : p + 1 - 1 = p := by omega
+    rw [hs, Nat.add_mul, Nat.one_mul, ← Nat.pow_two] at h2; exact h2
+  rw [hpas1, hpas2] at h; omega
+
+/-- First-ever strict breakthrough beyond cubic slope 8 (119) at the first open 5-peg point `H_5^{21}`: `d ≥ 121`. -/
+theorem hanoi_5_21_ext_dist_ge_121 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 21)) (extState a) (extState b) k) : 121 ≤ k := by
+  have h := hanoi_ext_dist_lower_10n_sharp (p := 5) (by omega) (by omega) a b hab hw
+  have hc : choose_s67 6 3 = 20 := by decide
+  rw [hc] at h; omega
+
+/-- Tightened 5-peg quartic bound at `H_5^{22}`: `d ≥ 131` (beating `v24.0.0`'s 129). -/
+theorem hanoi_5_22_ext_dist_ge_131 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 22)) (extState a) (extState b) k) : 131 ≤ k := by
+  have h := hanoi_ext_dist_lower_10n_sharp (p := 5) (by omega) (by omega) a b hab hw
+  have hc : choose_s67 6 3 = 20 := by decide
+  rw [hc] at h; omega
+
+/-- Tightened 5-peg quartic bound at `H_5^{35}`: `d ≥ 261` (beating `v24.0.0`'s 259 and cubic 231 by +30). -/
+theorem hanoi_5_35_ext_dist_ge_261 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 35)) (extState a) (extState b) k) : 261 ≤ k := by
+  have h := hanoi_ext_dist_lower_10n_sharp (p := 5) (by omega) (by omega) a b hab hw
+  have hc : choose_s67 6 3 = 20 := by decide
+  rw [hc] at h; omega
+
+/-- Slope-12 breakthrough at `H_5^{40}`: `d ≥ 321` (+50 over cubic 271, +62 over `stackConst` 259). -/
+theorem hanoi_5_40_ext_dist_ge_321 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 40)) (extState a) (extState b) k) : 321 ≤ k := by
+  have h := hanoi_ext_dist_lower_12n_universal (p := 5) (by omega) (by omega) a b hab hw
+  have hc1 : choose_s67 6 3 = 20 := by decide
+  have hc2 : choose_s67 7 4 = 35 := by decide
+  rw [hc1, hc2] at h; omega
+
+/-- Slope-12 breakthrough at `H_5^{50}`: `d ≥ 441` (beating both cubic 351 and `stackConst` 419). -/
+theorem hanoi_5_50_ext_dist_ge_441 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 50)) (extState a) (extState b) k) : 441 ≤ k := by
+  have h := hanoi_ext_dist_lower_12n_universal (p := 5) (by omega) (by omega) a b hab hw
+  have hc1 : choose_s67 6 3 = 20 := by decide
+  have hc2 : choose_s67 7 4 = 35 := by decide
+  rw [hc1, hc2] at h; omega
+
+/-- First-ever strict breakthrough beyond cubic slope 8 (217) at the first open 6-peg point `H_6^{36}`: `d ≥ 219`. -/
+theorem hanoi_6_36_ext_dist_ge_219 {k : Nat} (a b : Fin 6) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 6) (n := 36)) (extState a) (extState b) k) : 219 ≤ k := by
+  have h := hanoi_ext_dist_lower_10n_sharp (p := 6) (by omega) (by omega) a b hab hw
+  have hc : choose_s67 7 3 = 35 := by decide
+  rw [hc] at h; omega
+
+/-- First-ever strict breakthrough beyond cubic slope 8 (359) at the first open 7-peg point `H_7^{57}`: `d ≥ 361`. -/
+theorem hanoi_7_57_ext_dist_ge_361 {k : Nat} (a b : Fin 7) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 7) (n := 57)) (extState a) (extState b) k) : 361 ≤ k := by
+  have h := hanoi_ext_dist_lower_10n_sharp (p := 7) (by omega) (by omega) a b hab hw
+  have hc : choose_s67 8 3 = 56 := by decide
+  rw [hc] at h; omega
+
+/-!
+## Section 1.67 — Track 2: Galvin's Theorem (Dinitz Conjecture: `χ_ℓ(K_p □ K_p) = p`) &
+Complete Exact List Chromatic Number `χ_ℓ(H_p^2) = p` for ALL `p ≥ 1`
+-/
+
+-- ============================================================
+-- 1. Bondy–Boppana–Siegel Kernel Lemma for Finite Directed Graphs
+-- ============================================================
+
+theorem filter_length_le_of_imp_s67 {α : Type} (p q : α → Bool) (l : List α)
+    (himp : ∀ x ∈ l, q x = true → p x = true) :
+    (l.filter q).length ≤ (l.filter p).length := by
+  induction l with
+  | nil => simp
+  | cons a xs ih =>
+      have hxs := ih (fun x hx => himp x (List.mem_cons_of_mem _ hx))
+      simp only [List.filter_cons]
+      cases hqa : q a
+      · cases hpa : p a <;> simp <;> omega
+      · have hpa : p a = true := himp a (List.mem_cons_self ..) hqa
+        simp [hpa]; omega
+
+theorem filter_length_lt_of_mem_s67 {α : Type} (p q : α → Bool) (l : List α)
+    (himp : ∀ x ∈ l, q x = true → p x = true)
+    (hex : ∃ x ∈ l, p x = true ∧ q x = false) :
+    (l.filter q).length < (l.filter p).length := by
+  induction l with
+  | nil => obtain ⟨_, hm, _⟩ := hex; cases hm
+  | cons a xs ih =>
+      simp only [List.filter_cons]
+      have himp' : ∀ x ∈ xs, q x = true → p x = true := fun x hx => himp x (List.mem_cons_of_mem _ hx)
+      have hle_xs : (xs.filter q).length ≤ (xs.filter p).length := filter_length_le_of_imp_s67 p q xs himp'
+      obtain ⟨x, hx, hpx, hqx⟩ := hex
+      cases List.mem_cons.mp hx with
+      | inl heq =>
+          subst heq
+          simp only [hpx, hqx, ↓reduceIte, Bool.false_eq_true, List.length_cons]
+          omega
+      | inr hxs =>
+          have hlt := ih himp' ⟨x, hxs, hpx, hqx⟩
+          cases hqa : q a
+          · cases hpa : p a <;> simp <;> omega
+          · have hpa : p a = true := himp a (List.mem_cons_self ..) hqa
+            simp [hpa]; omega
+
+theorem mem_erase_of_ne_galvin_s67 {α : Type} [BEq α] [LawfulBEq α] {a b : α} {l : List α}
+    (hne : a ≠ b) (hm : a ∈ l) : a ∈ l.erase b := by
+  induction l with
+  | nil => cases hm
+  | cons x xs ih =>
+      simp only [List.erase_cons]
+      by_cases hxb : x = b
+      · subst hxb; simp only [beq_self_eq_true, ↓reduceIte]
+        cases List.mem_cons.mp hm with
+        | inl e => exact absurd e hne
+        | inr h => exact h
+      · have hbf : (x == b) = false := beq_false_of_ne hxb
+        simp only [hbf, Bool.false_eq_true, ↓reduceIte]
+        cases List.mem_cons.mp hm with
+        | inl e => subst e; exact List.mem_cons_self ..
+        | inr h => exact List.mem_cons_of_mem _ (ih h)
+
+/-- **Bondy–Boppana–Siegel Kernel Lemma (`v25.0.0`)**:
+    If a finite directed graph `(V, dir)` (with `dir` irreflexive) is kernel-perfect (every nonempty
+    nodup sublist `S` of `univ` has a kernel `K`), and every vertex `u` has a nodup list `L u` of size
+    strictly greater than its out-degree in `dir`, then `(V, Adj)` admits a proper `L`-coloring. -/
+theorem kernel_lemma_list_colorable {V : Type} [DecidableEq V]
+    (univ : List V) (huniv_nd : univ.Nodup) (huniv_all : ∀ u : V, u ∈ univ)
+    (dir : V → V → Bool) (_hirrefl : ∀ u : V, dir u u = false)
+    (Adj : V → V → Prop) (hAdj : ∀ u v : V, Adj u v → dir u v = true ∨ dir v u = true)
+    (hkp : ∀ S : List V, S.Nodup → S ≠ [] →
+      ∃ K : List V, (∀ x ∈ K, x ∈ S) ∧ (∀ x ∈ K, ∀ y ∈ K, dir x y = false) ∧
+        (∀ u ∈ S, u ∉ K → ∃ v ∈ K, dir u v = true))
+    (L : V → List Nat)
+    (hL : ∀ u : V, (L u).Nodup ∧ (univ.filter (fun v => dir u v)).length < (L u).length) :
+    ∃ c : V → Nat, (∀ u : V, c u ∈ L u) ∧ (∀ u v : V, Adj u v → c u ≠ c v) := by
+  have hmain : ∀ N : Nat, ∀ (Vrem : List V) (Lcur : V → List Nat),
+      Vrem.Nodup → Vrem.length ≤ N →
+      (∀ u ∈ Vrem, (Lcur u).Nodup ∧ (Vrem.filter (fun v => dir u v)).length < (Lcur u).length) →
+      ∃ c : V → Nat, (∀ u ∈ Vrem, c u ∈ Lcur u) ∧
+        (∀ u ∈ Vrem, ∀ v ∈ Vrem, Adj u v → c u ≠ c v) := by
+    intro N
+    induction N with
+    | zero =>
+        intro Vrem Lcur _ hlen _
+        have hnil : Vrem = [] := by cases Vrem with | nil => rfl | cons _ _ => simp at hlen
+        subst hnil
+        exact ⟨fun _ => 0, (fun _ h => by cases h), (fun _ h => by cases h)⟩
+    | succ N ih =>
+        intro Vrem Lcur hVnd hVlen hLcur
+        by_cases hVnil : Vrem = []
+        · subst hVnil
+          exact ⟨fun _ => 0, (fun _ h => by cases h), (fun _ h => by cases h)⟩
+        · obtain ⟨u₀, rest, hVc⟩ : ∃ u₀ rest, Vrem = u₀ :: rest := by
+            cases Vrem with | nil => exact absurd rfl hVnil | cons x xs => exact ⟨x, xs, rfl⟩
+          have hu₀ : u₀ ∈ Vrem := by rw [hVc]; exact List.mem_cons_self ..
+          have hLu₀_pos : 0 < (Lcur u₀).length := by have := (hLcur u₀ hu₀).2; omega
+          obtain ⟨col, _, hL0⟩ : ∃ col cs, Lcur u₀ = col :: cs := by
+            cases hL0 : Lcur u₀ with | nil => rw [hL0] at hLu₀_pos; simp at hLu₀_pos | cons c cs => exact ⟨c, cs, rfl⟩
+          have hcol_u0 : col ∈ Lcur u₀ := by rw [hL0]; exact List.mem_cons_self ..
+          let S := Vrem.filter (fun u => decide (col ∈ Lcur u))
+          have hS_nd : S.Nodup := nodup_filter_fin _ Vrem hVnd
+          have hu0_S : u₀ ∈ S := List.mem_filter.mpr ⟨hu₀, decide_eq_true hcol_u0⟩
+          have hS_ne : S ≠ [] := fun h => by rw [h] at hu0_S; cases hu0_S
+          obtain ⟨K, hKS, hKind, hKdom⟩ := hkp S hS_nd hS_ne
+          -- `K ≠ []` (otherwise `u₀ ∈ S` has no out-neighbor in `K`)!
+          have hK_ne : K ≠ [] := by
+            intro hnil
+            have hu0_notK : u₀ ∉ K := by rw [hnil]; exact List.not_mem_nil
+            obtain ⟨v, hvK, _⟩ := hKdom u₀ hu0_S hu0_notK
+            rw [hnil] at hvK; cases hvK
+          obtain ⟨k0, hk0_K⟩ : ∃ k0, k0 ∈ K := by
+            cases hKc : K with | nil => exact absurd hKc hK_ne | cons x _ => exact ⟨x, List.mem_cons_self ..⟩
+          have hk0_V : k0 ∈ Vrem := (List.mem_filter.mp (hKS k0 hk0_K)).1
+          let Vnext := Vrem.filter (fun u => decide (u ∉ K))
+          have hVnext_nd : Vnext.Nodup := nodup_filter_fin _ Vrem hVnd
+          have hVnext_lt : Vnext.length < Vrem.length := by
+            have hlt := filter_length_lt_of_mem_s67 (fun _ => true) (fun u => decide (u ∉ K)) Vrem
+              (fun _ _ _ => rfl) ⟨k0, hk0_V, rfl, decide_eq_false (fun h => h hk0_K)⟩
+            have htr : Vrem.filter (fun _ => true) = Vrem := by
+              clear hlt hVnext_nd hVc hVnil; induction Vrem with | nil => rfl | cons x xs ihx => simp
+            rw [htr] at hlt; exact hlt
+          let Lnext : V → List Nat := fun u => (Lcur u).erase col
+          have hLnext : ∀ u ∈ Vnext, (Lnext u).Nodup ∧
+              (Vnext.filter (fun v => dir u v)).length < (Lnext u).length := by
+            intro u hu
+            have huV : u ∈ Vrem := (List.mem_filter.mp hu).1
+            have hu_notK : u ∉ K := of_decide_eq_true (List.mem_filter.mp hu).2
+            have hnd_u : (Lnext u).Nodup := nodup_erase_of_nodup (hLcur u huV).1
+            refine ⟨hnd_u, ?_⟩
+            have hflt_eq : Vnext.filter (fun v => dir u v) =
+                Vrem.filter (fun v => decide (v ∉ K) && dir u v) := by
+              dsimp only [Vnext]; rw [List.filter_filter]
+              apply List.filter_congr; intro a _; exact Bool.and_comm _ _
+            rw [hflt_eq]
+            by_cases hcol : col ∈ Lcur u
+            · have huS : u ∈ S := List.mem_filter.mpr ⟨huV, decide_eq_true hcol⟩
+              obtain ⟨v, hvK, huv⟩ := hKdom u huS hu_notK
+              have hvV : v ∈ Vrem := (List.mem_filter.mp (hKS v hvK)).1
+              have hdeg_lt := filter_length_lt_of_mem_s67 (fun w => dir u w)
+                (fun w => decide (w ∉ K) && dir u w) Vrem
+                (fun w _ hw => ((Bool.and_eq_true _ _).mp hw).2)
+                ⟨v, hvV, huv, by
+                  have hnot : decide (v ∉ K) = false := decide_eq_false (fun h => h hvK)
+                  rw [hnot]; rfl⟩
+              have herase : (Lnext u).length + 1 = (Lcur u).length := erase_length_of_mem hcol
+              have hlt_cur := (hLcur u huV).2
+              omega
+            · have hdeg_le := filter_length_le_of_imp_s67 (fun w => dir u w)
+                (fun w => decide (w ∉ K) && dir u w) Vrem
+                (fun w _ hw => ((Bool.and_eq_true _ _).mp hw).2)
+              have herase_eq : (Lcur u).erase col = Lcur u := List.erase_of_not_mem hcol
+              have hlt_cur := (hLcur u huV).2
+              dsimp only [Lnext]; rw [herase_eq]; omega
+          obtain ⟨c', hc'_mem, hc'_prop⟩ := ih Vnext Lnext hVnext_nd (by omega) hLnext
+          refine ⟨fun u => if u ∈ K then col else c' u, ?_, ?_⟩
+          · intro u huV
+            by_cases huK : u ∈ K
+            · simp only [ite_eq_left huK]; exact of_decide_eq_true (List.mem_filter.mp (hKS u huK)).2
+            · simp only [ite_eq_right huK]
+              have hu_next : u ∈ Vnext := List.mem_filter.mpr ⟨huV, decide_eq_true huK⟩
+              exact List.mem_of_mem_erase (hc'_mem u hu_next)
+          · intro u huV v hvV hadj
+            by_cases huK : u ∈ K
+            · by_cases hvK : v ∈ K
+              · exfalso
+                rcases hAdj u v hadj with h1 | h2
+                · rw [hKind u huK v hvK] at h1; cases h1
+                · rw [hKind v hvK u huK] at h2; cases h2
+              · simp only [ite_eq_left huK, ite_eq_right hvK]
+                have hv_next : v ∈ Vnext := List.mem_filter.mpr ⟨hvV, decide_eq_true hvK⟩
+                have hcm := hc'_mem v hv_next
+                intro heq
+                exact not_mem_erase_self_of_nodup (hLcur v hvV).1 (heq ▸ hcm)
+            · by_cases hvK : v ∈ K
+              · simp only [ite_eq_right huK, ite_eq_left hvK]
+                have hu_next : u ∈ Vnext := List.mem_filter.mpr ⟨huV, decide_eq_true huK⟩
+                have hcm := hc'_mem u hu_next
+                intro heq
+                exact not_mem_erase_self_of_nodup (hLcur u huV).1 (heq ▸ hcm)
+              · simp only [ite_eq_right huK, ite_eq_right hvK]
+                exact hc'_prop u (List.mem_filter.mpr ⟨huV, decide_eq_true huK⟩)
+                  v (List.mem_filter.mpr ⟨hvV, decide_eq_true hvK⟩) hadj
+  obtain ⟨c, hcm, hcp⟩ := hmain univ.length univ L huniv_nd (Nat.le_refl _) (fun u _ => hL u)
+  exact ⟨c, fun u => hcm u (huniv_all u), fun u v hadj => hcp u (huniv_all u) v (huniv_all v) hadj⟩
+
+-- ============================================================
+-- 2. Galvin's Orientation of `K_p □ K_p` & Gale–Shapley Stable Matching Kernel
+-- ============================================================
+
+/-- Undirected adjacency on the rook graph `K_p □ K_p` (`Fin p × Fin p`). -/
+def RookAdj (p : Nat) (u v : Fin p × Fin p) : Prop :=
+  (u.1 = v.1 ∧ u.2 ≠ v.2) ∨ (u.2 = v.2 ∧ u.1 ≠ v.1)
+
+def galvinCol_s67 (p : Nat) (u : Fin p × Fin p) : Nat :=
+  (u.1.val + u.2.val) % p
+
+def galvinDir_s67 (p : Nat) (u v : Fin p × Fin p) : Bool :=
+  (decide (u.1 = v.1) && decide (u.2 ≠ v.2) && decide (galvinCol_s67 p v < galvinCol_s67 p u)) ||
+  (decide (u.2 = v.2) && decide (u.1 ≠ v.1) && decide (galvinCol_s67 p u < galvinCol_s67 p v))
+
+theorem galvinCol_row_inj_s67 {p : Nat} {i j1 j2 : Fin p}
+    (heq : galvinCol_s67 p (i, j1) = galvinCol_s67 p (i, j2)) : j1 = j2 := by
+  dsimp only [galvinCol_s67] at heq
+  have hi := i.isLt; have h1 := j1.isLt; have h2 := j2.isLt
+  apply Fin.ext
+  by_cases ha : i.val + j1.val < p
+  · rw [Nat.mod_eq_of_lt ha] at heq
+    by_cases hb : i.val + j2.val < p
+    · rw [Nat.mod_eq_of_lt hb] at heq; omega
+    · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at heq; omega
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at heq
+    by_cases hb : i.val + j2.val < p
+    · rw [Nat.mod_eq_of_lt hb] at heq; omega
+    · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at heq; omega
+
+theorem galvinCol_col_inj_s67 {p : Nat} {i1 i2 j : Fin p}
+    (heq : galvinCol_s67 p (i1, j) = galvinCol_s67 p (i2, j)) : i1 = i2 := by
+  dsimp only [galvinCol_s67] at heq
+  have h1 := i1.isLt; have h2 := i2.isLt; have hj := j.isLt
+  apply Fin.ext
+  by_cases ha : i1.val + j.val < p
+  · rw [Nat.mod_eq_of_lt ha] at heq
+    by_cases hb : i2.val + j.val < p
+    · rw [Nat.mod_eq_of_lt hb] at heq; omega
+    · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at heq; omega
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at heq
+    by_cases hb : i2.val + j.val < p
+    · rw [Nat.mod_eq_of_lt hb] at heq; omega
+    · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)] at heq; omega
+
+theorem galvinDir_irrefl_s67 (p : Nat) (u : Fin p × Fin p) : galvinDir_s67 p u u = false := by
+  simp [galvinDir_s67]
+
+theorem galvinDir_covers_rook_s67 {p : Nat} {u v : Fin p × Fin p} (hadj : RookAdj p u v) :
+    galvinDir_s67 p u v = true ∨ galvinDir_s67 p v u = true := by
+  cases u with | mk u1 u2 =>
+  cases v with | mk v1 v2 =>
+  rcases hadj with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · dsimp only at h1 h2; subst h1
+    have hne : galvinCol_s67 p (u1, u2) ≠ galvinCol_s67 p (u1, v2) := fun e =>
+      h2 (galvinCol_row_inj_s67 e)
+    by_cases hlt : galvinCol_s67 p (u1, v2) < galvinCol_s67 p (u1, u2)
+    · left; simp [galvinDir_s67, h2, hlt]
+    · right; have hlt' : galvinCol_s67 p (u1, u2) < galvinCol_s67 p (u1, v2) := by omega
+      simp [galvinDir_s67, h2.symm, hlt']
+  · dsimp only at h1 h2; subst h1
+    have hne : galvinCol_s67 p (u1, u2) ≠ galvinCol_s67 p (v1, u2) := fun e =>
+      h2 (galvinCol_col_inj_s67 e)
+    by_cases hlt : galvinCol_s67 p (u1, u2) < galvinCol_s67 p (v1, u2)
+    · left; simp [galvinDir_s67, h2, hlt]
+    · right; have hlt' : galvinCol_s67 p (v1, u2) < galvinCol_s67 p (u1, u2) := by omega
+      simp [galvinDir_s67, h2.symm, hlt']
+
+def rookUniv_s67 (p : Nat) : List (Fin p × Fin p) :=
+  (List.finRange p).flatMap (fun i => (List.finRange p).map (fun j => (i, j)))
+
+theorem rookUniv_nodup_s67 (p : Nat) : (rookUniv_s67 p).Nodup := by
+  dsimp only [rookUniv_s67]
+  have hgen : ∀ l : List (Fin p), l.Nodup →
+      (l.flatMap (fun i => (List.finRange p).map (fun j => (i, j)))).Nodup := fun l => by
+    induction l with
+    | nil => intro _; exact List.nodup_nil
+    | cons x xs ih =>
+        intro hnd
+        obtain ⟨hnot, hnd_xs⟩ := List.nodup_cons.mp hnd
+        simp only [List.flatMap_cons]
+        refine List.nodup_append.mpr ⟨?_, ih hnd_xs, ?_⟩
+        · have hmap : ∀ m : List (Fin p), m.Nodup → (m.map (fun j => (x, j))).Nodup := fun m => by
+            induction m with
+            | nil => intro _; exact List.nodup_nil
+            | cons y ys ihy =>
+                intro hm
+                obtain ⟨hny, hmys⟩ := List.nodup_cons.mp hm
+                refine List.nodup_cons.mpr ⟨fun hmem => ?_, ihy hmys⟩
+                obtain ⟨z, hz, heq⟩ := List.mem_map.mp hmem
+                have : z = y := congrArg Prod.snd heq
+                exact hny (this ▸ hz)
+          exact hmap (List.finRange p) (List.nodup_finRange p)
+        · intro a ha b hb heq
+          subst heq
+          obtain ⟨j, _, rfl⟩ := List.mem_map.mp ha
+          obtain ⟨x', hx', hmem'⟩ := List.mem_flatMap.mp hb
+          obtain ⟨j', _, heq'⟩ := List.mem_map.mp hmem'
+          have : x' = x := congrArg Prod.fst heq'
+          exact hnot (this ▸ hx')
+  exact hgen (List.finRange p) (List.nodup_finRange p)
+
+theorem rookUniv_complete_s67 (p : Nat) (u : Fin p × Fin p) : u ∈ rookUniv_s67 p :=
+  List.mem_flatMap.mpr ⟨u.1, List.mem_finRange _, List.mem_map.mpr ⟨u.2, List.mem_finRange _, rfl⟩⟩
+
+theorem galvinDir_outdeg_s67 {p : Nat} (hp : 1 ≤ p) (u : Fin p × Fin p) :
+    ((rookUniv_s67 p).filter (fun v => galvinDir_s67 p u v)).length = p - 1 := by
+  let c := galvinCol_s67 p u
+  have hc_lt : c < p := Nat.mod_lt _ (by omega)
+  let rowOut := (List.finRange p).filter (fun j => decide (galvinCol_s67 p (u.1, j) < c))
+  let colOut := (List.finRange p).filter (fun i => decide (c < galvinCol_s67 p (i, u.2)))
+  let outL := rowOut.map (fun j => (u.1, j)) ++ colOut.map (fun i => (i, u.2))
+  have houtL_nd : outL.Nodup := by
+    have hrm : ∀ l : List (Fin p), l.Nodup → (l.map (fun j => (u.1, j))).Nodup := fun l => by
+      induction l with
+      | nil => intro _; exact List.nodup_nil
+      | cons y ys ih =>
+          intro hnd; obtain ⟨hn, hys⟩ := List.nodup_cons.mp hnd
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hys⟩
+          obtain ⟨z, hz, heq⟩ := List.mem_map.mp hm
+          have hz_eq : z = y := congrArg Prod.snd heq
+          exact hn (hz_eq ▸ hz)
+    have hcm : ∀ l : List (Fin p), l.Nodup → (l.map (fun i => (i, u.2))).Nodup := fun l => by
+      induction l with
+      | nil => intro _; exact List.nodup_nil
+      | cons y ys ih =>
+          intro hnd; obtain ⟨hn, hys⟩ := List.nodup_cons.mp hnd
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hys⟩
+          obtain ⟨z, hz, heq⟩ := List.mem_map.mp hm
+          have hz_eq : z = y := congrArg Prod.fst heq
+          exact hn (hz_eq ▸ hz)
+    refine List.nodup_append.mpr ⟨hrm _ (nodup_filter_fin _ _ (List.nodup_finRange p)),
+      hcm _ (nodup_filter_fin _ _ (List.nodup_finRange p)), fun a ha b hb heq => ?_⟩
+    subst heq
+    obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ha
+    obtain ⟨i, hi, heq'⟩ := List.mem_map.mp hb
+    have h1 : i = u.1 := congrArg Prod.fst heq'
+    have h2 : u.2 = j := congrArg Prod.snd heq'
+    have hjlt : galvinCol_s67 p (u.1, j) < c := of_decide_eq_true (List.mem_filter.mp hj).2
+    have hilt : c < galvinCol_s67 p (i, u.2) := of_decide_eq_true (List.mem_filter.mp hi).2
+    rw [h1, h2] at hilt; omega
+  have hsub1 : ∀ v ∈ (rookUniv_s67 p).filter (fun v => galvinDir_s67 p u v), v ∈ outL := fun v hv => by
+    have hd := (List.mem_filter.mp hv).2
+    simp only [galvinDir_s67, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hd
+    rcases hd with ⟨⟨h1, _⟩, hlt⟩ | ⟨⟨h1, _⟩, hlt⟩
+    · refine List.mem_append_left _ (List.mem_map.mpr ⟨v.2, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ?_⟩, ?_⟩)
+      · change galvinCol_s67 p (u.1, v.2) < c; simpa [h1] using hlt
+      · exact Prod.ext h1 rfl
+    · refine List.mem_append_right _ (List.mem_map.mpr ⟨v.1, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ?_⟩, ?_⟩)
+      · change c < galvinCol_s67 p (v.1, u.2); simpa [h1] using hlt
+      · exact Prod.ext rfl h1
+  have hsub2 : ∀ v ∈ outL, v ∈ (rookUniv_s67 p).filter (fun v => galvinDir_s67 p u v) := fun v hv => by
+    refine List.mem_filter.mpr ⟨rookUniv_complete_s67 p v, ?_⟩
+    cases List.mem_append.mp hv with
+    | inl hr =>
+        obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+        have hlt : galvinCol_s67 p (u.1, j) < c := of_decide_eq_true (List.mem_filter.mp hj).2
+        have hne : u.2 ≠ j := fun e => by subst e; exact Nat.lt_irrefl _ hlt
+        simp only [galvinDir_s67, decide_true, Bool.true_and, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+        left; exact ⟨hne, hlt⟩
+    | inr hc' =>
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc'
+        have hlt : c < galvinCol_s67 p (i, u.2) := of_decide_eq_true (List.mem_filter.mp hi).2
+        have hne : u.1 ≠ i := fun e => by subst e; exact Nat.lt_irrefl _ hlt
+        simp only [galvinDir_s67, decide_true, Bool.true_and, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+        right; exact ⟨hne, hlt⟩
+  have hle1 := nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (rookUniv_nodup_s67 p)) hsub1
+  have hle2 := nodup_length_le_of_subset _ _ houtL_nd hsub2
+  have hout_eq : outL.length = rowOut.length + colOut.length := by
+    dsimp only [outL]; rw [List.length_append, List.length_map, List.length_map]
+  -- Exact lengths `rowOut.length = c` and `colOut.length = p - 1 - c`:
+  have hrow_eq : rowOut.length = c := by
+    let vals := rowOut.map (fun j => galvinCol_s67 p (u.1, j))
+    have hvals_nd : vals.Nodup := by
+      have hgen : ∀ l : List (Fin p), l.Nodup → (l.map (fun j => galvinCol_s67 p (u.1, j))).Nodup := fun l => by
+        induction l with
+        | nil => intro _; exact List.nodup_nil
+        | cons y ys ih =>
+            intro hnd; obtain ⟨hn, hys⟩ := List.nodup_cons.mp hnd
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hys⟩
+            obtain ⟨z, hz, heq⟩ := List.mem_map.mp hm
+            exact hn (galvinCol_row_inj_s67 heq ▸ hz)
+      exact hgen rowOut (nodup_filter_fin _ _ (List.nodup_finRange p))
+    have hs1 : ∀ x ∈ vals, x ∈ List.range c := fun x hx => by
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hx
+      exact List.mem_range.mpr (of_decide_eq_true (List.mem_filter.mp hj).2)
+    have hs2 : ∀ x ∈ List.range c, x ∈ vals := fun x hx => by
+      have hxc : x < c := List.mem_range.mp hx
+      let j : Fin p := ⟨(x + p - u.1.val) % p, Nat.mod_lt _ (by omega)⟩
+      have hcol_j : galvinCol_s67 p (u.1, j) = x := by
+        dsimp only [galvinCol_s67, j]
+        have hi := u.1.isLt
+        have e : (u.1.val + (x + p - u.1.val) % p) % p = (u.1.val + (x + p - u.1.val)) % p := by
+          rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+        rw [e]
+        have e2 : u.1.val + (x + p - u.1.val) = x + p := by omega
+        rw [e2, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      exact List.mem_map.mpr ⟨j, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true (hcol_j ▸ hxc)⟩, hcol_j⟩
+    have hl1 := nodup_length_le_of_subset vals (List.range c) hvals_nd hs1
+    have hl2 := nodup_length_le_of_subset (List.range c) vals List.nodup_range hs2
+    rw [List.length_map, List.length_range] at hl1 hl2; omega
+  have hcol_eq : colOut.length = p - 1 - c := by
+    let vals := colOut.map (fun i => galvinCol_s67 p (i, u.2) - (c + 1))
+    have hvals_nd : vals.Nodup := by
+      have hgen : ∀ l : List (Fin p), l.Nodup → (∀ i ∈ l, c < galvinCol_s67 p (i, u.2)) →
+          (l.map (fun i => galvinCol_s67 p (i, u.2) - (c + 1))).Nodup := fun l => by
+        induction l with
+        | nil => intro _ _; exact List.nodup_nil
+        | cons y ys ih =>
+            intro hnd hall; obtain ⟨hn, hys⟩ := List.nodup_cons.mp hnd
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hys (fun z hz => hall z (List.mem_cons_of_mem _ hz))⟩
+            obtain ⟨z, hz, heq⟩ := List.mem_map.mp hm
+            have h1 := hall z (List.mem_cons_of_mem _ hz)
+            have h2 := hall y (List.mem_cons_self ..)
+            dsimp only at heq
+            have heq' : galvinCol_s67 p (z, u.2) = galvinCol_s67 p (y, u.2) := by omega
+            exact hn (galvinCol_col_inj_s67 heq' ▸ hz)
+      exact hgen colOut (nodup_filter_fin _ _ (List.nodup_finRange p))
+        (fun i hi => of_decide_eq_true (List.mem_filter.mp hi).2)
+    have hs1 : ∀ x ∈ vals, x ∈ List.range (p - 1 - c) := fun x hx => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+      have hlt : galvinCol_s67 p (i, u.2) < p := Nat.mod_lt _ (by omega)
+      have hgt : c < galvinCol_s67 p (i, u.2) := of_decide_eq_true (List.mem_filter.mp hi).2
+      exact List.mem_range.mpr (by omega)
+    have hs2 : ∀ x ∈ List.range (p - 1 - c), x ∈ vals := fun x hx => by
+      have hxlt : x < p - 1 - c := List.mem_range.mp hx
+      let target := c + 1 + x
+      have ht_lt : target < p := by omega
+      let i : Fin p := ⟨(target + p - u.2.val) % p, Nat.mod_lt _ (by omega)⟩
+      have hcol_i : galvinCol_s67 p (i, u.2) = target := by
+        dsimp only [galvinCol_s67, i]
+        have hj := u.2.isLt
+        have e : ((target + p - u.2.val) % p + u.2.val) % p = ((target + p - u.2.val) + u.2.val) % p := by
+          rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+        rw [e]
+        have e2 : target + p - u.2.val + u.2.val = target + p := by omega
+        rw [e2, Nat.add_mod_right, Nat.mod_eq_of_lt ht_lt]
+      refine List.mem_map.mpr ⟨i, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true (by rw [hcol_i]; dsimp only [target]; omega)⟩, ?_⟩
+      rw [hcol_i]; dsimp only [target]; omega
+    have hl1 := nodup_length_le_of_subset vals (List.range (p - 1 - c)) hvals_nd hs1
+    have hl2 := nodup_length_le_of_subset (List.range (p - 1 - c)) vals List.nodup_range hs2
+    rw [List.length_map, List.length_range] at hl1 hl2; omega
+  omega
+
+/-- **Gale–Shapley Stable Matching Kernel Theorem for Galvin's Orientation of `K_p □ K_p` (`v25.0.0`)**:
+    Every nonempty nodup subset `S ⊆ Fin p × Fin p` admits a kernel `K ⊆ S` under `galvinDir_s67 p`. -/
+theorem gale_shapley_kernel_Kp_box_Kp {p : Nat} (S : List (Fin p × Fin p))
+    (hS_nd : S.Nodup) (_hS_ne : S ≠ []) :
+    ∃ K : List (Fin p × Fin p),
+      (∀ x ∈ K, x ∈ S) ∧
+      (∀ x ∈ K, ∀ y ∈ K, galvinDir_s67 p x y = false) ∧
+      (∀ u ∈ S, u ∉ K → ∃ v ∈ K, galvinDir_s67 p u v = true) := by
+  -- Strong induction on `unp.length` maintaining the 4 standard Gale–Shapley invariants!
+  have hgs : ∀ N : Nat, ∀ (unp : List (Fin p × Fin p)) (hold : Fin p → Option (Fin p)),
+      unp.Nodup → unp.length ≤ N →
+      (∀ e ∈ unp, e ∈ S) →
+      (∀ j i, hold j = some i → (i, j) ∈ S) →
+      (∀ j1 j2 i, hold j1 = some i → hold j2 = some i → j1 = j2) →
+      (∀ e ∈ S, e ∉ unp → ∃ i', hold e.2 = some i' ∧ (i' = e.1 ∨ galvinCol_s67 p e < galvinCol_s67 p (i', e.2))) →
+      (∀ j i, hold j = some i → ∀ e ∈ unp, e.1 = i → galvinCol_s67 p (i, j) < galvinCol_s67 p e) →
+      ∃ holdF : Fin p → Option (Fin p),
+        (∀ j i, holdF j = some i → (i, j) ∈ S) ∧
+        (∀ j1 j2 i, holdF j1 = some i → holdF j2 = some i → j1 = j2) ∧
+        (∀ e ∈ S,
+          (∃ i', holdF e.2 = some i' ∧ (i' = e.1 ∨ galvinCol_s67 p e < galvinCol_s67 p (i', e.2))) ∨
+          (∃ j', holdF j' = some e.1 ∧ galvinCol_s67 p (e.1, j') < galvinCol_s67 p e)) := by
+    intro N
+    induction N with
+    | zero =>
+        intro unp hold _ hlen _ hI1 hI2 hI3 _
+        have hnil : unp = [] := by cases unp with | nil => rfl | cons _ _ => simp at hlen
+        subst hnil
+        exact ⟨hold, hI1, hI2, fun e he => Or.inl (hI3 e he List.not_mem_nil)⟩
+    | succ N ih =>
+        intro unp hold hunp_nd hunp_len hunp_sub hI1 hI2 hI3 hI4
+        -- Check if there exists an unmatched row `i` that still has an edge in `unp`:
+        let isFreeRow : Fin p → Bool := fun i =>
+          !(List.finRange p).any (fun j => decide (hold j = some i))
+        let freeEdges := unp.filter (fun e => isFreeRow e.1)
+        by_cases hfe : freeEdges = []
+        · -- Terminated! Every `e ∈ unp` has `e.1` matched, so `(I4)` covers it!
+          refine ⟨hold, hI1, hI2, fun e heS => ?_⟩
+          by_cases heU : e ∈ unp
+          · right
+            have hnotfree : isFreeRow e.1 = false := by
+              cases hf : isFreeRow e.1
+              · rfl
+              · exfalso
+                have hm : e ∈ freeEdges := List.mem_filter.mpr ⟨heU, hf⟩
+                rw [hfe] at hm; cases hm
+            dsimp only [isFreeRow] at hnotfree
+            have hany : (List.finRange p).any (fun j => decide (hold j = some e.1)) = true := by
+              cases h : (List.finRange p).any (fun j => decide (hold j = some e.1))
+              · rw [h] at hnotfree; simp at hnotfree
+              · rfl
+            obtain ⟨j', _, hj'⟩ := List.any_eq_true.mp hany
+            have hhj' : hold j' = some e.1 := of_decide_eq_true hj'
+            exact ⟨j', hhj', hI4 j' e.1 hhj' e heU rfl⟩
+          · exact Or.inl (hI3 e heS heU)
+        · -- Pick an unmatched row `i0` with at least one edge in `unp`, and its min-`galvinCol` edge `(i0, j0)`:
+          obtain ⟨e0, he0_fe⟩ : ∃ e0, e0 ∈ freeEdges := by
+            cases hfc : freeEdges with | nil => exact absurd hfc hfe | cons x _ => exact ⟨x, List.mem_cons_self ..⟩
+          let i0 := e0.1
+          have hi0_free : ∀ j : Fin p, hold j ≠ some i0 := fun j hj => by
+            have htr : isFreeRow i0 = true := (List.mem_filter.mp he0_fe).2
+            dsimp only [isFreeRow] at htr
+            have hany : (List.finRange p).any (fun j => decide (hold j = some i0)) = true :=
+              List.any_eq_true.mpr ⟨j, List.mem_finRange j, decide_eq_true hj⟩
+            rw [hany] at htr; simp at htr
+          let rowEdges := unp.filter (fun e => decide (e.1 = i0))
+          have hre_ne : rowEdges ≠ [] := by
+            intro hnil
+            have hm : e0 ∈ rowEdges := List.mem_filter.mpr ⟨(List.mem_filter.mp he0_fe).1, decide_eq_true rfl⟩
+            rw [hnil] at hm; cases hm
+          obtain ⟨eStar, heStar_re, heStar_min⟩ := exists_min_on_list_s54 rowEdges (galvinCol_s67 p) hre_ne
+          have heStar_unp : eStar ∈ unp := (List.mem_filter.mp heStar_re).1
+          have heStar_i0 : eStar.1 = i0 := of_decide_eq_true (List.mem_filter.mp heStar_re).2
+          have heStar_S : eStar ∈ S := hunp_sub eStar heStar_unp
+          let j0 := eStar.2
+          have heStar_eq : eStar = (i0, j0) := Prod.ext heStar_i0 rfl
+          let unp' := unp.erase eStar
+          have hunp'_nd : unp'.Nodup := nodup_erase_of_nodup hunp_nd
+          have hunp'_len : unp'.length ≤ N := by
+            have := erase_length_of_mem heStar_unp
+            dsimp only [unp']; omega
+          have hunp'_sub : ∀ e ∈ unp', e ∈ S := fun e he => hunp_sub e (List.mem_of_mem_erase he)
+          -- Column `j0` compares `i0` with `hold j0`:
+          let accept : Bool := match hold j0 with
+            | none => true
+            | some iCur => decide (galvinCol_s67 p (iCur, j0) < galvinCol_s67 p (i0, j0))
+          let hold' : Fin p → Option (Fin p) := fun j =>
+            if j = j0 then (if accept then some i0 else hold j0) else hold j
+          -- Verify the 4 invariants for `(unp', hold')`:
+          have hI1' : ∀ j i, hold' j = some i → (i, j) ∈ S := by
+            intro j i hj
+            dsimp only [hold'] at hj
+            by_cases hjj : j = j0
+            · subst hjj; rw [ite_eq_left rfl] at hj
+              by_cases hacc : accept = true
+              · rw [ite_eq_left hacc] at hj
+                have hi : i = i0 := Option.some.inj hj.symm
+                subst hi; rwa [← heStar_eq]
+              · rw [ite_eq_right hacc] at hj; exact hI1 j0 i hj
+            · rw [ite_eq_right hjj] at hj; exact hI1 j i hj
+          have hI2' : ∀ j1 j2 i, hold' j1 = some i → hold' j2 = some i → j1 = j2 := by
+            intro j1 j2 i h1 h2
+            dsimp only [hold'] at h1 h2
+            by_cases hj1 : j1 = j0 <;> by_cases hj2 : j2 = j0
+            · exact hj1.trans hj2.symm
+            · subst hj1; rw [ite_eq_left rfl] at h1; rw [ite_eq_right hj2] at h2
+              by_cases hacc : accept = true
+              · rw [ite_eq_left hacc] at h1
+                have hi : i = i0 := Option.some.inj h1.symm
+                exact absurd (hi ▸ h2) (hi0_free j2)
+              · rw [ite_eq_right hacc] at h1; exact hI2 j0 j2 i h1 h2
+            · subst hj2; rw [ite_eq_right hj1] at h1; rw [ite_eq_left rfl] at h2
+              by_cases hacc : accept = true
+              · rw [ite_eq_left hacc] at h2
+                have hi : i = i0 := Option.some.inj h2.symm
+                exact absurd (hi ▸ h1) (hi0_free j1)
+              · rw [ite_eq_right hacc] at h2; exact hI2 j1 j0 i h1 h2
+            · rw [ite_eq_right hj1] at h1; rw [ite_eq_right hj2] at h2; exact hI2 j1 j2 i h1 h2
+          -- Monotonicity of `hold j0` (either stays same or strictly increases `galvinCol`):
+          have hj0_mono : ∀ iCur, hold j0 = some iCur →
+              ∃ iNew, hold' j0 = some iNew ∧ (iNew = iCur ∨ galvinCol_s67 p (iCur, j0) < galvinCol_s67 p (iNew, j0)) := by
+            intro iCur hcur
+            dsimp only [hold']; rw [ite_eq_left rfl]
+            by_cases hacc : accept = true
+            · rw [ite_eq_left hacc]
+              refine ⟨i0, rfl, Or.inr ?_⟩
+              dsimp only [accept] at hacc; rw [hcur] at hacc
+              exact of_decide_eq_true hacc
+            · rw [ite_eq_right hacc]; exact ⟨iCur, hcur, Or.inl rfl⟩
+          have hI3' : ∀ e ∈ S, e ∉ unp' →
+              ∃ i', hold' e.2 = some i' ∧ (i' = e.1 ∨ galvinCol_s67 p e < galvinCol_s67 p (i', e.2)) := by
+            intro e heS he_not
+            by_cases hee : e = eStar
+            · subst hee
+              rw [heStar_eq]
+              dsimp only [hold']; rw [ite_eq_left rfl]
+              by_cases hacc : accept = true
+              · rw [ite_eq_left hacc]; exact ⟨i0, rfl, Or.inl rfl⟩
+              · rw [ite_eq_right hacc]
+                cases hcur : hold j0 with
+                | none => dsimp only [accept] at hacc; rw [hcur] at hacc; simp at hacc
+                | some iCur =>
+                    dsimp only [accept] at hacc; rw [hcur] at hacc
+                    have hne : iCur ≠ i0 := fun eq => hi0_free j0 (eq ▸ hcur)
+                    have hcol_ne : galvinCol_s67 p (iCur, j0) ≠ galvinCol_s67 p (i0, j0) :=
+                      fun eq => hne (galvinCol_col_inj_s67 eq)
+                    have hnlt : ¬(galvinCol_s67 p (iCur, j0) < galvinCol_s67 p (i0, j0)) := by
+                      intro hlt; exact hacc (decide_eq_true hlt)
+                    exact ⟨iCur, rfl, Or.inr (by omega)⟩
+            · have he_not_unp : e ∉ unp := fun hm => he_not (mem_erase_of_ne_galvin_s67 hee hm)
+              obtain ⟨i', hi', hord⟩ := hI3 e heS he_not_unp
+              by_cases hj : e.2 = j0
+              · rw [hj] at hi' hord ⊢
+                obtain ⟨iNew, hiNew, hmono⟩ := hj0_mono i' hi'
+                refine ⟨iNew, hiNew, ?_⟩
+                rcases hord with rfl | hlt1 <;> rcases hmono with rfl | hlt2
+                · exact Or.inl rfl
+                · refine Or.inr ?_; change galvinCol_s67 p (e.1, e.2) < galvinCol_s67 p (iNew, j0); rw [hj]; exact hlt2
+                · exact Or.inr hlt1
+                · exact Or.inr (Nat.lt_trans hlt1 hlt2)
+              · refine ⟨i', ?_, hord⟩
+                dsimp only [hold']; rw [ite_eq_right hj]; exact hi'
+          have hI4' : ∀ j i, hold' j = some i → ∀ e ∈ unp', e.1 = i →
+              galvinCol_s67 p (i, j) < galvinCol_s67 p e := by
+            intro j i hj e heU' hei
+            have heU : e ∈ unp := List.mem_of_mem_erase heU'
+            dsimp only [hold'] at hj
+            by_cases hjj : j = j0
+            · subst hjj; rw [ite_eq_left rfl] at hj
+              by_cases hacc : accept = true
+              · rw [ite_eq_left hacc] at hj
+                have hi : i = i0 := Option.some.inj hj.symm
+                subst hi
+                have he_re : e ∈ rowEdges := List.mem_filter.mpr ⟨heU, decide_eq_true hei⟩
+                have hle := heStar_min e he_re
+                have hne : e ≠ eStar := fun eq => not_mem_erase_self_of_nodup hunp_nd (eq ▸ heU')
+                have hne_col : galvinCol_s67 p eStar ≠ galvinCol_s67 p e := fun eq => by
+                  rw [heStar_eq] at eq
+                  cases e with | mk ea eb =>
+                  dsimp only at hei eq
+                  subst hei
+                  exact hne (Prod.ext heStar_i0.symm (galvinCol_row_inj_s67 eq).symm)
+                rw [heStar_eq] at hle hne_col; omega
+              · rw [ite_eq_right hacc] at hj; exact hI4 j0 i hj e heU hei
+            · rw [ite_eq_right hjj] at hj; exact hI4 j i hj e heU hei
+          exact ih unp' hold' hunp'_nd hunp'_len hunp'_sub hI1' hI2' hI3' hI4'
+  obtain ⟨holdF, hF1, hF2, hF3⟩ := hgs S.length S (fun _ => none) hS_nd (Nat.le_refl _)
+    (fun _ h => h) (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)
+    (fun e he hne => absurd he hne) (fun _ _ h => by cases h)
+  let K := (List.finRange p).filterMap (fun j => (holdF j).map (fun i => (i, j)))
+  have hK_iff : ∀ u : Fin p × Fin p, u ∈ K ↔ holdF u.2 = some u.1 := fun u => by
+    dsimp only [K]
+    constructor
+    · intro hm
+      obtain ⟨j, _, hj⟩ := List.mem_filterMap.mp hm
+      cases h : holdF j with
+      | none => rw [h] at hj; simp at hj
+      | some i =>
+          rw [h] at hj; simp only [Option.map_some, Option.some.injEq] at hj
+          have h1 : i = u.1 := congrArg Prod.fst hj
+          have h2 : j = u.2 := congrArg Prod.snd hj
+          rw [← h1, ← h2]; exact h
+    · intro hh
+      exact List.mem_filterMap.mpr ⟨u.2, List.mem_finRange u.2, by rw [hh]; rfl⟩
+  refine ⟨K, ?_, ?_, ?_⟩
+  · intro x hx; exact hF1 x.2 x.1 ((hK_iff x).mp hx)
+  · intro x hx y hy
+    have hfx := (hK_iff x).mp hx
+    have hfy := (hK_iff y).mp hy
+    dsimp only [galvinDir_s67]
+    by_cases h1 : x.1 = y.1
+    · have h2 : x.2 = y.2 := hF2 x.2 y.2 x.1 hfx (h1 ▸ hfy)
+      simp [h1, h2]
+    · by_cases h2 : x.2 = y.2
+      · rw [h2] at hfx
+        have : x.1 = y.1 := Option.some.inj (hfx.symm.trans hfy)
+        exact absurd this h1
+      · simp [h1, h2]
+  · intro u huS hu_notK
+    rcases hF3 u huS with ⟨i', hi', hord⟩ | ⟨j', hj', hlt⟩
+    · have hne : i' ≠ u.1 := fun e => hu_notK ((hK_iff u).mpr (e ▸ hi'))
+      have hlt : galvinCol_s67 p u < galvinCol_s67 p (i', u.2) := by
+        cases hord with
+        | inl e => exact absurd e hne
+        | inr h => exact h
+      refine ⟨(i', u.2), (hK_iff (i', u.2)).mpr hi', ?_⟩
+      simp [galvinDir_s67, hne.symm, hlt]
+    · have hne : u.2 ≠ j' := fun e => hu_notK ((hK_iff u).mpr (e ▸ hj'))
+      refine ⟨(u.1, j'), (hK_iff (u.1, j')).mpr hj', ?_⟩
+      simp [galvinDir_s67, hne, hlt]
+
+-- ============================================================
+-- 3. Galvin's Theorem (Dinitz Conjecture) & Exact `χ_ℓ(H_p^2) = p`
+-- ============================================================
+
+/-- **Galvin's Theorem / Dinitz Conjecture (`v25.0.0`)**:
+    For ALL `p ≥ 1`, the rook graph `K_p □ K_p` has exact list chromatic number `χ_ℓ(K_p □ K_p) = p`. -/
+theorem galvin_Kp_box_Kp_choosable {p : Nat} (hp : 1 ≤ p) :
+    HasListChromaticNumber (RookAdj p) p := by
+  refine ⟨?_, ?_⟩
+  · intro L hL
+    exact kernel_lemma_list_colorable (rookUniv_s67 p) (rookUniv_nodup_s67 p)
+      (rookUniv_complete_s67 p) (galvinDir_s67 p) (galvinDir_irrefl_s67 p)
+      (RookAdj p) (fun _ _ h => galvinDir_covers_rook_s67 h)
+      (fun S hnd hne => gale_shapley_kernel_Kp_box_Kp S hnd hne) L
+      (fun u => ⟨(hL u).1, by rw [galvinDir_outdeg_s67 hp u]; have := (hL u).2; omega⟩)
+  · intro k' hk'
+    obtain ⟨f, hf⟩ := proper_coloring_of_list_colorable_s58 hk'
+    -- The `p` vertices `(⟨0, hp⟩, j)` for `j : Fin p` form a `K_p`-clique!
+    let a0 : Fin p := ⟨0, hp⟩
+    let img := (List.finRange p).map (fun j => f (a0, j))
+    have himg_nd : img.Nodup := by
+      have hgen : ∀ l : List (Fin p), l.Nodup → (l.map (fun j => f (a0, j))).Nodup := fun l => by
+        induction l with
+        | nil => intro _; exact List.nodup_nil
+        | cons x xs ih =>
+            intro hnd; obtain ⟨hn, hxs⟩ := List.nodup_cons.mp hnd
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hxs⟩
+            obtain ⟨y, hy, heq⟩ := List.mem_map.mp hm
+            have hne : y ≠ x := fun e => hn (e ▸ hy)
+            exact hf (a0, y) (a0, x) (Or.inl ⟨rfl, hne⟩) heq
+      exact hgen (List.finRange p) (List.nodup_finRange p)
+    have hle := nodup_length_le_of_subset img (List.finRange k') himg_nd (fun _ _ => List.mem_finRange _)
+    rw [List.length_map, List.length_finRange, List.length_finRange] at hle; exact hle
+
+/-- **Complete Exact List Chromatic Number of ALL 2-Disc Hanoi Graphs (`v25.0.0`)**:
+    For ALL `p ≥ 1`, `χ_ℓ(H_p^2) = p` (via Galvin's Theorem since `H_p^2` embeds as a spanning
+    subgraph of `K_p □ K_p`). -/
+theorem hanoi_n2_list_chromatic_exact {p : Nat} (hp : 1 ≤ p) :
+    HasListChromaticNumber (HanoiAdj (p := p) (n := 2)) p := by
+  let d0 : Fin 2 := ⟨0, by decide⟩
+  let d1 : Fin 2 := ⟨1, by decide⟩
+  let toPair : State p 2 → Fin p × Fin p := fun u => (u d0, u d1)
+  let fromPair : Fin p × Fin p → State p 2 := fun uv i => if i.val = 0 then uv.1 else uv.2
+  have hfg : ∀ u : State p 2, fromPair (toPair u) = u := fun u => by
+    funext i; dsimp only [fromPair, toPair]
+    have hi : i.val = 0 ∨ i.val = 1 := by have := i.isLt; omega
+    rcases hi with h0 | h1
+    · rw [ite_eq_left h0]; congr 1; exact (Fin.ext h0).symm
+    · rw [ite_eq_right (by omega)]; congr 1; exact (Fin.ext h1).symm
+  have hembed : ∀ u v : State p 2, HanoiAdj u v → RookAdj p (toPair u) (toPair v) := by
+    intro u v hadj
+    obtain ⟨d, hne, hother, _⟩ := hadj
+    have hd : d.val = 0 ∨ d.val = 1 := by have := d.isLt; omega
+    rcases hd with h0 | h1
+    · have ed : d = d0 := Fin.ext h0; subst ed
+      exact Or.inr ⟨hother d1 (by decide), hne⟩
+    · have ed : d = d1 := Fin.ext h1; subst ed
+      exact Or.inl ⟨hother d0 (by decide), hne⟩
+  refine ⟨?_, ?_⟩
+  · intro L hL
+    have hgal := (galvin_Kp_box_Kp_choosable hp).1 (fun uv => L (fromPair uv)) (fun uv => hL (fromPair uv))
+    obtain ⟨c, hcm, hcp⟩ := hgal
+    refine ⟨fun u => c (toPair u), fun u => ?_, fun u v hadj => hcp _ _ (hembed u v hadj)⟩
+    have hm := hcm (toPair u)
+    rwa [hfg u] at hm
+  · intro k' hk'
+    obtain ⟨f, hf⟩ := proper_coloring_of_list_colorable_s58 hk'
+    exact (chromatic_hanoi_exact hp (by omega : 1 ≤ 2)).2 k' f hf
+
+/-! ### Track 3A: Exact Band-7 Diameter `diam(H_5^7) = 19 = frameStewart 5 7` (`v25.0.0`) -/
+
+private def hub56WChunk_s67_b0 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x9065284a4174a0484a128120682e4982641849c7849d271dc78120471dc76498254992609d271e12849c771dc7811c78124b81e4b8320781e4e93a0e81dcb7098b739c28320793a4c81e0781e4181e41) (0x849c784a1271e12749c771e01805c771d926095264982749c784a1271dc771e0171e0192e0792e0c81e079064181e0772dc262dce70a0c81e4e9320781e0793a0e93a128061274a0181a419260982e12)) (cond (Nat.ble r 2) (0x82a0984a4095e5784a0582a5795e0974a0484a0484a4a81e4a85e0781e569061681dd77099775dc285e1695e5681e0781e4e81e4c849c7849c7749c78120471dc76498254982649c771e04811c7749c7) (0x749d28060174a12849c7849c7749c78020071dc76498254982649c771e00801c7749c7849c784a4a81e4a81e0c81e569061681dca7098a709ce81e1690e5683a0c81e4e81e4c84a0084a0074a0590249))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x95695a564e93a55a569595e4682a4e95e5783a0b93a4183a4b84a00801d274a0590246816098164195e17825d28021785dd274a04811d284a1280601749d281a419260981a06926418260674a0481212) (0x61dcd7358761d87705877061285615749d2816559560581a05956558160674a0080212749d28060174a1292a559560a82e55a569594e5395695a564e93a0a94e4e92a0e82e5393a0e92e4a9565582a0b)) (cond (Nat.ble r 6) (0x7558d635d585615715c671615855c57198d701c07358d635c17058d735cd61dcd61d8d61dd67059661d4d5090d5094d61d9670dd661d8d61dcd61dcd735877358d61d87705c161d87535424354d5098d) (0x6499271dc784a12749c771e1274a12755877558761d87755d561d87509424354d5358761dcd7358d61d877358d7358351d8351d4751d956555651d02454d54090251d5660d9651d4751d8351d83735d5)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x92e558565581606856559560581a559565284a128020084a1274a018061274a12801c7801c771dc78020071dc76098254992649c771e12849d271dc7849d284a0171e0171dc771e01805c771d8260952) (0x62d8252d8e609c771e0e831c771dc7805c78065581e5581e0781e559560781dc270995709c281e0792a5681e0781e4b81e4b956079560781e079565581e07709c2655c270a0781e4a95a0781e0792e07)) (cond (Nat.ble r 10) (0x71e0e73a0e749c174992705cb80606725cb74a01849d280592711d2749c472dcb819c9805d261dd26498761dc17058761d52509125494264987749d261d8761dc161dc182dc782dcc71dc783a0e739c7) (0x7118761d52509125095261d87711c461d9261dd261dd2749877499261d87705c161d8754942449525099261dd27498761d87705877060b71e0b731c771e01805c771d8b6094b6398271dc783a0c71dc7))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x875c771dc7839c7831d2701d2701927161d875dd725d28761d875d2715dd8761d72592711d2711d2829c7829c771dc78761d775c76099d5759d609c77761d875c771dc7839c7831d261dd261d9261dc4) (0x649c680609725c671a09805c971992711c474992649c170592749d261dd261d9261dc07018761d52509125095261d87701c061d9261dd261dd2829c7829c771dc78761d775c76099d5759d609c77761d)) (cond (Nat.ble r 14) (0x72a1d8761d739cb8420e73a0b82a01805ca72e0b9765d8760b8165d9761d825ca8761d875ce72e0e805ce82dd2705c1649927161d875dd719c58761d775c6649dd775dd64992705c1649d2749c170592) (0x51d8d5354751d816054751d0d408cd43502535476358d51d4751d8151d81749c170592649c580601715c671601805c571992701c074992649c17059274a0a84201729cb8425d9761d8420b9765d8760b))))
+
+private def hub56WChunk_s67_b1 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x274dd309074755d5750741d0750d0750d8d605815354d62ddd7759d62d85775dd675865359d6759d5354d605815358d635476354751d476759d575474091d3751d409475759d6754751d47635476358d) (0x649d2705877058761d87705c161d8750942449525498761dd27499261d87749927498151d8151d4751d816054751d02408cd4350d51d476358d5354751d8d5358d50d0750d0741d075755d47507308dd)) (cond (Nat.ble r 2) (0x71d826094b6298b71dc782a0c71dc771e0b7320b805cb819c572dcb80606715cb80601849d2749c0701d274992705c174992749c161dc161d8761dc17058761d42509125495261d87749d26498761dd2) (0x81a1881a0790a4b8564b832158564e93a4e8564b93a4b83a418324c83a0c906158564691e55805c7805c771dc78060171dc76098252d8a62dc771e0a831c771dc782dcc82e0171e0171dc771e01805c7))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x9424691e1592e4192e0e93a0c9060e8324c8561593a4e93a128061274a0181a4281a0783a128061274a0174a01749d28060683a0681e4284a01849d28060690a0681e1884a01849d2805d2805d274a01) (0x8761d80e1781a4e8224c84a0084a0074a0592e498321884a4284a4284a05832499361874a1884a1884a1275612849d57561581a07756128061274a0184a01749d2805d57560681e1592e1592e0c85615)) (cond (Nat.ble r 6) (0x8220c8061d875dd8064a8765d8764e80ddd8761d80e0c81a4e8224c84a0684a0874a018761d7760184a1d8761d84a037761d8760374a0684a0884a4a81a4a822178061d875dd8064a8765d8764e80ddd) (0x805d2775dd775d274a06819d284a1280601749d281a4b91a098260691a4b8260974a01805d2849d28120484a1284a1484a1474a1492e458320984a4284a4284a14832459360974a0484a0484a4a81a4a)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x92a4691a0a82e419765d876419065d9761d9060a8761d8760e82e4691a0e92e4a91a4682a0b9065d9761d906419765d8764182a1d8761d83a0b91a4683a4b84a06819d274a018761d776018061d875dd) (0x675dd675cd60d5d6759d60d8d619cd621cd735957358d6559572dc671d95735c17358d7058d7058d635c165595719c77561280200849d28164b91a0581a0591a4b8160684a01805d2749d28060174a12)) (cond (Nat.ble r 10) (0x7358d7358151986521555055d5751d505815759d5758150d1d5755d50d555198652181735c67198d635c1775dd675c1705dd7759d7058d6759d6758d635c67198d735cd619cd6218d6059d6755d605cd) (0x81e0680601849d284a01805d2749d280601849d284a157560681dd57561581a07756018061274a1280601749d2849d57561284a1275595719c76559572dc671d95705c17358d735c17058d6358d65595))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x832158564b8324b9561591a47856159424691e159064192e0a92e4c9060a8320c8561592e0c92e4282a0681e0682a4281a0781a018061274a1280601749d274a018061274a1290a1481a0781a1490a06) (0x81e519061181dd270992749c285a119061181e0781e4181e41956079560781e079124481e07755c2655c270a0781e4495a0781e0795607956558564691e158565591a47856419064b82a4b9064c82a0c)) (cond (Nat.ble r 14) (0x71e04859c771dc7855c78564c81e5081e0781e509420781dc274190709c281e0790e5181e0781e4381e438564485644856509425083a0e85650942529564d83a5294a0e8560e9560e9565681e4185a07) (0x805c771dc78761d775c76099d5759d609c77761d875c771dc7805c78065681e4b81e0781e4b92e0781dc272d8b709c281e079364c81e0781e4381e43855c7855c771dc78120471dc76558255582609c7))))
+
+private def hub56WChunk_s67_b2 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x709c281e079364c81e0781e4b81e56805c7805c771dc78761d775c76099d5759d609c77761d875c771dc7805c78065482e468360b82e1d875dd82e428761d87642835dd8761d8360b82e4683658805c7) (0x9564281a0681e128061d875dd806018761d77601805dd775dd8061281a0681e4285600856007560592e4b84e098564b92e4d8560584e4d9321875604856188564381e4381e0781e4b92e0781dc272d8b)) (cond (Nat.ble r 2) (0x8564b92e4d8561483e4d9320975604856048564a8424b91e108425d9761d842419765d876419061d8761d906108424b91e4e9564691a47856419765d876419065d9761d906418761d876418564691a47) (0x82e4691e53805c7805c771dc78761d775c76099d5759d609c77761d875c771dc7805c78065181e4b81e0781e4b92e0781dc272d8b709c281e0790e4c81e0781e4381e4385600856147560592e4b83e09))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x92e0781dc272d8b709c281e0790e4c81e0781e4b81e51906079060781e079765d87607709dd675dd70a078765d9760781e07906079064f82e4691e0b82e5d9761d82e419765d876419061d8761d9060b) (0x94a4d85640856408564181e4181e0781e519061181dc270992749d281e119061185a0781e4185a56855c7855c771dc78020071dc76098255582655c771e00859c771dc7855c78564381e4381e0781e4b)) (cond (Nat.ble r 6) (0x81e079024081e07709c2655c27560781e4095a0781e07956079564381e4381e0781e509420781dc274190709c281e0790e5181e0781e5081e4c9560a9560a8560a9425082a5095650942528560a82a52) (0x74a0484a12812068565582655849c7849d271dc78120471dc76498254992609d271e12849c771dc7811c78124b81e4b81e0781e559560781dc270995709c281e0793a5681e0781e5581e559560795607)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x71e12749c771e01805c771d926095264982749c784a1271dc771e0171e0192e0792e0781e079565581e07709c2655c270a0781e4e95a0781e0795607956128061274a0181a5595609856129565284a55) (0x95e5784a0582a5795e0974a0484a0484a4a81e4a81e0781e569061681dc27099775dd781e1695e5685e0781e4e85e4c849c7849c7749c78120471dc76498254982649c771e04811c7749c7849c784a12)) (cond (Nat.ble r 10) (0x74a12849c7849c7749c78020071dc76498254982649c771e00801c7749c7849c784a4a81e4a81e0c81e569061681dca7098a709ce81e1690e5683a0c81e4e81e4c84a0084a0074a059024582a0984a40) (0x95645a569595e5582a4e95e5783a0b9565583a4b84a00801d274a0590246816098164195e17825d28021785dd274a04811d284a1280601749d281a559560981a06956558260674a0481212749d285615))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x61d87755877561280200749d28164091a0581a0591a408160674a0080212749d28060174a1292a4f92e0a82e4fa569593e5592e95a564e9560a93e4e92a0e82e559560e92e4a92e4082a0b92e95a564e) (0x85615715d571615855c57198d701c07358d635d57558d735cd61dcd61d8d61dd67059661d4d5090d5094d61d9670dd661d8d61dcd61dcd735877358d61d87755d561d87535424354d5098d61dcd73587)) (cond (Nat.ble r 14) (0x84a12749c771e1274a12701877018761d87701c061d87509424354d5358761dcd7358d61d877358d7358351d8351d4751d956555651d02454d54090251d5660d9651d4751d8351d83735c07018d635c5) (0x8160682a409160581a409025284a128020084a1274a018061274a12801c7801c771dc78020071dc76098254992649c771e12849d271dc7849d284a0171e0171dc771e01805c771d82609526499271dc7))))
+
+private def hub56WChunk_s67_b3 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x675c771e0e831c771ddd875c78764081e4081e0781e409020781dc27098a729cb81e0792a4a8320781e4b8324b902079020781e079024081e07709c2629ca72e0781e4a92a0c81e0792e0c92e4082a45) (0x749c174992705c68761d725dd74a1d875d287592711d2749c4719dd875c9875d261dd26498761dc47118761d52509125494264987749d261d8761dc461dc482dc782dc771dc78761d71ddd6099d57582)) (cond (Nat.ble r 2) (0x509125095261d87701c061d9261dd261dd2749877499261d87705c161d8754942449525099261dd27498761d87705877060b71e0b71dc771e1d875c7775826755d6099d71dc783a0c71dc77761d71e1d) (0x839c7831d2701d27019272a00815ca725d280212801d2729ca8160072592711d2711d2829c7829c7731c783a0e71dce6298252982639c771e00801c771dc7839c7831d261dd261d9261dc07018761d52))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x715dd7161d875c577592701c074992649dd77592775d261dd261d9261dc07018761d52509125095261d87701c061d9261dd261dd2829c7829c7731c78020071dc76298252982639c771e0e839ce71dc7) (0x739cb8761d73a1d82a0b801ca72e0a9765d82a1d81a5d97609875ca83a00829ce72e1d875ce875d2701c06499271600825c5725c582600715c9649c0701d264992711c4649d2749c070192649c58761d)) (cond (Nat.ble r 6) (0x51d9d6754757502474dd4091d51d476358d51d475759d51d9d749c070192649c580206715c671606801c571992701c074992649c17059274a0a83e0b729cb83e5d9760f8760a9765d82a1d72a0f83a0a) (0x41d4350d0741d1d575075758d601805354d629dd7758a67585775dd6159d535806018d5354d6759d5359d6354763547535476018051d4743502335024354751d806014753547635476358d51d8d51d47)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x7018761d87701c061d8750942449525498761dd27499261d87749927498051d8051d4751d806014751d02408cd4350d51d476358d5354751d8d5358d50d0750d0741d075755d41d1d308dd274c237507) (0x6298b71dc782a0a731c771e0b71e0c801ca815ca719ca80205729c680200849d2749c0701d274992705c174992749c061dc061d8761dc07018761d42509125495261d87749d26498761dd2649d270187)) (cond (Nat.ble r 10) (0x8124b81e4b81e1781e5690207859d770997709d781e0793a4c81e1785a5781e56801c7801c771dc78020071dc7609825298a62dc771e0a829cc71dc782dc78320071e0071dc771e00801c771d826094a) (0x72dc262dce70a0c81e4e9320781e1690e0e95a128061274a0181a419260982e129065784a5774a0484a128120682e5782657849c7849d271dc78120471dc76498254992609d271e12849c771dc7811c7))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x81e4e81e4c849c7849c7749c78120471dc76498254982649c771e04811c7749c7849c784a1271e12749c771e01805c771d926095264982749c784a1271dc771e0171e0192e0792e0c81e0795a4081e16) (0x9020781dca7098a709ce81e0793a4e83a0c81e4e81e4c84a0084a0074a059024982a0984a4094a4084a0582a499020974a0484a0484a4a81e4a81e0c81e4e93a07839ca7098a709ce81e079024081e0c)) (cond (Nat.ble r 14) (0x849d274a04811d284a1280601749d281a419160981a06902578261774a0481212749d28061774a17849c7849c7749c78020071dc76498254982649c771e00801c7749c7849c784a4a81e4a81e0c81e40) (0x82e54a529494e5395294a524e93a0a94e4e92a0e82e5393a0e92e4a9525482a0b95294a524e93a54a52949165782a4e9024a83a0b93a5783a5784a00801d274a0590249816098164990205825d280200))))
+
+private def hub56WChunk_s67_b4 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x61d87701c061d8d61dcd61dcd735877358d61d87759c061d96535424354d5098d61dcd7358761d9670d8775a1285214749d2816549520581a05952548160674a0080212749d28060174a1292a549520a) (0x51d8351d4751d946514755902450d44090251d4760d8351d475598351d96735d47518d635d485214715c671614851c57198d701c07358d635c17058d735cd61dcd61d8d61dc07018761d4d5090d5094d)) (cond (Nat.ble r 2) (0x54992649c771e12849d271dc7849d284a0171e0171dc771e01805c771d82609526499271dc784a12749c771e1274a12751877518761d87751d461d87509424354d5358761dcd7358d61d877358d73583) (0x81e56952079520781e079525481e07709c2651c270a0781e4a92a0781e0792e0795a548525481606852549520581a549525284a128020084a1274a018061274a12801c7801c771dc78020071dc760982))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x8321290a1284a4274a1884a1286206832498624d92e0592e17822008761d801dd92e1d9764e876178164e9320880ddd876038765481e5481e0781e549520781dc270994709c281e0792a4a81e0781e4b) (0x8560c91a099364b8164b832088021d876007764b8765d93a1d8320593a4c822037761d80e1d84a05849d2822008761d801dd84a1d87612875d28161284a0880ddd87603876128061274a0181a4a92618)) (cond (Nat.ble r 6) (0x93a4e8524e92a4e92a4083a1485245952478324c83a408321280212801d2816428161881e1280212801d2816188164281dd2801d2801d284a15849d28561592a468260c84a4284a12909d28121284a04) (0x8161481e12801d2801d292a1492a148321493e458524792a4092a4e83a148524e93a4e8324083a4c8321280212801d2816408160e81e1280212801d28160e8164081dd2801d2801d292a1492a1483214)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x749d2816409260982605926408260974a0481212849d280200849d284a05815d274a008761d801dd8021d87600775d281605849d2749dd775d277612752127521275214815d481e1280212801d2751d4) (0x819d280200849d284a00801d274a4a9024b82a0b9025d97640876409765d9021d82a4093a4a83a0b8761d83a1d92a4b9020a82e409765d9021d9025d976408760a93a4092a0e82e1d8760e8761280200)) (cond (Nat.ble r 10) (0x735947359463594729c5651c7735c0735c063594651c5751c7635c0635c0635cd615cd635886019d67580575cd675dd7359d63585735cd621835759d60d9d84a01805d284a06902468160681a4690205) (0x701cd7358d65194735cd635c07018d6358d6014562154521405755d5011d6015d6758057554515886014850d1d57543575cd701c06358d701dd775c0675c0775dd7019d635c0701cd6358d6759d6359d))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x749d274a14752057520775214815d481e0080212849d2751d484a1284a00801d2849d290a158160581e1590a05816078020084a1274a0080212849d280200749d2749d4651c5651c7651ca7159471dc0) (0x852479024b92a4a82e148524a92a0c9024c82e0c832548524b852478524f9161491e4b9024a92a0b8521492a4a8324c9020b8320c9020b8160581e0b90205816078020084a1274a0080212849d280200)) (cond (Nat.ble r 14) (0x8360d7761d8361d95a0792a0781e0792a4a81e07709ca629c270a0781e4390e0781e07936079320071e0071dc771e1d875c7775826755d6099d71dc78020071dc77761d71e1d952149161491e149524b) (0x81e4a92a0781dc27298a709c281e0792a5681e0781e4d81e4c801c7801c771dc78761d71ddd6099d57582675c771e00801c771ddd875c78765582a4582a0d82a1d8760a776428761d90a1d82a0a91658))))
+
+private def hub56WChunk_s67_b5 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x83a549520e9360e94a0e94a5481e5481e0781e449120781dd470994709c281e079525481e0781e4481e5695a079020785a079464081e11749c2649c274a0781e409020785a11902078464381e4381e07) (0x851c771dc78120471dc76518255182609c771e14851c771dc7811c785a4c81e4f81e0781e4f93e0781dc273d8f709c281e0790e4381e0781e4381e5185244852149124a93e4f83a0e8524f93e5494a14)) (cond (Nat.ble r 2) (0x9021d852459165491e408761d9021d85201851d48060692a4a826138524a92a14935d4812148521881a1393618932428160584a078021d87600776008761d801dd84a058164281e00775dd801dd851c7) (0x87614806147521581a4a92a098421492a4a8524d7520485214812158424d8264c92e0f92a0f91e0f9765d83e1d9025d976408760f83e4a93a479021d876408765491645852479025d97640876409765d))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x9025d976408760a82a4594e479021d876408765181e4a81e0781e4a92a0781dc27298a709c281e0790e4381e0781e4381e4c801c7801c771dc78761d71ddd6099d57582675c771e00801c771ddd875c7) (0x8464085a1190e0790e0781e0792a4a81e07709ca629c270a0781e4a9460781e0790e079324a81e4a81e0781e5d97607875c27759d709dd81e0792a4a81e078765d81e5d9420a9160a91e0a9765d82a1d)) (cond (Nat.ble r 6) (0x93e4a82e5493e4f8525285241852149060b82e5293652851c7851c771dc78060171dc76098255194609c771e14851c771dc7805c785a4081e4081e0781e5190207845c270992749d281e079025685a07) (0x9321781e1695e1795a5481e5481e0781e419060781dc270994751c281e079525481e0781e4181e5690e0790e0781e0793e4f81e07709cf63dc270a0781e4f9320781e0790e079465482e548520b82e4f)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x80606906468260b84a4195e1295dd28121284a0481a0b95e0995e1271e12749c771e04811c771d926095264982749c784a1271dc771e0471e0492e0792e0781e0795a4081e16709c265dd775e0781e4e) (0x71dc78120471dd271e1271e12849c7849d271dc78060171dc76498254992609d271e12849c771dc7805c78064b81e4b8320781e5690207859cb7098b739c28320793a4c81e0785a4383a5684a01849d2)) (cond (Nat.ble r 10) (0x80212801d281654952148261295252952128161495254825d2812128121292a0792a0781e079525481e07709c2651c270a0781e549520781e0793a0795a1271e1271dd271e04811c771d926095260992) (0x95e0985dd281204849d274a0185dd285e1271e1271dd271e00801c771d92609526099271dc78020071dd271e1271e1292a0792a0781e079525481e07709c2651c270a0781e549520781e0793a0795a12))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x83a4b92a4b9020a82e4ba52949524e91694a525495e0a9525492a0e82e4e95e0e95e1280200749d2816549520582605952548160974a1485212749d28120474a1284a01805d274a06906458260681a40) (0x6594d5090d5354263587735cd61d87659c361dd684a00801d274a0590246816068164690205819d280200849d274a01805d284a4a9424b82a0b94294a52549424ba52949524e82a549524a83a0b9424e)) (cond (Nat.ble r 14) (0x51d5660d47659cd701c06358d71614851d4719c585214715c6635d4751cd6358d705c1635cd735877358763587751d461d8753542435425358761dd4751876358773587735cd61dcd6358761dd670187) (0x8060171dc76098254992649c771e12849d271dc7849d2849c061dc061d8761dc07018761d425090d5354d61d87735cd6358761dcd635cd60d4760d4751d476519451d5640914351024094751d8360d47))))
+
+private def hub56WChunk_s67_b6 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x92a4a8320781e4b8324b9020a91a0581a0a90246816069024094a1284a0080212849d280601849d284a0071e0071dc771e00801c771d82609526499271dc784a12749c771e1274a12805c7805c771dc7) (0x832068061d805dd7764b8164b83a06831dd83a1d77601776017761d902079020781e079024081e07709c2629ca72e0781e4a92a0c81e0792e0c92e4081e4081e0781e409020781dc27098a729cb81e07)) (cond (Nat.ble r 2) (0x81a0c7760e875dd805dd805dd876128061274a0181a0b8020972e128061274a0174a01749d28060672e038260b849c5849d2719c1775c16759d849c5849d2719d2675d27759d7059d7059d7764b8164b) (0x849c5849c5749c0775c06759d849c5849c5749c0675c07759d7499d7499d7761276a12749da76a0b81a0772e128061274a0174a01749d2805da72e0681e0b92e0592e0c81a0187601775dd92e0592e0e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x81a4a8220680ddd80e1d7760c7760e7761d84a0084a0074a0582a0572a0b84a0084a0074a0572a0582a0d74a0074a0074a4a81a4a822068061d805dd7764a81a4a8220680ddd80e1d7760c7760e7761d) (0x7059274a1280601749d281601805c571a0580601715c6749c0701d2649d2705c1649d284a0084a0074a0582a0572a0b84a0084a0074a0572a0582a0d74a0074a0074a4a81a4a822068061d805dd7764a)) (cond (Nat.ble r 6) (0x8161092e4193a0e82e0a83e0e829ce82e01839ce82e4a9064182a0b92e4e9060e82e45916418160682a0e8020a73a0b83a0173a0b84a01805d274a0580601715c681601805c5719d2701c074992749c1) (0x5758d5758d5759d735857358d61981675815755d735857358d6198d5758d6755d6055d6055d6761280601749d281601805c571a0580601715c6749c0701d2649d2705c1649d292a419060a82e4594245)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x5055d5051d47588519815214650d1d50d5d47541475414755d735c17058d635c572dc16158b715c1705856198d601806354d635816054d635cd619cd621866059d6055d575cd619cd6218660d5d60d9d) (0x701d274992705c17499274a0176a05715c676a01815c571a0180612749d2701c0749d2649c1705d2649d27059a715856199a72dc56158b705c17358d635806018d6354d605816354d635815198852146)) (cond (Nat.ble r 10) (0x92e0c82e1a94245816109064192a0a82e0c83e0a829cc8320182dcc82e0180605715c680601815c571a0180612749d2701c0749d2649c1705d2649d280601815c571a0180605715c680601849d2749c0) (0x749c67499d749dd675c1675c1675dd92e0592e058220087600775dd92e0592e058220c7760e875dd80ddd80ddd8764186a458160686a4c92e0c82e419064a82a0b8020c82a0a732018320b7320b9321a))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x82e4b8164b816088021d801dd7764b8164b81608831dd83a1d77603776037761d84a01849d28060682e06829cb84a01849d2805d2805d274a01819cb81a0d82e1271612749c6705dd7059d6761271612) (0x92a0592a0583a0077600875dd831dd839dd8761271612715d2701dd7019d6761271612715d27019d701dd675d2675d2675dd84a01849d28060682e06829cb84a01849d2805d2805d274a01819cb81a0d)) (cond (Nat.ble r 14) (0x801d2801d292a0592a058320087600775dd92a0592a0583a0077600875dd831dd839dd8761280212801d28160a805ca8261280212801d2815ca80e0a825d2801d2801d292a0592a058320087600775dd) (0x819c571a0681a00715c6749c0701d2649d2705c1649d284a00801d274a0680206715c681a06801c5719d2701c074992749c17059274a1276612765d27660a815ca81e1280212801d2765ca8160a81dd2))))
+
+private def hub56WChunk_s67_b7 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x74992749c17059274a4a9024b82a0b91a4091a0f81a469024e82a0e82a0083a0a73a0b8420e73a0b92a4b9020a82e4693a4082a0e91a469020581a0a83a00829ce82e0e805ce82e1280200749d281a00) (0x63580675805755d735857358563580575806755d6355d6355d675cd615cd615886019d6015d575cd615cd615886355d6359d57583575835759d84a00801d274a0680206715c681a06801c5719d2701c0)) (cond (Nat.ble r 2) (0x601806358d535816058d5358d601456214552140575404751d621456014552140475405751d50d1d50d1d575cd701c06358d719c07198a619c6719c061586635806018d5358d605815358d7358573585) (0x76606715c676600819c571a0080212749d2701c0749d2649c1705d2649d280206819c571a0680206715c680200849d2749c0701d274992705c174992749c0665c661586665c07198a619c0701cd6358d))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x92a0a82e008320a829cc8060c82dcc82e4c8664682a0c8664091a0f81a4b9024a82a0b8320082a0a7320c8420b7320b80206819c571a0680206715c680200849d2749c0701d274992705c17499274a00) (0x9264b94a4194a1285e45906418160694a4194a1281a128021285dd785e01805d785e8b9568b9325795655902458568b9168b93a469324093a5785e578564185e559021991a0581a199324682a0c9024b)) (cond (Nat.ble r 6) (0x856529065284a4184a4184a12906558564691e57a2e55a2e4c922559564090215a2e45a2e4e9224c9164e9324892e1592e43956529065284a4191a81a1a4992e52a1a9294a8684a4194a129064692e86) (0x84a4094a4084a8a91a8a95e4c906549061491a8a91a8a9164e95e149025485e4c9064e85e5794a4094a1784a46902468160694a4094a0584a178020085dd784a01849d785e529065284a419565591a47)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x952458524794a4094a4084a548524595e4784a4084a4084a8a91a8a9224c90654906149068a91a8a9224e92a1492a5490e4c91a4e9224c94a4094a4084a45a028992a4994a80a4a8094a4592a8992a49) (0xa064a93a4ba2e8093a4b94a409021284a45a02899164991689a0245926129064184a1284a409021284a529064184a1291a81a1a4991a46a1a819264684a419061284a129024084a1294a4094a4084a54)) (cond (Nat.ble r 10) (0x84a1291a80a1a4591a46a1a809164684a419061284a129024084a12a2a80a2e4a92e85a42c6a1686a2ec6b3a8ea3a4aa068192a4e92e80a2e4e92e8aa2e8092a4ba2eceb1a8ea3a85b1ac0a168692a81) (0x819cd80601735cd73600801cd7360d71a0d721cd705d4705947060d71a0d721cd70d9470dd470dcd719cd721cd835d5835cd721d5755c070195835c5835cd721cd715cd735c870d9570dc37565290240))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x855d4801d4755d482e00751d580200835cd735d4751cd735cd755d5735cd735c0655c8621886559460154555c8615c06218860d5460d9462183555836219583600801cd7360582e46816068164690205) (0xa1a9294a529064194a1284a409025284a12906419161491e4190645852479024094a1284a148521284a129024084a1284a559564691e159565591a47856419065284a129064184a1284a158561284a12)) (cond (Nat.ble r 14) (0x805dd87695952809525595295a025495680a2e8a92a4b9525492a54932559564b93255a5654a025495654a428095255a2e80a2a4a92e549524a9524c9565592e4c95680a1a8691646a1a80a1a4591a86) (0x829cb95605956488224582a4392a0d82dcb80e0d82e0171601715c6705dd7059d6760171601715c67019d701dd675c1675c1675dd906059060581a0187601775dd906059060581a0077600875dd805dd))))
+
+private def hub56WChunk_s67_b8 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x675c1675c1675dd95605956488220082e0b829cb9560b9564a82e4382a4592a0d80dcb82e0d82e4b8164b8160b8021d801dd7764b8164b8160b801dd8021d7760b7760b7761d9560b9564a82e0b82e00) (0x82a0a805ca82e5481a5482248829ca80e0a8364682e438364b9020591a0581a0087600775dd91a059020581a0077600875dd805dd805dd8760071606715c6701dd7019d6760671600715c67019d701dd)) (cond (Nat.ble r 2) (0x8164094a12855d080e128425481a54822488060a829ca82e5482a5482a4b80dca82a0a8364382e468364b92a0591a0a81a0187601775dd91a0592a0a81a0a7760a875dd805dd805dd8765482a5482a4b) (0xa56549564a92a8392a4ba5680a56549565492a54952819564b956809565483e41852528060f805cf8065481a4182246851cf80e0f84a5281a4184a5295610956528561084200801d0956059024582252))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x81606801dd8021d77601776017761d9564095614856509424a93e50956409561485614906148524185640856408568a9428a93e50942509020f8428a9168e93a4e93e0f90e4f922508424390e50a564a) (0x9768f92a8f92a4b92a4a9060a82e8f91a8f94e5392a0a90e4a9364b82e439364b9020591a0581a0187601775dd91a059020581a0077600875dd805dd805dd8764181641816068021d801dd7764181641)) (cond (Nat.ble r 6) (0x9561095652856408165294a1280dd0856128428f91a8f946519064a92a0a82e8f92a8f92a4b90e0a92a4a9365a82e4b9364ba2e45a2e4a92e40976408761da2e45a2e4a92e4a8764a9761d9061d9061d) (0x8425090e5095640956148564a9425093e50956409561485614906148524185640856408564181a54822468060f805cf8064183e548525280dcf8520f84a4181a5284a5290205956458220084210801d0)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x956458568b9568b93a579324093a5785e418565785e55a565aa56549565a92a4a92a4ba564aa56549565492a549528196a4b956809568c9168a9324c902509420f8428a9428a93e509660f93e4f92243) (0x9324892e1592e43956529065284a4191a5595649856529065284a4184a4184a1290646856559265794a4194a1281a41906458160694a4194a1285e128021285dd78060185dd785e8b9168b9324690255)) (cond (Nat.ble r 10) (0x84a46902468160694a4094a1784a008021785dd784a01849d785e5286a5284a1a86a5a91a4786a529065284a4184a4184a129061a86a4691e4ba2e45a2e4c922409565590215a2e55a2e4e9224c9164e) (0x92a1492a5490e4c91a4e9224c94a4094a4084a45952548524994a4094a4084a458525495e4984a4084a4084a8a91a8a9164c906549061491a8a91a8a95e4e9021495e5485e4c9064e85e5794a4094a05))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x9064184a1291a559564985646956559261584a419061284a128561584a1294a1994a1984a19966458664794a4094a4084a198664592a4784a4084a4084a8a91a8a9224c90654906149068a91a8a9224e) (0xa56549564a952549524e92e559564e9568aa2e8092a4ba0295a565495680a56959525592a549525493a4b9565593a5594a409021284a4590641852499164190614926128521484a1284a409021284a52)) (cond (Nat.ble r 14) (0x721cd835c5835cd721c0755d570195835d5835cd721cd715cd735c870d9570dc3756529024084a1291680a1a4591a45a1a809164684a419061284a129024084a12a2a80a2e4a92e80a429595255a0295) (0x555c8655c06218860d5460d9462183555836219583600801cd7360082e15751d580215855d4755cd751d4735cd735d5755cd7360d71a0d721cd705d4705947060d71a0d721cd70d9470dd470dcd719cd))))
+
+private def hub56WChunk_s67_b9 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x9024084a1284a5a86a4691e1a86a5a91a4786a419065284a129064184a1284a1a86a1284a12869da815d9769da82e05765da80200835cd735d9765cd735cd769da735cd735c0615c8621886019465554) (0xa42859665aa2e80a2a4a92e599664a92a4c96a5a92e4c92e8092a469164692a8091a4591a409025284a129064184a1284a409021284a12966199161991e1996645866479024094a1284a198661284a12)) (cond (Nat.ble r 2) (0x775dd6758761ddd675dd805c7805c771dc78060171dc7609825759d675c771e1d875dd71dc7875dd8769a96a859665a96a9aa2e5996a80a2e8a92a4b9665992a4a9325a96a4b9324ba6a5aa2e5996a5a) (0x71dc771e00801c771d826094b6098b71dc78020c71dc771e0b71e0b869cb81a0772dcb82e0681dcb80601875dd87601805dd775dd72dcb875dd875c161dc161d8761dc17058761d425091d5755d61d87))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x675c771e1d875dd71dc7875dd875c061dc061d8761dc07018761d425091d5755d61d87775dd6758761ddd675dd801c7801c771dc782e0b71dc76098252d8262dc771e00831c771dc782dc782e0b71e0b) (0x829c7829c771dc78060171dc7609825298a609c771e0a829c771dc7805c78320a72a0572a0b72a0a815ca82e008021d875dd729ca8761d77600801dd775dd805c7805c771dc78060171dc7609825759d)) (cond (Nat.ble r 6) (0x8061d775dd701c0775dd675c1705dd675dd805d0815c5719d080605715c680601875dd775c0701dd7759d705c17759d7760171e0171dc771e0a829c771d826094a6298271dc782a0a71dc771e0171e0c) (0x82e0c82e4183e4b82a0b83e4f9160f842419064b82a0b83e0f82a0a8320b8420b8320b9060b91a0582e0b906468160b906419761d876008021d875dd80601875dd8760173e06715c673e01819c571a01)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x71dc76098253d8f609c771e0f845d171dc7805d18460071e0071dc771e00801c771d82609506099071dc780211745c771e107461086a0f86a0f76a0f9064b82a0b86a4192e0a82e0f83e0a82a0c76a0b) (0x81e0781e4b81e5192e0792e0781e079024081e07709c262dc270a0781e409320781e0792e0792e4f82e4682a0b82e4b91a0a82e419065083e1082a0a83e0f9060b82e1091e10805c7805c771dc780601)) (cond (Nat.ble r 10) (0x71e01805c771d826094f63d8271dc783e11745c771e0174611801c7801c771dc78020071dc76098254182641c771e00845d171dc7841d18424f81e4f81e0781e4b92e0781dc27098b709c281e0793e4c) (0x81e409320781e0796a1b92e4b81e4b81e0781e4f93e0781dc27098b709c281e0793e4c81e0781e4b81e5192e0b91a0a82e0b92e4682a0b906419420f8420a82a0f83e4182e0b842478420171e0171dc7))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x7058761d87705c161d87509424755d5758761ddd7759d61d877759d7760071e0071dc771e00801c771d826095d6759d71dc78761d775c771e1d7761d902079020781e0792e4b81e07709c262dc270a07) (0x6098b71dc78020c71dc771e0b71e0b82dc782dc771dc78020071dc76098252d8262dc771e00831c771dc782dc782e0b72e06829cb72e0b81a0a72e018061d7761d80601775dd775cb72e1d7761d70587)) (cond (Nat.ble r 14) (0x7760071e0071dc771e00801c771d826095d6759d71dc78761d775c771e1d7761d701877018761d87701c061d87509424755d5758761ddd7759d61d877759d7760071e0071dc771e0b82dc771d826094b) (0x609825298a609c771e0a829c771dc7805c78320a71e0a71dc771e01805c771d826094a6298271dc782a0a71dc771e0171e0c865ca815ca81dca82a0572a07802008761d775ca72a1d875dd80200775dd))))
+
+private def hub56WChunk_s67_b10 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x8061d7761d801cf819c5719cf80206715c680200875dd775c0701dd7759d705c17759d7760074205715c674200815c571a008021d775dd701c0775dd675c1705dd675dd805c7805c771dc782a0a71dc7) (0x92e0a82e1992e4b82a0b7660a82a0a832108420b8320b92e1092e0a82e109424683e1092e4092e0a82e0a83e0a82a0c8421082e0c82e4082a4682a0682a4091a0a81a409025d8761d802008761d77601)) (cond (Nat.ble r 2) (0x83e4782e0b842408420171e0171dc771e01805c771d826094f63d8271dc783e0f745c771e0174611801c7801c771dc78020071dc76098254182641c771e00845d171dc7841d18461984201766108424b) (0x81e0792a4a81e07709c2641c270a0781e4a9460781e07942079324a81e4a81e0781e409020781dc27098a709c281e0792a4a81e0781e4181e4c9420a91a0a82e0a92a4682a0b9424093e0f8420a82a0f))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x82a0a83e0f91e0b82e1090210805c7805c771dc78060171dc76098253d8f609c771e0f83dd171dc7805d18460071e0071dc771e00801c771d82609506099071dc780211745c771e10746119420794207) (0x81e4081e0781e4a92a0781dc27098a709c281e079664a86e0781e4181e4c92a0792a0781e079425081e07709c2641c270a0781e4a9460781e07942079324a82a4682a0b82a4a91a0a82e409424f83e10)) (cond (Nat.ble r 6) (0x875dd87601805dd7761d82e0b8761d8760180606715c680601819c571a018061d775dd701c0775dd675c1705dd675dd9061591a0581a159064681606906419761d876008021d875dd80601875dd87640) (0x675dd96a1596a408561592e4b9320b96a4b92e4a82e41932418324c8560b82e4c82e4b8564b9320b85655916408564b9024b92a0b932419060c9320b8560b9320b90a4681a0782e4690a0681e0b80601)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x81e008021d875dd82a0a8761d87600801dd875dd9021491a0581a149024681606902409761d876008021d875dd80601875dd8760081a05715c681a00815c571a008021d775dd701c0775dd675c1705dd) (0x705c17759d7764185259852418524a92a0a9325992a4a82a4b8520a82a0a93240932409320c92a1492a0a93214906468524192a4192a0a92e0a8520a82a4c932409024c8324091e0582a0791e408160a)) (cond (Nat.ble r 10) (0x9024681606902409761d876008021d875dd80601875dd8760081a06715c681a00819c571a008021d775dd701c0775dd675c1705dd675dd80601815c571a0180605715c680601875dd775c0701dd7759d) (0x8021174611806107461096a4691a5996a4092e4b82a0b9024b92e0a82e4182a0a82a0c9020b82e0c82e4b9024b82a0b91a8091a4591a4b9024b82a0b82a4182a0a8320b9020b8320b9024691a0581a46))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x91e4792a8291a4791e509024f83e109064183e0f9065090210902109461491a1184614902468160691a4693e0f81a118020f83dd184601805d1846518565084611856419160581a45906508161084600) (0x8420084600845d180611841d18429595690952559568ba2e4a92e8fa2e9092a4b9524a92a51946559564b94651a2e55a2e4a92e55a568695255a2e80a2a4a92e4a9524a92a819565592e8092e8292a46)) (cond (Nat.ble r 14) (0xa0a4a91a4791e4aa0a4691e479025093e0f842419060f83e4190250842408424085246816068525191a118464691a4f83e068021183e0f746018460174611906159160581a1594650846119064594205) (0x70995709d581e079025685a0781e5585a55a5655a1a5495655a2e8692a4ba6a80a2a5996a5492a5992a819565596a8092e8b9568b92a4b95695a1a549568ba029092a4b92a5492a51946559564b94651))))
+
+private def hub56WChunk_s67_b11 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x92e4792e5592a5592a1592a8ba164a92e55a0a55a0a5592a4aa168a93a1592e5593a5595a419061685a45906418160680a0272a0580a1680200859d685a01805d685a4081e4081e0781e409020781dc2) (0x8160680a0272e0281a1680200859d685a01805d685a4081e4081e0781e409020781dc270995709d581e079025681e0781e4b81e56a2e47a2e4791e47a028591e4780a0272a0280a4791e85a2a4792e47)) (cond (Nat.ble r 2) (0x91e4791e8691e8b9524b9521492e4ba2a8692a4b9528295254a0a1492a549524e92e4ba1a4ea2e4181e4181e0781e419060781dc270994751c281e079525485a0781e4185a5695a409021685a4690246) (0x916829165391e559025590215916539168c91e159021590215906079060781e079064181e07709c2651d470a0781e4a95a0781e079060795a8a91e8a91e4791e80a1a4791e02809cb80a0292a4792a4a))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0xa4e8aa3293a4290a2e93a3295a028695255a2ac2a1a87a1e95a0294952559528195254a0655a0255a02559064191a1490646a0a4691e53906419521490614906148524191a5391a47a0a559025590215) (0xa424794247a028091e4780a0274e1384e4791e93a4e53942479425394254942549525594290a2e4f94254a028b952559524f95254a065594255a0255a2a90a2e8ca3290b42c5a4e90a2ac2a2e8ea3a8a)) (cond (Nat.ble r 6) (0x92a42a1e87b2acaa1e87a1ec1a1ecba428aa3e8aa428ab2ac6a2a8ba42c2a3e93a4e8aa2a93a4e8ea428ba4e8ea4e8f91e8193e4791e81a064791e02809d384e1393e4793e4f94e4791e9394e93a4247) (0x95a4081e4081e0781e409020781dc270995709d581e079025685a0781e5585a56a4647a424791e47a028091e4780a027420280a4791e80a464791e47a4247a46caa1ecaa1e87a1ec1b0687a1e4290a0a)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x80a0272a0280a4791e8aa2a4791e47a0647a2e8a92a8692a4b92a8aa1a4a92e95a02959525592a4a95254a064b92e55a0255906079060781e079064181e07709c2651d470a0781e5495a1681e0790616) (0x85a0175a16902079020781e079024081e07709c2655c27560781e4095a1681e07956169568091e8091e4791e8aa2a4791e02809d580a0291e47a2a9691e4791e8191e96a2a47a2a4791e47a028091e47)) (cond (Nat.ble r 10) (0x9020781dc270995709d581e079025681e0781e4b81e5696a4a96a4a92e4a9565592a1596a55956829564a92a85a2a4e92e159564e956419164181606906569061685a02809ca81602802168021675a01) (0x9521681e079061695a4091a4681606902569021685a02809cb80a06802168021675a0185a0175a1696a0796a0781e079124481e07769c2669c270a0781e4496e0781e0792e0792e4081e4081e0781e40))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x81e079064181e07709c2651d470a0781e4a95a0781e079060795a5992e5992a4b92e549521492e59952549528292a14952549364b92e869368b906079060781e079064181e07709c2651d470a0781e54) (0x86614852149065291a4691e8296a459165286a40956559021590255956408565291645a324786a15856408565981e5981e0781e449120781dd970999709c281e0792a4a81e0781e4481e5b9060790607)) (cond (Nat.ble r 14) (0x9428b93e5094295a565495680a568b9525593e5495254a065095655a0255a6a8aa1a5996a80a568695255a0295a525495659952549528196a55956809565991a46866529064191a14906419065485241) (0x651d470a0781e5495a1681e079061695a4081e4081e0781e409020781dc270995709d581e079025685a0781e5585a5696a4096a1986a45a2a8b93e4996a8aa2e5996a1993e599664986a4496a4496a8a))))
+
+private def hub56WChunk_s67_b12 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x91e8ba2a47a2a4791e47a028091e4780a027560280a4791e8aa5a4791e47a0647a5a8f92a8692a4b92a8aa1a4a92e80a56959525592a4a95254a064b92e55a0255906079060781e079064181e07709c2) (0x81dc270999765c281e079664f81e0781e4181e5b96a0796a0781e079024081e07709c2669c276a0781e4096e0781e0796a079428091e8091e4791e8aa2a4791e02809ca80a0291e47a2a8a91e4791e81)) (cond (Nat.ble r 2) (0x91e47a6a47a6e8091e8091e4791e90a424791e02809d080a0291e47a029191e4791e9091e91a6a4aa6a4a96a4aa428f92a4ba6a90a3e5996a4a92a599668196a4b96a8096a5981e5981e0781e4190607) (0x6058151d4744902349124095251d926494751d4760547605cb61dcb6318761dce7398e61d4b5090b5394261d87739cc61d8761dc161dc1a0247a024791e47a028091e4780a0276a0286a4791e99a6e47))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6499251d4751d8151d8172d8772d8c61d87705c161d8752d4242d4e5098761dce7318761d877398e73992605925498162dc17198962d92705d2649c154984649926118b62dc6625c1649476495251d47) (0x61d8761dd87619861d42561185614261d98761d861d8761dce61dcc6494764947549476118451d4744902349024494751d846114754947649476499251d925494751d816054751d12408d24490254947)) (cond (Nat.ble r 6) (0x4494751d80601475494764947649ca61dca61d8761dd87619861d42561185614261d98761d861d8761dce61dcc649806498054985761d866189649d8761d864985661d8761895498464984649ca61dca) (0x649816055254985761d866186615d8761986195266198661525498160552649926058154952619c17258961986725c16258654984611925495260581549926494764947549476018051d474490234902)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x705c1615865498060192549526058154992729c17058a62dd086218761d072e18861d872d8a761d87618e62dc17398e72dca705c16298b72e18861d872dc586218761c9629d8761d86398b739c1639cb) (0x5050d5354d41d4d41d0741d585611841cc236098360c241d185615841d0741d4d41d4d535075350d41d075054141d07334c2234cd3090d41d4d5350741d0750507505926058154952615c17058561985)) (cond (Nat.ble r 10) (0x41d07308c2234cd3350741d4d5350d41d075350d5350131d0131cc731d18460d831c82260582608231cd84611831cc731d0131d01535415050d4354b661985614b51598661585190d561585610d43541) (0x549816059254992605476054751d476058151d4740902349124494751d926495251d47649526498151d8151d4751d816054751d02408d24491251d47649925494751d9254992505075050741d0750541))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x61dc17058761d425090b5294b61d87729cc61d8761dcb631cb705877058761d87705c161d875094242d4a52d8761dca7318761d8772d8c72dc162dc66158b62dc17198562dc1705d2649926018064992) (0x611926498461998761897619251d925494751d846114751d12408d244902549476499251d4751d8451d8472d8772d8761d87761d861d9850958461425618761dce7318761d9876187761c161dc161d87)) (cond (Nat.ble r 14) (0x6495251d476058151d4744902349124095251d926494751d4760547605cb61dcb61d8761dd87618766142561185095861d87739cc61d87661d861dd8649816495260586761d862598649d87619276152) (0x701926298a725c0625526119261192729877298763187739ce61d8e52942429425398761dc07018761d87739877319251d9251d5251d806014751d12408d24091251d476018051d5251d9251d9264947))))
+
+private def hub56WChunk_s67_b13 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x6619251d9251d5251d806014751d12408d24091251d476018051d5251d9251d92729877298763187701c061d8752942429425398761dce7398e61d8773987731926019260152629c07258a62592701d2) (0x71a18861c97618a739c07298e62dd87618e761926018054952615c07258562585725c0615895498060192549526118454992649806015254985761d861598615d8761856615260180649525499866152)) (cond (Nat.ble r 2) (0x4615841d58649806015254985701c661586615c6701856195260180649525498160552649ca701cb6298b71a18861c9761ca86218729d8629c0739ca6398b761d8639d8729cb7018a62dca86218729d8) (0x6614a561456619851558435405014d4350d56158435585350753507435075014041d07334c2234c23350741d405010743507535075354d41d4d41d0741d5856107460c236098308d841d075354d41d07))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6495251d47649526494041d4041d0741d405010741cc23088d334cd41d075354d4350741d4d4354d400c7400c731cc74611831cd82089816082260c731d00400c731cd8460c74614d501404350d52998) (0x6198a701c662986701c07499264980601926495260581649526498051d8051d4751d806014751d02408d24491251d47649925494751d9254992601476014751d476018051d4740902349124494751d92)) (cond (Nat.ble r 6) (0x73198739d8661c1661c1661d8701877018761d87701c061d87509424294a52d8761dca7298c61d8772d87731c061dc061d8761dc07018761d425090a5294b61d87729ca6318761dcb61dcc7018a7198a) (0x705d2649c1719cb719c962dd2705d2649c1649c164992705c662dc6725cb7498574992619816618156158749857499261992561926615860558605586620b7160b731c6705d8705986620b7160b739c6)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x749856498056180661586495864958661d2655d264995655cb719c762dd2705d2649c1649c1649927059562dc671dcb82dc582dcc719c1761c16619882dc582dce719cc661ce761987059870598761d2) (0x661d8749c0749c0649c5729c5629c9749c0749c0649c5629c5729c9649c0649c064a0a7160a715cc701d8701986620a7160a715ce70198701d8661cc661ce661d8749857498564980661805615874985)) (cond (Nat.ble r 10) (0x619c6705c1615866498060192549926058154992749947499464994729c5629c7749c0749c064994629c5729c7649c0649c064a0a7160a715cc701d8701986620a7160a715ce70198701d8661cc661ce) (0x72dc17398e72e0a82e00729cb81a0e801ce73a0681a00715c6729ce701ca639cb739c1639cb749c070192649c6701c661586719c6701856199260180649526498160552649d2705c164992719c170585))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x5614146118635456354d5194d4614d561185051850518561d2701c064992719c071985619c6719c061586649806019254992605815499282a0082dca72e0680206715c681a00839ce739ca701ce7298e) (0x40118361013610136118635806014d53586601865154661986601455194d501405350d535415050d5358d5158d5154d50158501184618d5158d5154d50118501584614d4614d46158635456354d51941)) (cond (Nat.ble r 14) (0x61586655c171985619c1705d26499260180649925498160592549926015461945519546018651546601806354d535405014d5350d505415350d53540415464150640118400d8361464154041506400d8) (0x72dcc701ca7298c731c172d8c72dc0719c661586719c071985619c0701d2649926018064992549816059254992701947198561994701c661586701c0749926498060192649526058164952649c1655c6))))
+
+private def hub56WChunk_s67_b14 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x705877058761d87705c161d8750942461585618761dd87619861d87761987620075606715c67560c819cc7320082e0a729cb701cc729ca631c1731cb631cb831d5819cc731d580206715c682e00829ca) (0x5090b5094b61d87701cc61d8761dcb61dcb7558b719c762d8b72dc671d8b705c176198761c1705986619862d8b761987618151d8151d4751d816054751d02408d84611851d47661985614751d9856198)) (cond (Nat.ble r 2) (0x761987618051d8051d4751d806014751d02408d84611851d47661985614751d9856198755877558761d8772dcb61d875094242d4252d8761dc07318761d8772d8772dcb61dcb61d8761dc07018761d42) (0x61d87509424294a5098761dca7298761d8770587731d4629c5629c7629ca7158a71dc0701d8761986298a761d8661c07019866198701877018761d87701c061d8750942461585618761dd87619861d87))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x561816059856198755907158561990705c561586705c1761986618060198661586058166158661d461dd461d8761dca7298761d425090a5294261d87729ca61d8761dc161dcc729877298761d87705c1) (0x74210815cf7420b8020b729cb729cf729ca731d0741cb731cb801ca819c5719ca80206715c680200861d8761c0701d876198705c176198761c063dc66158663dc071985619c0701d8661986018066198)) (cond (Nat.ble r 6) (0x61dcf73d9161d8770591745c061dc061d8761dc07018761d42509105095061d87701d16458761dd0645d0755c075594655d082e0b729cb7520b82dca72d94729ca729cc655d072dcc72e0b7420b729cb) (0x829c771dc78020071dc76098252982609c771e0a829c771dc7805c782e0f72a06729cb72a0a819ca72e108020f73dd0729ca73dcf805cb72dd0801d0705877058761d87705c161d875094243d4f50987)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x53d4261d8773dcf6458761dc1645d1701877018761d87701c061d8750942441425418761dc07459161d87741917420f71e0f745d171e0a829c771d82609506098271dc782a1171dc771e1071e11829c7) (0x82e0a71e0a71dc771e10841c771d82609506098271dc782a1171dc771e1071e11855ca819d4755ca82a06729cb8021083dcf741ca729cf73e0172dcb74200741c161dc161d8761dc17058761d425090f)) (cond (Nat.ble r 10) (0x348c2248d23091241d525490741d07511075118b51d8b5314751d8e6394e51d0b408cb43902531476398c51d4751d8151d81801c7801c771dc78020071dc76098252994655c771e14829d671dc7855d6) (0x41d4141d4162d4762d4c51d476058151d4742d0232d0e4094c51d8e6314751d476394e639525055244941519816194952d52605925498144944549525114652d8652581549075491241d075114441d07))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x639475390a408ca4090e51d476018051d4c51d8e51d8c5490754907449075114441d07348c2248c23490741d445110744907549075495241d524490741d415050741cd230892348c2449075495241d07) (0x5010744907549075498a51d8a51d4c51d806014751d0a408ca4090e51d476398e5394c51d8e51d8c5494054940449456018952949549806498054945529896014944944549445498a51d8a51d4c51d8e)) (cond (Nat.ble r 14) (0x44945601895154951589601455251250140549124494451112549525054144912519816254951946625815254644944511524491250541449525490754907449075014041d07348c2248c23490741d40) (0x44940501524491250541449526298062d4a52d85701c66158662dc07398e6394a6018e6294e52d816394e62d8a62d805294b62dce7018e63985719c0615865298e6018a5394b639815398b5494050112))))
+
+private def hub56WChunk_s67_b15 (r : Nat) : Nat :=
+  cond (Nat.ble r 2) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x31d0d31ccd31d00400c731c8d2084d2088d31cc74010031ccd31d0d31d0d434c7434cd31cc74050131cc7234821348d208cd31d0d434c731cc7404c74055250140449125158061945519456198051546) (0x1348d234c731d0d434cd31cc7434cd434c021cc021c8721cc03008721c42108001084221c87300c021c8721cc121cc143500400cd3350550146415064154650105418cd40100434cd33501404cd4350d)) (0x44952501075010741d075014041d07308c2248d23490741d525491241d07549125494141d4141d0741d415050741cc230892348d241d07549524490741d5244952400c7400c731cc74010031cc720882)) (cond (Nat.ble r 3) (0x51d02408ca4290b51d476298a5314751d8b5318b601476014751d476018051d47409023290a42d4751d8a6294c51d4762d4c62d805298651546529806194551980601925495250140549524494150552) (0x18051d8051d4751d8060147))
+
+def hub56WChunk_s67 (c : Nat) : Nat :=
+  let g := c / 16
+  let r := c % 16
+  cond (Nat.ble g 7) (cond (Nat.ble g 3) (cond (Nat.ble g 1) (cond (Nat.ble g 0) (hub56WChunk_s67_b0 r) (hub56WChunk_s67_b1 r)) (cond (Nat.ble g 2) (hub56WChunk_s67_b2 r) (hub56WChunk_s67_b3 r))) (cond (Nat.ble g 5) (cond (Nat.ble g 4) (hub56WChunk_s67_b4 r) (hub56WChunk_s67_b5 r)) (cond (Nat.ble g 6) (hub56WChunk_s67_b6 r) (hub56WChunk_s67_b7 r)))) (cond (Nat.ble g 11) (cond (Nat.ble g 9) (cond (Nat.ble g 8) (hub56WChunk_s67_b8 r) (hub56WChunk_s67_b9 r)) (cond (Nat.ble g 10) (hub56WChunk_s67_b10 r) (hub56WChunk_s67_b11 r))) (cond (Nat.ble g 13) (cond (Nat.ble g 12) (hub56WChunk_s67_b12 r) (hub56WChunk_s67_b13 r)) (cond (Nat.ble g 14) (hub56WChunk_s67_b14 r) (hub56WChunk_s67_b15 r))))
+
+def hub56WEntry_s67 (idx : Nat) : Nat :=
+  (hub56WChunk_s67 (idx / 64) / (1024 ^ (idx % 64))) % 1024
+
+def swap01Peg5_s67 (x : Fin 5) : Fin 5 :=
+  if x.val = 0 then ⟨1, by decide⟩
+  else if x.val = 1 then ⟨0, by decide⟩
+  else x
+
+theorem swap01Peg5_invol_s67 (x : Fin 5) : swap01Peg5_s67 (swap01Peg5_s67 x) = x := by
+  revert x; decide
+
+theorem swap01Peg5_inj_s67 (x y : Fin 5) (h : swap01Peg5_s67 x = swap01Peg5_s67 y) : x = y := by
+  have := congrArg swap01Peg5_s67 h
+  rwa [swap01Peg5_invol_s67, swap01Peg5_invol_s67] at this
+
+def swap01Nat_s67 (x : Nat) : Nat :=
+  cond (Nat.beq x 0) 1 (cond (Nat.beq x 1) 0 x)
+
+theorem swap01Peg5_val_s67 (x : Fin 5) : (swap01Peg5_s67 x).val = swap01Nat_s67 x.val := by
+  revert x; decide
+
+def isCanon01_56_s67 (idx : Nat) : Bool :=
+  let x5 := idx / 3125
+  cond (Nat.ble x5 1) (Nat.beq x5 0)
+    (let x4 := (idx / 625) % 5
+     cond (Nat.ble x4 1) (Nat.beq x4 0)
+       (let x3 := (idx / 125) % 5
+        cond (Nat.ble x3 1) (Nat.beq x3 0)
+          (let x2 := (idx / 25) % 5
+           cond (Nat.ble x2 1) (Nat.beq x2 0)
+             (let x1 := (idx / 5) % 5
+              cond (Nat.ble x1 1) (Nat.beq x1 0)
+                (let x0 := idx % 5
+                 cond (Nat.ble x0 1) (Nat.beq x0 0) true)))))
+
+def swap01Idx56_s67 (idx : Nat) : Nat :=
+  swap01Nat_s67 (idx % 5) + 5 * (swap01Nat_s67 ((idx / 5) % 5) + 5 * (swap01Nat_s67 ((idx / 25) % 5) +
+  5 * (swap01Nat_s67 ((idx / 125) % 5) + 5 * (swap01Nat_s67 ((idx / 625) % 5) +
+  5 * swap01Nat_s67 (idx / 3125)))))
+
+def canon01Idx56_s67 (idx : Nat) : Nat :=
+  cond (isCanon01_56_s67 idx) idx (swap01Idx56_s67 idx)
+
+def hub56WDistRaw_s67 (idx : Nat) : Nat := hub56WEntry_s67 idx / 64
+def hub56WDist_s67 (idx : Nat) : Nat := hub56WDistRaw_s67 (canon01Idx56_s67 idx)
+def hub56WMove_s67 (idx : Nat) : Nat := hub56WEntry_s67 idx % 64
+
+def w56_s67 : State 5 6 := fun i =>
+  match i.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨2, by decide⟩
+  | 2 => ⟨3, by decide⟩
+  | 3 => ⟨3, by decide⟩
+  | 4 => ⟨4, by decide⟩
+  | _ => ⟨4, by decide⟩
+
+def enc56_s67 (u : State 5 6) : Nat :=
+  (u ⟨0, by decide⟩).val +
+  5 * ((u ⟨1, by decide⟩).val +
+  5 * ((u ⟨2, by decide⟩).val +
+  5 * ((u ⟨3, by decide⟩).val +
+  5 * ((u ⟨4, by decide⟩).val +
+  5 * (u ⟨5, by decide⟩).val))))
+
+theorem enc56_s67_lt (u : State 5 6) : enc56_s67 u < 15625 := by
+  dsimp only [enc56_s67]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  omega
+
+private def canon01List5_s67 : List (Fin 5) → Bool
+  | [] => true
+  | x :: xs => cond (Nat.ble x.val 1) (Nat.beq x.val 0) (canon01List5_s67 xs)
+
+private theorem canon01List5_swap_false_s67 : ∀ l : List (Fin 5),
+    canon01List5_s67 l = false → canon01List5_s67 (l.map swap01Peg5_s67) = true
+  | [], h => by simp [canon01List5_s67] at h
+  | x :: xs, h => by
+      dsimp only [canon01List5_s67, List.map] at h ⊢
+      have hx : x.val = 0 ∨ x.val = 1 ∨ 2 ≤ x.val := by omega
+      rcases hx with h0 | h1 | h2
+      · have : x = ⟨0, by decide⟩ := Fin.ext h0; subst this; simp at h
+      · have : x = ⟨1, by decide⟩ := Fin.ext h1; subst this; rfl
+      · have hb : Nat.ble x.val 1 = false := Bool.eq_false_iff.mpr (fun h => by have := Nat.ble_eq.mp h; omega)
+        have hs : swap01Peg5_s67 x = x := by
+          dsimp only [swap01Peg5_s67]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+        rw [hb, Bool.cond_false] at h
+        rw [hs, hb, Bool.cond_false]
+        exact canon01List5_swap_false_s67 xs h
+
+private theorem canon01List5_swap_both_true_s67 : ∀ l : List (Fin 5),
+    canon01List5_s67 l = true → canon01List5_s67 (l.map swap01Peg5_s67) = true →
+    l.map swap01Peg5_s67 = l
+  | [], _, _ => rfl
+  | x :: xs, h1, h2 => by
+      dsimp only [canon01List5_s67, List.map] at h1 h2 ⊢
+      have hx : x.val = 0 ∨ x.val = 1 ∨ 2 ≤ x.val := by omega
+      rcases hx with h0 | h1' | h2'
+      · have : x = ⟨0, by decide⟩ := Fin.ext h0; subst this; simp [swap01Peg5_s67] at h2
+      · have : x = ⟨1, by decide⟩ := Fin.ext h1'; subst this; simp at h1
+      · have hb : Nat.ble x.val 1 = false := Bool.eq_false_iff.mpr (fun h => by have := Nat.ble_eq.mp h; omega)
+        have hs : swap01Peg5_s67 x = x := by
+          dsimp only [swap01Peg5_s67]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+        rw [hb, Bool.cond_false] at h1
+        rw [hs, hb, Bool.cond_false] at h2
+        rw [hs, canon01List5_swap_both_true_s67 xs h1 h2]
+
+private theorem canon01List5_perm3_s67 (pid : Fin 6) : ∀ l : List (Fin 5),
+    canon01List5_s67 (l.map (perm3Peg_s61 pid)) = canon01List5_s67 l
+  | [] => rfl
+  | x :: xs => by
+      dsimp only [canon01List5_s67, List.map]
+      have h0 : Nat.ble (perm3Peg_s61 pid x).val 1 = Nat.ble x.val 1 := by revert pid x; decide
+      have h1 : Nat.beq (perm3Peg_s61 pid x).val 0 = Nat.beq x.val 0 := by revert pid x; decide
+      rw [h0, h1, canon01List5_perm3_s67 pid xs]
+
+theorem isCanon01_56_eq_list_s67 (u : State 5 6) :
+    isCanon01_56_s67 (enc56_s67 u) =
+      canon01List5_s67 [u ⟨5, by decide⟩, u ⟨4, by decide⟩, u ⟨3, by decide⟩,
+                        u ⟨2, by decide⟩, u ⟨1, by decide⟩, u ⟨0, by decide⟩] := by
+  dsimp only [isCanon01_56_s67, canon01List5_s67]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have hx0 : enc56_s67 u % 5 = (u ⟨0, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx1 : (enc56_s67 u / 5) % 5 = (u ⟨1, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx2 : (enc56_s67 u / 25) % 5 = (u ⟨2, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx3 : (enc56_s67 u / 125) % 5 = (u ⟨3, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx4 : (enc56_s67 u / 625) % 5 = (u ⟨4, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx5 : enc56_s67 u / 3125 = (u ⟨5, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  rw [hx0, hx1, hx2, hx3, hx4, hx5]
+
+theorem enc56_swap01_s67 (u : State 5 6) :
+    enc56_s67 (permState_s35 swap01Peg5_s67 u) = swap01Idx56_s67 (enc56_s67 u) := by
+  dsimp only [enc56_s67, swap01Idx56_s67, permState_s35]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  let s := (u ⟨0, by decide⟩).val + 5 * ((u ⟨1, by decide⟩).val + 5 * ((u ⟨2, by decide⟩).val + 5 * ((u ⟨3, by decide⟩).val + 5 * ((u ⟨4, by decide⟩).val + 5 * (u ⟨5, by decide⟩).val))))
+  have hx0 : s % 5 = (u ⟨0, by decide⟩).val := by dsimp only [s]; omega
+  have hx1 : (s / 5) % 5 = (u ⟨1, by decide⟩).val := by dsimp only [s]; omega
+  have hx2 : (s / 25) % 5 = (u ⟨2, by decide⟩).val := by dsimp only [s]; omega
+  have hx3 : (s / 125) % 5 = (u ⟨3, by decide⟩).val := by dsimp only [s]; omega
+  have hx4 : (s / 625) % 5 = (u ⟨4, by decide⟩).val := by dsimp only [s]; omega
+  have hx5 : s / 3125 = (u ⟨5, by decide⟩).val := by dsimp only [s]; omega
+  simp only [swap01Peg5_val_s67]
+  change swap01Nat_s67 (u ⟨0, by decide⟩).val + 5 * (swap01Nat_s67 (u ⟨1, by decide⟩).val + 5 * (swap01Nat_s67 (u ⟨2, by decide⟩).val + 5 * (swap01Nat_s67 (u ⟨3, by decide⟩).val + 5 * (swap01Nat_s67 (u ⟨4, by decide⟩).val + 5 * swap01Nat_s67 (u ⟨5, by decide⟩).val)))) =
+    swap01Nat_s67 (s % 5) + 5 * (swap01Nat_s67 ((s / 5) % 5) + 5 * (swap01Nat_s67 ((s / 25) % 5) + 5 * (swap01Nat_s67 ((s / 125) % 5) + 5 * (swap01Nat_s67 ((s / 625) % 5) + 5 * swap01Nat_s67 (s / 3125)))))
+  rw [hx0, hx1, hx2, hx3, hx4, hx5]
+
+theorem isCanon01_swap01_56_s67 (u : State 5 6)
+    (h : isCanon01_56_s67 (enc56_s67 u) = false) :
+    isCanon01_56_s67 (enc56_s67 (permState_s35 swap01Peg5_s67 u)) = true := by
+  rw [isCanon01_56_eq_list_s67] at h ⊢
+  exact canon01List5_swap_false_s67 _ h
+
+theorem canon01Idx56_swap01_s67 (u : State 5 6) :
+    canon01Idx56_s67 (enc56_s67 (permState_s35 swap01Peg5_s67 u)) = canon01Idx56_s67 (enc56_s67 u) := by
+  dsimp only [canon01Idx56_s67]
+  have hinv : permState_s35 swap01Peg5_s67 (permState_s35 swap01Peg5_s67 u) = u := by
+    funext i; exact swap01Peg5_invol_s67 (u i)
+  cases hc1 : isCanon01_56_s67 (enc56_s67 u)
+  · have hc2 := isCanon01_swap01_56_s67 u hc1
+    rw [hc2, Bool.cond_true, Bool.cond_false, enc56_swap01_s67]
+  · cases hc2 : isCanon01_56_s67 (enc56_s67 (permState_s35 swap01Peg5_s67 u))
+    · rw [Bool.cond_false, Bool.cond_true, ← enc56_swap01_s67, hinv]
+    · rw [Bool.cond_true, Bool.cond_true]
+      rw [isCanon01_56_eq_list_s67] at hc1 hc2
+      have hmap := canon01List5_swap_both_true_s67 _ hc1 hc2
+      dsimp only [List.map] at hmap
+      obtain ⟨h5, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h4, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h3, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h2, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h1, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h0, _⟩ := List.cons.inj hmap
+      dsimp only [enc56_s67, permState_s35]; rw [h0, h1, h2, h3, h4, h5]
+
+theorem permState_swap01_w56_s67 : permState_s35 swap01Peg5_s67 w56_s67 = w56_s67 := by
+  funext i; revert i; decide
+
+theorem permState_swap01_perm3_s67 (pid : Fin 6) (u : State 5 6) :
+    permState_s35 (perm3Peg_s61 pid) (permState_s35 swap01Peg5_s67 u) =
+    permState_s35 swap01Peg5_s67 (permState_s35 (perm3Peg_s61 pid) u) := by
+  funext i
+  have hcomm : ∀ (p : Fin 6) (x : Fin 5), perm3Peg_s61 p (swap01Peg5_s67 x) = swap01Peg5_s67 (perm3Peg_s61 p x) := by decide
+  exact hcomm pid (u i)
+
+def neNat_s67 (a b : Nat) : Bool := !(Nat.beq a b)
+
+def legalMove56_s67 (x0 x1 x2 x3 x4 x5 d q : Nat) : Bool :=
+  Nat.ble q 4 &&
+  match d with
+  | 0 => neNat_s67 x0 q
+  | 1 => neNat_s67 x1 q && neNat_s67 x0 x1 && neNat_s67 x0 q
+  | 2 => neNat_s67 x2 q && neNat_s67 x0 x2 && neNat_s67 x0 q && neNat_s67 x1 x2 && neNat_s67 x1 q
+  | 3 => neNat_s67 x3 q && neNat_s67 x0 x3 && neNat_s67 x0 q && neNat_s67 x1 x3 && neNat_s67 x1 q && neNat_s67 x2 x3 && neNat_s67 x2 q
+  | 4 => neNat_s67 x4 q && neNat_s67 x0 x4 && neNat_s67 x0 q && neNat_s67 x1 x4 && neNat_s67 x1 q && neNat_s67 x2 x4 && neNat_s67 x2 q && neNat_s67 x3 x4 && neNat_s67 x3 q
+  | 5 => neNat_s67 x5 q && neNat_s67 x0 x5 && neNat_s67 x0 q && neNat_s67 x1 x5 && neNat_s67 x1 q && neNat_s67 x2 x5 && neNat_s67 x2 q && neNat_s67 x3 x5 && neNat_s67 x3 q && neNat_s67 x4 x5 && neNat_s67 x4 q
+  | _ => false
+
+private theorem neNat_s67_true {a b : Nat} (h : neNat_s67 a b = true) : a ≠ b := by
+  intro e; subst e; simp [neNat_s67] at h
+
+theorem legalMove56_s67_sound (u : State 5 6) (d q : Nat)
+    (h : legalMove56_s67 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val (u ⟨5, by decide⟩).val d q = true) :
+    ∃ (hd : d < 6) (hq : q < 5), HanoiAdj (p := 5) (n := 6) u (setDisc u ⟨d, hd⟩ ⟨q, hq⟩) := by
+  dsimp only [legalMove56_s67] at h
+  have ⟨hqb, hm⟩ := (Bool.and_eq_true ..).mp h
+  have hq : q < 5 := by have := Nat.ble_eq.mp hqb; omega
+  match d with
+  | 0 =>
+      refine ⟨by decide, hq, ⟨0, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => by dsimp only at hj; omega⟩
+      simp only [setDisc, ↓reduceIte]; intro e; exact neNat_s67_true hm (congrArg Fin.val e)
+  | 1 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨1, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat_s67_true hm.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ => dsimp only at hj; omega
+  | 2 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨2, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat_s67_true hm.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ => dsimp only at hj; omega
+  | 3 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨3, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat_s67_true hm.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ => dsimp only at hj; omega
+  | 4 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨4, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat_s67_true hm.1.1.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨4, _⟩ | ⟨5, _⟩ => dsimp only at hj; omega
+  | 5 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨5, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat_s67_true hm.1.1.1.1.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨4, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨5, _⟩ => dsimp only at hj; omega
+  | _ + 6 => simp at hm
+
+def applyMove56Idx_s67 (idx d q : Nat) : Nat :=
+  let x0 := idx % 5
+  let x1 := (idx / 5) % 5
+  let x2 := (idx / 25) % 5
+  let x3 := (idx / 125) % 5
+  let x4 := (idx / 625) % 5
+  let x5 := idx / 3125
+  match d with
+  | 0 => q + 5 * (x1 + 5 * (x2 + 5 * (x3 + 5 * (x4 + 5 * x5))))
+  | 1 => x0 + 5 * (q + 5 * (x2 + 5 * (x3 + 5 * (x4 + 5 * x5))))
+  | 2 => x0 + 5 * (x1 + 5 * (q + 5 * (x3 + 5 * (x4 + 5 * x5))))
+  | 3 => x0 + 5 * (x1 + 5 * (x2 + 5 * (q + 5 * (x4 + 5 * x5))))
+  | 4 => x0 + 5 * (x1 + 5 * (x2 + 5 * (x3 + 5 * (q + 5 * x5))))
+  | _ => x0 + 5 * (x1 + 5 * (x2 + 5 * (x3 + 5 * (x4 + 5 * q))))
+
+theorem enc56_setDisc_eq_s67 (u : State 5 6) (d q : Nat) (hd : d < 6) (hq : q < 5) :
+    enc56_s67 (setDisc u ⟨d, hd⟩ ⟨q, hq⟩) = applyMove56Idx_s67 (enc56_s67 u) d q := by
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have hx0 : enc56_s67 u % 5 = (u ⟨0, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx1 : (enc56_s67 u / 5) % 5 = (u ⟨1, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx2 : (enc56_s67 u / 25) % 5 = (u ⟨2, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx3 : (enc56_s67 u / 125) % 5 = (u ⟨3, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx4 : (enc56_s67 u / 625) % 5 = (u ⟨4, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  have hx5 : enc56_s67 u / 3125 = (u ⟨5, by decide⟩).val := by dsimp only [enc56_s67]; omega
+  dsimp only [applyMove56Idx_s67]
+  rw [hx0, hx1, hx2, hx3, hx4, hx5]
+  dsimp only [enc56_s67]
+  match d with
+  | 0 => simp [setDisc]
+  | 1 => simp [setDisc]
+  | 2 => simp [setDisc]
+  | 3 => simp [setDisc]
+  | 4 => simp [setDisc]
+  | 5 => simp [setDisc]
+
+def perm3PegFast_s67 (pid x : Nat) : Nat :=
+  cond (Nat.ble x 1) x
+    (cond (Nat.ble pid 2)
+      (cond (Nat.ble pid 0) x
+        (cond (Nat.ble pid 1) (cond (Nat.beq x 2) 2 (cond (Nat.beq x 3) 4 3))
+          (cond (Nat.beq x 2) 3 (cond (Nat.beq x 3) 2 4))))
+      (cond (Nat.ble pid 3) (cond (Nat.beq x 2) 3 (cond (Nat.beq x 3) 4 2))
+        (cond (Nat.ble pid 4) (cond (Nat.beq x 2) 4 (cond (Nat.beq x 3) 2 3))
+          (cond (Nat.beq x 2) 4 (cond (Nat.beq x 3) 3 2)))))
+
+theorem perm3PegFast_eq_s61 (pid : Fin 6) (x : Fin 5) :
+    perm3PegFast_s67 pid.val x.val = perm3PegNat_s61 pid.val x.val := by
+  revert pid x; decide
+
+def perm3Idx56_s67 (pid idx : Nat) : Nat :=
+  let x0 := perm3PegFast_s67 pid (idx % 5)
+  let x1 := perm3PegFast_s67 pid ((idx / 5) % 5)
+  let x2 := perm3PegFast_s67 pid ((idx / 25) % 5)
+  let x3 := perm3PegFast_s67 pid ((idx / 125) % 5)
+  let x4 := perm3PegFast_s67 pid ((idx / 625) % 5)
+  let x5 := perm3PegFast_s67 pid (idx / 3125)
+  x0 + 5 * (x1 + 5 * (x2 + 5 * (x3 + 5 * (x4 + 5 * x5))))
+
+theorem enc56_perm3_s67 (pid : Fin 6) (u : State 5 6) :
+    enc56_s67 (permState_s35 (perm3Peg_s61 pid) u) = perm3Idx56_s67 pid.val (enc56_s67 u) := by
+  dsimp only [enc56_s67, perm3Idx56_s67, permState_s35, perm3Peg_s61]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  let s := (u ⟨0, by decide⟩).val + 5 * ((u ⟨1, by decide⟩).val + 5 * ((u ⟨2, by decide⟩).val + 5 * ((u ⟨3, by decide⟩).val + 5 * ((u ⟨4, by decide⟩).val + 5 * (u ⟨5, by decide⟩).val))))
+  have hx0 : s % 5 = (u ⟨0, by decide⟩).val := by dsimp only [s]; omega
+  have hx1 : (s / 5) % 5 = (u ⟨1, by decide⟩).val := by dsimp only [s]; omega
+  have hx2 : (s / 25) % 5 = (u ⟨2, by decide⟩).val := by dsimp only [s]; omega
+  have hx3 : (s / 125) % 5 = (u ⟨3, by decide⟩).val := by dsimp only [s]; omega
+  have hx4 : (s / 625) % 5 = (u ⟨4, by decide⟩).val := by dsimp only [s]; omega
+  have hx5 : s / 3125 = (u ⟨5, by decide⟩).val := by dsimp only [s]; omega
+  change perm3PegNat_s61 pid.val (u ⟨0, by decide⟩).val + 5 * (perm3PegNat_s61 pid.val (u ⟨1, by decide⟩).val + 5 * (perm3PegNat_s61 pid.val (u ⟨2, by decide⟩).val + 5 * (perm3PegNat_s61 pid.val (u ⟨3, by decide⟩).val + 5 * (perm3PegNat_s61 pid.val (u ⟨4, by decide⟩).val + 5 * perm3PegNat_s61 pid.val (u ⟨5, by decide⟩).val)))) =
+    perm3PegFast_s67 pid.val (s % 5) + 5 * (perm3PegFast_s67 pid.val ((s / 5) % 5) + 5 * (perm3PegFast_s67 pid.val ((s / 25) % 5) + 5 * (perm3PegFast_s67 pid.val ((s / 125) % 5) + 5 * (perm3PegFast_s67 pid.val ((s / 625) % 5) + 5 * perm3PegFast_s67 pid.val (s / 3125)))))
+  rw [hx0, hx1, hx2, hx3, hx4, hx5,
+    perm3PegFast_eq_s61 pid (u ⟨0, by decide⟩),
+    perm3PegFast_eq_s61 pid (u ⟨1, by decide⟩),
+    perm3PegFast_eq_s61 pid (u ⟨2, by decide⟩),
+    perm3PegFast_eq_s61 pid (u ⟨3, by decide⟩),
+    perm3PegFast_eq_s61 pid (u ⟨4, by decide⟩),
+    perm3PegFast_eq_s61 pid (u ⟨5, by decide⟩)]
+
+def checkHub56Step_s67 (idx entry dist : Nat) : Bool :=
+  cond (Nat.beq dist 0) (Nat.beq idx 15462)
+    (let mv := entry % 64
+     let d := mv / 5
+     let q := mv % 5
+     let x0 := idx % 5
+     let x1 := (idx / 5) % 5
+     let x2 := (idx / 25) % 5
+     let x3 := (idx / 125) % 5
+     let x4 := (idx / 625) % 5
+     let x5 := idx / 3125
+     legalMove56_s67 x0 x1 x2 x3 x4 x5 d q &&
+       Nat.beq (hub56WDist_s67 (applyMove56Idx_s67 idx d q) + 1) dist)
+
+def checkHub56Boxes5_s67 (idx d0 : Nat) : Bool :=
+  (Nat.ble d0 8 && Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 2 idx)) 10) ||
+  (Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 1 idx)) 6 && Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 3 idx)) 6) ||
+  (Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 4 idx)) 6 && Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 5 idx)) 6) ||
+  (Nat.ble d0 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 1 idx)) 8 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 2 idx)) 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 3 idx)) 8 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 4 idx)) 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 5 idx)) 10) ||
+  (Nat.ble d0 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 1 idx)) 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 2 idx)) 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 3 idx)) 10 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 4 idx)) 9 &&
+    Nat.ble (hub56WDistRaw_s67 (perm3Idx56_s67 5 idx)) 10)
+
+def checkHub56All_s67 (idx : Nat) : Bool :=
+  cond (isCanon01_56_s67 idx)
+    (let entry := hub56WEntry_s67 idx
+     let d0 := entry / 64
+     Nat.ble d0 11 && checkHub56Step_s67 idx entry d0 && checkHub56Boxes5_s67 idx d0)
+    true
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q0_s67 :
+    allBin_s61 10 0 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q1_s67 :
+    allBin_s61 10 1024 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q2_s67 :
+    allBin_s61 10 2048 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q3_s67 :
+    allBin_s61 10 3072 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q4_s67 :
+    allBin_s61 10 4096 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q5_s67 :
+    allBin_s61 10 5120 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q6_s67 :
+    allBin_s61 10 6144 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q7_s67 :
+    allBin_s61 10 7168 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q8_s67 :
+    allBin_s61 10 8192 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q9_s67 :
+    allBin_s61 10 9216 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q10_s67 :
+    allBin_s61 10 10240 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q11_s67 :
+    allBin_s61 10 11264 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q12_s67 :
+    allBin_s61 10 12288 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q13_s67 :
+    allBin_s61 10 13312 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q14_s67 :
+    allBin_s61 10 14336 checkHub56All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub56_q15_s67 :
+    allBin_s61 9 15360 (fun i => Nat.ble 15625 i || checkHub56All_s67 i) = true := rfl
+
+theorem hub56_ok_at_s67 (i : Nat) (hi : i < 15625) : checkHub56All_s67 i = true := by
+  by_cases h_0_7 : i < 8192
+  ·
+    by_cases h_0_3 : i < 4096
+    ·
+      by_cases h_0_1 : i < 2048
+      ·
+        by_cases h_0_0 : i < 1024
+        ·
+          exact allBin_s61_true _ 10 0 hub56_q0_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 1024 hub56_q1_s67 i (by omega) (by omega)
+      ·
+        by_cases h_2_2 : i < 3072
+        ·
+          exact allBin_s61_true _ 10 2048 hub56_q2_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 3072 hub56_q3_s67 i (by omega) (by omega)
+    ·
+      by_cases h_4_5 : i < 6144
+      ·
+        by_cases h_4_4 : i < 5120
+        ·
+          exact allBin_s61_true _ 10 4096 hub56_q4_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 5120 hub56_q5_s67 i (by omega) (by omega)
+      ·
+        by_cases h_6_6 : i < 7168
+        ·
+          exact allBin_s61_true _ 10 6144 hub56_q6_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 7168 hub56_q7_s67 i (by omega) (by omega)
+  ·
+    by_cases h_8_11 : i < 12288
+    ·
+      by_cases h_8_9 : i < 10240
+      ·
+        by_cases h_8_8 : i < 9216
+        ·
+          exact allBin_s61_true _ 10 8192 hub56_q8_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 9216 hub56_q9_s67 i (by omega) (by omega)
+      ·
+        by_cases h_10_10 : i < 11264
+        ·
+          exact allBin_s61_true _ 10 10240 hub56_q10_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 11264 hub56_q11_s67 i (by omega) (by omega)
+    ·
+      by_cases h_12_13 : i < 14336
+      ·
+        by_cases h_12_12 : i < 13312
+        ·
+          exact allBin_s61_true _ 10 12288 hub56_q12_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 13312 hub56_q13_s67 i (by omega) (by omega)
+      ·
+        by_cases h_14_14 : i < 15360
+        ·
+          exact allBin_s61_true _ 10 14336 hub56_q14_s67 i (by omega) (by omega)
+        ·
+          have h := allBin_s61_true _ 9 15360 hub56_q15_s67 i (by omega) (by omega)
+          simp only [Bool.or_eq_true, Nat.ble_eq] at h
+          rcases h with hge | hok
+          · omega
+          · exact hok
+
+theorem hub56_dist_le_11_s67 (u : State 5 6) : hub56WDist_s67 (enc56_s67 u) ≤ 11 := by
+  have hcanon : ∀ w : State 5 6, isCanon01_56_s67 (enc56_s67 w) = true → hub56WDist_s67 (enc56_s67 w) ≤ 11 := by
+    intro w hw
+    have h := hub56_ok_at_s67 (enc56_s67 w) (enc56_s67_lt w)
+    dsimp only [checkHub56All_s67] at h
+    rw [hw, Bool.cond_true] at h
+    simp only [Bool.and_eq_true, Nat.ble_eq] at h
+    dsimp only [hub56WDist_s67, hub56WDistRaw_s67, canon01Idx56_s67]; rw [hw, Bool.cond_true]
+    exact h.1.1
+  cases hc : isCanon01_56_s67 (enc56_s67 u)
+  · have hc' := isCanon01_swap01_56_s67 u hc
+    have hle := hcanon (permState_s35 swap01Peg5_s67 u) hc'
+    dsimp only [hub56WDist_s67] at hle ⊢
+    rwa [canon01Idx56_swap01_s67] at hle
+  · exact hcanon u hc
+
+theorem enc56_eq_15462_imp_w56_s67 (u : State 5 6) (h : enc56_s67 u = 15462) : u = w56_s67 := by
+  dsimp only [enc56_s67] at h
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  funext i
+  match i with
+  | ⟨0, _⟩ => apply Fin.ext; change (u ⟨0, by decide⟩).val = 2; omega
+  | ⟨1, _⟩ => apply Fin.ext; change (u ⟨1, by decide⟩).val = 2; omega
+  | ⟨2, _⟩ => apply Fin.ext; change (u ⟨2, by decide⟩).val = 3; omega
+  | ⟨3, _⟩ => apply Fin.ext; change (u ⟨3, by decide⟩).val = 3; omega
+  | ⟨4, _⟩ => apply Fin.ext; change (u ⟨4, by decide⟩).val = 4; omega
+  | ⟨5, _⟩ => apply Fin.ext; change (u ⟨5, by decide⟩).val = 4; omega
+
+theorem hanoi_5_6_walk_to_w56_s67 :
+    ∀ (k : Nat) (u : State 5 6), hub56WDist_s67 (enc56_s67 u) = k →
+      Walk (HanoiAdj (p := 5) (n := 6)) u w56_s67 k
+  | 0, u, hk => by
+      have hcanon : ∀ w : State 5 6, isCanon01_56_s67 (enc56_s67 w) = true →
+          hub56WDist_s67 (enc56_s67 w) = 0 → Walk (HanoiAdj (p := 5) (n := 6)) w w56_s67 0 := by
+        intro w hw hk0
+        have hall := hub56_ok_at_s67 (enc56_s67 w) (enc56_s67_lt w)
+        dsimp only [checkHub56All_s67] at hall
+        rw [hw, Bool.cond_true] at hall
+        have hst := ((Bool.and_eq_true ..).mp ((Bool.and_eq_true ..).mp hall).1).2
+        dsimp only [hub56WDist_s67, hub56WDistRaw_s67, canon01Idx56_s67] at hk0
+        rw [hw, Bool.cond_true] at hk0
+        dsimp only [checkHub56Step_s67] at hst
+        rw [hk0] at hst
+        simp only [Nat.beq_refl, Bool.cond_true, Nat.beq_eq] at hst
+        rw [enc56_eq_15462_imp_w56_s67 w hst]
+        exact Walk.nil _
+      cases hc : isCanon01_56_s67 (enc56_s67 u)
+      · have hc' := isCanon01_swap01_56_s67 u hc
+        have hk' : hub56WDist_s67 (enc56_s67 (permState_s35 swap01Peg5_s67 u)) = 0 := by
+          dsimp only [hub56WDist_s67]; rw [canon01Idx56_swap01_s67]; exact hk
+        have hw' := walk_perm_s35 swap01Peg5_s67 swap01Peg5_inj_s67 (hcanon _ hc' hk')
+        have hu_inv : permState_s35 swap01Peg5_s67 (permState_s35 swap01Peg5_s67 u) = u := by
+          funext i; exact swap01Peg5_invol_s67 (u i)
+        rwa [hu_inv, permState_swap01_w56_s67] at hw'
+      · exact hcanon u hc hk
+  | k + 1, u, hk => by
+      have hcanon : ∀ w : State 5 6, isCanon01_56_s67 (enc56_s67 w) = true →
+          hub56WDist_s67 (enc56_s67 w) = k + 1 → Walk (HanoiAdj (p := 5) (n := 6)) w w56_s67 (k + 1) := by
+        intro w hw hk1
+        have hall := hub56_ok_at_s67 (enc56_s67 w) (enc56_s67_lt w)
+        dsimp only [checkHub56All_s67] at hall
+        rw [hw, Bool.cond_true] at hall
+        have hst := ((Bool.and_eq_true ..).mp ((Bool.and_eq_true ..).mp hall).1).2
+        dsimp only [hub56WDist_s67, hub56WDistRaw_s67, canon01Idx56_s67] at hk1
+        rw [hw, Bool.cond_true] at hk1
+        dsimp only [checkHub56Step_s67] at hst
+        rw [hk1] at hst
+        have hne0 : Nat.beq (k + 1) 0 = false := rfl
+        rw [hne0, Bool.cond_false] at hst
+        have ⟨hleg, hdist⟩ := (Bool.and_eq_true ..).mp hst
+        have hdist_eq : hub56WDist_s67 (applyMove56Idx_s67 (enc56_s67 w) (hub56WMove_s67 (enc56_s67 w) / 5) (hub56WMove_s67 (enc56_s67 w) % 5)) + 1 = k + 1 :=
+          Nat.beq_eq.mp hdist
+        have h0 := (w ⟨0, by decide⟩).isLt
+        have h1 := (w ⟨1, by decide⟩).isLt
+        have h2 := (w ⟨2, by decide⟩).isLt
+        have h3 := (w ⟨3, by decide⟩).isLt
+        have h4 := (w ⟨4, by decide⟩).isLt
+        have h5 := (w ⟨5, by decide⟩).isLt
+        have hx0 : enc56_s67 w % 5 = (w ⟨0, by decide⟩).val := by dsimp only [enc56_s67]; omega
+        have hx1 : (enc56_s67 w / 5) % 5 = (w ⟨1, by decide⟩).val := by dsimp only [enc56_s67]; omega
+        have hx2 : (enc56_s67 w / 25) % 5 = (w ⟨2, by decide⟩).val := by dsimp only [enc56_s67]; omega
+        have hx3 : (enc56_s67 w / 125) % 5 = (w ⟨3, by decide⟩).val := by dsimp only [enc56_s67]; omega
+        have hx4 : (enc56_s67 w / 625) % 5 = (w ⟨4, by decide⟩).val := by dsimp only [enc56_s67]; omega
+        have hx5 : enc56_s67 w / 3125 = (w ⟨5, by decide⟩).val := by dsimp only [enc56_s67]; omega
+        rw [hx0, hx1, hx2, hx3, hx4, hx5] at hleg
+        obtain ⟨hd, hq, hadj⟩ := legalMove56_s67_sound w (hub56WMove_s67 (enc56_s67 w) / 5) (hub56WMove_s67 (enc56_s67 w) % 5) hleg
+        have hnext_dist : hub56WDist_s67 (enc56_s67 (setDisc w ⟨_, hd⟩ ⟨_, hq⟩)) = k := by
+          rw [enc56_setDisc_eq_s67 w _ _ hd hq]; omega
+        exact Walk.cons hadj (hanoi_5_6_walk_to_w56_s67 k _ hnext_dist)
+      cases hc : isCanon01_56_s67 (enc56_s67 u)
+      · have hc' := isCanon01_swap01_56_s67 u hc
+        have hk' : hub56WDist_s67 (enc56_s67 (permState_s35 swap01Peg5_s67 u)) = k + 1 := by
+          dsimp only [hub56WDist_s67]; rw [canon01Idx56_swap01_s67]; exact hk
+        have hw' := walk_perm_s35 swap01Peg5_s67 swap01Peg5_inj_s67 (hcanon _ hc' hk')
+        have hu_inv : permState_s35 swap01Peg5_s67 (permState_s35 swap01Peg5_s67 u) = u := by
+          funext i; exact swap01Peg5_invol_s67 (u i)
+        rwa [hu_inv, permState_swap01_w56_s67] at hw'
+      · exact hcanon u hc hk
+
+theorem perm3PegInv_w56_avoids01_s67 (pid : Fin 6) (i : Fin 6) :
+    perm3PegInv_s61 pid (w56_s67 i) ≠ ⟨0, by decide⟩ ∧ perm3PegInv_s61 pid (w56_s67 i) ≠ ⟨1, by decide⟩ := by
+  have h0 : perm3Peg_s61 pid ⟨0, by decide⟩ = ⟨0, by decide⟩ := by revert pid; decide
+  have h1 : perm3Peg_s61 pid ⟨1, by decide⟩ = ⟨1, by decide⟩ := by revert pid; decide
+  have hw : w56_s67 i ≠ ⟨0, by decide⟩ ∧ w56_s67 i ≠ ⟨1, by decide⟩ := by revert i; decide
+  constructor
+  · intro e; apply hw.1; have := congrArg (perm3Peg_s61 pid) e; rwa [perm3Peg_inv_s61, h0] at this
+  · intro e; apply hw.2; have := congrArg (perm3Peg_s61 pid) e; rwa [perm3Peg_inv_s61, h1] at this
+
+def inBoxes5_s67 (d0 d1 d2 d3 d4 d5 : Nat) : Bool :=
+  (Nat.ble d0 8 && Nat.ble d2 10) ||
+  (Nat.ble d1 6 && Nat.ble d3 6) ||
+  (Nat.ble d4 6 && Nat.ble d5 6) ||
+  (Nat.ble d0 10 && Nat.ble d1 8 && Nat.ble d2 10 && Nat.ble d3 8 && Nat.ble d4 10 && Nat.ble d5 10) ||
+  (Nat.ble d0 10 && Nat.ble d1 10 && Nat.ble d2 10 && Nat.ble d3 10 && Nat.ble d4 9 && Nat.ble d5 10)
+
+theorem boxes5_pair_sum_le_18_s67 (a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 : Nat)
+    (ha0 : a0 ≤ 11) (ha1 : a1 ≤ 11) (_ha2 : a2 ≤ 11) (_ha3 : a3 ≤ 11) (ha4 : a4 ≤ 11) (_ha5 : a5 ≤ 11)
+    (hb0 : b0 ≤ 11) (hb1 : b1 ≤ 11) (_hb2 : b2 ≤ 11) (_hb3 : b3 ≤ 11) (hb4 : b4 ≤ 11) (_hb5 : b5 ≤ 11)
+    (ha : inBoxes5_s67 a0 a1 a2 a3 a4 a5 = true) (hb : inBoxes5_s67 b0 b1 b2 b3 b4 b5 = true) :
+    a0 + b0 ≤ 18 ∨ a1 + b1 ≤ 18 ∨ a2 + b2 ≤ 18 ∨ a3 + b3 ≤ 18 ∨ a4 + b4 ≤ 18 ∨ a5 + b5 ≤ 18 := by
+  unfold inBoxes5_s67 at ha hb
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq] at ha hb
+  rcases ha with (((h | h) | h) | h) | h <;>
+    rcases hb with (((k | k) | k) | k) | k <;> omega
+
+theorem perm3Idx56_0_eq_s67 (u : State 5 6) : perm3Idx56_s67 0 (enc56_s67 u) = enc56_s67 u := by
+  have h := enc56_perm3_s67 ⟨0, by decide⟩ u
+  have hid : permState_s35 (perm3Peg_s61 ⟨0, by decide⟩) u = u := by
+    funext i; dsimp only [permState_s35]
+    have hx : ∀ x : Fin 5, perm3Peg_s61 ⟨0, by decide⟩ x = x := by decide
+    exact hx (u i)
+  rw [hid] at h; exact h.symm
+
+theorem hub56_inBoxes5_all_s67 (u : State 5 6) :
+    inBoxes5_s67
+      (hub56WDist_s67 (perm3Idx56_s67 0 (enc56_s67 u)))
+      (hub56WDist_s67 (perm3Idx56_s67 1 (enc56_s67 u)))
+      (hub56WDist_s67 (perm3Idx56_s67 2 (enc56_s67 u)))
+      (hub56WDist_s67 (perm3Idx56_s67 3 (enc56_s67 u)))
+      (hub56WDist_s67 (perm3Idx56_s67 4 (enc56_s67 u)))
+      (hub56WDist_s67 (perm3Idx56_s67 5 (enc56_s67 u))) = true := by
+  have hcanon : ∀ w : State 5 6, isCanon01_56_s67 (enc56_s67 w) = true →
+      inBoxes5_s67
+        (hub56WDist_s67 (perm3Idx56_s67 0 (enc56_s67 w)))
+        (hub56WDist_s67 (perm3Idx56_s67 1 (enc56_s67 w)))
+        (hub56WDist_s67 (perm3Idx56_s67 2 (enc56_s67 w)))
+        (hub56WDist_s67 (perm3Idx56_s67 3 (enc56_s67 w)))
+        (hub56WDist_s67 (perm3Idx56_s67 4 (enc56_s67 w)))
+        (hub56WDist_s67 (perm3Idx56_s67 5 (enc56_s67 w))) = true := by
+    intro w hw
+    have hall := hub56_ok_at_s67 (enc56_s67 w) (enc56_s67_lt w)
+    dsimp only [checkHub56All_s67] at hall
+    rw [hw, Bool.cond_true] at hall
+    have hbox := ((Bool.and_eq_true ..).mp hall).2
+    have hraw : ∀ pid : Fin 6,
+        hub56WDist_s67 (perm3Idx56_s67 pid.val (enc56_s67 w)) =
+        hub56WDistRaw_s67 (perm3Idx56_s67 pid.val (enc56_s67 w)) := fun pid => by
+      have hc : isCanon01_56_s67 (perm3Idx56_s67 pid.val (enc56_s67 w)) = true := by
+        rw [← enc56_perm3_s67 pid w, isCanon01_56_eq_list_s67]
+        change canon01List5_s67 ([w ⟨5, by decide⟩, w ⟨4, by decide⟩, w ⟨3, by decide⟩,
+          w ⟨2, by decide⟩, w ⟨1, by decide⟩, w ⟨0, by decide⟩].map (perm3Peg_s61 pid)) = true
+        rw [canon01List5_perm3_s67, ← isCanon01_56_eq_list_s67]; exact hw
+      dsimp only [hub56WDist_s67, hub56WDistRaw_s67, canon01Idx56_s67]; rw [hc, Bool.cond_true]
+    rw [hraw ⟨0, by decide⟩, hraw ⟨1, by decide⟩, hraw ⟨2, by decide⟩,
+        hraw ⟨3, by decide⟩, hraw ⟨4, by decide⟩, hraw ⟨5, by decide⟩,
+        perm3Idx56_0_eq_s67 w]
+    exact hbox
+  cases hc : isCanon01_56_s67 (enc56_s67 u)
+  · have hc' := isCanon01_swap01_56_s67 u hc
+    have h := hcanon (permState_s35 swap01Peg5_s67 u) hc'
+    have hdist_eq : ∀ pid : Fin 6,
+        hub56WDist_s67 (perm3Idx56_s67 pid.val (enc56_s67 (permState_s35 swap01Peg5_s67 u))) =
+        hub56WDist_s67 (perm3Idx56_s67 pid.val (enc56_s67 u)) := fun pid => by
+      rw [← enc56_perm3_s67 pid, permState_swap01_perm3_s67]
+      dsimp only [hub56WDist_s67]
+      rw [canon01Idx56_swap01_s67, enc56_perm3_s67]
+    rw [hdist_eq ⟨0, by decide⟩, hdist_eq ⟨1, by decide⟩, hdist_eq ⟨2, by decide⟩,
+        hdist_eq ⟨3, by decide⟩, hdist_eq ⟨4, by decide⟩, hdist_eq ⟨5, by decide⟩] at h
+    exact h
+  · exact hcanon u hc
+
+/-- **Exact Diameter Upper Bound for `H_5^7`**: Every pair of states in `H_5^7` is connected
+    by a walk of length `≤ 19` (`v25.0.0`). -/
+theorem hanoi_5_7_walk_le_19 (u v : State 5 7) :
+    ∃ L, L ≤ 19 ∧ Walk (HanoiAdj (p := 5) (n := 7)) u v L := by
+  by_cases htop : u ⟨6, by decide⟩ = v ⟨6, by decide⟩
+  · let tu : State 5 6 := fun i => u ⟨i.val, by omega⟩
+    let tv : State 5 6 := fun i => v ⟨i.val, by omega⟩
+    obtain ⟨L, hLd, hL⟩ := hanoi_5_6_diameter_exact.1 tu tv
+    have hlift := liftTop_walk_s61 (u ⟨6, by decide⟩) hLd.1
+    rw [liftTop_eta_s61 u, htop, liftTop_eta_s61 v] at hlift
+    exact ⟨L, by omega, hlift⟩
+  · let a := u ⟨6, by decide⟩
+    let b := v ⟨6, by decide⟩
+    have hab : a ≠ b := htop
+    let u0 := permState_s35 (pegBij5Inv_s61 a b hab) u
+    let v0 := permState_s35 (pegBij5Inv_s61 a b hab) v
+    let tu : State 5 6 := fun i => u0 ⟨i.val, by omega⟩
+    let tv : State 5 6 := fun i => v0 ⟨i.val, by omega⟩
+    have hu06 : u0 ⟨6, by decide⟩ = ⟨0, by decide⟩ := pegBij5Inv_a_s61 a b hab
+    have hv06 : v0 ⟨6, by decide⟩ = ⟨1, by decide⟩ := pegBij5Inv_b_s61 a b hab
+    have hbu := hub56_inBoxes5_all_s67 tu
+    have hbv := hub56_inBoxes5_all_s67 tv
+    have hlt_p : ∀ (pid : Fin 6) (w : State 5 6), hub56WDist_s67 (perm3Idx56_s67 pid.val (enc56_s67 w)) ≤ 11 := fun pid w => by
+      rw [← enc56_perm3_s67 pid w]; exact hub56_dist_le_11_s67 _
+    have hpair := boxes5_pair_sum_le_18_s67 _ _ _ _ _ _ _ _ _ _ _ _
+      (hlt_p ⟨0, by decide⟩ tu) (hlt_p ⟨1, by decide⟩ tu) (hlt_p ⟨2, by decide⟩ tu)
+      (hlt_p ⟨3, by decide⟩ tu) (hlt_p ⟨4, by decide⟩ tu) (hlt_p ⟨5, by decide⟩ tu)
+      (hlt_p ⟨0, by decide⟩ tv) (hlt_p ⟨1, by decide⟩ tv) (hlt_p ⟨2, by decide⟩ tv)
+      (hlt_p ⟨3, by decide⟩ tv) (hlt_p ⟨4, by decide⟩ tv) (hlt_p ⟨5, by decide⟩ tv)
+      hbu hbv
+    have hex_pid : ∃ pid : Fin 6,
+        hub56WDist_s67 (perm3Idx56_s67 pid.val (enc56_s67 tu)) +
+        hub56WDist_s67 (perm3Idx56_s67 pid.val (enc56_s67 tv)) ≤ 18 := by
+      rcases hpair with h | h | h | h | h | h
+      · exact ⟨⟨0, by decide⟩, h⟩
+      · exact ⟨⟨1, by decide⟩, h⟩
+      · exact ⟨⟨2, by decide⟩, h⟩
+      · exact ⟨⟨3, by decide⟩, h⟩
+      · exact ⟨⟨4, by decide⟩, h⟩
+      · exact ⟨⟨5, by decide⟩, h⟩
+    obtain ⟨pid, hsum⟩ := hex_pid
+    let du := hub56WDist_s67 (enc56_s67 (permState_s35 (perm3Peg_s61 pid) tu))
+    let dv := hub56WDist_s67 (enc56_s67 (permState_s35 (perm3Peg_s61 pid) tv))
+    have hwu_p := hanoi_5_6_walk_to_w56_s67 du (permState_s35 (perm3Peg_s61 pid) tu) rfl
+    have hwv_p := hanoi_5_6_walk_to_w56_s67 dv (permState_s35 (perm3Peg_s61 pid) tv) rfl
+    have hwu := walk_perm_s35 (perm3PegInv_s61 pid) (perm3PegInv_s61_inj pid) hwu_p
+    have hwv := walk_perm_s35 (perm3PegInv_s61 pid) (perm3PegInv_s61_inj pid) hwv_p
+    have htu_eq : permState_s35 (perm3PegInv_s61 pid) (permState_s35 (perm3Peg_s61 pid) tu) = tu := by
+      funext i; exact perm3PegInv_perm3Peg_s61 pid (tu i)
+    have htv_eq : permState_s35 (perm3PegInv_s61 pid) (permState_s35 (perm3Peg_s61 pid) tv) = tv := by
+      funext i; exact perm3PegInv_perm3Peg_s61 pid (tv i)
+    rw [htu_eq] at hwu; rw [htv_eq] at hwv
+    let hub := permState_s35 (perm3PegInv_s61 pid) w56_s67
+    have hw1 := liftTop_walk_s61 ⟨0, by decide⟩ hwu
+    have hflip : Walk (HanoiAdj (p := 5) (n := 7)) (liftTop_s61 hub ⟨0, by decide⟩) (liftTop_s61 hub ⟨1, by decide⟩) 1 :=
+      Walk.cons (liftTop_flip_s61 hub ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) (perm3PegInv_w56_avoids01_s67 pid)) (Walk.nil _)
+    have hw2 := liftTop_walk_s61 ⟨1, by decide⟩ (Walk.symm hanoiAdj_symm hwv)
+    have hu0_eq : liftTop_s61 tu ⟨0, by decide⟩ = u0 := by rw [← hu06]; exact liftTop_eta_s61 u0
+    have hv0_eq : liftTop_s61 tv ⟨1, by decide⟩ = v0 := by rw [← hv06]; exact liftTop_eta_s61 v0
+    rw [hu0_eq] at hw1; rw [hv0_eq] at hw2
+    have hw_all := Walk.trans (Walk.trans hw1 hflip) hw2
+    have hw_final := walk_perm_s35 (pegBij5_s61 a b) (pegBij5_s61_inj a b hab) hw_all
+    have hu_back : permState_s35 (pegBij5_s61 a b) u0 = u := by funext i; exact pegBij5_inv_s61 a b hab (u i)
+    have hv_back : permState_s35 (pegBij5_s61 a b) v0 = v := by funext i; exact pegBij5_inv_s61 a b hab (v i)
+    rw [hu_back, hv_back] at hw_final
+    have hlen : du + 1 + dv ≤ 19 := by
+      dsimp only [du, dv]
+      rw [enc56_perm3_s67, enc56_perm3_s67]; omega
+    exact ⟨du + 1 + dv, hlen, hw_final⟩
+
+/-- **Exact Diameter of `H_5^7`**: `diam(H_5^7) = 19 = frameStewart 5 7`
+    (completely closing the previously open gap `19 ≤ diam(H_5^7) ≤ 31`, `v25.0.0`). -/
+theorem hanoi_5_7_diameter_exact :
+    (∀ u v : State 5 7, ∃ d, HasDist (HanoiAdj (p := 5) (n := 7)) u v d ∧ d ≤ 19) ∧
+    (∃ u v : State 5 7, HasDist (HanoiAdj (p := 5) (n := 7)) u v 19) := by
+  constructor
+  · intro u v
+    obtain ⟨L, hL, hw⟩ := hanoi_5_7_walk_le_19 u v
+    obtain ⟨d, hd, hle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨d, hd, by omega⟩
+  · exact ⟨extState ⟨0, by decide⟩, extState ⟨1, by decide⟩,
+      hanoi_ext_dist_exact_quadratic (p := 5) (n := 7) (by decide) (by decide) (by decide)
+        ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)⟩
+
+/-- **Unified Exact Diameter of `H_5^n` for ALL `1 ≤ n ≤ 7`**: `diam(H_5^n) = frameStewart 5 n` (`v25.0.0`). -/
+theorem hanoi_5_band7_diameter_exact {n : Nat} (hn1 : 1 ≤ n) (hn7 : n ≤ 7) :
+    (∀ u v : State 5 n, ∃ d, HasDist (HanoiAdj (p := 5) (n := n)) u v d ∧ d ≤ frameStewart 5 n) ∧
+    (∃ u v : State 5 n, HasDist (HanoiAdj (p := 5) (n := n)) u v (frameStewart 5 n)) := by
+  by_cases h5 : n ≤ 5
+  · have h := hanoi_diameter_exact_le_p (p := 5) (n := n) (by decide) hn1 h5
+    have hfs : frameStewart 5 n = (if n < 5 then 2 * n - 1 else 2 * 5 + 1) := by
+      have hcases : n = 1 ∨ n = 2 ∨ n = 3 ∨ n = 4 ∨ n = 5 := by omega
+      rcases hcases with rfl | rfl | rfl | rfl | rfl <;> decide
+    rw [hfs]; exact h
+  · by_cases h6 : n = 6
+    · subst h6
+      have hfs : frameStewart 5 6 = 15 := by decide
+      rw [hfs]; exact hanoi_5_6_diameter_exact
+    · have h7 : n = 7 := by omega
+      subst h7
+      have hfs : frameStewart 5 7 = 19 := by decide
+      rw [hfs]; exact hanoi_5_7_diameter_exact
+
+/-! ### Track 3B: Exact Cubic-Regime Diameter `diam(H_4^8) = 33 = frameStewart 4 8` (`v25.0.0`) -/
+
+private def hub47W1Chunk_s67_b0 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x6b9a1639a1695c169dc5639a1639a1695c569dc16a5c370dc379600791e5705c16adcb725e572deb639a3639a3695c169dc7639a36b9a3695c769dc16a5c370dc3725eb72de5705cb6adc1795e579a02) (0x6b9a06818e691c3711a7691c470da7639a06818e6a1c370dc3792137cde7721f37cdcb701c072dab6a1c370dc3721f37cdcb791f384de7701cb701ab639a368d8e691c071da7691c7701a7639a368dae)) (cond (Nat.ble r 2) (0x60581591656058159165581605a94a585615296a5054149926408f344d024995354d2649941499415a9605814a5919364d675919364d675296358d6a5a961529615958159d87529635a9635958759d81) (0x849e5791e5795e1721c9705c16a1c1701c9701a9785e5721c979600791e5705c16a1c1725c0701a9701c4691a5711c0691a5681a06b98e681a06398e705c5691a5715c1691a5685a16398e685a1639ae))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6b9a1639a1695c369dc5639a1639a1695c569dc36a5c370dc37961379df3705c16adcb725f372df3639a3639a3695c169dc7639a36bda3695c769dc16a5c370dc3725f372df3705cb6adc1795f379e13) (0x6b9a06818e691c071da7691c76d9a7639a06818e6a1c370dc37920079de5721e072dcb701c072dab6a1c16d9c1715e171dcb6d9c16d9c1715cb71dab639a368d8e691c071da7691c7701a7639a368dae)) (cond (Nat.ble r 6) (0x60185591656158059165581605a94a585615296a5014049926408f340913499405012649953499535a9605814a5918061d6759187601675296358d6a5a961529615959359d93529635a9635959359d93) (0x849e5791e5795e9721c9705c16a1c1701c9701a97a5e5721c979600791e5705c16a1c1725c0701a9701c5691a5715c0691a56d9a16598e681a06398e705c5691a5715c1691a5685a16398e685a1639ae)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x739e378dd17920981de9785e1721e1745e978de97a20580de98162f8be05785e1721e17a605801e9785e1711c5785e1711c5705c16cdb3705c16cdd3745e578de579600801e5705c16cdd3795e57ce13) (0x739e3741e3796087a207741e87a1e3781e9781c97a6047a2038122f8122f7a2047a2017a5e0781c9741e4791e37920179205791e484df3701c074db3781e5711c5795e0711c5701c074db3701c06cdb3)) (cond (Nat.ble r 10) (0x6d5c370dc37d61579de7801e77b1e7805e779ded7d61580e038561588a2289a2782e0b89a2782e0b82a017b2018162b81e0b785e1731e18160b81e0b82a00801ed8122b82e078120b82e077b5e0781cd) (0x7d5d5789e2755e378de3799e7741e1799e7781d1755f578de37d61580e0381a077b20781a0781ded7a9e1741e17960b7b20b741e1731e17960b79deb7a9e0781d17920b82ded7920b7ade7745ed781cd))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x639815b981615a361da55b9815b981615a561da3625a368da3715e071dc5685a162dab6a5c56adcb5b9835b983615a161da75b98363983615a761da1625a368da36a5cb6adc5685ab62da1715c571de2) (0x639806016e611a069d87611a7681875b9806016e621a368da3711e071dc56a1c072dab681a06ad8b621a368da36a1cb701ab711c77d9c6681ab6818b5b98360d6e611a069d87611a7681875b98360d8e)) (cond (Nat.ble r 14) (0x58165511455956051145501405292a505414a94a4812041906388d5388e241920481064192141921529405012a5116059d4751167581474a94350d4a529414a9415156151d674a943529435156751d61) (0x789d5711c5755c96a1a9685a1621a1681a968189725d56a1a9755e3711c5685a1621a16a5a068189681a561185695a061185601806396e601805b96e685a561185695a161185605815b96e605815b98e))))
+
+private def hub47W1Chunk_s67_b1 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x5b961539615958359d8553961539615958559d835a58360d83695c069da7605815ad8b625a762dab53963539635958159d87539635b9635958759d815a58360d83625ab62da76058b5ad81695a769dc1) (0x5b9605814e5918061d675918760167539605814e5a18360d83691c069da7621a76ad8b6018062d6b5a18360d83621ab69d8b691a7749a76018b6016b5396358d4e5918061d6759187601675396358d6e)) (cond (Nat.ble r 2) (0x54551491255455149125481204a90a485214292a44511398e6308b1308c239900400e639901399014a9204810a4914051d2749147501274292348d2a4a921429214954149d47429234a9234954749d41) (0x745b1691a56c5b162189605815a18160189601696c5b1621896c5d1691a5605815a181625806016960185591656158059165581605b94e581605394e60585591656158159165585615394e585615396e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x539414b9415156151d654b9414b9415156551d615256358d63615a0611855856152d6b5a5855ad8b4b9434b9435156151d674b943539435156751d615256358d635a58b5ad855856b52d6161585619a2) (0x539405012e51163591475116458d474b9405012e5216358d63611bb66d875a19b66d6b581605ad4b5216358d635a19b66d6b6119b6ed875816b5814b4b94350d2e5116059d4751167581474b94350d4e)) (cond (Nat.ble r 6) (0x4852141105485214110540100428ea405013a90a384e1318c62889b2eca2318fb3ecc6318e1318e142900400ea4113b4ed074113b4ed073a90340d0a429013a9014152141d273a903429034152741d21) (0x6818561185615815a16958561521615816958149605855a169615a06118558561521615a5605814958164511455916051145501405392e501404b92e58565511455956151145505414b92e505414b94e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x5c58360d71611a069d87611a7681875c58360d91621a368da37b5ed71dc5701c06a1ab701c06adab621a368da3715cb691ab6b9a163993685a164dab5c58360d83711cb69da7685a764da76c5a769dd1) (0x641a3641a3695c969dc9641a36a9a3695c969da96a5c5719c5705db6edc1685bb66da1715c5719a9641a5699a3685bb66da16899b6eda2681a5699936a5c9691a5725c9691a5681a06a993681a064d93)) (cond (Nat.ble r 10) (0x631a368da3715e971dc96b1c7729c7735c971dcd725e5799c9785fb76de1705db6edc1725e5799c96b1a5709a5695db6eda56059b5ed81695a5709af735c9711cd725e9711c5711c4729af681a06bd8f) (0x745a4691b1691c3691c7691a4641a164580601716a1c46a1c3711ed711ed6a1c46adc3681a06ad8b6a1a1641a16a1c369dc5641a1639ae681ab6818b6458060171611a369187611a468d875c58060171))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x5b961539615958359d8553961539615958559d835a58360d83695d169db1605815ad8b625b162db153963539635958159d87539635b9635958759d815a58360d83625b162db16058b5ad81695b169dc2) (0x5b9605814e59180611675918460167539605814e5a18360d83691c1691a5621a46ad8b6018062d6b5a18360d83621ab6918b691a4749a66018b6016b5396358d4e5918061d6759187601675396358d6e)) (cond (Nat.ble r 14) (0x50145491255154049125481204a90a485214292a40100398e6308b1308c239900400e639911399114a9204810a4914051d2749147501274292348d2a4a921429214955149d51429234a9234955149d51) (0x709a4691a5691a962189605815a18160189601696a5a462189691c3691a5605815a181625806016960184591656118059165581605b94e581605394e60585591656158159165585615394e585615396e))))
+
+private def hub47W1Chunk_s67_b2 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x655a368d95691c371da7691c7721a7655a368da36a1c370dc38020f79de7785e7721cb7a5e772dcb6a1c370dc3785e1711c5705c16ddb7705c16ddd7655a368da3781e071dc7705c76ddc7755c771de1) (0x6b1c370dc3731e379de7799e77c9e7781e779dc9731e378de38120f81e077a2077a20b7a5e0781c97a9e47ca0579201792057c9e1749e1701c075db77a9e5711c5795e0711c5701c075db7701c06ddb7)) (cond (Nat.ble r 2) (0x6b1c370dc37c5f179de7731e77b1e7795e779ded7c5f180a027c61180e0381a0782e0b81a0782de9731e378de38160b81e0b785e1731e1781e07bdcf7a5e4791ed7920b791e5791e47bdcf701c073daf) (0x7d5c4711d5711e3711e7711c478de76d5a068195721e4721e3791f179202721e47b1e3701c072dab721c8791e3721e37b1e37c9e1749e1701cb701ab6d5a068195691c3711a7691c470da7655a068195))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x7b9e4839e6781cd781c97b9e1739e1789c9789e97a5cd781c9735cd789e7791e77ade7725e378de3739a5739a5695c370da5639815b981695a570dc37a5c9789e2725e378de3799e775df7799e780e03) (0x751c4751c6709a9709a9685a1629aa709a9709c9725a5699a5685bb66da16059b5ed81695a5699c968585619a66059b5ed816097b66d8269985619a1725a9709c26a5a9709c26a9a1629a1719c775dd7)) (cond (Nat.ble r 6) (0x741c4789c6701c9701a9705c16a9ca709a9709c2725c5701a9715fb76dc5685bb66da16a5c570dc96898569985615bb66d855857b56d6161585699a2709a9709c26a5c970dc3729c16a9c1719c779dd3) (0x801e4819e6781e9781c9785e4751e6789c9789e97a5e0781c9791cd789cd791e47a1e7725cd78de9701a5701a5695c0701a5605815b98e695a5739ce7a5c9789e2725cd78de3785e1739ee799e7839ee)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x7b60380e118820d88209892248a2268460988a118a60d882098362d88e27892278a2278262388e09839e5839e57960380de5739c16b9c1795e580df3846098121182623812058020084df3846017ce13) (0x741e378de3809e9809e9785e1729ea809e980a09825e5809e57961b86de5705db6edc1795e580a09785c5719e5705db6edc1705bb6edc1795c5719e1825e980a027a5e980a027a9e1729e1781e07cdd3)) (cond (Nat.ble r 10) (0x7b60480e0680209801e988a048aa06809e980a0282600801e98123b86e078121b86e077a60380e09789c5789c5715fb7edc5685bb66da1715c5789e2809e980a027a60980e0381a078aa2781a07801ed) (0x842017c2118162981e097c20380e038460981e1182620882098922d8820d892248ae278260d88e297c1e5801e579600801e5705c16b9ce795e583a0e8460988a118260d88e2389a278ae278460d801ed))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x655a368d95691c370da7691c370da7655a368da36a1c370dc3809f1791e7781e77bdcb781e072dcb6a1c370dc3781eb7bdcb785e1749f2781cb781cb655a368da3791eb71dc7791c77adc7755c771df5) (0x6d1c36d1c3715e171de76d1c3751c3715e771dea725e378de38120c81207812047adeb781ef781cf6d1c370dc38160b79de7785e1749f2815e77c9ea725e4791e3791ef791cf791e47c9e6701cf701af)) (cond (Nat.ble r 14) (0x6b1c370dc37960879de7731e378de37b5e779de97a6048220680211801f18220482206809f1809f1731e378de38120881205785e173def781e07bdcf7b5e4791e5791f1791f1791e47bdcf701c073daf) (0x7d5c4711d5711e3711e3711c46d1c16d5a068195721e4721e97920c79201721e472deb701c072dab751c16d1c1715e371de56d1c16d1c1701cb701ab6d5a068195691c3711a7691c472da7655a068195))))
+
+private def hub47W1Chunk_s67_b3 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x639815b981615a361da55b9815b981615a561da3625a368da3715f571dd5685a162dab6a5d56adcb5b9835b983615a161da75b98363983615a761da1625a368da36a5cb6add5685ab62da1715d571df5) (0x639806016e611a069d87611a7681875b9806016e621a368da3711e071dc56a1c072dab681a06ad8b621a368da36a1cb701ab711c77d9c6681ab6818b5b98360d6e611a069d87611a7681875b98360d8e)) (cond (Nat.ble r 2) (0x58165511455956051145501405292a505414a94a4812041906388d5388e241920481064192141921529405012a5116059d4751167581474a94350d4a529414a9415156151d674a943529435156751d61) (0x781c5711c5715c96a1a9685a1621a1681a968189725c56a1a9715e0711c5685a1621a16a5a068189681a561185695a061185601806396e601805b96e685a561185695a161185605815b96e605815b98e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6b9a1639a1695c369dc5639a1639a1695c569dc36a5c370dc37960079de5705c16adcb725e572deb639a3639a3695c169dc5639a1659b6695c569dc16a5c370dc3725eb72de5705cb6adc1795e579e12) (0x6b9a06818e691c071da7691c7701a7639a06818e6a1c370dc37920079de5721e0721cb701c072dab6a1c3711c5721e1711c5705c16d9b6705c16d9ab639a368d8e691c071da7691c76d9a7639a368dae)) (cond (Nat.ble r 6) (0x60185591656158059165581605a94a585615296a5014049926408f040902499405012649941499415a9605814a5918061d6759187601675296358d6a5a961529615958159d87529635a9635958759d81) (0x801e5791e5795e9721c9705c16a1c1701c9701a97a5e5721c979600791e5705c16a1c1725c0701a9701c5691a5715c0691a5681a06b18e681a06398e705c5691a5715c1691a5685a16398e685a1639ae)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x745e378dd179208821e7792087a1e7745e378dea7a2048120680215801f5812047a206781f5781d57a208791e582208791e5785e174dd3785e174dea745e478de6781f5781d5785e474de6789d5789f5) (0x6c1c36c1c3715e171de76c1c3741c3715e771de9725e378de38b22c81207822017adeb826007ade96c1c370dc38120b79de77c1e7841e7781e07cdd3725e3791e581200791e5781e07cdd37b9e074dce)) (cond (Nat.ble r 10) (0x735e378de3812288220783208832077b60781e0a822248222688a1588a15822248222680215801f583208832058222881205785e173def816057be0a7b5e47920279215791f5791e47be02701d5701b5) (0x801e57c1e579600811e5705c16c1c17c5e0781d17a605821e98162c8b205785e172deb7a60082deb741c16c1c1715e371de56c1c16c1c1715e571deb7c5e0781d179203811e7791eb72de7745e07b9ce))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6b9a1639a1695c369dc5639a1639a1695c569dc36a5c370dc37960079de5705c16adcb725e572deb639a3639a3695c169dc7639a36b9a3695c769dc16a5c370dc3725eb72de5705cb6adc1795e579e12) (0x6b9a06818e691c071da7691c7701a7639a06818e6a1c370dc37920079de5721e07adcb701c072dab6a1c370dc3721eb781cb791e7841e6701cb701ab639a368d8e691c071da7691c7701a7639a368dae)) (cond (Nat.ble r 14) (0x60185591656158059165581605a94a585615296a5014049926408f040902499405012649941499415a9605814a5918061d6759187601675296358d6a5a961529615958159d87529635a9635958759d81) (0x801e5791e5795e9721c9705c16a1c1701c9701a97a5e5721c979600791e5705c16a1c1725c0701a9701c5691a5715c0691a5681a06b98e681a06398e705c5691a5715c1691a5685a16398e685a1639ae))))
+
+private def hub47W1Chunk_s67_b4 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x539414b9415156351d654b9414b9415156551d635256358d63615bb61d9b5856152d6b5a59b5ad9b4b9434b9435156151d674b943539435156751d615256358d635a59b5ad9b5856b52d616159b61dbb) (0x539405012e5116059d4751167581474b9405012e5216358d63611a061d855a18062d6b581605ad4b5216358d635a18b6016b61187681865816b5814b4b94350d2e5116059d4751167581474b94350d4e)) (cond (Nat.ble r 2) (0x4812541105495204110540100428ea405013a90a380e0318c62889b288bb318e0380c6318fb318fb42900400ea4112049d0741127481073a90340d0a429013a9014153b41d3b3a903429034153b41d3b) (0x6818561185615895a16958561521615816958149625855a169615a06118558561521615a5605814958165511455956051145501405392e501404b92e58565511455956151145505414b92e505414b94e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x5b961539615958359d8553961539615958559d835a58360d83695c069da7605815ad8b625a762dab53963539635958159d87539635b9635958759d815a58360d83625ab62da76058b5ad81695a769dd2) (0x5b9605814e5918061d675918760167539605814e5a18360d83691c069da7621a76ad8b6018062d6b5a18360d83621ab69d8b691a7701a76018b6016b5396358d4e5918061d6759187601675396358d6e)) (cond (Nat.ble r 6) (0x54150491255415049125481204a90a485214292a44110398e6308b0308c239900400e639901399014a9204810a4914051d2749147501274292348d2a4a921429214954149d47429234a9234954749d41) (0x741b0691a56c1b062189605815a18160189601696c1b0621896c1d0691a5605815a181625806016960185591656158059165581605b94e581605394e60585591656158159165585615394e585615396e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x645a368d91691c8721a7691c86a1a7645a368daa6a1c4711c6701db701bb711c46a1c6681bb6819b6a1c8691a5721c8691a5685a164d93685a164daa645a468da6681bb6819b685a464da66899b689bb) (0x5c1835c183615a161da75c18364183615a761da1625a368da37b1ec711c7705c16adab705c16ada95c18360d83701cb69da76c1a7741a7681a769d93625a368da3711cb6ada5681a06ad936b9a064d8e)) (cond (Nat.ble r 10) (0x635a368da3711e8721c7731c8731c76b5c771dca721e4721e6781fb781db721e4721e6701db701bb731c8731c5721e8711c5685a163daf715c56bdca6b5a4691c2691db691bb691a46bdc26019b6017b) (0x701a56c1a5695c0701a5605815c181695a5681916a5c570da9715ec7b1c5685a162dab6a5c570dab641815c181615a361da55c1815c181615a561da36a5a0681916a5c3711a7685ab62da1645a06b98e))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x5b961539615958359d8553961539615958559d835a58360d83695c069da5605815ad8b625a562dab53963539635958159d87539635b9635958759d815a58360d83625ab62da56058b5ad81695a569dd2) (0x5b9605814e5918061d675918760167539605814e5a18360d83691d06c1a5621b06c18b6018062d6b5a18360d83621b06c18b691b0741a66018b6016b5396358d4e5918061d6759187601675396358d6e)) (cond (Nat.ble r 14) (0x50145491255154049125481204a90a485214292a40100398e6308b0308c239910440e639901399014a9204810a491505412749150541274292348d2a4a921429214954149d47429234a9234954749d41) (0x701a5691a5695a962189605815a18160189601696a5a562189695c0691a5605815a181625806016960185591656158059165581605b94e581605394e60585591656158159165585615394e585615396e))))
+
+private def hub47W1Chunk_s67_b5 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x6b9a1639a1695c169dc5639a1639a1695c069db66a5c370dc379600791e5705c16adcb725e072dcb639a3639a3695c169dc7639a36b9a3695c769dcb6a5c0701b6711e072dc7711cb6adc76d9c0701b6) (0x6b9a06818e691c3711a7691c470da7639a06818e6a1c370dc3792137cde7721f37cdcb701c072dab6a1c370dc3721f37cdcb791f384de7701cb701ab639a368d8e691c071da7691c7701a7639a368daf)) (cond (Nat.ble r 2) (0x60581591656058159165581605a94a585615296a5054149926408f344d024995354d2649941499415a9605814a5919364d675919364d675296358d6a5a961529615958159d87529635a9635958759d81) (0x849e5791e5795e1721c9705c16a1c1701c9701a9785e5721c979600791e5705c16a1c1725c0701a9701c4691a5711c0691a5681a06b98e681a06398e705c4691a5711c1691a5685a16398e6d9a063996))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6b9a1639a1695c369dc5639a1639a1695c569dc36a5c370dc37961379df3705c16adcb725f372df3639a3639a3695c169dc7639a36b9a3695c769dc16a5c370dc3725f372df3705cb6adc1795f379e13) (0x6b9a06818e691c071da7691c7701a7639a06818e6a1c370dc37920079de5721e07adcb701c072dab6a1c370dc3721eb781cb791e7801e6701cb701ab639a368d8e691c071da7691c7701a7639a368dae)) (cond (Nat.ble r 6) (0x60185591656158059165581605a94a585615296a5014049926408f340913499405012649953499535a9605814a5918061d6759187601675296358d6a5a961529615959359d93529635a9635959359d93) (0x849e5791e5795e9721c9705c16a1c1701c9701a97a5e5721c979600791e5705c16a1c1725c0701a9701c5691a5715c0691a5681a06b98e681a06398e705c5691a5715c1691a5685a16398e685a1639ae)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x739e378dd17920981de9785e1721e1745e978de97a20580de98162f8be05785e1721e17a605801e9785e1711c5785e1711c5705c16cdb3705c16cdd3745e578de579600801e5705c16cdd3795e57ce13) (0x739e3741e3796087a207741e87a1e3781e9781c97a6047a2038122f8122f7a2047a2017a5e0781c9741e4791e37920179205791e484df3701c074db3781e5711c5795e0711c5701c074db3701c06cdb3)) (cond (Nat.ble r 10) (0x6d1c370dc37d21479de7801e77b1e7805e779ded7d21480e038521488a2289a2782e0b89a2782e0b82a017b2018162b81e0b785e1731e18160b81e0b82a00801ed8122b82e078120b82e077b5e0781cd) (0x7d1d4789e2751f478de3799e7741e1799e7781d1751f478de37d21480e0381a077b20781a0781ded7a9e1741e17960b7b20b741e1731e17960b79deb7a9e0781d17920b82ded7920b7ade7745ed781cd))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x639815b981615a361da55b9815b981615a561da3625a368da3715e071dc5685a162dab6a5c56adcb5b9835b983615a161da75b98363983615a761da1625a368da36a5cb6adc5685ab62da1715c571df6) (0x639806016e611a069d87611a7681875b9806016e621a368da3711e071dc56a1c072dab681a06ad8b621a368da36a1cb701ab711c7781c6681ab6818b5b98360d6e611a069d87611a7681875b98360d8e)) (cond (Nat.ble r 14) (0x58165511455956051145501405292a505414a94a4812041906388d4388e241920481064192141921529405012a5116059d4751167581474a94350d4a529414a9415156151d674a943529435156751d61) (0x7d1d4711c5751c96a1a9685a1621a1681a968189725d46a1a9751f4711c5685a1621a16a5a068189681a561185695a061185601806396e601805b96e685a561185695a161185605815b96e605815b98e))))
+
+private def hub47W1Chunk_s67_b6 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x755c5719d5709a86a1c2709a8721ca681a06a98a721a4691a6681bb6819b691a4721a66019b6017b721a8709ca6a1a8709c2719c775dd76a9a06818a68184699866019b6017b69984681866097b6099b) (0x7b9ec79a06789cc721e2789c87a1e27b9e0781ce7b1cc721e2731cc789e2721e778de3799e779deb7a1c8789e2721eb78de3799e780e03799e77ddd7739a4691ce691c3691c3691a470dc3639806016e)) (cond (Nat.ble r 2) (0x745c5719e2705c86a1c1709a8709c2701c0729aa721c46a1c1711fb711db6a1c4721c3681bb6819b709a8709c26a1c870dc3719c774de7729c0701aa68984611a6611bb6119b61184689a65817b5815b) (0x805e579a06785e9721e1789c87a1e27d5e5799d5785e5721e1789cc731e2721cc7b1e2795e5799e97a1c8789e2721cc789e2799ec7ba06781e07b9ce705a4691c1691c1691c1691a4739ce601806396e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6b5c370dc3735ed79de7785e7721e7799e779df2735e378de38160f81e07785e1721e17a60782de97a9e1711c5785e1711c5705c16ddb7705c16ddd77a9e5811f279600811e5705c16ddd77c9e0781d2) (0x651a3651a3695c169dc7651a36d1a3695c769dc96a5c370dc38020f79de77a1e772dcb7a5e772dc9651a368da3781e071dc7751c7781c7701c771db76a5c370dc3795e0711c5701c075db7701c06ddb7)) (cond (Nat.ble r 6) (0x6b5c370dc37c1f079de7791e77b1e7735e779ded7c1f080a027c21080e0381a077a20b81a0782e0b7a1e57b1e57960b791e5705c16bdcf795e573def735e378de38120b82e07785e173def7b5e0781cd) (0x7d1c5751c5715e0781c5685a1651a1715c5789e2725e578dc9795f0809e5705c16adcb725e578ded6d1a1651a1695c369dc5651a1651a1695c569dc3725c978de5725e378ded705cb6adc17c9e0781d2)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x745e378de3809e87a202809e882202781e07a9ca821e4792027921b7921b791e482202701db701bb821e880a027a1e880a02785e174df37a9e0781ca781c4791c6701db701bb791c4781c6701bb701bb) (0x7b2038420388a0c8222284208842228962589a298b20c822228322c88e23822278222389a2789e2984208842058222b812058420084df3806017ce13839e47920e7920379203791e47ce03739c0701ae)) (cond (Nat.ble r 10) (0x7b20581a03806087a201809e880a0288a0581a2a822017a2018163b81e1b7a203822038161b81e1b809e880a027a20880e0381a077b20181a0789e2a789c4711e2711fb711fb711c4789e2681bb6819b) (0x84600841f1812298220784208842077c60380e1182225822218862c832218220c8b2228962589a2b84208842228220c88a22842017b20189a2789e2b7c5e4792017920179201791e483a0e701c0739ae))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6d5c370db5711e378dc7711e37a9c76d5c370dc3721e378de38160d81205785ef73de1816057adeb721e578de5795ef73de5705cf6bdc1795e5799f26d5c370dc38120b79de7811e77a9f2781e07c9d2) (0x651a3651a3695c169dc7651a36d1a3695c769dc16a5c370dc3809f0791e7785e172dcb785e172def651a368da3781eb71dc7751c77d1c7785c771deb6a5c370dc3785eb72def785cb72de1781e07c9d2)) (cond (Nat.ble r 14) (0x6b5c370dc37920979de77b1e77a1e7735e779ded7a20581a09806107c201809f07c2028260581a097b1e5791e5795f07c1e5705c16bdcf795e573def735e378de38160981205785e173def781e07bdcf) (0x781c5751c5715e0781c5685a1651a1715c5701b5725e57a1c97960d801e5705c16adcb725e57adcb6d1a1651a1695c369dc5651a1651a1695c569dcb755c0701b5711e3791c7705cb6adc16d5c0701b5))))
+
+private def hub47W1Chunk_s67_b7 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x6b9a1639a1695c369dc5639a1639a1695c569dc96a5c370dc37960079de5705c16adcb725e072dc9639a3639a3695c169dc7639a36b9a3695c069db66a5c3711c5725e0711c5701c06adb6701c06d9b6) (0x6b9a06818e691c071da7691c7701a7639a06818e6a1c370dc37920079de5721e07adcb701c072dab6a1c370dc3721eb781cb791e7849e6701cb701ab639a368d8e691c0711a7691c4701a7639a06d996)) (cond (Nat.ble r 2) (0x60185591656158059165581605a94a585615296a5014049926408f140902499405012649941499415a9605814a5918061d6759187601675296358d6a5a961529615958159d87529635a9635958759d81) (0x801e5791e5795e9721c9705c16a1c1701c9701a97a5e5721c979600791e5705c16a1c1725c0701a9701c5691a5715c0691a5681a06b98e681a06398e705c5691a5715c1691a5685a16398e685a1639ad))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x639815b981615a361da55b9815b981615a561da3625a368da3715e071dc5685a162dab6a5c56adcb5b9835b983615a161da75b98363983615a761da1625a368da36a5cb6adc5685ab62da1715c571df6) (0x639806016e611a069d87611a7681875b9806016e621a368da3711f4751c56a1d472dab681a06ad8b621a368da36a1cb751ab711d47d1c6681ab6818b5b98360d6e611a069d87611a7681875b98360d8e)) (cond (Nat.ble r 6) (0x58165511455956051145501405292a505414a94a4812041906388d4388e241920481064192141921529405012a5116059d4751167581474a94350d4a529414a9415156151d674a943529435156751d61) (0x781c5711c5715c96a1a9685a1621a1681a968189725c56a1a9715e0711c5685a1621a16a5a068189681a561185695a061185601806396e601805b96e685a561185695a161185605815b96e605815b98e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x6c5c370db1711e378dc7711e37a1c76c5c370dc3721e378de38b62d81207806017a1eb826007adeb721e3791e581601791e57b9e1739d3785e174df36c5c370dc38160b79de7785e174df37c5e779e11) (0x741e3741e37960979e09741e37a9e37960979de97a60581a05806147d201785e1751e181605819e9741e5799e3785f4751e1789d47d1e2781e5799d37a609791e582609791e5781e07a9d3781e074dd3)) (cond (Nat.ble r 10) (0x731e378de38162981e097b20382a038360981e0d8262589a0988a1485222806147d2018262589a097b1e5801e5796147d1e5705c16d1c1795e5809ef836098120d826298120581204829ef781e07bdcf) (0x845e4791f17920379205785e1741e1745c0701b17a2047a2098122d8122d7a2017ae0b781e07adcb7c1e1741e17960379e05741e1739ee795eb79dcb745c0701b1711e3791c7711e47adc76c5c0701b1))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6b9a1639a1695c369dc5639a1639a1695c569dc36a5c370dc37960079de5705c16adcb725e572deb639a3639a3695c169dc7639a36b9a3695c769dc16a5c370dc3725eb72de5705cb6adc1795e579e11) (0x6b9a06818e691c071da7691c7701a7639a06818e6a1c370dc37920079de5721e07adcb701c072dab6a1c370dc3721eb781cb791e7849e6701cb701ab639a368d8e691c071da7691c7701a7639a368dae)) (cond (Nat.ble r 14) (0x60185591656158059165581605a94a585615296a5014049926408f140902499405012649941499415a9605814a5918061d6759187601675296358d6a5a961529615958159d87529635a9635958759d81) (0x801e5791e5795e9721c9705c16a1c1701c9701a97a5e5721c979600791e5705c16a1c1725c0701a9701c5691a5715c0691a5681a06b98e681a06398e705c5691a5715c1691a5685a16398e685a1639ae))))
+
+private def hub47W1Chunk_s67_b8 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x5e58360d79611a968d89605815a1815e58960d89621a568d89695c0701a5605815a181625a568189605815916560581591655856156d5b5856156d7b5e58560d85615a0691855856156d7b6158566dbb) (0x631a368da36b1a8621a169188621a160189601696b1a4621a1691c3691c3621a4621a1625806016968584611a5611a1611a5611846ed9b581605ed5b60185591656158059165581605ed5b5816056d5b)) (cond (Nat.ble r 2) (0x631a368da3745f171dc5685a1631a16b5a06818d745f1721c97c611791e5705c16adcb725c072dab685a1631a1695c169da5605815b181695a569dab6b5a06818d691c0691a7691a46ada7635806016d) (0x765a4691b9691d1691c9691a46a9ca66580601796a1d16a1c5745f1711c5685a1631a1681ad6818d6a1a5699a5685a1631a1605815b181695a56998b6658060179611ad6818d611a46a9875e58d6016d))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x68185681856158960169585615216161569601696258560169615a06818558561521615a5856016958565511455956151145505414ed3b505414ed5b60165601655958060165505414ed5b595655ed9b) (0x68984611a2611885a181611685a1815816958149621845a181611a3611a35a1845a1815a56058149605645918159181591815916466d7b5014056d3b581655114559560511455014056d3b501404ed3b)) (cond (Nat.ble r 6) (0x6c1a5691a5695c0691a5605815b181635806016d6a1c56a1a9715e0711c5685a162dab6a5a06ad8b605855b185615a061d8558561531616158561d8b635806016d611a0611876118462d875b5605814d) (0x781c5711c5715a86a1a9685a1629aa681a96a98a701a5691a5695c0691a5605815b1816018d6016d6818561985615815b1855856153161615856198a68184611866018d6016d61184629865816d5814d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x745c0701b1711e8711c7711c47a1c76c5a068191721e3721e37960179e07721e37a1eb701c072dab721c878de3721e878deb705cf6bdc1701cb701ab6c5a068191691c071da7691c7701a7645a368db1) (0x6c1c370dc37b20c7a1e7741c16c1c1795e779e0a7b2037a1e98322c81e077a1e172deb7a60f801ef705c16c1c1715e171de76c1c3741c3715e771de1789c4711e2711ef711ef711c472de2681af6818f)) (cond (Nat.ble r 10) (0x735e37b1e3816017a2017b1e8832038160581e09826017a2018162181e277a203822038162081e097b1e880de57a20880de5705c16bdcf795e583def785c4711e1711e1711e1711c47bdef681a06bd8f) (0x7c1e4741f1791e8721e1741c8741e2745c0701b17a1e1721e17960379e03721e378de3781e07adcb741c8741c5721e378dc5685a1641a1715c5781cb745a4691b1691c3691c7691a470dc76458060171))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x665a368d99691c8721a7691c870da7665a368da36a1c470dc6701d1701b1711c47a1c6681b1681916a1c870dc3721c8789cb739c16b9c1729cb701aa665a468da6681b168191719a4701a668991689b1) (0x6b1c370dc3731ec7a1e9785e8729ea799e979dee731ec7a1e57b1ec741e1705d06c1c1795e5799cf785c5719e6705c16c1c1709b0741c2799c5719e17b9c4711ee711e3711cf711c4729e36b9a06818e)) (cond (Nat.ble r 14) (0x6b1c370dc3785e8721e1731c8789e2781e07a9ca7a1e4721e179211791f1721e4741e3701d1701b1731c8789c5721e8741c5685a1641a1715c5781ca709a4691c6691d1691b1691a4709c66019160171) (0x7e5c4711d9711e3711e7711c478de76e5a068199721e4721e3791ec7b202721ec78de3701c072dab721c8791e5721ec791e5705c16b9ce701cb701ab6e5a068199691c3711a7691c470da7665a06b98e))))
+
+private def hub47W1Chunk_s67_b9 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x68185681856158960169585615216161569601696258560169615a06818558561521615a5856016958561511455856151145505414ed3b505414ed5b60165601655958060165505414ed5b595655ed9b) (0x68984611a2611885a181611685a1815816958149621845a181611a3611a35a1845a1815a56058149605645918159181591815916466d7b5014056d3b581645114559160511455014056d3b501404ed3b)) (cond (Nat.ble r 2) (0x6c5a4691a5691c3691a5605815b181635806016d6a5c46a1a9711e1711c56a1a162dab681a06ad8b605815b181615a161d8558561531616158561d8b635846116d611a3611876118462d875b5605814d) (0x785c4711c5711a96a1a9685a8629aa681a06a98a709a4691a5691cd691a5605815b1816018d6016d6858561985605815b1815856153161615856198a68984611866118d6116d61184629865816d5814d))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x635a568da5695a968189605815a18169589681896a5a568189695c0701a5605815a181625a568189605815916560581591655856156d5b5856156d7b6818569185615a0691855856156d7b6158566dbb) (0x5e1835e183615a8621a75e188621836018960169625a4621a3691c3691c3621a4621a162580601695e18461183611a1611a5611846ed9b581605ed5b60185591656158059165581605ed5b5816056d5b)) (cond (Nat.ble r 6) (0x635a368da3741e3711c5685a1631a16b5a06818d741f0721c97c210791e5705c16adcb725c072dab685a1631a1695c169da5605815b181695a569dab6b5a06818d691c0691a7691a46ada7635806016d) (0x701a56e1a5695d0701a5605815e181695a5709aa6a5d0711a9741f0711c5685a1631a1681ad6818d661815e181615a1631a15e1815b181615a561daa6a5a4691a6681ad6818d685ab62da16018d6016d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x6c5c370dd17b60d791e9791e4829e7745c0701b17b60d7a1e98362d81e077a20f7be017a5e07adcb789c5789c5715ef7bdc5685af63da1715c5789cb745c0701b1711e079dc7711e7781c76c5c370dd1) (0x741c16c1c1715e971dc56c1a1641a1715c571de9725e0781c97920081de7705c16adcb725e378de9685a1641a1695c169dc7641a36c1a3695c769dc1725c9789e2725e978de3705cb6adc1701cf701af)) (cond (Nat.ble r 10) (0x731e378ded81209801e981204822077b5e980e0d82200801e98122089e0781221822077a60380e09781c5781c5715e0781c5685a163daf715c57bdef7b5e97920d7a60979203791e47be0f701c073daf) (0x7c5e57c1d1795e9781c9705c16c1c1745c9789d17a5e0781c97920081de7785e172deb725e378de9705a56c1a5695c071da5605815c181695a571dc2745c9711d1725e9711e3711c472de16c5a068191))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6b5c370dc3735ed7a1e9799e87b9e7781e97a9ca735ed791e97b5ed781d1791e473de6701d1701b17b9c57b9c5715e373dc56b9a1639a1715c578dca781c4799c6701d1701b1799c4781c6709b1709d1) (0x661a3661a3695c969dc9661a36e1a3695c969dc16a5c5719c3705d06c1c1685b0641a1715c5719e9661a5699a3685a1641a1689906c1a2719a5699c16a5c970dc3725c972de2729cb6a9c1739c0701ae)) (cond (Nat.ble r 14) (0x6b5c370dc3781e9781c9785e1729ea735c9789e27a5e5781c9796017c1e5705c16c1c1725e578dd1701a5719a5695c16c1a5605815c181695a5719c2735c9711e2725e9711d1711c4729e1681b168191) (0x7e1c5761c5715e079dc5685a1661a1715c579de2725e578dc9795ed809ed705c16adcb725ed78de36e1a1661a1695c369dc5661a1639ae695c569dc3725c9791e5725ed791e5705cb6adc1701c0739ae))))
+
+private def hub47W1Chunk_s67_b10 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x755c0701b5711e8711c7711c47a1c76d5a068195721e3721e37960179e07721e37a1eb701c072dab721c878de3721e878deb799e780a07701cb701ab6d5a068195691c071da7691c7701a7655a368db5) (0x7b1ec81a037b2087a201809e880a0281a0581a0a7b2017a2018162f81e2f7a203822038020f801ef809e880a027a20880e0381a0784e2181a078820a789c4711e2711ef711ef711c4789e2681af6818f)) (cond (Nat.ble r 2) (0x7b2057b203806017a2017b1e8822028160581a09806017a2018162181e277a203822038162081e097b1e880a027a20880e0381a0784e2f8020083def785c4711e1711e1711e1711c47bdef681a06bd8f) (0x855e4791f5791e8721e1791c87a1e2755c0701b57a1e1721e17960379e03721e378de3781e07adcb7a1c8789e2721e378de3799e780e03781eb781cb755a4691b5691c3691c3691a470dc36558060175))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x7b5ed80e067b609801e981a0482a06809e980a027b600801e98122f8be078060f7be017a60380e09789c5789c5715ef7bdc5685af63da1715c5789e2809e980a027a60980e0381a0782a2181a0788213) (0x751c16d1c1715e971dc56d1a1651a1715c571de9725e0781c97920081de7705c16adcb725e378de9685a1651a1695c169dc7651a36d1a3695c769dc1725c9789e2725e978de3705cb6adc1799e781e02)) (cond (Nat.ble r 6) (0x7b60480ded80209801e981204822067b5e980a0982600801e98122089e0781221822077a60380e09781c5781c5715e0781c5685a163daf715c57bdef7b5e980a027a60980e03806017be0f81a078be13) (0x851e57d1e5795e9781c9705c16d1c1795c9789e27a5e0781c97920081de7785e172deb725e378de9701a56d1a5695c0701a5605815d181695a5709c27a5c9789e2725e978de3785eb72de1799e781e02)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x8462388e319126391e479124798e478c64090231922639a263a16a1a1e879a26f93e6b982609ae4b9224598e459166f93e458862184e339024094e338c6449123191261912479124494e33882208ce13) (0x842238c2239166391e478c2418c2419164791e6a9266398e69a12a0a12879866192e6b9a66f9824f8c2458c2459166091e458862184e33916458ce5392644912669126f9124f912448ce53882208ce13)) (cond (Nat.ble r 10) (0x8b64390e43a168099e679b2679a2679b66799e69a26a4a2289a92c3a92a5a22819a281a2680a02699b265992659968099265906418b24f9826093e4f9b6649926599280992659826093e4f9364093e2d) (0x8c620842118924089e2784223842278462388e118a24390e439928099265922418ae4b9024092e2b84223842238964389e4b8422388e238964b89e2b8462388e118924091e27892478ae278462388e31))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x755e378de38922081e07892078820785600801f58a2448a24690251902318a2449222b882318ae0b8a22890e258a24890e2b8060f7be018822b8820b85600801f5812318920781224882077d600801f5) (0x751e378de38962081e07806017d2018960781e218a64591a29906508c2418863082e2b8a6458ae4f806017d2018163081e257d2017d2018162581e218a62489242892498924f8922482e218020f801ef)) (cond (Nat.ble r 14) (0x7b20380e039024889e279322792a279062789e4a9824491a46902518c231906308c24690231902319322591a25896308c225806017be0f8962591a4a906248924689231892318922492a468020083def) (0x856007d1f58122081e077d20380e077d60380e15822238a2239166c91e458a2438ae2b8a6408ae2b7d205852058162088205785e1751e18160588a2b7d6048121581223812238120488e237d5e0781d5))))
+
+private def hub47W1Chunk_s67_b11 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x765e5799d9789c8721e2789c87a1ea701c0729aa7a1c4711c6701d5701b5711c47a1c6681b5681957a1c8789ea721c8789e2799e780e06729c0701aa701a4719a6681b568195719a4701a668995689b5) (0x7b20581a03805ec7a201809e88220283a00801ee821ec7a2017b1ec81e027a20380e038160781e0b821e880a027a20380e0381a0784a2181a078820b7b9c4711ee711e3711e3711c478de36b9a06818e)) (cond (Nat.ble r 2) (0x7b1e579a02785e8721e1789c8789e2781e07a9ca7a1e4721e179215791f5721e47a1e3701d5701b5789c8789e2721e878de3799e780a077a9e0781ca709a4691c2691d5691b5691a4709c26019560175) (0x8860581a19806017a201809e8822027e5e0781d9806017a201815ec7b2027a1ec822038160581deb821e880a027a1ec80e0381a0784a2e80200839ee785c4711d9711e1711e1711c47b9ee681a06b98e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x7b60480e06801ed801e983a017ba01809e980a09825ed801e97b5ed80a078120782e077a60380e037b9c57b9c5715e378dc56b9a1639a1715c578de3825e980a027a60380e0381a0782e2181a0788212) (0x761e3761e3795c979dc9761c16a9ca795c979de97a5c5719c5705d46d1c1685b4651a1715c5719e9761a5699c6685a1651a1689946d1a2719a5699c17a5c9789e2725c9789e2729c16a9c1799e781a03)) (cond (Nat.ble r 6) (0x7b5e4819e6781e9781c9785e1729ea789c9789e27a5e5781c9796147d1e5705c16d1c1725e578de9701a5701a5695c06d1a5605815d181695a5709c27a5c9789e2725e978de37a9e1729e1799e781e02) (0x882048620680209801e9785e1761e1809e980a0982600801e9811ed809ed812017ae077a5ed80e09781c5761c5715e0781c5685a1639ae715c57b9ee825e980a027a5ed80e03806017ba0e81a078ba12)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x8462388e31912288a24791228922478c6208aa0a92224892468925589235892249224680215801f59222890a258a22890a2583a017ba018aa208820a8c6048920680215801f58920488206801f5801f5) (0x842238c2239162991e298c22182a2a9162991e499262592225896548d225806017d2018962591a498c20581a25806017d201805f47d2018960581a21926248924e89229892438922482a2183a00801ee)) (cond (Nat.ble r 10) (0x8b24591a43906488a22990a2890a4290a2991a4a922448a229902558d2358a2348d2468a635902358820588205816348d205785e1751e18160588a2288a048122281235812358120488a22781f5781d5) (0x946408c2319126091e478c2418c2478c6409023192263922499866d9324d9224c92e6b9264d9ae4b8c2258c2258964c91e25806017ba0e8962591e4b8c6248923189241892478922492e4780200839ee))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x765e378dd97920380de77920380de7765e378de37a20380e0388a1188a318862f83e0b8823182e0b7a20380e038962f83e0b8060f7be018960b89a0b765e378de38923181e07892078aa078660781e12) (0x761e3761e37960179e07761e37e1e37960779e017a60380e0388a108c2228863082e0b8862182e0f761e378de38823081e078620784a078860781e2b7a60380e038862b82e0f8860b82e218020f801ef)) (cond (Nat.ble r 14) (0x7b60380e038922889e27832278aa278362789e2a8a22489a26882318421188a108422688a1188a118322589a2588a1084222806107be0f8962583e0f8362488e2688a1188a118862483e0f8021183def) (0x88205862058162081205785e1761e17e5e0781d982625822098962d89225806017ae0b8260082deb7e1e1761e17960379e05761e1761e17960579deb7e5e0781d979203811e77920b7ade7765e0781d9))))
+
+private def hub47W1Chunk_s67_b12 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x4b921439214954349d4543921439214954549d434a54350d435958059d67505414ad4b5256752d6b43923439234954149d47439234b9234954749d414a54350d435256b52d675054b4ad415956759d81) (0x4b9204810e4914051d274914750127439204810e4a14350d435918059d67521675ad4b5014052d2b4a14350d435216b59d4b59167649675014b5012b4392348d0e4914051d2749147501274392348d2e)) (cond (Nat.ble r 2) (0x44511390e544511390e5380e03a8ca384e1328ea344d1298a62087120882298c0300a6298c1298c13a8e0380ca3910041ce739107400e7328e338cea3a8e1328e13950139d07328e33a8e33950739d01) (0x64571591655c57152149505414a14150149501295c571521495c59159165505414a141525405012950145491255154049125481204b90e481204390e50545491255154149125485214390e485214392e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x439013b9014152141d253b9013b9014152541d214252348d2351560511454852142d2b4a5454ad4b3b9033b9034152141d273b903439034152741d214252348d234a54b4ad454852b42d215154551962) (0x43900400ee41123491074112448d073b900400ee4212348d235117755d474a15755d2b481204ad0b4212348d234a15755d2b511575dd474812b4810b3b90340cee4112049d0741127481073b90340d0e)) (cond (Nat.ble r 6) (0x384e1310c5384e1310c5300c0328aa304c12a8ca284a121886188571dc62218b72dc86218a1218a1328c0300aa310f73dcc7310f73dcc72a8c330cca328c12a8c1314e131ce72a8c3328c3314e731ce1) (0x5814551145515414a12948521421214812948109505454a129515605114548521421214a520481094812441105491204110540100438ee401003b8ee48525411054952141105405013b8ee405013b90e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x4c54350d315116059d4751167581474c54350d515216358d636b5ad61d85601805a16b601805ad6b5216358d636158b5916b5b961539535856154d6b4c54350d436118b59d675856754d675c56759d91) (0x54163541635958959d89541635a9635958959d695a58561985605975dd815857755d61615856196954165599635857755d61589575dd6258165599535a589591656258959165581605a9535816054d53)) (cond (Nat.ble r 10) (0x5316358d63615a961d895b187629876358961d8d625a568189695d76dda5605975dd81625a568d895b16561965595975dd65505574dd41595656196f635896118d625a961185611846296f581605bd4f) (0x64564591715918359187591645416154540501315a1845a183611ad611ad5a1845ad83581605ad4b5a161541615a18359d85541615396e5816b5814b545405013151163591475116458d474c54050131))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x4b921439214954349d4543921439214954549d434a54350d435959159d71505414ad4b5257152d7143923439234954149d47439234b9234954749d414a54350d435257152d715054b4ad415957159d82) (0x4b9204810e49140511274914450127439204810e4a14350d435918159165521645ad4b5014052d2b4a14350d435216b5914b59164649665014b5012b4392348d0e4914051d2749147501274392348d2e)) (cond (Nat.ble r 14) (0x40105390e541500390e5380e03a8ca384e1328ea300c0298a62087120882298c0300a6298d1298d13a8e0380ca3910041ce739107400e7328e338cea3a8e1328e13951139d11328e33a8e33951139d11) (0x60964591655916952149505414a14150149501295a564521495918359165505414a141525405012950144491255114049125481204b90e481204390e50545491255154149125485214390e485214392e))))
+
+private def hub47W1Chunk_s67_b13 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x439013b9014152341d253b9013b9014152541d234252348d235157751d574852142d2b4a5574ad573b9033b9034152141d273b903439034152741d214252348d234a5574ad574852b42d215155751d77) (0x43900400ee411204910741124481073b900400ee4212348d2351161511454a14452d2b481204ad0b4212348d234a14b5112b51144589464812b4810b3b90340cee4112049d0741127481073b90340d0e)) (cond (Nat.ble r 2) (0x380e5310c5394e0310c5300c0328aa304c12a8ca280a0218861885718877218a028086218b7218b7328c0300aa310e039cc7310e7380c72a8c330cca328c12a8c1314f731cf72a8c3328c3314f731cf7) (0x5894451145511494a12948521421214812948109525444a129511635114548521421214a520481094812441105491204110540100438ee401003b8ee48525411054952141105405013b8ee405013b90e))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x4b921439214954349d4543921439214954549d434a54350d435958059d67505414ad4b5256752d6b43923439234954149d47439234b9234954749d414a54350d435256b52d675054b4ad415956759d92) (0x4b9204810e4914051d274914750127439204810e4a14350d435918059d67521675ad4b5014052d2b4a14350d435216b59d4b59167601675014b5012b4392348d0e4914051d2749147501274392348d2e)) (cond (Nat.ble r 6) (0x44110390e544110390e5380e03a8ca384e1328ea340d0298a62087020882298c0300a6298c1298c13a8e0380ca3910041ce739107400e7328e338cea3a8e1328e13950139d07328e33a8e33950739d01) (0x60970591655c17052149505414a14150149501295c170521495c18359165505414a141525405012950145491255154049125481204b90e481204390e50545491255154149125485214390e485214392e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x5456358d515918862167591885a1675456358d6a5a184611866019760177611845a18658177581575a1885916562188591655856154d535856154d6a5456458d6658177581575856454d665895758977) (0x4c1434c1435156151d674c143541435156751d615256358d636b1ac61187605815ad6b605815ad694c14350d436158b59d675c167641675816759d535256358d636118b5ad65581605ad535b96054d4e)) (cond (Nat.ble r 10) (0x5356358d63611a86218763188631875b58761d8a621a4621a1691d7691b7621a4621a360197601776318863185621a8611855856153d6f615855bd8a5b564591865919759177591645bd865015750137) (0x641655c1655958061d65505414c14159565581515a58560d69615ac6b1855856152d6b5a58560d6b541414c1415156351d654c1414c1415156551d635a560581515a583611675856b52d61545605b94e))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x4b921439214954349d4543921439214954549d434a54350d435958059d65505414ad4b5256552d6b43923439234954149d47439234b9234954749d414a54350d435256b52d655054b4ad415956559d92) (0x4b9204810e4914051d274914750127439204810e4a14350d43591815c165521705c14b5014052d2b4a14350d43521705c14b59170609665014b5012b4392348d0e4914051d2749147501274392348d2e)) (cond (Nat.ble r 14) (0x40105390e541500390e5380e03a8ca384e1328ea300c0298a62087020882298d0340a6298c1298c13a8e0380ca39110440e739110440e7328e338cea3a8e1328e13950139d07328e33a8e33950739d01) (0x60165591655956952149505414a14150149501295a565521495958059165505414a141525405012950145491255154049125481204b90e481204390e50545491255154149125485214390e485214392e))))
+
+private def hub47W1Chunk_s67_b14 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x4d54350d355116958d49505414a1414d54950d495216558d495958060165505414a1415256558149505454912551541491254852145d174852145d374d54550d4551560581454852145d375154555d77) (0x53164591635916852161591485216150149501295a1645216159183591835216452161525405012958544511615116151161511445dd57481204dd1750145491255154049125481204dd174812045d17)) (cond (Nat.ble r 2) (0x5316358d63615a06118558561531615b5605814d621a562189695c0691a5605815ad8b6258062d6b58565531655958059d65505414b1415956559d6b5b5605814d5918059167591645ad67535405012d) (0x65564591755918359189591645a98a55540501355a1855a185615a06118558561531615816d5814d5a165599655956153165505414b141595655814b55540501355116d5814d511645a9474d54d5012d))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x5356558d655956958149505414a14159549581495a565581495958060165505414a1415256558149505414912550541491254852145d174852145d37581455814551560581454852145d375154555d77) (0x4d1434d14351568521674d14852143501495012952564521635918359183521645216152540501294d144511435116151165511445dd57481204dd1750144491255114049125481204dd174812045d17)) (cond (Nat.ble r 6) (0x5356358d63615a06118558561531615b5605814d625a562189695c0691a5605815ad8b6258062d6b58561531615958159d65505414b1415956559d6b5b5645914d5918359167591645ad67535405012d) (0x601655d1655958060165505414d141595656096a5a58561169615a06118558561531615816d5814d551414d14151561531614d1414b1415156551d6a5a564591665916d5914d5856b52d615014d5012d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x5c58360d91691c8691a7691a4721a764580601716a1c36a1c9715e171de76a1c373dcb681a06ad8b6a1a5709a5695cf73da56058f5bd81695a56818b6458060171611a069d87611a7681875c58360d91) (0x5c18364183695c969da5641815c181695a569dc96a5c0721a9711e079dc7685a162dab6a5c370dcf605815c181615a161da75c18364183615a761da16a5a4691c2691cf691cf691a462da16018f6016f)) (cond (Nat.ble r 10) (0x635a368da3781e9721c9731c87a1c7735c971de97a5e0721c97920079de7721e37a1e7725e378de9701a5701a5695c0701a5605815bd8f695a573dcf705a4691c1691c1691c1691a473dcf6018063d6f) (0x6c5a064191691c96a1a9641a1641a1645a968d916a5c06a1a9711e071dc76a1c16adcb6a5c370dab6418564185615a068185585615416161585689a26458461191611a3611a3611846ada35c56058151))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x5556358d555918360d675918360d675556358d635a18360d83681b168191691a463d8b60191601715a18360d83695a863d8b639815b9816958b6818a5556358d63601916017169984681866097160991) (0x55163551635958159d87551635d1635958759d815a58360d83685b0641a1605905c181695a562d8f5516358d63605815c181609706418269985619a15a58360d83691a962d8f6918b629a1639806016e)) (cond (Nat.ble r 14) (0x5b18360d83695c96a1a9631a86a9a3635a969daa6a5c56a1a9715f0711c5685a1641a16a5b1681916318568185615a06418558561541616158563d8f63584611a2611b1611916118463d8f5817158151) (0x6d58461195611a36118558561551615d56058155621a462189691cc691a5621815ad8b6018062d6b5d161551615958359d8555161551615958b59d6b5d560581555918361167591845ad675556058155))))
+
+private def hub47W1Chunk_s67_b15 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x3b8e1338e13950139d05338e1338e13950539d013a50340d034954049125405013ad0b4252542d2b338e3338e33950139d07338e33b8e33950739d013a50340d034252b42d254050b3ad014952549942) (0x3b8e0380ce39103410e73910440ce7338e0380ce3a10340d03491534cd27421334cd0b4010042ceb3a10340d03421334cd0b4913354d274010b400eb338e338cce3910041ce739107400e7338e338cee)) (cond (Nat.ble r 2) (0x304c1290a5304c1290a5280a02a88a284a1228aa20481198661083314c421989324c6619881198812a8a02808a290d334ca7290d334ca7228a328caa2a8a1228a1294c129cc7228a32a8a3294c729cc1) (0x50125491254952142109405013a10140109400e948525421094954049125405013a10142500400e940104390e541100390e5380e03b8ce380e0338ce40505390e541501390e5384e1338ce384e1338ee))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x3b8e1338e13950339d05338e1338e13950539d033a50340d034955349d33405013ad0b4253342d33338e3338e33950139d07338e33b8e33950739d013a50340d034253342d334050b3ad014953349d53) (0x3b8e0380ce3910041ce739107400e7338e0380ce3a10340d034914049d25421204ad0b4010042ceb3a10340d034212b4810b49127501264010b400eb338e338cce3910041ce739107400e7338e338cee)) (cond (Nat.ble r 6) (0x300c5290a5314c0290a5280a02a88a284a1228aa20080198661083310853198802006619893198932a8a02808a290c031ca7290c7300a7228a328caa2a8a1228a1294d329cd3228a32a8a3294d329cd3) (0x50125491254952942109405013a10140109400e94a525421094954049125405013a10142500400e940105390e541500390e5380e03b8ce380e0338ce40505390e541501390e5384e1338ce384e1338ee)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x4452348d114914950d2948521421214452948d294a14550d29515605814548521421214a5455012948521411054852141105405013ccf3405013cd134452548d254954050125405013cd13495254cd53) (0x4412344123495484a147441284a12348129481094a5444a14351163511634a1444a1414a52048109441244912349141491454912454d334010044cf3481254110549520411054010044cf3401003ccf3)) (cond (Nat.ble r 10) (0x4b14350d435958059d65505414b141535405012d5a5855a169615a0611855856152d6b5a5605ad4b505414b1415156151d4548521431215154551d4b535405012d51160511475114452d474b5204810d) (0x5814551145515605114548521441214c5204811152565521495958059165505414b1415014d5012d4c12144121495414b14144121431214954549d2b4c520481114914d5012d4914b4ad274452d4810d))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x338c12b8c1314e331ce52b8c12b8c1314e531ce3324e338ce34152041d05384e132ceb3a5053ad0b2b8c32b8c3314e131ce72b8c3338c3314e731ce1324e338ce33a50b3ad05384eb32ce14150541d22) (0x338c0300ae310e039cc7310e7380c72b8c0300ae320e338ce34112041d053a10042ceb380e03accb320e338ce33a10b400eb4110748106380eb380cb2b8c330cae310e039cc7310e7380c72b8c330cce)) (cond (Nat.ble r 14) (0x280a521085294a021085200802286a204811a88a1806011846088000882211860180461186111861228802006a210a029c87210a7280871a88320c8a228811a881214a121ca71a88322883214a721ca1) (0x4810541105415093a0e9384e1320e1380e9380c9425053a0e94152041105384e1320e13a4e0380c9380e5310c5394e0310c5300c0338ae300c02b8ae384e5310c5394e1310c5304c12b8ae304c12b8ce))))
+
+def hub47W1Chunk_s67 (c : Nat) : Nat :=
+  let g := c / 16
+  let r := c % 16
+  cond (Nat.ble g 7) (cond (Nat.ble g 3) (cond (Nat.ble g 1) (cond (Nat.ble g 0) (hub47W1Chunk_s67_b0 r) (hub47W1Chunk_s67_b1 r)) (cond (Nat.ble g 2) (hub47W1Chunk_s67_b2 r) (hub47W1Chunk_s67_b3 r))) (cond (Nat.ble g 5) (cond (Nat.ble g 4) (hub47W1Chunk_s67_b4 r) (hub47W1Chunk_s67_b5 r)) (cond (Nat.ble g 6) (hub47W1Chunk_s67_b6 r) (hub47W1Chunk_s67_b7 r)))) (cond (Nat.ble g 11) (cond (Nat.ble g 9) (cond (Nat.ble g 8) (hub47W1Chunk_s67_b8 r) (hub47W1Chunk_s67_b9 r)) (cond (Nat.ble g 10) (hub47W1Chunk_s67_b10 r) (hub47W1Chunk_s67_b11 r))) (cond (Nat.ble g 13) (cond (Nat.ble g 12) (hub47W1Chunk_s67_b12 r) (hub47W1Chunk_s67_b13 r)) (cond (Nat.ble g 14) (hub47W1Chunk_s67_b14 r) (hub47W1Chunk_s67_b15 r))))
+
+private def hub47W2Chunk_s67_b0 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x6b9c370dc38020d79de7801e7801e7805e779e018a60d882098362f83e278920f8be0b8262382e23839e5839e57960380de5739c16b9c1795e580e038a60988a228262382e2389a0b8ae2289a2789a43) (0x6b9c370dc3809e979de9785e7729e7809e979e09825e5809e57961384de5705d36cdc1795e582e09785c5719e5705d36cdc1705b36cdc1795c5719e1825e980a027a5e980a027a9e1729e181a0789a23)) (cond (Nat.ble r 2) (0x645a368da3781e071dc7781c7781c7785c771de182600801e981233812078120084deb7a6037ae09789c5789c5715f37cdc5685b364da1715c5789e2809e980a027a6097ae03819eb82e0281a0781a22) (0x6c5b170dc36c5c370dc3719c778de7719c779de36c5c370dc38461179de7801e782de7825e779e0b729e578de5795eb801e5705c16b9ce795e583a0e729e378de3825eb7ae01809eb82e0289a0581a21))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x5b58360d83701c069da7701a7701a7705a769dc1735e3791e58160f7bde5785ef73dcb785e172deb7a9e5799e6785ef73dcb785cf73de1789cb799eb7a9e579a06785eb72de1789cb7a9e2819e579a01) (0x5596358d63681a061d8765987681876858761da16a5c3711c5795e0711c5701c072dab705c16adcb659a368da3701cb701ab759c47d9c6709ab709cb6a5c5719c3705cb6adc1709ab72dc2799c5719e1)) (cond (Nat.ble r 6) (0x5b58360d83701c069da7701a7701a7705a769dc17a205791e581600791e5781e07a1cb785e172deb7a1e4791e5781eb791cb785e173dcf785cb73def735e5799e3785eb72de1785cb73def815e57be0f) (0x659815d981615a361da35d98360d83615a361da3625a368da3795e0711c5701c06adab705c16adcb5d98365983695cb69da7659a36d9a3695a769dcb625a368da3705cb6adc1705ab6adc1795c5719e2)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x645a368da3781e071dc7781c7781c7785c771de182600801e981220812078120082deb7a6037ae09781c5781c5715e0781c5685a164db3715c57cdf3825e980a027a6097ae03819eb84e0281a0781a33) (0x6b1c370dc38020979de9785e7721e7801e979de982600801e98122389207785e1721e17a600801e9785e5711c5795e1711c5705c16cdb3705c16cdd3825e5801e57960982de5705c16cdd3795e584e13)) (cond (Nat.ble r 10) (0x6b1c370dc38020079de7801e7801e7805e779e0d8a620882098924089227892208ae0b8262382e29831e5831e579600801e5705c16b1c1795e580a028a60988a0d8262982e2389a0b8be0f8362783e2f) (0x6c5c370db1711e379dc7711e778dc76c5c370dc3721e378de389221812058020082deb826007adeb721e578de57960c831e5705c16b1c1795e5809eb6c5c370dc38260b79de7801e782de7845e779e11))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x735cd78de6735e9781c9799e47a9e6789c9789e2735e0781c97920f83de7785ef73de1725e378de9709a5709a5695cf73da56058f5bd81695a5709c2789c9789e2725e978de3799e77aa01799e781e02) (0x6d9a1659a1695c969da5659815d981695a569dc96a5c370da9711e079dc7685a162dab6a5c370dc9659815d981615a161da75d98365983615a761da16a5a970dc36a5c970dc3685ab62da1719c779de2)) (cond (Nat.ble r 14) (0x735e478dcd781e9781c9791e47a1e6735c9789e97a5e0781c97920081de7792017a1e7725e378de9701a5701a5695c0701a5605815bd8f695a573dcf735c9789e2725e978de3785e173def799e783e0f) (0x7d9c5759c5715c9701a96d9a1659a1715a9709c9725c0701a9711e378dc7705c16adcb6a5c370dc36d98565985615a368d855d961559616158568da3725a9709c26a5c370dc3705cb6adc1719c778de3))))
+
+private def hub47W2Chunk_s67_b1 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x5596358d63681a061d8768187681876598761da16a1c3711c5795e0711c5701c072dab705c16adcb6a1c470dc6701cb701ab799c4781c6709ab709cb659a368da3705cb6adc1709ab72dc2759c5719e3) (0x5b18360d83701c069da7701a7701a7705a769dc1731e3791e58120f791ef781e07adcb781ef72dcf7a9e4819e6781eb781cb819e4801e6789cb789ea7a9e4799e6781ef72dcf789cb7ade6781cf781cf)) (cond (Nat.ble r 2) (0x5b18360d83701c069da7701a7701a7705a769dc17a605791e581600791e5781e07adcb785e172de9731e478de6781eb781cb811e483def781cb7bdcf7a5e5791e5785eb72de5781cb7bdcf781e073dcf) (0x6598060176611a368d87611a368d875d98360d83621a368da3791e1711c5701c072dab701c06adab621a368da3701cb701ab791c4789c6701ab701ab5d98360d96691cb69da7691a772da7659a368db6))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6b9c370dc3809e87a1e7809e8821e7781e779dca821e4792027921379213791e48220b701d3701b3821e880a027a1e880a0281a0788e267a9e0781ca781c4791c6701d3701b3791c4781c6701b3701b3) (0x6b9c370dc38020c79de7801e7801e7805e779e018b20c822258323b8ee0f8223b8ee0b8860f82e2f8a20888a268223b8ee0b89a3b96e2688a0b88a2b839e47920e7920f79203791e480e03739c0701ae)) (cond (Nat.ble r 6) (0x641a368da3781e071dc7781c7781c7785c771de1842017a2058163b86e057a21b86deb806017ae13809e880a067a21b86deb81a1b8ee06809eb80a0b789c4711e2711f3711f3711c4789e2681b368193) (0x6c1b070dc36c1c370dc3719c778de7719c779de36c1c370dc38421079de7821e782de7805e779e0b729e378de3801eb801eb89a0488206809eb80a0b729e4791e3791eb7ae01791eb82e02701c0739ae)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x6b5c370dc3806087a1e7805e87a1e7781e779dc9822017a2018162381e257a2017a2017a5e0781c9821e479201792087920b791e484e13701c074db3781e4711c5791e0711c5701c074db3701c06cdb3) (0x641a368da3781e071dc7781c7781c7785c771de1806017a2058163b86e057a21b86deb806017ae0b841e880a067a21b86deb81a1b8ee06809eb80a13785c4711e1711e1711e1711c47cdf3681a06cd93)) (cond (Nat.ble r 10) (0x6b5c370dc38020079de7801e7831e7805e779e018a221822258965b8ee258223b8ee0b8862182e2b8b208832268223b8ee0b8323b8ee0f88a0b83e2f835e47920d7920379203791e483e03735c0701ad) (0x6c1c36c1c3715e371de76c1c370dc3715e771de3725e378de38962081205802007adeb806017ae0b6c1c370dc38220b79de7841e7841e7805e779e0b725e4791e37920b7ae01791eb7ae01701cd701ad))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6d9a068196691c8691a7691a4721a765980601766a1c36a1c3715e171de76a1c3721cb681a06ad8b6a1a870dc36a1c870dcb719c7789e7681ab6818b6598060176611a069d87611a7681875d98360d96) (0x731cc78de3731ec721e3799c8789e2799e7799ea731e3721e37b20c79e07721e37a1e3781ef781cf7a9c8789e2721e878de3799e780a07799e7801ea709a4691c2691cf691cf691a4709c26018f6016f)) (cond (Nat.ble r 14) (0x731e3731e3795e1721e1731c87b1e3795e579de97a5e1721e17960179e07721e37a1e37960079de9731c878de3721e878de37b1e783207781e07bdcf705a4691c1691c1691c1691a473dcf6018063d6f) (0x7d9c4711d6711c86a1c1711a8721c26d9a068196721c16a1c1715e371de36a1c370dc3701c072dab721a8709c26a1c370dc3719c778de3701cb701ab6d98461196611a3611a76118468da75d96058156))))
+
+private def hub47W2Chunk_s67_b2 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x4b54350d435356359d67599675a9675996759d815356358d63615af61d855856f53d616158562da25a965599655956f53d655054f4bd4159565599825a98960d836258b62da5629815a981695a5699c3) (0x44923449234954349d474492348d234954749d434a54350d436158059d655816052d4b5856752d6b4492348d235956b51d47549475c9475954751d6b4a54350d435856b52d675854b52d616156559d82)) (cond (Nat.ble r 2) (0x4b54350d435918059d67591675a1675356759d635a18360d89695c0691a5605815a181625a562d8b5a165591655958059165505414bd4f5956553d6f5356358d63615a062d855856153d6f6158561daf) (0x5c945549455156358d454c921449215154558d635256558d495958060165505414ad4b5256558d634c921449214954349d4544921449214954549d435254958d655256358d655054b4ad415956560982))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x4492348d124914051d2749147501274492348d324a14350d436158059d65581605ad4b5816052d4b4a14350d435816b5814b61967601665814b5814b4492348d235916b51d47591475ad475494751d72) (0x4b14350d435316c59d6759967601675996759d6a5316358d63611bb66d876119b6ed8b5816f5814f5a98360d836219b6ed8b691bb76da6629806016a5a964591665916f5914f59164609665014f5012f)) (cond (Nat.ble r 6) (0x4b14350d435958059d67531675b1675956759d695a58360d83691db6eda5621bb66d8b62580601695316358d63611bb66d8b6119b6ed87581605bd4f5a564591655918159165591645bd4f5014053d2f) (0x5c9445115251163511675114458d674c92048112521645216359181591815216458d635014052d2b5214859163521635916359164609825014b5012b4c9204811249143511274914450d274492048112)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x3b8e1338e13950139d05338e1338e13950539d013a50340d034954049125405013ad0b4252542d2b338e3338e33950139d07338e33b8e33950739d013a50340d034252b42d254050b3ad014952549942) (0x3b8e0380ce39103410e73910440ce7338e0380ce3a10340d034915b4ed274213b4ed0b4010042ceb3a10340d034213b4ed0b4913b56d274010b400eb338e338cce3910041ce739107400e7338e338cee)) (cond (Nat.ble r 10) (0x304c1290a5304c1290a5280a02a88a284a1228aa20481198661083b16c421989b26c6619881198812a8a02808a290db36ca7290db36ca7228a328caa2a8a1228a1294c129cc7228a32a8a3294c729cc1) (0x50125491254952142109405013a10140109400e948525421094954049125405013a10142500400e940104390e541100390e5380e03b8ce380e0338ce40505390e541501390e5384e1338ce384e1338ee))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x60165601655956958149505414a14159549581495a565581495958060165505414a141525655814950545491255154149125485214491248521449325814558145515605814548521449325154554972) (0x60964591825916852161591485216150149501295a1645216159183591835216452161525405012958544511615116151161511445c952481204c91250145491255154049125481204c9124812044912)) (cond (Nat.ble r 14) (0x6818561185615a06118558561531615b5605814d621a562189695c0691a5605815ad8b6258062d6b58565531655958059d65505414b1415956559d6b5b5605814d5918059167591645ad67535405012d) (0x701a5691a56958862189605815a98a601896296a6818561185615a06118558561531615816d5814d60165599655956153165505414b141595655996a60164591665816d5814d591645a9665014d5012d))))
+
+private def hub47W2Chunk_s67_b3 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x781c4799c6701c9701a9705c16a1c1709a9709c9725c0701a9711e079dc7705c16a1c16a5c370dc96818568185615a068185585615597661585659b6725a9709c56a5c970dc5685a1659b6715c5759f6) (0x781c5791c5715c9721a9685a1621a1701a9701a9725c5721a9715e0791c5685a1621a16a5c0701a9681a561185695a0611856018065976605815d996701a5691a5695c0691a5605815d996695a5659b6)) (cond (Nat.ble r 2) (0x831e4831e6781e9781c9785e1731e1789c9789cd7a5e0781c97920081de7792017ade7725e378de9731a5731a5695c0701a5605815b181695a5709c27a5c9789cd725e978de3799e77ade7735e778dcd) (0x801e4819e6781e9781c9805e47a9e6789c9789e27a5e0781c97920c831e7785e1731e1725e378dcd701a5701a5695cc731a5605815b181695a5709c27a5c9789e2725e978dcd799e77a9e6799cd789cd))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x789c4711e5711c86a1c9705a86a1c1681a968189721c46a1c9711e3711e56a1c16a1c16a5a068189701a4691a5691c0691a5681a06d9966018065976681a561185695a0611856018065976605815d996) (0x785c5719e6705c16a1c1709a8721c2701c9701a9705c16a1c1715e171de76a1c3721c3725c0701a9721a8711c26a1c8711c3711c47d9d6681a06d99668584611a1611a1611a1611846d996581605d956)) (cond (Nat.ble r 6) (0x831e57b205785e8721e1785c8731e17b5e0781cd7a1e1721e17960379e03721e37ade37960079deb7b1c8731e1721e379de3731e1731e1795e779deb735a4691cd691c3691c3691a470dc3635806016d) (0x809e579a02785e8721e1789c87a9e2801e5799ea7a1e1721e17960c7b205721e1731e1781ed781cd789c8799e2721ec731e1785cc731e1799e5799ea709a4691c2691cd691cd691a4709c26018d6016d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x845e4792117920379209791e480e03745c0701b17a2047a20981221812277a20482203781e07adcb7a1e5809e57960f83de5705cf6bdc1795e5781cb745c0701b1711e0791c7711e4781c76c5c0701b1) (0x801e5841e579600801e5705c16c1c1795e580a027a60580de98162088205785e172deb7a60580e03741c16c1c1715e371de56c1c16c1c1715e571de37a5e9792057a60379205785eb72de1701cf701af)) (cond (Nat.ble r 10) (0x8b2248320d88229822098320888e268360988a298a620822098924089e27822238a2278262388e29801e5801e579600801e5705c16bdcf795e583e0f835e4792017920179201791e483e0f701c073daf) (0x8820481a06802097a1e9809e884206809e980a02826007a1e98122081e077a20380e077a60380e09781c5781c5715e0781c5685a1641a1715c5789e27c5c4711f1711e3711e3711c478de36c5a068191))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x8860481226811e87a209811e882202781e07a9ca809e4792097921179211791e480a02701d1701b1839e5839e5795e880de5739c16b9c1795e5781ca781c4791c6701d1701b1791c4781c6701b1701b1) (0x8820588205815e9809e9785e1729ea815e980a02801e5801e579600841e5705c16c1c1795e580a02789c5719e5705d06c1c1705b06c1c1795c5719e2809e9792057a5e9792057a9e1729e1739c0701ae)) (cond (Nat.ble r 14) (0x8820481a06802097a1e9809e880a06809e980a02826007a1e98122081e077a203842077a60380e09781c5781c5715e0781c5685a1641a1715c5789e2789c4711e2711f1711f1711c4789e2681b168191) (0x9022489a26882298220988a088a22688a0988a298a620822098922c8320d8220c88a278260d88e29801e5801e579600801e5705c16b9ce795e583a0e805e4792017920d79201791e483a0e701c0739ae))))
+
+private def hub47W2Chunk_s67_b4 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x6b9c370dc38020079de7801e7801e7805e779e018a60d892098363b83e3b8820f8ae0b8263b82e3b839e5839e57960380de5739c16b9c1795e580e038a60989a228263b82e3b88a0b8ae2289a3b89a5b) (0x6b9c370dc3801e979de7785e7729e7805e779e01825e5809e57961384de5705d36cdc1795e582e09785c5719e5705d36cdc1705b36cdc1795c5719e1825e980a027a5e982e027a9e1729e181a0789a23)) (cond (Nat.ble r 2) (0x645a368da3781e071dc7781c7781c7785c771de184600811e98123b8121b8020084deb7a61b7ae1b789c5789c5715f37cdc5685b364da1715c5789e2809e981a027a61b7ae1b809eb82e0281a1b81a3b) (0x6c5b170dc36c5c370dc3719c778de7719c779de36c5c370dc38461179de7801e782de7825e779e0b729e578de5795eb801e5705c16b9ce795e583a0e729e378de3825eb7ae01809eb82e0289a0581a21))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x5b58360d83735c069da7701a7701a7705a769dc1735e3791e581600791e5781e073dcb785e172deb7a9e4799e6781eb73dcb785cf73de6789cb789eb7a9e579a06785eb72de1789cb7ade2819e579a01) (0x5596358d63695a061d876598768d876958761da16a5c3711c5795e0711c5701c072dab705c16adcb659a368da3701cb701ab759c47d9c6709ab709cb6a5c5719c3705cb6adc1709ab72dc2799c5719e1)) (cond (Nat.ble r 6) (0x5b58360d83701c069da7701a7701a7735a769dc17a205791e581600791e5781e07adcb785e172deb7a1e4791e6781eb781cb785e473dcf789cb73deb735e5799e3785eb72de1789cb73de2819e579a01) (0x659815d981615a361da35d98360d83615a361da3625a368da3795e0711c5701c06adab705c16adcb5d98365983695cb69da7659a36d9a3695a769dcb625a368da3705cb6adc1705ab6adc1795c5719e2)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x645a368da3781e071dc7781c7781c7785c771de182600811e98123b8121b8020082deb7a61b7ae1b781c5781c5715e0781c5685a164db3715c57cdf3845e981a027a61b7ae1b809eb84e0281a1b81a3b) (0x6b1c370dc38020079de7785e7721e7805e779de982600801e98122389207785e1721e17a60082de9785e5711c5795e1711c5705c16cdb3705c16cdd3825e5801e57960982de5705c16cdd3795e584e13)) (cond (Nat.ble r 10) (0x6b1c370dc38020079de7801e7801e7805e779e018a620892098925b8923b882208ae0b8263b82e3b831e5831e579600801e5705c16b1c1795e580a028a60989a0d8263b82e3b88a0b8ae0f8363b83e3b) (0x6c5c370db1711e379dc7711e778dc76c5c370dc3721e378de389221812058020082deb826007adeb721e578de57960c831e5705c16b1c1795e5809eb6c5c370dc38260b79de7801e782de7845e779e11))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x735cd78de6735e9781c9799e47a9e6789c9789e2735e0781c97920f83de7785ef73de1725e378de9709a5709a5695cf73da56058f5bd81695a5709c2789c9789e2725e978de3799e77aa01799e781e02) (0x6d9a1659a1695c969da5659815d981695a569dc96a5c370da9711e079dc7685a162dab6a5c370dc9659815d981615a161da75d98365983615a761da16a5a970dc36a5c970dc3685ab62da1719c779de2)) (cond (Nat.ble r 14) (0x735e478dcd781e9781c9791e47a1e6735c9789e97a5e0781c97920081de7792017a1e7725e378de9701a5701a5695c0701a5605815bd8f695a573dcf735c9789e2725e978de3785e173def799e783e0f) (0x7d9c5759c5715c9701a96d9a1659a1715a9709c9725c0701a9711e378dc7705c16adcb6a5c370dc36d98565985615a369d855d961559616158569da3725a9709c26a5c370dc3705cb6adc1719c778de3))))
+
+private def hub47W2Chunk_s67_b5 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x5596358d63681a061d8768187681876598761da16a1c3711c5795e0711c5701c072dab705c16adcb6a1c470dc6701cb701ab799c4781c6709ab709cb659a368da3705cb6adc1709ab72dc2759c5719f6) (0x5b18360d83701c069da7701a7701a7705a769dc1731e3791e58120f791ef781e07adcb781ef72dcf7a9e4819e6781eb781cb819e4801e6789cb789ea7a9e4799e6781ef72dcf789cb7ade6781cf781cf)) (cond (Nat.ble r 2) (0x5b18360d83701c069da7701a7701a7705a769dc17a605791e581600791e5781e07adcb785e172de9731e478de6781eb781cb811e483def781cb7bdcf7a5e5791e5785eb72de5781cb7bdcf781e073dcf) (0x6598060176611a368d87611a368d875d98360d83621a368da3791e1711c5701c072dab701c06adab621a368da3701cb701ab791c4789c6701ab701ab5d98360d96691cb69da7691a772da7659a368db6))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x6b9c370dc3809e87a1e7809e8821e7781e779dca821e4792027921379213791e48220b701d3701b3821e880a027a1e880a0281a0788e267a9e0781ca781c4791c6701d3701b3791c4781c6701b3701b3) (0x6b9c370dc38020c79de7801e7801e7805e779e018b20c822258322f8920f822208ae0b8860f82e2f8a20888a26822288820b89a249022688a0b88a2b839e47920e7920f79203791e480e03739c0701ae)) (cond (Nat.ble r 6) (0x641a368da3781e071dc7781c7781c7785c771de1842017a20581620812057a20082deb806017ae0b809e880a067a20b801eb81a0488206809eb80a0b789c4711e2711f3711f3711c4789e2681b368193) (0x6c1b070dc36c1c370dc3719c778de7719c779de36c1c370dc38421079de7801e782de7805e779e0b729e378de3801eb801eb89a0488206809eb80a0b729e378de3791eb7ae01791eb82e02701c0739ae)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x6b5c370dc3806087a1e7805e87a1e7781e779dc9822017a2018162381e257a2017a2017a5e0781c9821e479201792087920b791e484e13701c074db3781e4711c5791e0711c5701c074db3701c06cdb3) (0x641a368da3781e071dc7781c7781c7785c771de1806017a20581620812057a20082deb806017ae0b841e880a067a20b801eb81a0488206809eb80a0b785c4711e1711e1711e1711c47cdf3681a06cd93)) (cond (Nat.ble r 10) (0x6b5c370dc38020079de7801e7831e7805e779e018a221822258964089225822208a20b8862182e2b8b208832268222b8820b832248be0f88a0b83e2f835e47920d7920379203791e483e03735c0701ad) (0x6c1c36c1c3715e371de76c1c370dc3715e771de3725e378de38962081205802007adeb806017ae0b6c1c370dc38020b79de7841e7841e7805e779e0b725e378de37920b7ae01791eb7ae01701cd701ad))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6d9a068196691c8691a7691a4721a765980601766a1c36a1c3715e171de76a1c3721cb681a06ad8b6a1a870dc36a1c870dcb719c7789e7681ab6818b6598060176611a069d87611a7681875d98360d96) (0x731cc78de3731ec721e3799c8789e2799e7799ea731e3721e37b20c79e07721e37a1e3781ef781cf7a9c8789e2721e878de3799e780a07799e7801ea709a4691c2691cf691cf691a4709c26018f6016f)) (cond (Nat.ble r 14) (0x731e3731e3795e1721e1731c87b1e3795e579de97a5e1721e17960179e07721e37a1e37960079de9731c878de3721e878de37b1e783207781e07bdcf705a4691c1691c1691c1691a473dcf6018063d6f) (0x7d9c4711d6711c86a1c1711a8721c26d9a068196721c16a1c1715e371de36a1c370dc3701c072dab721a8709c26a1c370dc3719c778de3701cb701ab6d98461196611a3611a36118468da35d96058156))))
+
+private def hub47W2Chunk_s67_b6 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x4b54350d435356d59d67599675a9675996759d815356358d63615bb61d9b5856f53d616159b62dbb5a965599655956f53d655054f4bd4159565599825a98360d836259b62dbb629815a981695bb699db) (0x44923449234954149d47449234c9234954749d414a54350d4360581591675856152d4b5856152d6b4492348d235816b51d47549475c9475854751d6b4a54350d435856b52d615854b52d616196759981)) (cond (Nat.ble r 2) (0x4b54350d435918059d67591675a1675356759d6d5a18360d83695db691bb605815a181625bb62d9b5a165591655958059165505414bd4f5956553d6f5356358d63615bb62d9b5856153d6f6159b61dbb) (0x5c945549455156358d454c921449215154558d635256558d495958060165505414ad4b5256558d634c921449214954349d4544921449214954549d435254958d655256358d655054b4ad415956560982))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x4492348d124914350d274914350d274492348d234a14350d436118159167581675ad4b5816052d4b4a14350d435816b59d4b61164609675814b5814b4492348d235916b51d47591475ad475494751d72) (0x4b14350d435316358d635996760d675996759d6a5316358d63611ac61d87611876ad8b5816f5814f5a98360d836218b6818b691a4701a66298b6016a5a964591665916f5914f59164609665014f5012f)) (cond (Nat.ble r 6) (0x4b14350d435958359d675316358d635956759d695a58360d83691c0691a5621a062d8b6258062d695316358d63611ab61d8b611876b187581605bd4f5a564591655918159165591645bd4f5014053d2f) (0x5c9445115251163511675114458d674c92048112521645216359181591815216458d635014052d2b5214859163521635916359164609825014b5012b4c9204811249143511274914450d274492048112)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x3b8e1338e13950339d05338e1338e13950539d033a50340d034955b49d3b405013ad0b4253b42d3b338e3338e33950139d07338e33b8e33950739d013a50340d034253b42d3b4050b3ad014953b49d5b) (0x3b8e0380ce3910041ce739107400e7338e0380ce3a10340d034914049d25421204ad0b4010042ceb3a10340d034212b4810b49127501264010b400eb338e338cce3910041ce739107400e7338e338cee)) (cond (Nat.ble r 10) (0x300c5290a5314c0290a5280a02a88a284a1228aa20080198661083b1085b19880200661989b1989b2a8a02808a290c031ca7290c7300a7228a328caa2a8a1228a1294db29cdb228a32a8a3294db29cdb) (0x50125491254952942109405013a10140109400e94a525421094954049125405013a10142500400e940105390e541500390e5380e03b8ce380e0338ce40505390e541501390e5384e1338ce384e1338ee))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x60165601655956958149505414a14159549581495a565581495958060165505414a141525655814950541491255054149125485214491248521449325814558145515605814548521449325154554972) (0x60964591825916852161591485216150149501295a1645216159183591835216452161525405012958544511655116151165511445c952481204c91250144491255114049125481204c9124812044912)) (cond (Nat.ble r 14) (0x6818561185615a06118558561531615b5605814d625a562189695c0691a5605815ad8b6258062d6b58561531615958159d65505414b1415956559d6b5b5645914d5918359167591645ad67535405012d) (0x701a5691a56958962189605815a98a601896296a6818561185615a06118558561531615816d5814d60565599655856153161505414b141595655996a60964591665916d5914d591645a9665014d5012d))))
+
+private def hub47W2Chunk_s67_b7 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x781c4799c6701c9701a9705c16a1c1709a9709c9725c0701a9711e079dc7705c16a1c16a5c370dc96818568185615a068185585615597661585659b6725a9709c56a5c970dc5685a1659b6715c5759f6) (0x781c5791c5715c9721a9685a1621a1701a9701a9725c5721a9715e0791c5685a1621a16a5c0701a9681a561185695a0611856018065976605815d996705a5691a5695c1691a5605815d996685a1659b6)) (cond (Nat.ble r 2) (0x835e4811ed781e9781c9785e1731e17b5c9781cd7a5e0781c97920081de7792017ade7725e378deb731a5731a5695c0701a5605815b181695a5709c27b5c9781cd725e978de7791e77ade7735e0781cd) (0x801e4819e6781e9781c9805e47a9e6789c9789ea7a5e0781c97920d811ed785e1731e1725ed781cd701a5701a5695cc731a5605815b181695a5709c27a5c9789e6725ed781cd799e47a9e6781cd781cd))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x789c4711e5711c86a1c9705a86a1c1681a968189721c46a1c9711e3711e56a1c16a1c16a5a068189705a4691a5691c1691a5691a46d9966018065976681a561185695a0611856018065976605815d996) (0x785c5719e6705c16a1c1709a8721c2701c9701a9705c16a1c1715e171de76a1c3721c3725c0701a9721a8711c26a1c8711c3711c47d9d6681a06d99668584611a1611a1611a1611846d996581605d956)) (cond (Nat.ble r 6) (0x831e57b205785e8721e1785c8731e17b5e0781cd7a1e1721e17960379e03721e37ade37960079deb785c8731e1721e379de3731e3731e3795e779deb735a4691cd691c3691c3691a470dc3635806016d) (0x809e579a02785e8721e1789c87a9e2801e5799ea7a1e1721e17960c7b205721e1731e1781ed781cd789c8799e2721e1731e1789cc731e2799e5799ea709a4691c2691cd691cd691a4709c26018d6016d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x845e4792117920379203791e480e03745c0701b17a2047a20381221812217a20482203781e07adcb7a1e8811e57a208811e5705cf6bdc1781eb781cb745c0701b1711e0791c7711e4781c76c5c0701b1) (0x801e5841e579600801e5705c16c1c1795e580a027a60580de98162088205785e172deb7a60580e03741c16c1c1715e371de56c1c16c1c1715e571de37a5e9792057a60379205785eb72de1701cf701af)) (cond (Nat.ble r 10) (0x8b2218320d89629822098320888e238360989e2d8a220822098924089e27822238a2278262388e29831e5801e579600801e5705c16bdcf795e583e0f835e4792017920179201791e483e0f701c073daf) (0x8820481a06802097a1e9809e884206809e980a02826007a1e98122081e077a20380e077a60380e09781c5781c5715e0781c5685a1641a1715c5789e27c5c4711f1711e3711e3711c478de36c5a068191))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x8860481221811e87a202811e882202781e07a9ca809e4792027921179211791e480a02701d1701b1821e8811e57a1e8811e5739c16b9c17a9e0781ca781c4791c6701d1701b1791c4781c6701b1701b1) (0x8820588205815e9809e9785e1729ea815e980a02801e5801e579600841e5705c16c1c1795e580a02789c5719e5705d06c1c1705b06c1c1795c5719e2809e9792057a5e9792057a9e1729e1739c0701ae)) (cond (Nat.ble r 14) (0x8820481a06802097a1e9809e880a06809e980a02826007a1e98122081e077a203842077a60380e09781c5781c5715e0781c5685a1641a1715c5789e2789c4711e2711f1711f1711c4789e2681b168191) (0x9022489a26882288220988a088a22688a0988a298a625822098862c8320d8220c88a228260d89a22801e5801e57960c801e5705c16b9ce795e583a0e805e4792017920d79201791e483a0e701c0739ae))))
+
+private def hub47W2Chunk_s67_b8 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x765e378de38822981e09882078820788a0981e298a620882098924091e2789247922278262388e29801e5801e579600801e5705c16eddb795e586e1b8a60988a228262988e2389a278ee3b89a278ee5b) (0x7b20380e038822988209806017a20188a0988a098a620882098924091e27806017a2018262388e09801e5791e579600791e5705c16eddb795e576dfb8a60988a058262988e05785e176dfb816058ee3b)) (cond (Nat.ble r 2) (0x7b20380e039024989e2990227902279362989e2d92640902299126099e4791267982478a64390e498b2058b2058162088205785e1731e18160588a229362990a2d8a64990e4391a4798a478b64790e4d) (0x765e378de38122081e0781207882077e60781e038222388e299126d9124d9124092e2b8a64d8ae2d82205882058162c8b205785e1731e18160588a227e60380e038a64d8ae2d91a2b92e2791a2d89e4d))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x8ba4d91245936498a229886218222188229882099264d8a2299366d9124588621822218a6208820988205812058162081205785e176dfb802007edfb88625812058962181205806017edfb806017ee1b) (0x8ba25892258962982209806017a20180209801e98a625822098964089225806017a20182600801e980205791e581600791e5781e07eddb781e076ddb80605791e581601791e5785e176ddb785e176dfb)) (cond (Nat.ble r 6) (0x8422388e239126391247906418b2418b6208820d922649224999281992679226192e6b9024092e2b932258b2258964091e25806017b2018962591e2b8b6208820d89243912278924492e27836208820d) (0x7c20380e038c24889e279022792a279022789e2a8c244912499126d9124d906418b2418822d8820d9022591a258964c8b225806017b2018962591a2a90a24912268822d8820d9122492a268820d8820d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x8b64390e439926d9926999264a0e6794640902319a26d9a2699b68da12839a284a0e83982609ae4b9a24598a459166f9be458862f83e21916459824b946409023191263992479126498e478c64090231) (0x8422388e239024990229886218422190a2990a4292640902299126099e47912418ae478a64390e498c205842058162088205785e1741e18160588a229262990a428a64990e4391a478ae4191a479824f)) (cond (Nat.ble r 10) (0x8b64390e43a128999e69a3267a02679b66999e6da2280a0269a12a0a9e87a12a7a82879a683a0e8b982459824591660982458862183e2f916459be6f9b669a126d9a689a1287a1284a3e8f982609be4f) (0x7c20380e039024089e278c227902279062789e5192660982499928d9926d992609ae4b9266d92e6b8c225902258964090225806017c2018962590a4292649992519266d92e679924b9ae679464090231))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x7e60380e198924389e278922790e2786620882198a243922439929199271922649be4b90251902318a24590e459166898e458ba2183a21916459022b8662088219892519023189244902278663188e31) (0x8322388e239024990229906448aa4690a2990a429264090229912709c24788621842218a64390e2f88205882058163084205785e1741e18160588a229262990a428a64990e2f91a478aa4691a2f9022f)) (cond (Nat.ble r 14) (0x8322388e239826991e49932479a2479b64991e499a6609824999280a1267992849a267926719825190225902258964090225806017c2018962590a2f9b6499124592671912519024093e2f902518be31) (0x86600801f98122388e078122388e077e60380df98222388e2391261912458a24092e2b882208ae0b8222388e238a24b9022b8862183a2e8822b8820b7e60380df98122389e078122788e077e60380e03))))
+
+private def hub47W2Chunk_s67_b9 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x8ba25892258962982209806017a20180209801e98a625822098964089225806017a20182600801e980205791e581600791e5781e07eddb781e076ddb80605791e581601791e5785e176ddb785e176dfb) (0x8ba4491245912418a22988628822218822988209906448a22991263912458a221822218a62088209882248120589220812058020086dfb802007edfb88604812058122181205812047edfb781e07eddb)) (cond (Nat.ble r 2) (0x8462388e2391668922458862183221936409022d92661922499968399e65922418ae4b926609ae4b8b221832218964389e4583221832218964589e4b936248922d8924389243892248ae4383600801ed) (0x7c60380e038c64089e27902278aa279062789e4a8c64592245916609324588621832219024d9022d90a2589a458862c832218860c832219162589a4a90a24892428924d8922d892248aa428020d801ed))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x7b60380e03886218222188a088222280209801e988621822218964189e47822238222382600801e98a208812228222881223812048ee3b781e07eddb805e4791e579201791e5791e47eddb701c076dbb) (0x761e378de3886218220788a088a2078860781e2188621822218964189e47822238a2238964789e498a20888a228222888e2389a2796e3b89a278ee3b805e4792017920179201791e486e1b701c076dbb)) (cond (Nat.ble r 6) (0x7b60380e03906488a227932288b2279062789e41922418a2419166391e638a24392e439166391e63932288b2418a24391e438b243932439164791e6f8b6048122d81223812238120488e237b5e0781cd) (0x761e378de38162081e077e20780e078160781e21826238a22391661932458a24c8b22b906418ae4b7e20380e038a24c8b22b9622c9322790a2b89e4b82604812228122d8122d812048ae22781ed781cd)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x8462388e23906488a24190a28922428c62088211922418a2419166391e638a24390e439164091e2b9222890a428a24390e4391a4793e6391a479022b8c6048121181223812238120488e237c5e0781d1) (0x8b24390e439b26c9a265906418c2419966599e829b26c9a2699b283a0e839866192e6b9a687a0e8f942418c2419166391e658c2418c2419166591e639a644912629126f9126f9124492e618822f8820f)) (cond (Nat.ble r 10) (0x8b24390e43a16819a2679b2689b267a166799e81a26819a281a16a1a1ea79a283a2e83a16a7a1ea99b2689b2839a288a1e859b26193e6fa1685a1e8f98644912619126191261912449be6f882208be0f) (0x7c60380e039024089e2790227902278c62789e4192261922659968c9b2659226c9b24b9866192e6b92248942669226c9b24b906418c24198a4b98a6b8c6248925189243892438922490e4384600801f1))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x8362388e23906488a24190a2890a429024591a2a922418a2419167191e718a2438be43882318821190a2890a428a2488be4391a2f8be4191a479022a88a048122281231812118120488a22781f1781d1) (0x7e20380e038964089e2786227862278962789e418a64390e439b2909c267906418c24b9266792e6b8622386223896508c247862308c2238964789e418a64390e439126b92e679124b8ae418ba208820e)) (cond (Nat.ble r 14) (0x8362388e239826091e479b247922479364791e619a261922619969199e85922619426b996819ae699b248912459227094245906418c22f906418be4f93624892428925189251892248be4280211801f1) (0x862017e2018162381e237e2037e2038162381e238262388e2391660912458862182e2b8a6418ae4b7e2037e2038162381e277e20380e038162781e238262388e238a64b8ae418862b82e21882208ba0e))))
+
+private def hub47W2Chunk_s67_b10 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x956449125591263912679124498e678d62088215922649226399281992819226498e639024092e2b922489926392263992639926495e779024b9022b8d6208821589243912278924490e278562088215) (0x9b26ca0a829b283a2269a1a88a2286a1a69a0a829b28ca2269a32aca9e87a22a3a4e879a683a0e8998a4598a45916739ce458863384e219164598a62a0a64992829928f9928f992649de829024f9022f)) (cond (Nat.ble r 2) (0x9b2819b281a16a1a22a19b288a0e83a16a5a1ea3a26a1a22a1a96c1a9ec7a22a3aa2a3a96c7a9ec99b288a3283a22a8a8ea3a32939ce81a9aa7abeafa066499281992819928199264a3e8f9024093e2f) (0x8562388e239826091e4798247982479864791e75a22819a281a16a3a1e859a283a0e6ba16819ae8ba2268a0a829a283a0e6ba1a879b286a1a6ba0a8b9d6449127591263912639124498e638d62088215))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x9b66da1a829b6889a281a0a68a0a82a1a85a1a899b6819a281a16b3a1eb39a283a2283a16b3a1e93a0a68a0a659a288a0e659064f8be4199665a5e7798a449126291273912739124498a628823388213) (0x9524595245916609824588621852219164598a629266598e4999680a0265906418ae4b9266598e638d221852218964389e4585221852218964589e439264998e659266398e659064b8ae41996659de57)) (cond (Nat.ble r 6) (0x9b680a026da12a0a9e87a12a7ab2879b683a0e8da22a3a8e89a92c0b12a7a92c0b2eaba26a3aaeaba2265a026599680a0265906418be4f99665a3e8f9b683a0e8da26a9a9ea7a92a7abea7a3693a0273) (0x8522388e239826091e47982479d2479864791e61a2680a1269a12ada128da0280a2e6b9a68d9ae8d982459d245916609824588621852219164598a62a2669a1a829a68d9ae8da0a6ba2e82a1a8da1a6d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0xa4685a1aa6a06819a281a0a68a2282a9a85a1aa1a06819a281a16a1a1ea79a283a2283a16a7a1ea1a2268a0a829a288a0e83a1a879ce93a1a87ace9398644912619126191261912449ce73882208ce13) (0xa4284ac286a0289a0269ac284a8286a0a69a0a89a2680a0269a12a0a9e87a12a7a82879a683a0e89982459824591660982458862184e33916459ce73a2669a0a829a689a0e83a1a87a4eb3a1a87a4e73)) (cond (Nat.ble r 10) (0xab2c1ab2adb16e1b1ec7ab2c1ab2c1ab6c0b1eadb26e3b8ee3c1720c1305b86e1b2eebba6e0baecbab2c3ab2c3b16e1b1ec5ab2a1a32a1b16c5b1ecfab6c3b0eadb12e0b12c7b12c4b2ecfab6a0a828d) (0x8c24390e43a028099e67a0267a0267a066799e81b26c5a92a5b06c1ab2a5a82acab28ba86a1a2eabac2a4ac2a6a82acab28bac2aca32a6a8a8ba8aabac6a5a9ab1a86aba2ea1a8a8baaea2ac6a5a9a8d))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x8d64390e43986689226198a489a2629d66599a559a261922619968399e839226398e639968399e6b9a24898a629226398e6399a6793e6199a67a0e6b956248925589243892438922490e4385600801f5) (0x8d24390e439826998249986649526698a4998a629a6609824999280a1e67992879ae679266398e6990225902258964090225806017d2018962590a429a64998a629266998e6399a679ae8799a679824f)) (cond (Nat.ble r 14) (0x9326398e63a96a0a1e87a3287a3287a3687a1e8daa6c3aa2a9b12e1b42c5aa2d0aaeabaa6c1aaeaba3285a3285a16a0a9e859866193e6fa1685a3e8fa3684a128da12a1a12a7a1284a3e8f982609be4f) (0x8d6438d2359166391e478d24390e438d64391e439266398e63a86aca328da028c9ae6ba268d9ae6b8d24390e439968c99e65906418d2419966599e6b8d64390e439928d9ae679926b9ae679564090235))))
+
+private def hub47W2Chunk_s67_b11 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x86600801f9812208920781224882077e600801f9822238a22391275912558a2449222b88235882158222888e238a24890e2b93a418ba418822b8820b7e600801f9812358821581224882077e61580e15) (0x8b22c90e438b24c90e4991a4792a6691a4998a628b24390e499b28c99e67906538ce419266398e4f90a2590a25896538ce25806137ce018962590a4292a4991262926699124f9124492a628822f8820f)) (cond (Nat.ble r 2) (0x8b2438b2439166191e698b243932439166991e69926639a269a16b5a1e959a2839ae6b9a6959ae758b24590e45916739ce458863384e219164598a4f926449126291275912759124498a4f8823588215) (0x8e620882198924091227892449022786620882198a243922439928c9b2659226c9b24b9024092e2b8a24890e439226c9b24b906418ba4e9024b9022b866248921989243892278922490e2786600801f9))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x8b62d90a428b64d9224391a4898a6291a4799a4a8b643922439969399e679226393e63902539023392a4898a459226893e458862f83e21916459824a90a248924289253892338922490a4280213801f3) (0x806017e2018162181e257e2017e2018162581e218262388e29916609524588621852218a6458ae497e2017e20181634852217e214852038162581e218262988e238a6498ae438862b82e2193a409022e)) (cond (Nat.ble r 6) (0x8b6409022d912609a247912689a2478b64390e4d922639a269a12a1a52939a2819d26b9a6939ae6b9224598245916609d24588621852219164593e628b6449124391273912739124493e628823388213) (0x8e221862218964389e4586221862218964589e438a64390e499968d99e6d906418ae4b9266d92e6d86225862258964089e25806017e2018962589e428a64990e439266d92e6d9064b8ae419024093a2e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x9466599a71986689226198a4898a629826599a499a261922619969599e95922639a2639967599e5598a4898a459226898e458862184e339164594e3390a248924289255892558922490a3380215801f5) (0x9426498e6698269982499c2649226698a4998a629a6609824999280a1e6799261952679266398e6990225902258964090225806017d201896258ce429a649912629266991263912448ce53882208ce13)) (cond (Nat.ble r 10) (0x9b683a328da96a9a2289a3288a32a1a3689a9e8daa6a0a2289a92d4a9ea7a22a3aaea7a26a3a8eaba3265a326599694a5265906418d24199665a0a82a36649928d992959929599264a0a829025590235) (0x94263942519968199e67942639c2639466399e639a683a0e89a86aca328da228ca328ba268da2e8d9426598e659968ca3265906418b24199665a0a8294664992639928d9928d99264a2e829024d9022d))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x9662489259892488a241892289224286600801f98a2418a2419166391e638a24390e43882208ae0b8a22890a258a24390e258060f7be01896258820b86604811f981223812078120488e077e5e0781d9) (0x96225962258964990229806017e2018962990a428a640902299126099e478862182e2b8a64390e49862057e2058162081e05785e1761e18160581e228a629892428a649892438922482e218020f801ef)) (cond (Nat.ble r 14) (0x9b2649324d9826992249932489b2669364998a6d9a660922499928099e67922639a2679266398e6990225902258964090225806017be0f8962593e4f906248924189241892418922493e4f8020083def) (0x9e24491a46902498a22990a289224690a2990a42926408a2299126091e478a24390e478a64390e498e2058e2058162088205785e1761e18160588a228e6048123981223812238120488e237e5e0781d9))))
+
+private def hub47W2Chunk_s67_b12 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x639a368da3781e071dc7781c7781c7785c771de1825ed811e97b60f7be05801ef82deb7a6017ae0b7b9c57b9c5715e378dc56b9a1639a1715c578de3825e981a027a60b7ae01809eb82e0281a0581a21) (0x639a368da3781c971dc7705c76a9c7785c771de17a5c5789c5715f37cdc5685b364da1715c57ade9705a5699c5685b364da16859364da1715a5699c17a5c9789e2725c97ade2729c16a9c1799e781a03)) (cond (Nat.ble r 2) (0x5c58360d83701c069da7701a7701a7705a769dc17c5e0791c979200791e5781e07cdcb725e172deb709a5709a5695d374da5605935cd81695a5709c2789c9799e2725eb72de1789cb7ade2799e579a01) (0x6459168da3645a368da3699a770dc7699a771dc3645a368da37c5f171dc7781c77adc77a5c771deb6a9c570dc5715cb781c5685a1639ae715c57b9ee6a9c370dc37a5cb72de1789cb7ade2819e579a01))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x5356358d636b5a061d8768187681876858761da16b5c3711c5795e0711c5701c06bdab705c16adcb729c4719c6701cb6bdab705af6bdc6709ab709cb729c5719e6705cb6adc1709ab72dc2799c5719e1) (0x4d94350d436158059d675d96760d676156759d81625a3691a5715c0691a5681a06ad8b685a162dab5d98360d83681ab6818b6d9a4759a66898b689ab625a5699a3685ab62da16898b6ada2719a5699c1)) (cond (Nat.ble r 6) (0x5356358d63681a061d8768187681876b58761da1721e5711c5795e0711c5701c072dab705c16adcb721c4711c6701cb701ab705c46bdaf709ab6bdcb6b5c5719c3705cb6adc1709ab6bdc2799c5719e1) (0x5d961559615958359d835596358d635958359d835a58360d83715c0691a5681a062d8b685a162dab559635d963615ab61d875d983659836158761dab5a58360d83685ab62da16858b62da1715a5699c2)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x5c58360d83701c069da7701a7701a7705a769dc17a5e0791c979200791e5781e07adcb725e172deb701a5701a5695c0701a5605815cd93695a574dd37c5c9799e2725eb72de1789cb7cde2799e579a01) (0x631a368da3781e071dc7705c76a1c7785c771dc97a5e0781c979203811e7705c16a1c1725e07adc9705c5691a5715c1691a5685a164d93685a164db37a5c5781c5715e97adc5685a164db3715c57cdf3)) (cond (Nat.ble r 10) (0x631a368da3781e071dc7781c7781c7785c771de182600811e981220812058020082deb7a6017ae0b7b1c57b1c5715e0781c5685a1631a1715c5789e2825e9819ed7a60b7ae01809eb82def7b6057be0f) (0x645a368d91691c371da7691c770da7645a368da36a1c370dc381201791e5781e07adcb7a5e072dcb6a1c570dc5715ec7b1c5685a1631a1715c5789cb645a368da37a5eb71dc7781c77adc77c5c771df1))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6b5ad70dc66b5c9701a9719c4729c6709a9709c26b5c0701a9711ef7bdc7705cf6bdc16a5c370dc96898568985615af6bd855856f53d6161585689a2709a9709c26a5c970dc3719c7729e1719c779de2) (0x659815d981615a961d855d961559616158561da9625a368d89691c071da7605815ad8b625a368da95d961559615958159d87559635d9635958759d816258968da3625a968da36058b5ad81699a771dc2)) (cond (Nat.ble r 14) (0x6b5c470dad701c9701a9711c4721c66b5a9709c9725c0701a9711e079dc7711e1721c76a5c370dc96818568185615a0681855856153d6f615856bdaf6b5a9709c26a5c970dc3705c16bdcf719c77bdef) (0x759a56d9a5695a968189659815d98169589689a96a5a068189691c370da7685a162dab625a368da3659655d9655958361d65559414d9415956561d836a589689a2625a368da3685ab62da1699a770dc3))))
+
+private def hub47W2Chunk_s67_b13 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x4d94350d436018059d6760167601675d96759d81621a3691a5715c0691a5681a06ad8b685a162dab621a468da6681ab6818b719a4701a66898b689ab5d98360d83685ab62da16898b6ada26d9a5699c3) (0x5316358d63681a061d8768187681876858761da16b1c3711c5791ef711cf701c072dab701cf6adaf729c4799c6701cb701ab799c4781c6709ab709ca729c4719c6701cf6adaf709ab72dc6701af701af)) (cond (Nat.ble r 2) (0x5316358d63681a061d8768187681876858761da1725e5711c5795e0711c5701c072dab705c16adc96b1c470dc6701cb701ab791c47bdcf701ab73daf725c5711c5705cb6adc5701ab73daf701c06bdaf) (0x5d960581565918360d675918360d675596358d635a18360d83711c1691a5681a06ad8b681a062d8b5a18360d83681ab6818b711a4709a66818b6818b5596358d76611ab61d87611876ad875d98360d96))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x639a368da3789c8721c7789c87a1c7701c771daa7a1c4711e2711f3711f3711c47a1eb681b3681937a1c8789e2721c8789e2799e780e06729c0701aa701a4711a6681b368193711a4701a66819368193) (0x639a368da3781ec71dc7781c7781c7785c771de1831ec7a2057b20f811ef7a20082deb805ef7ae0f821e880a067a208801eb81a0488206809eb80a0b7b9c4711ee711ef711e3711c478de36b9a06818e)) (cond (Nat.ble r 6) (0x5c18360d83701c069da7701a7701a7705a769dc17c1e1721e579600791e5721e07adcb785e172deb789c8789e6721eb781cb799e4801e6789cb789eb709a4691c2691d3691d3691a4709c26019360173) (0x6419068da3641a368da3699a770dc7699a771dc3641a368da37c1f071dc7781c77adc7785c771deb6a9c370dc3781cb781cb819e4801e6789cb789eb6a9c370dc3711cb72de1711cb7ade2681a06b98e)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x635a368da3785e8721c7785c8721c7701c771da97a1e1721e17960379e05721e1721e1725c0701a97a1c4711e1711e8711eb711c47cdf3681a06cd93701c4691a5711c0691a5681a06cd93681a064d93) (0x5c18360d83701c069da7701a7701a7705a769dc1785e1721e579600791e5721e07adcb785e172deb7c1c8789e6721eb781cb799e4801e6789cb789eb705a4691c1691c1691c1691a474dd36018064d73)) (cond (Nat.ble r 10) (0x635a368da3781e071dc7781c77b1c7785c771de1822017a20581620812057a200821eb806017ae0b831e87b2067a20b801eb7b20483def809eb7be0f7b5c4711ed711e3711e3711c47bde36b5a06818d) (0x641a3641a3695c369dc7641a368da3695c769dc36a5c370dc381600791e5781e072dcb785e172deb641a368da3781eb71dc77c1c77c1c7785c771deb6a5c370dc3711eb72de1711cb72de1681ad6818d))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x6598060176611a861187611846a1875d96058156621a3621a3695c169dc7621a36a1ab6018062d6b6218868da3621a868dab699a7709c76018b6016b5d960581565918061d6759187601675596358d76) (0x6b1ac70dc36b1cc6a1c3719a8709c2719c7719ca6b1c36a1c3731ec71de76a1c3721c3701cf701af729a8709c26a1c870dc3719c7789e7719c7781ca68984611a2611af611af61184689a25816f5814f)) (cond (Nat.ble r 14) (0x6b1c36b1c3715c16a1c16b1a8731c3715c571dc9725c16a1c1715e171de76a1c3721c3715e071dc96b1a870dc36a1c870dc3731c77b1e7701c073daf68584611a1611a1611a1611846bdaf581605bd4f) (0x759a4691b6691a8621a1691886a1a265980601766a1a1621a1695c369dc3621a368da3681a06ad8b6a188689a2621a368da3699a770dc3681ab6818b659645917659183591875916460d875594050136))))
+
+private def hub47W2Chunk_s67_b14 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x4352348d234b54d51d4751947529475194751d614b54350d435958f59d655054f4bd41595655ad8252945519455154f4bd454852f43d2151545519625296358d635a56b5ad855a9615296161585619a3) (0x3c9033c9034152141d273c903449034152741d214252348d235856151147505414ad2b505414ad4b3c90340d035014b49d274c927549275052749d4b4252348d235054b4ad415052b4ad415994751961)) (cond (Nat.ble r 2) (0x4352348d235116051d4751147521474b54751d4d5216358d63615a06118558561521615a5855ad6b521455114551560511454852143d2f515454bd4f4b54350d43595805ad65505414bd4f5956559d8f) (0x549254c9254954350d25449013c9014952550d434a54550d2951560581454852142d2b4a54550d43449013c9014152341d253c9013c9014152541d234a52950d454a54350d454852b42d215154558962))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x3c90340cf24112348d074112348d073c90340d034212348d2359161511475014752d2b501404ad2b4212348d235014b51d2b59144589475012b5012b3c90340d035114b49d275112752d274c92749d52) (0x4312348d234b14350d435194758d475194751d4a4b14350d435918c59d675916762d6b5014f5012f5296358d635a16b6016b61184681865a96b5814a52944511465114f5112f51144589464812f4810f)) (cond (Nat.ble r 6) (0x4312348d235156351d474b14350d435154751d495256358d63611a0611855a1805ad6b5a5605ad494b14350d435918b59d6b59167631675014053d2f525445114551161511455114453d2f481204bd0f) (0x549244913249143491474912450d4744900400f24a1444a14351161511614a14450d43481204ad0b4a128511434a1435114351144589624812b4810b44900400f241123491074112448d073c900400f2)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x338c12b8c1314e331ce52b8c12b8c1314e531ce3324e338ce34152041d05384e132ceb3a5053ad0b2b8c32b8c3314e131ce72b8c3338c3314e731ce1324e338ce33a50b3ad05384eb32ce14150541d22) (0x338c0300ae310e039cc7310e7380c72b8c0300ae320e338ce34112041d053a10042ceb380e03accb320e338ce33a10b400eb4110748106380eb380cb2b8c330cae310e039cc7310e7380c72b8c330cce)) (cond (Nat.ble r 10) (0x280a521085294a021085200802286a204811a88a1806011846088000882211860180461186111861228802006a210a029c87210a7280871a88320c8a228811a881214a121ca71a88322883214a721ca1) (0x4810541105415093a0e9384e1320e1380e9380c9425053a0e94152041105384e1320e13a4e0380c9380e5310c5394e0310c5300c0338ae300c02b8ae384e5310c5394e1310c5304c12b8ae304c12b8ce))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x58145581455154950129485214212151529501295254550129515605814548521421214a5455012948521411054852141105405013c8f2405013c91250125501254954050125405013c912495254c952) (0x5894451162511484a141511284a1414812948109521444a14151163511634a1444a1414a5204810950524491454914149145491245493240100448f24812541105495204110540100448f2401003c8f2)) (cond (Nat.ble r 14) (0x60165591655958059165505414b141535405012d5a5855a169615a0611855856152d6b5a5605ad4b505414b1415156151d4548521431215154551d4b535405012d51160511475114452d474b5204810d) (0x6818561185615695a169585615296a581695a94a60165591655958059165505414b1415014d5012d5854551945505414b1414852143121515455194a58144511465014d5012d51144529464812d4810d))))
+
+private def hub47W2Chunk_s67_b15 (r : Nat) : Nat :=
+  cond (Nat.ble r 7) (cond (Nat.ble r 3) (cond (Nat.ble r 1) (cond (Nat.ble r 0) (0x701a4719a6681a968189685a1621a168989689a96a5a068189691c071da7685a1621a1625a368da960165601655958060165505414d956595655d9966a589689a5625a968da5605815d996695a56d9d6) (0x701a5711a5695a96a189605815a18168189681896a5a56a189695c0711a5605815a181625a06818960185591656158059165581605d95658561559766858561185615a1611855856155976605815d996)) (cond (Nat.ble r 2) (0x7b5c4791cd701c9701a9705c16b1c1735a9701ad725c0701a9711e079dc7711e172dc76a5c370dcb6b1856b185615a068185585615316161585689a2735a9701ad6a5c970dc7711c772dc76b5c0701ad) (0x781c4799c6701c9701a9785c4729c6709a9709ca725c0701a9711ed791cd705c16b1c16a5cd701ad6818568185615ac6b185585615316161585689a2725a9709c66a5cd701ad719c4729c6701ad701ad))) (cond (Nat.ble r 5) (cond (Nat.ble r 4) (0x709a4691c5691a8621a968588621a160189601696a1a4621a9691c3691c5621a1621a162580601696858461185611a1611856118465976581605d95660185591656158059165581605d9565856155976) (0x705a5699c6685a1621a1689886a1a2681a968189685a1621a1695c169dc7621a36a1a36a5a0681896a188691a2621a8691a3691a4759b660180659766056459181591815918159164659765014055936)) (cond (Nat.ble r 6) (0x7b1c5731e5705c86a1c1705a86b1c1735c0701ad721c16a1c1715e371de36a1c372dc3715e071dcb705a86b1c16a1c371dc36b1c36b1c3715c771dcb6b584611ad611a3611a36118468da35b5605814d) (0x789c5719e2705c86a1c1709a8729c2781c5719ca721c16a1c1715ec731e56a1c16b1c1701cd701ad709a8719c26a1c16b1c1709ac6b1c2719c5719ca68984611a2611ad611ad61184689a25816d5814d)))) (cond (Nat.ble r 11) (cond (Nat.ble r 9) (cond (Nat.ble r 8) (0x7c5c4711f1711e3711e3711c478de36c5a068191721e4721e37920179201721e47a1e3701c072dab721c8791c5721e8791c5685af63da1701cb701ab6c5a068191691c0711a7691c4701a7645a068191) (0x781c57c1c5715e0781c5685a1641a1715c5789e2725e578dc979600801e5705c16adcb725e578de36c1a1641a1695c369dc5641a1641a1695c569dc3725c9711e5725e3711e5705cb6adc1681af6818f)) (cond (Nat.ble r 10) (0x832017b1ed816097a1e97b1e880e037b5e981e0d822007a1e98122081e077a203822077a60380e097b1c5781c5715e0781c5685a163daf715c57bdef7b5c4711e1711e1711e1711c47bdef681a06bd8f) (0x801e4799e6781e9721c9789c87c1e6789c9789e27a5e0721c97920079de7721e378de7725e378de9701a5701a5695c0701a5605815c181695a5709c2745a4691d1691c3691c3691a470dc36458060171))) (cond (Nat.ble r 13) (cond (Nat.ble r 12) (0x805e479201791c8721e2791c87a1e2701c0729aa789c4711e2711f1711f1711c4789e2681b1681917a1c8791c5721c8791c56b9a1639a1729c0701aa701a4711a6681b168191711a4701a66819168191) (0x801e5801e5795c9789c9705c16a9ca795c9789e2781c5781c5715e07c1c5685a1641a1715c5789e2709a5699c5685b0641a168590641a1715a5699c2789c9711e5725c9711e5729c16a9c16b9a06818e)) (cond (Nat.ble r 14) (0x801e4799e6781e9721c9789c8789e6789c9789e27a5e0721c97920079de7721e37c1e7725e378de9701a5701a5695c0701a5605815c181695a5709c2709a4691c2691d1691d1691a4709c26019160171) (0x8820481a06802087a1e9809e882206809e980a09826057a1e98060c7b1ed7a1ec80a027a5ed81a02781c5781c5715ec781c5685a1639ae715c57b9ee785c4711e1711ed711e1711c47b9ee681a06b98e))))
+
+def hub47W2Chunk_s67 (c : Nat) : Nat :=
+  let g := c / 16
+  let r := c % 16
+  cond (Nat.ble g 7) (cond (Nat.ble g 3) (cond (Nat.ble g 1) (cond (Nat.ble g 0) (hub47W2Chunk_s67_b0 r) (hub47W2Chunk_s67_b1 r)) (cond (Nat.ble g 2) (hub47W2Chunk_s67_b2 r) (hub47W2Chunk_s67_b3 r))) (cond (Nat.ble g 5) (cond (Nat.ble g 4) (hub47W2Chunk_s67_b4 r) (hub47W2Chunk_s67_b5 r)) (cond (Nat.ble g 6) (hub47W2Chunk_s67_b6 r) (hub47W2Chunk_s67_b7 r)))) (cond (Nat.ble g 11) (cond (Nat.ble g 9) (cond (Nat.ble g 8) (hub47W2Chunk_s67_b8 r) (hub47W2Chunk_s67_b9 r)) (cond (Nat.ble g 10) (hub47W2Chunk_s67_b10 r) (hub47W2Chunk_s67_b11 r))) (cond (Nat.ble g 13) (cond (Nat.ble g 12) (hub47W2Chunk_s67_b12 r) (hub47W2Chunk_s67_b13 r)) (cond (Nat.ble g 14) (hub47W2Chunk_s67_b14 r) (hub47W2Chunk_s67_b15 r))))
+
+def hub47W1Entry_s67 (idx : Nat) : Nat :=
+  (hub47W1Chunk_s67 (idx / 64) / (1024 ^ (idx % 64))) % 1024
+
+def hub47W2Entry_s67 (idx : Nat) : Nat :=
+  (hub47W2Chunk_s67 (idx / 64) / (1024 ^ (idx % 64))) % 1024
+
+def swap01Peg4_s67 (x : Fin 4) : Fin 4 :=
+  if x.val = 0 then ⟨1, by decide⟩
+  else if x.val = 1 then ⟨0, by decide⟩
+  else x
+
+theorem swap01Peg4_invol_s67 (x : Fin 4) : swap01Peg4_s67 (swap01Peg4_s67 x) = x := by
+  revert x; decide
+
+theorem swap01Peg4_inj_s67 (x y : Fin 4) (h : swap01Peg4_s67 x = swap01Peg4_s67 y) : x = y := by
+  have := congrArg swap01Peg4_s67 h
+  rwa [swap01Peg4_invol_s67, swap01Peg4_invol_s67] at this
+
+private def swap01Nat4_s67 (x : Nat) : Nat :=
+  cond (Nat.beq x 0) 1 (cond (Nat.beq x 1) 0 x)
+
+theorem swap01Peg4_val_s67 (x : Fin 4) : (swap01Peg4_s67 x).val = swap01Nat4_s67 x.val := by
+  revert x; decide
+
+def isCanon01_47_s67 (idx : Nat) : Bool :=
+  let x6 := idx / 4096
+  cond (Nat.ble x6 1) (Nat.beq x6 0)
+    (let x5 := (idx / 1024) % 4
+     cond (Nat.ble x5 1) (Nat.beq x5 0)
+       (let x4 := (idx / 256) % 4
+        cond (Nat.ble x4 1) (Nat.beq x4 0)
+          (let x3 := (idx / 64) % 4
+           cond (Nat.ble x3 1) (Nat.beq x3 0)
+             (let x2 := (idx / 16) % 4
+              cond (Nat.ble x2 1) (Nat.beq x2 0)
+                (let x1 := (idx / 4) % 4
+                 cond (Nat.ble x1 1) (Nat.beq x1 0)
+                   (let x0 := idx % 4
+                    cond (Nat.ble x0 1) (Nat.beq x0 0) true))))))
+
+def swap01Idx47_s67 (idx : Nat) : Nat :=
+  swap01Nat4_s67 (idx % 4) + 4 * (swap01Nat4_s67 ((idx / 4) % 4) + 4 * (swap01Nat4_s67 ((idx / 16) % 4) +
+  4 * (swap01Nat4_s67 ((idx / 64) % 4) + 4 * (swap01Nat4_s67 ((idx / 256) % 4) +
+  4 * (swap01Nat4_s67 ((idx / 1024) % 4) + 4 * swap01Nat4_s67 (idx / 4096))))))
+
+def canon01Idx47_s67 (idx : Nat) : Nat :=
+  cond (isCanon01_47_s67 idx) idx (swap01Idx47_s67 idx)
+
+def hub47W1DistRaw_s67 (idx : Nat) : Nat := hub47W1Entry_s67 idx / 32
+def hub47W1Dist_s67 (idx : Nat) : Nat := hub47W1DistRaw_s67 (canon01Idx47_s67 idx)
+def hub47W1Move_s67 (idx : Nat) : Nat := hub47W1Entry_s67 idx % 32
+def hub47W2DistRaw_s67 (idx : Nat) : Nat := hub47W2Entry_s67 idx / 32
+def hub47W2Dist_s67 (idx : Nat) : Nat := hub47W2DistRaw_s67 (canon01Idx47_s67 idx)
+def hub47W2Move_s67 (idx : Nat) : Nat := hub47W2Entry_s67 idx % 32
+
+def w1_47_s67 : State 4 7 := fun i =>
+  match i.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨2, by decide⟩
+  | 2 => ⟨2, by decide⟩
+  | 3 => ⟨2, by decide⟩
+  | 4 => ⟨3, by decide⟩
+  | 5 => ⟨3, by decide⟩
+  | _ => ⟨3, by decide⟩
+
+def w2_47_s67 : State 4 7 := fun i =>
+  match i.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨2, by decide⟩
+  | 2 => ⟨2, by decide⟩
+  | 3 => ⟨2, by decide⟩
+  | 4 => ⟨2, by decide⟩
+  | 5 => ⟨2, by decide⟩
+  | _ => ⟨3, by decide⟩
+
+def enc47_s67 (u : State 4 7) : Nat :=
+  (u ⟨0, by decide⟩).val +
+  4 * ((u ⟨1, by decide⟩).val +
+  4 * ((u ⟨2, by decide⟩).val +
+  4 * ((u ⟨3, by decide⟩).val +
+  4 * ((u ⟨4, by decide⟩).val +
+  4 * ((u ⟨5, by decide⟩).val +
+  4 * (u ⟨6, by decide⟩).val)))))
+
+theorem enc47_s67_lt (u : State 4 7) : enc47_s67 u < 16384 := by
+  dsimp only [enc47_s67]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  omega
+
+private def canon01List4_s67 : List (Fin 4) → Bool
+  | [] => true
+  | x :: xs => cond (Nat.ble x.val 1) (Nat.beq x.val 0) (canon01List4_s67 xs)
+
+private theorem canon01List4_swap_false_s67 : ∀ l : List (Fin 4),
+    canon01List4_s67 l = false → canon01List4_s67 (l.map swap01Peg4_s67) = true
+  | [], h => by simp [canon01List4_s67] at h
+  | x :: xs, h => by
+      dsimp only [canon01List4_s67, List.map] at h ⊢
+      have hx : x.val = 0 ∨ x.val = 1 ∨ 2 ≤ x.val := by omega
+      rcases hx with h0 | h1 | h2
+      · have : x = ⟨0, by decide⟩ := Fin.ext h0; subst this; simp at h
+      · have : x = ⟨1, by decide⟩ := Fin.ext h1; subst this; rfl
+      · have hb : Nat.ble x.val 1 = false := Bool.eq_false_iff.mpr (fun h => by have := Nat.ble_eq.mp h; omega)
+        have hs : swap01Peg4_s67 x = x := by
+          dsimp only [swap01Peg4_s67]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+        rw [hb, Bool.cond_false] at h
+        rw [hs, hb, Bool.cond_false]
+        exact canon01List4_swap_false_s67 xs h
+
+private theorem canon01List4_swap_both_true_s67 : ∀ l : List (Fin 4),
+    canon01List4_s67 l = true → canon01List4_s67 (l.map swap01Peg4_s67) = true →
+    l.map swap01Peg4_s67 = l
+  | [], _, _ => rfl
+  | x :: xs, h1, h2 => by
+      dsimp only [canon01List4_s67, List.map] at h1 h2 ⊢
+      have hx : x.val = 0 ∨ x.val = 1 ∨ 2 ≤ x.val := by omega
+      rcases hx with h0 | h1' | h2'
+      · have : x = ⟨0, by decide⟩ := Fin.ext h0; subst this; simp [swap01Peg4_s67] at h2
+      · have : x = ⟨1, by decide⟩ := Fin.ext h1'; subst this; simp at h1
+      · have hb : Nat.ble x.val 1 = false := Bool.eq_false_iff.mpr (fun h => by have := Nat.ble_eq.mp h; omega)
+        have hs : swap01Peg4_s67 x = x := by
+          dsimp only [swap01Peg4_s67]; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+        rw [hb, Bool.cond_false] at h1
+        rw [hs, hb, Bool.cond_false] at h2
+        rw [hs, canon01List4_swap_both_true_s67 xs h1 h2]
+
+private theorem canon01List4_swap23_s67 : ∀ l : List (Fin 4),
+    canon01List4_s67 (l.map swap23_peg) = canon01List4_s67 l
+  | [] => rfl
+  | x :: xs => by
+      dsimp only [canon01List4_s67, List.map]
+      have h0 : Nat.ble (swap23_peg x).val 1 = Nat.ble x.val 1 := by revert x; decide
+      have h1 : Nat.beq (swap23_peg x).val 0 = Nat.beq x.val 0 := by revert x; decide
+      rw [h0, h1, canon01List4_swap23_s67 xs]
+
+theorem isCanon01_47_eq_list_s67 (u : State 4 7) :
+    isCanon01_47_s67 (enc47_s67 u) =
+      canon01List4_s67 [u ⟨6, by decide⟩, u ⟨5, by decide⟩, u ⟨4, by decide⟩,
+                        u ⟨3, by decide⟩, u ⟨2, by decide⟩, u ⟨1, by decide⟩, u ⟨0, by decide⟩] := by
+  dsimp only [isCanon01_47_s67, canon01List4_s67]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  have hx0 : enc47_s67 u % 4 = (u ⟨0, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx1 : (enc47_s67 u / 4) % 4 = (u ⟨1, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx2 : (enc47_s67 u / 16) % 4 = (u ⟨2, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx3 : (enc47_s67 u / 64) % 4 = (u ⟨3, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx4 : (enc47_s67 u / 256) % 4 = (u ⟨4, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx5 : (enc47_s67 u / 1024) % 4 = (u ⟨5, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx6 : enc47_s67 u / 4096 = (u ⟨6, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  rw [hx0, hx1, hx2, hx3, hx4, hx5, hx6]
+
+theorem enc47_swap01_s67 (u : State 4 7) :
+    enc47_s67 (permState_s35 swap01Peg4_s67 u) = swap01Idx47_s67 (enc47_s67 u) := by
+  dsimp only [enc47_s67, swap01Idx47_s67, permState_s35]
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  let s := (u ⟨0, by decide⟩).val + 4 * ((u ⟨1, by decide⟩).val + 4 * ((u ⟨2, by decide⟩).val + 4 * ((u ⟨3, by decide⟩).val + 4 * ((u ⟨4, by decide⟩).val + 4 * ((u ⟨5, by decide⟩).val + 4 * (u ⟨6, by decide⟩).val)))))
+  have hx0 : s % 4 = (u ⟨0, by decide⟩).val := by dsimp only [s]; omega
+  have hx1 : (s / 4) % 4 = (u ⟨1, by decide⟩).val := by dsimp only [s]; omega
+  have hx2 : (s / 16) % 4 = (u ⟨2, by decide⟩).val := by dsimp only [s]; omega
+  have hx3 : (s / 64) % 4 = (u ⟨3, by decide⟩).val := by dsimp only [s]; omega
+  have hx4 : (s / 256) % 4 = (u ⟨4, by decide⟩).val := by dsimp only [s]; omega
+  have hx5 : (s / 1024) % 4 = (u ⟨5, by decide⟩).val := by dsimp only [s]; omega
+  have hx6 : s / 4096 = (u ⟨6, by decide⟩).val := by dsimp only [s]; omega
+  simp only [swap01Peg4_val_s67]
+  change swap01Nat4_s67 (u ⟨0, by decide⟩).val + 4 * (swap01Nat4_s67 (u ⟨1, by decide⟩).val + 4 * (swap01Nat4_s67 (u ⟨2, by decide⟩).val + 4 * (swap01Nat4_s67 (u ⟨3, by decide⟩).val + 4 * (swap01Nat4_s67 (u ⟨4, by decide⟩).val + 4 * (swap01Nat4_s67 (u ⟨5, by decide⟩).val + 4 * swap01Nat4_s67 (u ⟨6, by decide⟩).val))))) =
+    swap01Nat4_s67 (s % 4) + 4 * (swap01Nat4_s67 ((s / 4) % 4) + 4 * (swap01Nat4_s67 ((s / 16) % 4) + 4 * (swap01Nat4_s67 ((s / 64) % 4) + 4 * (swap01Nat4_s67 ((s / 256) % 4) + 4 * (swap01Nat4_s67 ((s / 1024) % 4) + 4 * swap01Nat4_s67 (s / 4096))))))
+  rw [hx0, hx1, hx2, hx3, hx4, hx5, hx6]
+
+theorem isCanon01_swap01_47_s67 (u : State 4 7)
+    (h : isCanon01_47_s67 (enc47_s67 u) = false) :
+    isCanon01_47_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = true := by
+  rw [isCanon01_47_eq_list_s67] at h ⊢
+  exact canon01List4_swap_false_s67 _ h
+
+theorem canon01Idx47_swap01_s67 (u : State 4 7) :
+    canon01Idx47_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = canon01Idx47_s67 (enc47_s67 u) := by
+  dsimp only [canon01Idx47_s67]
+  have hinv : permState_s35 swap01Peg4_s67 (permState_s35 swap01Peg4_s67 u) = u := by
+    funext i; exact swap01Peg4_invol_s67 (u i)
+  cases hc1 : isCanon01_47_s67 (enc47_s67 u)
+  · have hc2 := isCanon01_swap01_47_s67 u hc1
+    rw [hc2, Bool.cond_true, Bool.cond_false, enc47_swap01_s67]
+  · cases hc2 : isCanon01_47_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u))
+    · rw [Bool.cond_false, Bool.cond_true, ← enc47_swap01_s67, hinv]
+    · rw [Bool.cond_true, Bool.cond_true]
+      rw [isCanon01_47_eq_list_s67] at hc1 hc2
+      have hmap := canon01List4_swap_both_true_s67 _ hc1 hc2
+      dsimp only [List.map] at hmap
+      obtain ⟨h6, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h5, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h4, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h3, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h2, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h1, hmap⟩ := List.cons.inj hmap
+      obtain ⟨h0, _⟩ := List.cons.inj hmap
+      dsimp only [enc47_s67, permState_s35]; rw [h0, h1, h2, h3, h4, h5, h6]
+
+theorem permState_swap01_w1_47_s67 : permState_s35 swap01Peg4_s67 w1_47_s67 = w1_47_s67 := by
+  funext i; revert i; decide
+
+theorem permState_swap01_w2_47_s67 : permState_s35 swap01Peg4_s67 w2_47_s67 = w2_47_s67 := by
+  funext i; revert i; decide
+
+theorem permState_swap01_swap23_s67 (u : State 4 7) :
+    permState_s35 swap23_peg (permState_s35 swap01Peg4_s67 u) =
+    permState_s35 swap01Peg4_s67 (permState_s35 swap23_peg u) := by
+  funext i
+  have hcomm : ∀ x : Fin 4, swap23_peg (swap01Peg4_s67 x) = swap01Peg4_s67 (swap23_peg x) := by decide
+  exact hcomm (u i)
+
+private def neNat47_s67 (a b : Nat) : Bool := !(Nat.beq a b)
+
+private theorem neNat47_s67_true {a b : Nat} (h : neNat47_s67 a b = true) : a ≠ b := by
+  intro e; subst e; simp [neNat47_s67] at h
+
+def legalMove47_s67 (x0 x1 x2 x3 x4 x5 x6 d q : Nat) : Bool :=
+  Nat.ble q 3 &&
+  match d with
+  | 0 => neNat47_s67 x0 q
+  | 1 => neNat47_s67 x1 q && neNat47_s67 x0 x1 && neNat47_s67 x0 q
+  | 2 => neNat47_s67 x2 q && neNat47_s67 x0 x2 && neNat47_s67 x0 q && neNat47_s67 x1 x2 && neNat47_s67 x1 q
+  | 3 => neNat47_s67 x3 q && neNat47_s67 x0 x3 && neNat47_s67 x0 q && neNat47_s67 x1 x3 && neNat47_s67 x1 q && neNat47_s67 x2 x3 && neNat47_s67 x2 q
+  | 4 => neNat47_s67 x4 q && neNat47_s67 x0 x4 && neNat47_s67 x0 q && neNat47_s67 x1 x4 && neNat47_s67 x1 q && neNat47_s67 x2 x4 && neNat47_s67 x2 q && neNat47_s67 x3 x4 && neNat47_s67 x3 q
+  | 5 => neNat47_s67 x5 q && neNat47_s67 x0 x5 && neNat47_s67 x0 q && neNat47_s67 x1 x5 && neNat47_s67 x1 q && neNat47_s67 x2 x5 && neNat47_s67 x2 q && neNat47_s67 x3 x5 && neNat47_s67 x3 q && neNat47_s67 x4 x5 && neNat47_s67 x4 q
+  | 6 => neNat47_s67 x6 q && neNat47_s67 x0 x6 && neNat47_s67 x0 q && neNat47_s67 x1 x6 && neNat47_s67 x1 q && neNat47_s67 x2 x6 && neNat47_s67 x2 q && neNat47_s67 x3 x6 && neNat47_s67 x3 q && neNat47_s67 x4 x6 && neNat47_s67 x4 q && neNat47_s67 x5 x6 && neNat47_s67 x5 q
+  | _ => false
+
+theorem legalMove47_s67_sound (u : State 4 7) (d q : Nat)
+    (h : legalMove47_s67 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨4, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨6, by decide⟩).val d q = true) :
+    ∃ (hd : d < 7) (hq : q < 4), HanoiAdj (p := 4) (n := 7) u (setDisc u ⟨d, hd⟩ ⟨q, hq⟩) := by
+  dsimp only [legalMove47_s67] at h
+  have ⟨hqb, hm⟩ := (Bool.and_eq_true ..).mp h
+  have hq : q < 4 := by have := Nat.ble_eq.mp hqb; omega
+  match d with
+  | 0 =>
+      refine ⟨by decide, hq, ⟨0, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => by dsimp only at hj; omega⟩
+      simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm (congrArg Fin.val e)
+  | 1 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨1, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ | ⟨6, _⟩ => dsimp only at hj; omega
+  | 2 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨2, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ | ⟨6, _⟩ => dsimp only at hj; omega
+  | 3 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨3, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ | ⟨4, _⟩ | ⟨5, _⟩ | ⟨6, _⟩ => dsimp only at hj; omega
+  | 4 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨4, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm.1.1.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨4, _⟩ | ⟨5, _⟩ | ⟨6, _⟩ => dsimp only at hj; omega
+  | 5 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨5, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm.1.1.1.1.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨4, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨5, _⟩ | ⟨6, _⟩ => dsimp only at hj; omega
+  | 6 =>
+      simp only [Bool.and_eq_true] at hm
+      refine ⟨by decide, hq, ⟨6, by decide⟩, ?_, fun i hi => (setDisc_ne u hi _).symm, fun j hj => ?_⟩
+      · simp only [setDisc, ↓reduceIte]; intro e; exact neNat47_s67_true hm.1.1.1.1.1.1.1.1.1.1.1.1 (congrArg Fin.val e)
+      · match j with
+        | ⟨0, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨1, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨2, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨3, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨4, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.1.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.1.1.2 (congrArg Fin.val e)⟩
+        | ⟨5, _⟩ => simp only [setDisc, ↓reduceIte]; exact ⟨fun e => neNat47_s67_true hm.1.2 (congrArg Fin.val e), fun e => neNat47_s67_true hm.2 (congrArg Fin.val e)⟩
+        | ⟨6, _⟩ => dsimp only at hj; omega
+  | _ + 7 => simp at hm
+
+def applyMove47Idx_s67 (idx d q : Nat) : Nat :=
+  let x0 := idx % 4
+  let x1 := (idx / 4) % 4
+  let x2 := (idx / 16) % 4
+  let x3 := (idx / 64) % 4
+  let x4 := (idx / 256) % 4
+  let x5 := (idx / 1024) % 4
+  let x6 := idx / 4096
+  match d with
+  | 0 => q + 4 * (x1 + 4 * (x2 + 4 * (x3 + 4 * (x4 + 4 * (x5 + 4 * x6)))))
+  | 1 => x0 + 4 * (q + 4 * (x2 + 4 * (x3 + 4 * (x4 + 4 * (x5 + 4 * x6)))))
+  | 2 => x0 + 4 * (x1 + 4 * (q + 4 * (x3 + 4 * (x4 + 4 * (x5 + 4 * x6)))))
+  | 3 => x0 + 4 * (x1 + 4 * (x2 + 4 * (q + 4 * (x4 + 4 * (x5 + 4 * x6)))))
+  | 4 => x0 + 4 * (x1 + 4 * (x2 + 4 * (x3 + 4 * (q + 4 * (x5 + 4 * x6)))))
+  | 5 => x0 + 4 * (x1 + 4 * (x2 + 4 * (x3 + 4 * (x4 + 4 * (q + 4 * x6)))))
+  | _ => x0 + 4 * (x1 + 4 * (x2 + 4 * (x3 + 4 * (x4 + 4 * (x5 + 4 * q)))))
+
+theorem enc47_setDisc_eq_s67 (u : State 4 7) (d q : Nat) (hd : d < 7) (hq : q < 4) :
+    enc47_s67 (setDisc u ⟨d, hd⟩ ⟨q, hq⟩) = applyMove47Idx_s67 (enc47_s67 u) d q := by
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  have hx0 : enc47_s67 u % 4 = (u ⟨0, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx1 : (enc47_s67 u / 4) % 4 = (u ⟨1, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx2 : (enc47_s67 u / 16) % 4 = (u ⟨2, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx3 : (enc47_s67 u / 64) % 4 = (u ⟨3, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx4 : (enc47_s67 u / 256) % 4 = (u ⟨4, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx5 : (enc47_s67 u / 1024) % 4 = (u ⟨5, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  have hx6 : enc47_s67 u / 4096 = (u ⟨6, by decide⟩).val := by dsimp only [enc47_s67]; omega
+  dsimp only [applyMove47Idx_s67]
+  rw [hx0, hx1, hx2, hx3, hx4, hx5, hx6]
+  dsimp only [enc47_s67]
+  match d with
+  | 0 => simp [setDisc]
+  | 1 => simp [setDisc]
+  | 2 => simp [setDisc]
+  | 3 => simp [setDisc]
+  | 4 => simp [setDisc]
+  | 5 => simp [setDisc]
+  | 6 => simp [setDisc]
+
+def swap23Nat_s67 (x : Nat) : Nat :=
+  cond (Nat.ble x 1) x (cond (Nat.beq x 2) 3 2)
+
+def swap23Idx47_s67 (idx : Nat) : Nat :=
+  swap23Nat_s67 (idx % 4) + 4 * (swap23Nat_s67 ((idx / 4) % 4) + 4 * (swap23Nat_s67 ((idx / 16) % 4) +
+  4 * (swap23Nat_s67 ((idx / 64) % 4) + 4 * (swap23Nat_s67 ((idx / 256) % 4) +
+  4 * (swap23Nat_s67 ((idx / 1024) % 4) + 4 * swap23Nat_s67 (idx / 4096))))))
+
+theorem enc47_swap23_s67 (u : State 4 7) :
+    enc47_s67 (permState_s35 swap23_peg u) = swap23Idx47_s67 (enc47_s67 u) := by
+  dsimp only [enc47_s67, swap23Idx47_s67, permState_s35]
+  have hsw : ∀ x : Fin 4, (swap23_peg x).val = swap23Nat_s67 x.val := by
+    intro x; revert x; decide
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  let s := (u ⟨0, by decide⟩).val + 4 * ((u ⟨1, by decide⟩).val + 4 * ((u ⟨2, by decide⟩).val + 4 * ((u ⟨3, by decide⟩).val + 4 * ((u ⟨4, by decide⟩).val + 4 * ((u ⟨5, by decide⟩).val + 4 * (u ⟨6, by decide⟩).val)))))
+  have hx0 : s % 4 = (u ⟨0, by decide⟩).val := by dsimp only [s]; omega
+  have hx1 : (s / 4) % 4 = (u ⟨1, by decide⟩).val := by dsimp only [s]; omega
+  have hx2 : (s / 16) % 4 = (u ⟨2, by decide⟩).val := by dsimp only [s]; omega
+  have hx3 : (s / 64) % 4 = (u ⟨3, by decide⟩).val := by dsimp only [s]; omega
+  have hx4 : (s / 256) % 4 = (u ⟨4, by decide⟩).val := by dsimp only [s]; omega
+  have hx5 : (s / 1024) % 4 = (u ⟨5, by decide⟩).val := by dsimp only [s]; omega
+  have hx6 : s / 4096 = (u ⟨6, by decide⟩).val := by dsimp only [s]; omega
+  simp only [hsw]
+  change swap23Nat_s67 (u ⟨0, by decide⟩).val + 4 * (swap23Nat_s67 (u ⟨1, by decide⟩).val + 4 * (swap23Nat_s67 (u ⟨2, by decide⟩).val + 4 * (swap23Nat_s67 (u ⟨3, by decide⟩).val + 4 * (swap23Nat_s67 (u ⟨4, by decide⟩).val + 4 * (swap23Nat_s67 (u ⟨5, by decide⟩).val + 4 * swap23Nat_s67 (u ⟨6, by decide⟩).val))))) =
+    swap23Nat_s67 (s % 4) + 4 * (swap23Nat_s67 ((s / 4) % 4) + 4 * (swap23Nat_s67 ((s / 16) % 4) + 4 * (swap23Nat_s67 ((s / 64) % 4) + 4 * (swap23Nat_s67 ((s / 256) % 4) + 4 * (swap23Nat_s67 ((s / 1024) % 4) + 4 * swap23Nat_s67 (s / 4096))))))
+  rw [hx0, hx1, hx2, hx3, hx4, hx5, hx6]
+
+def checkHub47W1Step_s67 (idx entry dist : Nat) : Bool :=
+  cond (Nat.beq dist 0) (Nat.beq idx 16298)
+    (let mv := entry % 32
+     let d := mv / 4
+     let q := mv % 4
+     let x0 := idx % 4
+     let x1 := (idx / 4) % 4
+     let x2 := (idx / 16) % 4
+     let x3 := (idx / 64) % 4
+     let x4 := (idx / 256) % 4
+     let x5 := (idx / 1024) % 4
+     let x6 := idx / 4096
+     legalMove47_s67 x0 x1 x2 x3 x4 x5 x6 d q &&
+       Nat.beq (hub47W1Dist_s67 (applyMove47Idx_s67 idx d q) + 1) dist)
+
+def checkHub47W2Step_s67 (idx entry dist : Nat) : Bool :=
+  cond (Nat.beq dist 0) (Nat.beq idx 15018)
+    (let mv := entry % 32
+     let d := mv / 4
+     let q := mv % 4
+     let x0 := idx % 4
+     let x1 := (idx / 4) % 4
+     let x2 := (idx / 16) % 4
+     let x3 := (idx / 64) % 4
+     let x4 := (idx / 256) % 4
+     let x5 := (idx / 1024) % 4
+     let x6 := idx / 4096
+     legalMove47_s67 x0 x1 x2 x3 x4 x5 x6 d q &&
+       Nat.beq (hub47W2Dist_s67 (applyMove47Idx_s67 idx d q) + 1) dist)
+
+def inBoxes6_s67 (d0 d1 d2 d3 : Nat) : Bool :=
+  (Nat.ble d0 9 && Nat.ble d1 22 && Nat.ble d2 17 && Nat.ble d3 25) ||
+  (Nat.ble d0 22 && Nat.ble d1 13 && Nat.ble d2 25 && Nat.ble d3 17) ||
+  (Nat.ble d0 14 && Nat.ble d1 19 && Nat.ble d2 17 && Nat.ble d3 23) ||
+  (Nat.ble d0 18 && Nat.ble d1 16 && Nat.ble d2 19 && Nat.ble d3 19) ||
+  (Nat.ble d0 16 && Nat.ble d1 18 && Nat.ble d2 13 && Nat.ble d3 19) ||
+  (Nat.ble d0 16 && Nat.ble d1 17 && Nat.ble d2 18 && Nat.ble d3 1)
+
+def checkHub47All_s67 (idx : Nat) : Bool :=
+  cond (isCanon01_47_s67 idx)
+    (let e1 := hub47W1Entry_s67 idx
+     let d0 := e1 / 32
+     let e2 := hub47W2Entry_s67 idx
+     let d2 := e2 / 32
+     let sidx := swap23Idx47_s67 idx
+     checkHub47W1Step_s67 idx e1 d0 &&
+     checkHub47W2Step_s67 idx e2 d2 &&
+     inBoxes6_s67 d0 (hub47W1DistRaw_s67 sidx) d2 (hub47W2DistRaw_s67 sidx))
+    true
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q0_s67 :
+    allBin_s61 10 0 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q1_s67 :
+    allBin_s61 10 1024 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q2_s67 :
+    allBin_s61 10 2048 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q3_s67 :
+    allBin_s61 10 3072 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q4_s67 :
+    allBin_s61 10 4096 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q5_s67 :
+    allBin_s61 10 5120 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q6_s67 :
+    allBin_s61 10 6144 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q7_s67 :
+    allBin_s61 10 7168 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q8_s67 :
+    allBin_s61 10 8192 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q9_s67 :
+    allBin_s61 10 9216 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q10_s67 :
+    allBin_s61 10 10240 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q11_s67 :
+    allBin_s61 10 11264 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q12_s67 :
+    allBin_s61 10 12288 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q13_s67 :
+    allBin_s61 10 13312 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q14_s67 :
+    allBin_s61 10 14336 checkHub47All_s67 = true := rfl
+
+set_option maxHeartbeats 800000 in
+private theorem hub47_q15_s67 :
+    allBin_s61 10 15360 checkHub47All_s67 = true := rfl
+
+theorem hub47_ok_at_s67 (i : Nat) (hi : i < 16384) : checkHub47All_s67 i = true := by
+  by_cases h_0_7 : i < 8192
+  ·
+    by_cases h_0_3 : i < 4096
+    ·
+      by_cases h_0_1 : i < 2048
+      ·
+        by_cases h_0_0 : i < 1024
+        ·
+          exact allBin_s61_true _ 10 0 hub47_q0_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 1024 hub47_q1_s67 i (by omega) (by omega)
+      ·
+        by_cases h_2_2 : i < 3072
+        ·
+          exact allBin_s61_true _ 10 2048 hub47_q2_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 3072 hub47_q3_s67 i (by omega) (by omega)
+    ·
+      by_cases h_4_5 : i < 6144
+      ·
+        by_cases h_4_4 : i < 5120
+        ·
+          exact allBin_s61_true _ 10 4096 hub47_q4_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 5120 hub47_q5_s67 i (by omega) (by omega)
+      ·
+        by_cases h_6_6 : i < 7168
+        ·
+          exact allBin_s61_true _ 10 6144 hub47_q6_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 7168 hub47_q7_s67 i (by omega) (by omega)
+  ·
+    by_cases h_8_11 : i < 12288
+    ·
+      by_cases h_8_9 : i < 10240
+      ·
+        by_cases h_8_8 : i < 9216
+        ·
+          exact allBin_s61_true _ 10 8192 hub47_q8_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 9216 hub47_q9_s67 i (by omega) (by omega)
+      ·
+        by_cases h_10_10 : i < 11264
+        ·
+          exact allBin_s61_true _ 10 10240 hub47_q10_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 11264 hub47_q11_s67 i (by omega) (by omega)
+    ·
+      by_cases h_12_13 : i < 14336
+      ·
+        by_cases h_12_12 : i < 13312
+        ·
+          exact allBin_s61_true _ 10 12288 hub47_q12_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 13312 hub47_q13_s67 i (by omega) (by omega)
+      ·
+        by_cases h_14_14 : i < 15360
+        ·
+          exact allBin_s61_true _ 10 14336 hub47_q14_s67 i (by omega) (by omega)
+        ·
+          exact allBin_s61_true _ 10 15360 hub47_q15_s67 i (by omega) (by omega)
+
+theorem enc47_eq_16298_imp_w1_s67 (u : State 4 7) (h : enc47_s67 u = 16298) : u = w1_47_s67 := by
+  dsimp only [enc47_s67] at h
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  funext i
+  match i with
+  | ⟨0, _⟩ => apply Fin.ext; change (u ⟨0, by decide⟩).val = 2; omega
+  | ⟨1, _⟩ => apply Fin.ext; change (u ⟨1, by decide⟩).val = 2; omega
+  | ⟨2, _⟩ => apply Fin.ext; change (u ⟨2, by decide⟩).val = 2; omega
+  | ⟨3, _⟩ => apply Fin.ext; change (u ⟨3, by decide⟩).val = 2; omega
+  | ⟨4, _⟩ => apply Fin.ext; change (u ⟨4, by decide⟩).val = 3; omega
+  | ⟨5, _⟩ => apply Fin.ext; change (u ⟨5, by decide⟩).val = 3; omega
+  | ⟨6, _⟩ => apply Fin.ext; change (u ⟨6, by decide⟩).val = 3; omega
+
+theorem enc47_eq_15018_imp_w2_s67 (u : State 4 7) (h : enc47_s67 u = 15018) : u = w2_47_s67 := by
+  dsimp only [enc47_s67] at h
+  have h0 := (u ⟨0, by decide⟩).isLt
+  have h1 := (u ⟨1, by decide⟩).isLt
+  have h2 := (u ⟨2, by decide⟩).isLt
+  have h3 := (u ⟨3, by decide⟩).isLt
+  have h4 := (u ⟨4, by decide⟩).isLt
+  have h5 := (u ⟨5, by decide⟩).isLt
+  have h6 := (u ⟨6, by decide⟩).isLt
+  funext i
+  match i with
+  | ⟨0, _⟩ => apply Fin.ext; change (u ⟨0, by decide⟩).val = 2; omega
+  | ⟨1, _⟩ => apply Fin.ext; change (u ⟨1, by decide⟩).val = 2; omega
+  | ⟨2, _⟩ => apply Fin.ext; change (u ⟨2, by decide⟩).val = 2; omega
+  | ⟨3, _⟩ => apply Fin.ext; change (u ⟨3, by decide⟩).val = 2; omega
+  | ⟨4, _⟩ => apply Fin.ext; change (u ⟨4, by decide⟩).val = 2; omega
+  | ⟨5, _⟩ => apply Fin.ext; change (u ⟨5, by decide⟩).val = 2; omega
+  | ⟨6, _⟩ => apply Fin.ext; change (u ⟨6, by decide⟩).val = 3; omega
+
+theorem hanoi_4_7_walk_to_w1_s67 :
+    ∀ (k : Nat) (u : State 4 7), hub47W1Dist_s67 (enc47_s67 u) = k →
+      Walk (HanoiAdj (p := 4) (n := 7)) u w1_47_s67 k
+  | 0, u, hk => by
+      have hcanon : ∀ w : State 4 7, isCanon01_47_s67 (enc47_s67 w) = true →
+          hub47W1Dist_s67 (enc47_s67 w) = 0 → Walk (HanoiAdj (p := 4) (n := 7)) w w1_47_s67 0 := by
+        intro w hw hk0
+        have hall := hub47_ok_at_s67 (enc47_s67 w) (enc47_s67_lt w)
+        dsimp only [checkHub47All_s67] at hall
+        rw [hw, Bool.cond_true] at hall
+        have hst := ((Bool.and_eq_true ..).mp ((Bool.and_eq_true ..).mp hall).1).1
+        dsimp only [hub47W1Dist_s67, hub47W1DistRaw_s67, canon01Idx47_s67] at hk0
+        rw [hw, Bool.cond_true] at hk0
+        dsimp only [checkHub47W1Step_s67] at hst
+        rw [hk0] at hst
+        simp only [Nat.beq_refl, Bool.cond_true, Nat.beq_eq] at hst
+        rw [enc47_eq_16298_imp_w1_s67 w hst]
+        exact Walk.nil _
+      cases hc : isCanon01_47_s67 (enc47_s67 u)
+      · have hc' := isCanon01_swap01_47_s67 u hc
+        have hk' : hub47W1Dist_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = 0 := by
+          dsimp only [hub47W1Dist_s67]; rw [canon01Idx47_swap01_s67]; exact hk
+        have hw' := walk_perm_s35 swap01Peg4_s67 swap01Peg4_inj_s67 (hcanon _ hc' hk')
+        have hu_inv : permState_s35 swap01Peg4_s67 (permState_s35 swap01Peg4_s67 u) = u := by
+          funext i; exact swap01Peg4_invol_s67 (u i)
+        rwa [hu_inv, permState_swap01_w1_47_s67] at hw'
+      · exact hcanon u hc hk
+  | k + 1, u, hk => by
+      have hcanon : ∀ w : State 4 7, isCanon01_47_s67 (enc47_s67 w) = true →
+          hub47W1Dist_s67 (enc47_s67 w) = k + 1 → Walk (HanoiAdj (p := 4) (n := 7)) w w1_47_s67 (k + 1) := by
+        intro w hw hk1
+        have hall := hub47_ok_at_s67 (enc47_s67 w) (enc47_s67_lt w)
+        dsimp only [checkHub47All_s67] at hall
+        rw [hw, Bool.cond_true] at hall
+        have hst := ((Bool.and_eq_true ..).mp ((Bool.and_eq_true ..).mp hall).1).1
+        dsimp only [hub47W1Dist_s67, hub47W1DistRaw_s67, canon01Idx47_s67] at hk1
+        rw [hw, Bool.cond_true] at hk1
+        dsimp only [checkHub47W1Step_s67] at hst
+        rw [hk1] at hst
+        have hne0 : Nat.beq (k + 1) 0 = false := rfl
+        rw [hne0, Bool.cond_false] at hst
+        have ⟨hleg, hdist⟩ := (Bool.and_eq_true ..).mp hst
+        have hdist_eq : hub47W1Dist_s67 (applyMove47Idx_s67 (enc47_s67 w) (hub47W1Move_s67 (enc47_s67 w) / 4) (hub47W1Move_s67 (enc47_s67 w) % 4)) + 1 = k + 1 :=
+          Nat.beq_eq.mp hdist
+        have h0 := (w ⟨0, by decide⟩).isLt
+        have h1 := (w ⟨1, by decide⟩).isLt
+        have h2 := (w ⟨2, by decide⟩).isLt
+        have h3 := (w ⟨3, by decide⟩).isLt
+        have h4 := (w ⟨4, by decide⟩).isLt
+        have h5 := (w ⟨5, by decide⟩).isLt
+        have h6 := (w ⟨6, by decide⟩).isLt
+        have hx0 : enc47_s67 w % 4 = (w ⟨0, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx1 : (enc47_s67 w / 4) % 4 = (w ⟨1, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx2 : (enc47_s67 w / 16) % 4 = (w ⟨2, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx3 : (enc47_s67 w / 64) % 4 = (w ⟨3, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx4 : (enc47_s67 w / 256) % 4 = (w ⟨4, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx5 : (enc47_s67 w / 1024) % 4 = (w ⟨5, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx6 : enc47_s67 w / 4096 = (w ⟨6, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        rw [hx0, hx1, hx2, hx3, hx4, hx5, hx6] at hleg
+        obtain ⟨hd, hq, hadj⟩ := legalMove47_s67_sound w (hub47W1Move_s67 (enc47_s67 w) / 4) (hub47W1Move_s67 (enc47_s67 w) % 4) hleg
+        have hnext_dist : hub47W1Dist_s67 (enc47_s67 (setDisc w ⟨_, hd⟩ ⟨_, hq⟩)) = k := by
+          rw [enc47_setDisc_eq_s67 w _ _ hd hq]; omega
+        exact Walk.cons hadj (hanoi_4_7_walk_to_w1_s67 k _ hnext_dist)
+      cases hc : isCanon01_47_s67 (enc47_s67 u)
+      · have hc' := isCanon01_swap01_47_s67 u hc
+        have hk' : hub47W1Dist_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = k + 1 := by
+          dsimp only [hub47W1Dist_s67]; rw [canon01Idx47_swap01_s67]; exact hk
+        have hw' := walk_perm_s35 swap01Peg4_s67 swap01Peg4_inj_s67 (hcanon _ hc' hk')
+        have hu_inv : permState_s35 swap01Peg4_s67 (permState_s35 swap01Peg4_s67 u) = u := by
+          funext i; exact swap01Peg4_invol_s67 (u i)
+        rwa [hu_inv, permState_swap01_w1_47_s67] at hw'
+      · exact hcanon u hc hk
+
+theorem hanoi_4_7_walk_to_w2_s67 :
+    ∀ (k : Nat) (u : State 4 7), hub47W2Dist_s67 (enc47_s67 u) = k →
+      Walk (HanoiAdj (p := 4) (n := 7)) u w2_47_s67 k
+  | 0, u, hk => by
+      have hcanon : ∀ w : State 4 7, isCanon01_47_s67 (enc47_s67 w) = true →
+          hub47W2Dist_s67 (enc47_s67 w) = 0 → Walk (HanoiAdj (p := 4) (n := 7)) w w2_47_s67 0 := by
+        intro w hw hk0
+        have hall := hub47_ok_at_s67 (enc47_s67 w) (enc47_s67_lt w)
+        dsimp only [checkHub47All_s67] at hall
+        rw [hw, Bool.cond_true] at hall
+        have hst := ((Bool.and_eq_true ..).mp ((Bool.and_eq_true ..).mp hall).1).2
+        dsimp only [hub47W2Dist_s67, hub47W2DistRaw_s67, canon01Idx47_s67] at hk0
+        rw [hw, Bool.cond_true] at hk0
+        dsimp only [checkHub47W2Step_s67] at hst
+        rw [hk0] at hst
+        simp only [Nat.beq_refl, Bool.cond_true, Nat.beq_eq] at hst
+        rw [enc47_eq_15018_imp_w2_s67 w hst]
+        exact Walk.nil _
+      cases hc : isCanon01_47_s67 (enc47_s67 u)
+      · have hc' := isCanon01_swap01_47_s67 u hc
+        have hk' : hub47W2Dist_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = 0 := by
+          dsimp only [hub47W2Dist_s67]; rw [canon01Idx47_swap01_s67]; exact hk
+        have hw' := walk_perm_s35 swap01Peg4_s67 swap01Peg4_inj_s67 (hcanon _ hc' hk')
+        have hu_inv : permState_s35 swap01Peg4_s67 (permState_s35 swap01Peg4_s67 u) = u := by
+          funext i; exact swap01Peg4_invol_s67 (u i)
+        rwa [hu_inv, permState_swap01_w2_47_s67] at hw'
+      · exact hcanon u hc hk
+  | k + 1, u, hk => by
+      have hcanon : ∀ w : State 4 7, isCanon01_47_s67 (enc47_s67 w) = true →
+          hub47W2Dist_s67 (enc47_s67 w) = k + 1 → Walk (HanoiAdj (p := 4) (n := 7)) w w2_47_s67 (k + 1) := by
+        intro w hw hk1
+        have hall := hub47_ok_at_s67 (enc47_s67 w) (enc47_s67_lt w)
+        dsimp only [checkHub47All_s67] at hall
+        rw [hw, Bool.cond_true] at hall
+        have hst := ((Bool.and_eq_true ..).mp ((Bool.and_eq_true ..).mp hall).1).2
+        dsimp only [hub47W2Dist_s67, hub47W2DistRaw_s67, canon01Idx47_s67] at hk1
+        rw [hw, Bool.cond_true] at hk1
+        dsimp only [checkHub47W2Step_s67] at hst
+        rw [hk1] at hst
+        have hne0 : Nat.beq (k + 1) 0 = false := rfl
+        rw [hne0, Bool.cond_false] at hst
+        have ⟨hleg, hdist⟩ := (Bool.and_eq_true ..).mp hst
+        have hdist_eq : hub47W2Dist_s67 (applyMove47Idx_s67 (enc47_s67 w) (hub47W2Move_s67 (enc47_s67 w) / 4) (hub47W2Move_s67 (enc47_s67 w) % 4)) + 1 = k + 1 :=
+          Nat.beq_eq.mp hdist
+        have h0 := (w ⟨0, by decide⟩).isLt
+        have h1 := (w ⟨1, by decide⟩).isLt
+        have h2 := (w ⟨2, by decide⟩).isLt
+        have h3 := (w ⟨3, by decide⟩).isLt
+        have h4 := (w ⟨4, by decide⟩).isLt
+        have h5 := (w ⟨5, by decide⟩).isLt
+        have h6 := (w ⟨6, by decide⟩).isLt
+        have hx0 : enc47_s67 w % 4 = (w ⟨0, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx1 : (enc47_s67 w / 4) % 4 = (w ⟨1, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx2 : (enc47_s67 w / 16) % 4 = (w ⟨2, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx3 : (enc47_s67 w / 64) % 4 = (w ⟨3, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx4 : (enc47_s67 w / 256) % 4 = (w ⟨4, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx5 : (enc47_s67 w / 1024) % 4 = (w ⟨5, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        have hx6 : enc47_s67 w / 4096 = (w ⟨6, by decide⟩).val := by dsimp only [enc47_s67]; omega
+        rw [hx0, hx1, hx2, hx3, hx4, hx5, hx6] at hleg
+        obtain ⟨hd, hq, hadj⟩ := legalMove47_s67_sound w (hub47W2Move_s67 (enc47_s67 w) / 4) (hub47W2Move_s67 (enc47_s67 w) % 4) hleg
+        have hnext_dist : hub47W2Dist_s67 (enc47_s67 (setDisc w ⟨_, hd⟩ ⟨_, hq⟩)) = k := by
+          rw [enc47_setDisc_eq_s67 w _ _ hd hq]; omega
+        exact Walk.cons hadj (hanoi_4_7_walk_to_w2_s67 k _ hnext_dist)
+      cases hc : isCanon01_47_s67 (enc47_s67 u)
+      · have hc' := isCanon01_swap01_47_s67 u hc
+        have hk' : hub47W2Dist_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = k + 1 := by
+          dsimp only [hub47W2Dist_s67]; rw [canon01Idx47_swap01_s67]; exact hk
+        have hw' := walk_perm_s35 swap01Peg4_s67 swap01Peg4_inj_s67 (hcanon _ hc' hk')
+        have hu_inv : permState_s35 swap01Peg4_s67 (permState_s35 swap01Peg4_s67 u) = u := by
+          funext i; exact swap01Peg4_invol_s67 (u i)
+        rwa [hu_inv, permState_swap01_w2_47_s67] at hw'
+      · exact hcanon u hc hk
+
+theorem w1_47_avoids01_s67 : ∀ i : Fin 7, w1_47_s67 i ≠ ⟨0, by decide⟩ ∧ w1_47_s67 i ≠ ⟨1, by decide⟩ := by decide
+theorem swap23_w1_47_avoids01_s67 : ∀ i : Fin 7,
+    swap23_peg (w1_47_s67 i) ≠ ⟨0, by decide⟩ ∧ swap23_peg (w1_47_s67 i) ≠ ⟨1, by decide⟩ := by decide
+theorem w2_47_avoids01_s67 : ∀ i : Fin 7, w2_47_s67 i ≠ ⟨0, by decide⟩ ∧ w2_47_s67 i ≠ ⟨1, by decide⟩ := by decide
+theorem swap23_w2_47_avoids01_s67 : ∀ i : Fin 7,
+    swap23_peg (w2_47_s67 i) ≠ ⟨0, by decide⟩ ∧ swap23_peg (w2_47_s67 i) ≠ ⟨1, by decide⟩ := by decide
+
+theorem boxes6_pair_sum_le_32_s67 (a0 a1 a2 a3 b0 b1 b2 b3 : Nat)
+    (ha : inBoxes6_s67 a0 a1 a2 a3 = true) (hb : inBoxes6_s67 b0 b1 b2 b3 = true) :
+    a0 + b0 ≤ 32 ∨ a1 + b1 ≤ 32 ∨ a2 + b2 ≤ 32 ∨ a3 + b3 ≤ 32 := by
+  unfold inBoxes6_s67 at ha hb
+  simp only [Bool.or_eq_true, Bool.and_eq_true, Nat.ble_eq] at ha hb
+  rcases ha with ((((h | h) | h) | h) | h) | h <;>
+    rcases hb with ((((k | k) | k) | k) | k) | k <;> omega
+
+theorem hub47_inBoxes6_all_s67 (u : State 4 7) :
+    inBoxes6_s67
+      (hub47W1Dist_s67 (enc47_s67 u))
+      (hub47W1Dist_s67 (swap23Idx47_s67 (enc47_s67 u)))
+      (hub47W2Dist_s67 (enc47_s67 u))
+      (hub47W2Dist_s67 (swap23Idx47_s67 (enc47_s67 u))) = true := by
+  have hcanon : ∀ w : State 4 7, isCanon01_47_s67 (enc47_s67 w) = true →
+      inBoxes6_s67
+        (hub47W1Dist_s67 (enc47_s67 w))
+        (hub47W1Dist_s67 (swap23Idx47_s67 (enc47_s67 w)))
+        (hub47W2Dist_s67 (enc47_s67 w))
+        (hub47W2Dist_s67 (swap23Idx47_s67 (enc47_s67 w))) = true := by
+    intro w hw
+    have hall := hub47_ok_at_s67 (enc47_s67 w) (enc47_s67_lt w)
+    dsimp only [checkHub47All_s67] at hall
+    rw [hw, Bool.cond_true] at hall
+    have hbox := ((Bool.and_eq_true ..).mp hall).2
+    have hcs : isCanon01_47_s67 (swap23Idx47_s67 (enc47_s67 w)) = true := by
+      rw [← enc47_swap23_s67 w, isCanon01_47_eq_list_s67]
+      change canon01List4_s67 ([w ⟨6, by decide⟩, w ⟨5, by decide⟩, w ⟨4, by decide⟩,
+        w ⟨3, by decide⟩, w ⟨2, by decide⟩, w ⟨1, by decide⟩, w ⟨0, by decide⟩].map swap23_peg) = true
+      rw [canon01List4_swap23_s67, ← isCanon01_47_eq_list_s67]; exact hw
+    have hd0 : hub47W1Dist_s67 (enc47_s67 w) = hub47W1Entry_s67 (enc47_s67 w) / 32 := by
+      dsimp only [hub47W1Dist_s67, hub47W1DistRaw_s67, canon01Idx47_s67]; rw [hw, Bool.cond_true]
+    have hd2 : hub47W2Dist_s67 (enc47_s67 w) = hub47W2Entry_s67 (enc47_s67 w) / 32 := by
+      dsimp only [hub47W2Dist_s67, hub47W2DistRaw_s67, canon01Idx47_s67]; rw [hw, Bool.cond_true]
+    have hd1 : hub47W1Dist_s67 (swap23Idx47_s67 (enc47_s67 w)) = hub47W1DistRaw_s67 (swap23Idx47_s67 (enc47_s67 w)) := by
+      dsimp only [hub47W1Dist_s67, hub47W1DistRaw_s67, canon01Idx47_s67]; rw [hcs, Bool.cond_true]
+    have hd3 : hub47W2Dist_s67 (swap23Idx47_s67 (enc47_s67 w)) = hub47W2DistRaw_s67 (swap23Idx47_s67 (enc47_s67 w)) := by
+      dsimp only [hub47W2Dist_s67, hub47W2DistRaw_s67, canon01Idx47_s67]; rw [hcs, Bool.cond_true]
+    rw [hd0, hd1, hd2, hd3]; exact hbox
+  cases hc : isCanon01_47_s67 (enc47_s67 u)
+  · have hc' := isCanon01_swap01_47_s67 u hc
+    have h := hcanon (permState_s35 swap01Peg4_s67 u) hc'
+    have h1 : hub47W1Dist_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = hub47W1Dist_s67 (enc47_s67 u) := by
+      dsimp only [hub47W1Dist_s67]; rw [canon01Idx47_swap01_s67]
+    have h2 : hub47W2Dist_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u)) = hub47W2Dist_s67 (enc47_s67 u) := by
+      dsimp only [hub47W2Dist_s67]; rw [canon01Idx47_swap01_s67]
+    have h1s : hub47W1Dist_s67 (swap23Idx47_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u))) =
+        hub47W1Dist_s67 (swap23Idx47_s67 (enc47_s67 u)) := by
+      rw [← enc47_swap23_s67, permState_swap01_swap23_s67]
+      dsimp only [hub47W1Dist_s67]; rw [canon01Idx47_swap01_s67, enc47_swap23_s67]
+    have h2s : hub47W2Dist_s67 (swap23Idx47_s67 (enc47_s67 (permState_s35 swap01Peg4_s67 u))) =
+        hub47W2Dist_s67 (swap23Idx47_s67 (enc47_s67 u)) := by
+      rw [← enc47_swap23_s67, permState_swap01_swap23_s67]
+      dsimp only [hub47W2Dist_s67]; rw [canon01Idx47_swap01_s67, enc47_swap23_s67]
+    rw [h1, h2, h1s, h2s] at h; exact h
+  · exact hcanon u hc
+
+/-- **Exact Diameter Upper Bound for `H_4^8`**: Every pair of states in `H_4^8` is connected
+    by a walk of length `≤ 33` (`v25.0.0`). -/
+theorem hanoi_4_8_walk_le_33 (u v : State 4 8) :
+    ∃ L, L ≤ 33 ∧ Walk (HanoiAdj (p := 4) (n := 8)) u v L := by
+  by_cases htop : u ⟨7, by decide⟩ = v ⟨7, by decide⟩
+  · let tu : State 4 7 := fun i => u ⟨i.val, by omega⟩
+    let tv : State 4 7 := fun i => v ⟨i.val, by omega⟩
+    obtain ⟨L, hLd, hL⟩ := hanoi_4_7_diameter_exact.1 tu tv
+    have hlift := liftTop_walk_s61 (u ⟨7, by decide⟩) hLd.1
+    rw [liftTop_eta_s61 u, htop, liftTop_eta_s61 v] at hlift
+    exact ⟨L, by omega, hlift⟩
+  · let a := u ⟨7, by decide⟩
+    let b := v ⟨7, by decide⟩
+    have hab : a ≠ b := htop
+    let u0 := permState_s35 (pegBij4Inv a b hab) u
+    let v0 := permState_s35 (pegBij4Inv a b hab) v
+    let tu : State 4 7 := fun i => u0 ⟨i.val, by omega⟩
+    let tv : State 4 7 := fun i => v0 ⟨i.val, by omega⟩
+    have hu07 : u0 ⟨7, by decide⟩ = ⟨0, by decide⟩ :=
+      pegBij4_inj a b hab _ _ (by dsimp only [u0, permState_s35]; rw [pegBij4_pegBij4Inv]; rfl)
+    have hv07 : v0 ⟨7, by decide⟩ = ⟨1, by decide⟩ :=
+      pegBij4_inj a b hab _ _ (by dsimp only [v0, permState_s35]; rw [pegBij4_pegBij4Inv]; rfl)
+    have hbu := hub47_inBoxes6_all_s67 tu
+    have hbv := hub47_inBoxes6_all_s67 tv
+    have hpair := boxes6_pair_sum_le_32_s67 _ _ _ _ _ _ _ _ hbu hbv
+    have hroute : ∀ {d1 d2 : Nat} (hw1 : Walk (HanoiAdj (p := 4) (n := 8)) u0 v0 (d1 + 1 + d2)),
+        d1 + 1 + d2 ≤ 33 → ∃ L, L ≤ 33 ∧ Walk (HanoiAdj (p := 4) (n := 8)) u v L := by
+      intro d1 d2 hw0 hle
+      have hwf := walk_perm_s35 (pegBij4 a b) (pegBij4_inj a b hab) hw0
+      have hu_back : permState_s35 (pegBij4 a b) u0 = u := by funext i; exact pegBij4_pegBij4Inv a b hab (u i)
+      have hv_back : permState_s35 (pegBij4 a b) v0 = v := by funext i; exact pegBij4_pegBij4Inv a b hab (v i)
+      rw [hu_back, hv_back] at hwf
+      exact ⟨d1 + 1 + d2, hle, hwf⟩
+    have hu0_eq : liftTop_s61 tu ⟨0, by decide⟩ = u0 := by rw [← hu07]; exact liftTop_eta_s61 u0
+    have hv0_eq : liftTop_s61 tv ⟨1, by decide⟩ = v0 := by rw [← hv07]; exact liftTop_eta_s61 v0
+    rcases hpair with h0 | h1 | h2 | h3
+    · have hwu := hanoi_4_7_walk_to_w1_s67 _ tu rfl
+      have hwv := hanoi_4_7_walk_to_w1_s67 _ tv rfl
+      have hw1 := liftTop_walk_s61 ⟨0, by decide⟩ hwu
+      have hflip : Walk (HanoiAdj (p := 4) (n := 8)) (liftTop_s61 w1_47_s67 ⟨0, by decide⟩) (liftTop_s61 w1_47_s67 ⟨1, by decide⟩) 1 :=
+        Walk.cons (liftTop_flip_s61 w1_47_s67 ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) w1_47_avoids01_s67) (Walk.nil _)
+      have hw2 := liftTop_walk_s61 ⟨1, by decide⟩ (Walk.symm hanoiAdj_symm hwv)
+      rw [hu0_eq] at hw1; rw [hv0_eq] at hw2
+      exact hroute (Walk.trans (Walk.trans hw1 hflip) hw2) (by omega)
+    · have hwu := walk_perm_s35 swap23_peg swap23_peg_inj (hanoi_4_7_walk_to_w1_s67 _ (permState_s35 swap23_peg tu) rfl)
+      have hwv := walk_perm_s35 swap23_peg swap23_peg_inj (hanoi_4_7_walk_to_w1_s67 _ (permState_s35 swap23_peg tv) rfl)
+      have htu_eq : permState_s35 swap23_peg (permState_s35 swap23_peg tu) = tu := by funext i; exact swap23_peg_invol (tu i)
+      have htv_eq : permState_s35 swap23_peg (permState_s35 swap23_peg tv) = tv := by funext i; exact swap23_peg_invol (tv i)
+      rw [htu_eq] at hwu; rw [htv_eq] at hwv
+      let hub := permState_s35 swap23_peg w1_47_s67
+      have hw1 := liftTop_walk_s61 ⟨0, by decide⟩ hwu
+      have hflip : Walk (HanoiAdj (p := 4) (n := 8)) (liftTop_s61 hub ⟨0, by decide⟩) (liftTop_s61 hub ⟨1, by decide⟩) 1 :=
+        Walk.cons (liftTop_flip_s61 hub ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) swap23_w1_47_avoids01_s67) (Walk.nil _)
+      have hw2 := liftTop_walk_s61 ⟨1, by decide⟩ (Walk.symm hanoiAdj_symm hwv)
+      rw [hu0_eq] at hw1; rw [hv0_eq] at hw2
+      rw [enc47_swap23_s67] at hw1; rw [enc47_swap23_s67] at hw2
+      exact hroute (Walk.trans (Walk.trans hw1 hflip) hw2) (by omega)
+    · have hwu := hanoi_4_7_walk_to_w2_s67 _ tu rfl
+      have hwv := hanoi_4_7_walk_to_w2_s67 _ tv rfl
+      have hw1 := liftTop_walk_s61 ⟨0, by decide⟩ hwu
+      have hflip : Walk (HanoiAdj (p := 4) (n := 8)) (liftTop_s61 w2_47_s67 ⟨0, by decide⟩) (liftTop_s61 w2_47_s67 ⟨1, by decide⟩) 1 :=
+        Walk.cons (liftTop_flip_s61 w2_47_s67 ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) w2_47_avoids01_s67) (Walk.nil _)
+      have hw2 := liftTop_walk_s61 ⟨1, by decide⟩ (Walk.symm hanoiAdj_symm hwv)
+      rw [hu0_eq] at hw1; rw [hv0_eq] at hw2
+      exact hroute (Walk.trans (Walk.trans hw1 hflip) hw2) (by omega)
+    · have hwu := walk_perm_s35 swap23_peg swap23_peg_inj (hanoi_4_7_walk_to_w2_s67 _ (permState_s35 swap23_peg tu) rfl)
+      have hwv := walk_perm_s35 swap23_peg swap23_peg_inj (hanoi_4_7_walk_to_w2_s67 _ (permState_s35 swap23_peg tv) rfl)
+      have htu_eq : permState_s35 swap23_peg (permState_s35 swap23_peg tu) = tu := by funext i; exact swap23_peg_invol (tu i)
+      have htv_eq : permState_s35 swap23_peg (permState_s35 swap23_peg tv) = tv := by funext i; exact swap23_peg_invol (tv i)
+      rw [htu_eq] at hwu; rw [htv_eq] at hwv
+      let hub := permState_s35 swap23_peg w2_47_s67
+      have hw1 := liftTop_walk_s61 ⟨0, by decide⟩ hwu
+      have hflip : Walk (HanoiAdj (p := 4) (n := 8)) (liftTop_s61 hub ⟨0, by decide⟩) (liftTop_s61 hub ⟨1, by decide⟩) 1 :=
+        Walk.cons (liftTop_flip_s61 hub ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) swap23_w2_47_avoids01_s67) (Walk.nil _)
+      have hw2 := liftTop_walk_s61 ⟨1, by decide⟩ (Walk.symm hanoiAdj_symm hwv)
+      rw [hu0_eq] at hw1; rw [hv0_eq] at hw2
+      rw [enc47_swap23_s67] at hw1; rw [enc47_swap23_s67] at hw2
+      exact hroute (Walk.trans (Walk.trans hw1 hflip) hw2) (by omega)
+
+/-- **Exact Cubic-Regime Diameter of `H_4^8`**: `diam(H_4^8) = 33 = frameStewart 4 8`
+    (slashing the 38-move gap `33 ≤ diam(H_4^8) ≤ 71` to exact 33, `v25.0.0`). -/
+theorem hanoi_4_8_diameter_exact :
+    (∀ u v : State 4 8, ∃ d, HasDist (HanoiAdj (p := 4) (n := 8)) u v d ∧ d ≤ 33) ∧
+    (∃ u v : State 4 8, HasDist (HanoiAdj (p := 4) (n := 8)) u v 33) := by
+  constructor
+  · intro u v
+    obtain ⟨L, hL, hw⟩ := hanoi_4_8_walk_le_33 u v
+    obtain ⟨d, hd, hle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨d, hd, by omega⟩
+  · exact ⟨extState ⟨0, by decide⟩, extState ⟨1, by decide⟩,
+      hanoi_4_ext_dist_exact (n := 8) ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)⟩
+
+/-- **Unified Exact Diameter of `H_4^n` for ALL `1 ≤ n ≤ 8`**: `diam(H_4^n) = frameStewart 4 n` (`v25.0.0`). -/
+theorem hanoi_4_cubic8_diameter_exact {n : Nat} (hn1 : 1 ≤ n) (hn8 : n ≤ 8) :
+    (∀ u v : State 4 n, ∃ d, HasDist (HanoiAdj (p := 4) (n := n)) u v d ∧ d ≤ frameStewart 4 n) ∧
+    (∃ u v : State 4 n, HasDist (HanoiAdj (p := 4) (n := n)) u v (frameStewart 4 n)) := by
+  by_cases h7 : n ≤ 7
+  · exact hanoi_4_cubic7_diameter_exact hn1 h7
+  · have h8 : n = 8 := by omega
+    subst h8
+    have hfs : frameStewart 4 8 = 33 := by decide
+    rw [hfs]
+    exact hanoi_4_8_diameter_exact
+
 end HanoiSierpinski
