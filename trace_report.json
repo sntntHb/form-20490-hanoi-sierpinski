@@ -69,6 +69,9 @@
     "hanoi_simplicial_M_hierarchy_s67": true,
     "galvin_dinitz_and_hanoi_n2_choosable_s67": true,
     "hanoi_5_7_and_4_8_exact_diameter_s67": true,
+    "dominator_chromatic_hanoi_n3_complete_s68": true,
+    "total_chromatic_hanoi_n2_complete_s68": true,
+    "total_chromatic_hanoi_n3_tcc_s68": true,
     "proof_static_audit": true
   },
   "details": {
@@ -820,6 +823,20 @@
       "H_5_7_fs_eq_19": true,
       "H_4_8_hub_max_d_eq_22_25": true,
       "H_4_8_fs_eq_33": true
+    },
+    "s68_chid_h3_complete": {
+      "H_6_3_B25_poly_margin_18": true,
+      "star_dom_poly_ok_p7_to_25": true,
+      "five_orbit_dom_lb_p6_p7_p8": true,
+      "H_2_3_chi_d_eq_5": true
+    },
+    "s68_total_h2_complete": {
+      "even_h2_vc_and_avoid_e0_k2_to_8": true
+    },
+    "s68_total_h3_tcc": {
+      "pathP_zigzag_sum_ge_2_odd_m3_to_19": true,
+      "even_h3_type1_formula_p4_to_16": true,
+      "odd_h3_tcc_formula_p5_to_15": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

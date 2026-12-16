@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Arbitrary-M Simplicial Frame-Stewart Hierarchy, Galvin's Theorem & chi_l(H_p^2) = p, and Exact diam(H_5^7) = 19 & diam(H_4^8) = 33 (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Complete chi_d(H_p^3), Complete chi''(H_p^2), Even Type-1 chi''(H_p^3) = 3p - 5, and Complete TCC for H_p^3 (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "25.0.0"
+version: "26.0.0"
 date-released: "2026-12-16"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25281509"

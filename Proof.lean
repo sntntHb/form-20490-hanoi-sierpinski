@@ -84878,4 +84878,3745 @@ theorem hanoi_4_cubic8_diameter_exact {n : Nat} (hn1 : 1 ≤ n) (hn8 : n ≤ 8) 
     rw [hfs]
     exact hanoi_4_8_diameter_exact
 
+
+/-!
+## Section 1.68 (`v26.0.0`): Complete Exact `χ_d(H_p^3)` for ALL `p ≥ 1`, Complete Exact `χ''(H_p^2)` for ALL `p ≥ 1`, Exact Type-1 `χ''(H_p^3)` for ALL Even `p ≥ 4`, and Complete Total Coloring Conjecture for ALL `H_p^3`
+
+1. **Complete Resolution of Dominator Chromatic Number `χ_d(H_p^3)` for ALL `p ≥ 1` & Sharp `γ(H_p^3)` Bounds**:
+   - `hanoi_H3_star_odd_dom`, `hanoi_H3_star_even_dom`, `hanoi_H3_star_dom_unified`: Star-Bordered Idempotent Latin Square dominating sets proving `γ(H_p^3) ≤ ⌊(p^2 + 2p) / 2⌋` for ALL `p ≥ 7` (shaving a full linear term `p` off `v23.0.0`).
+   - `domination_H63_le_25`, `hanoi_H3_dom_five_orbit_lower`, `domination_H63_bounds` (`21 ≤ γ(H_6^3) ≤ 25`), `domination_H73_bounds` (`27 ≤ γ(H_7^3) ≤ 31`), `domination_H83_bounds` (`33 ≤ γ(H_8^3) ≤ 40`).
+   - `dominator_chromatic_hanoi_n3_five_orbit_lower`, `dominator_chromatic_hanoi_n3_five_orbit_exact`, `dominator_chromatic_hanoi_n3_exact_ge_6`, `dominator_chromatic_hanoi_n3_exact_ge_3`, `dominator_chromatic_H23_exact`, `dominator_chromatic_hanoi_n3_complete`: closes ALL 9 previously open values `{6..14}` in one uniform algebraic proof, completing `χ_d(H_p^3)` for ALL `p ≥ 1`!
+2. **Complete Resolution of Exact Total Chromatic Number `χ''(H_p^2)` for ALL `p ≥ 1`**:
+   - `total_chromatic_hanoi_n2_even_exact`, `total_chromatic_hanoi_n2_exact_ge_3`, `total_chromatic_hanoi_n2_complete`: Column-Diagonal Swap Latin coloring + odd-`K_{2k-1}` total coloring proving `χ''(H_p^2) = 2p - 2 = Δ + 1` (Type 1) for ALL `p ≥ 3` (closing the `v18.0.0` even-`p` gap!), alongside `p = 1 → 1`, `p = 2 → 3`.
+3. **Exact Type-1 `χ''(H_p^3) = 3p - 5` for ALL Even `p ≥ 4` & Complete Total Coloring Conjecture for ALL `H_p^3` (`p ≥ 1`)**:
+   - `total_chromatic_hanoi_n3_ge_s68`: universal lower bound `χ''(H_p^3) ≥ 3p - 5` for ALL `p ≥ 4`.
+   - `total_chromatic_hanoi_n3_even_exact`: exact Type-1 `χ''(H_p^3) = 3p - 5 = Δ + 1` for ALL even `p ≥ 4` via layer-shifted `H_{2k}^2` + `K_{2k-2}` + zigzag path `pathP_s68` + Palette-H offset `off_s68`.
+   - `total_chromatic_hanoi_n3_odd_tcc` (`3p - 5 ≤ χ''(H_p^3) ≤ 3p - 4` for ALL odd `p ≥ 5`), `total_chromatic_hanoi_n3_tcc_complete`, `total_chromatic_hanoi_n3_tcc_all_p`: Behzad–Vizing's Total Coloring Conjecture `χ''(H_p^3) ≤ Δ(H_p^3) + 2` for ALL `p ≥ 1`!
+-/
+
+
+/-! ## Section 1.68 (`v26.0.0`): Complete Resolutions of `χ_d(H_p^3)` for ALL `p ≥ 1`,
+    Exact Type-1 `χ''(H_p^2)` for ALL `p ≥ 1`, and Exact Type-1 Even / Complete TCC for ALL `H_p^3` -/
+
+/-! ### Track 1: Star-Bordered Idempotent Latin Dominating Sets, 5-Orbit Extreme-Clique Master Bound,
+    and Complete Exact Dominator Chromatic Number `χ_d(H_p^3)` for ALL `p ≥ 1` -/
+
+-- ============================================================
+-- 1. Off-Diagonal Non-Fixedness of `idempLatin`
+-- ============================================================
+
+theorem oddLatin_col_inj_s68 {m i1 i2 j : Nat} (hm : m % 2 = 1) (hi1 : i1 < m) (hi2 : i2 < m)
+    (heq : oddLatin m i1 j = oddLatin m i2 j) : i1 = i2 := by
+  have hcomm : oddLatin m j i1 = oddLatin m j i2 := by
+    unfold oddLatin at heq ⊢; rwa [Nat.add_comm j i1, Nat.add_comm j i2]
+  exact oddLatin_row_inj hm hi1 hi2 hcomm
+
+theorem idempLatin_ne_left_s68 {k i j : Nat} (hk : 3 ≤ k) (hi : i < k) (hj : j < k)
+    (hne : i ≠ j) : idempLatin k i j ≠ i := by
+  unfold idempLatin
+  by_cases hodd : k % 2 = 1
+  · rw [ite_eq_left hodd]
+    intro heq
+    have hdiag := oddLatin_diag hodd hi
+    have := oddLatin_row_inj hodd hj hi (heq.trans hdiag.symm)
+    exact hne this.symm
+  · rw [ite_eq_right hodd]; unfold evenLatin
+    have hm_odd : (k - 1) % 2 = 1 := by omega
+    have hm_pos : 0 < k - 1 := by omega
+    by_cases him : i < k - 1
+    · rw [ite_eq_left him]
+      by_cases hjm : j < k - 1
+      · rw [ite_eq_left hjm]
+        by_cases hstep : j = (i + 1) % (k - 1)
+        · rw [ite_eq_left hstep]; omega
+        · rw [ite_eq_right hstep]
+          intro heq
+          have hdiag := oddLatin_diag hm_odd him
+          have := oddLatin_row_inj hm_odd hjm him (heq.trans hdiag.symm)
+          exact hne this.symm
+      · rw [ite_eq_right hjm]
+        intro heq
+        have hdiag := oddLatin_diag hm_odd him
+        have hstep_lt : (i + 1) % (k - 1) < k - 1 := Nat.mod_lt _ hm_pos
+        have h1 := oddLatin_row_inj hm_odd hstep_lt him (heq.trans hdiag.symm)
+        by_cases hlast : i + 1 < k - 1
+        · rw [Nat.mod_eq_of_lt hlast] at h1; omega
+        · have heq' : i + 1 = k - 1 := by omega
+          rw [heq', Nat.mod_self] at h1; omega
+    · rw [ite_eq_right him]
+      have hjm : j < k - 1 := by omega
+      rw [ite_eq_left hjm]
+      have := oddLatin_lt hm_pos ((j + (k - 1) - 1) % (k - 1)) j
+      omega
+
+theorem idempLatin_ne_right_s68 {k i j : Nat} (hk : 3 ≤ k) (hi : i < k) (hj : j < k)
+    (hne : i ≠ j) : idempLatin k i j ≠ j := by
+  unfold idempLatin
+  by_cases hodd : k % 2 = 1
+  · rw [ite_eq_left hodd]
+    intro heq
+    have hdiag := oddLatin_diag hodd hj
+    have := oddLatin_col_inj_s68 hodd hi hj (heq.trans hdiag.symm)
+    exact hne this
+  · rw [ite_eq_right hodd]; unfold evenLatin
+    have hm_odd : (k - 1) % 2 = 1 := by omega
+    have hm_pos : 0 < k - 1 := by omega
+    by_cases him : i < k - 1
+    · rw [ite_eq_left him]
+      by_cases hjm : j < k - 1
+      · rw [ite_eq_left hjm]
+        by_cases hstep : j = (i + 1) % (k - 1)
+        · rw [ite_eq_left hstep]; omega
+        · rw [ite_eq_right hstep]
+          intro heq
+          have hdiag := oddLatin_diag hm_odd hjm
+          have := oddLatin_col_inj_s68 hm_odd him hjm (heq.trans hdiag.symm)
+          exact hne this
+      · rw [ite_eq_right hjm]
+        have := oddLatin_lt hm_pos i ((i + 1) % (k - 1))
+        omega
+    · rw [ite_eq_right him]
+      have hjm : j < k - 1 := by omega
+      rw [ite_eq_left hjm]
+      intro heq
+      have hdiag := oddLatin_diag hm_odd hjm
+      have hprev_lt : (j + (k - 1) - 1) % (k - 1) < k - 1 := Nat.mod_lt _ hm_pos
+      have h1 := oddLatin_col_inj_s68 hm_odd hprev_lt hjm (heq.trans hdiag.symm)
+      by_cases hj0 : j = 0
+      · subst hj0; simp only [Nat.zero_add] at h1
+        rw [Nat.mod_eq_of_lt (by omega : k - 1 - 1 < k - 1)] at h1; omega
+      · have hrew : j + (k - 1) - 1 = (j - 1) + (k - 1) := by omega
+        rw [hrew, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega : j - 1 < k - 1)] at h1; omega
+
+-- ============================================================
+-- 2. Star-Bordered Idempotent Latin Dominating Set (`starIdempDom_s68`)
+-- ============================================================
+
+def starIdempOffX_s68 (s1 : Nat) : List (Nat × Nat × Nat) :=
+  (List.range s1).flatMap (fun a =>
+    ((List.range s1).filter (fun b => b != a)).map (fun b => (a, b, idempLatin s1 a b)))
+
+def starIdempOffY_s68 (s1 s2 : Nat) : List (Nat × Nat × Nat) :=
+  (List.range s2).flatMap (fun a =>
+    ((List.range s2).filter (fun b => b != a)).map (fun b => (s1 + a, s1 + b, s1 + idempLatin s2 a b)))
+
+def starIdempDiagHub_s68 (h : Nat) : List (Nat × Nat × Nat) :=
+  (List.range h).map (fun i => (i, i, h))
+
+def starIdempRight_s68 (h : Nat) : List (Nat × Nat × Nat) :=
+  (List.range h).map (fun i => (i, h, i))
+
+def starIdempBot_s68 (h : Nat) : List (Nat × Nat × Nat) :=
+  (List.range h).map (fun i => (h, i, i))
+
+def starIdempTriples_s68 (s1 s2 : Nat) : List (Nat × Nat × Nat) :=
+  let h := s1 + s2
+  starIdempOffX_s68 s1 ++ starIdempOffY_s68 s1 s2 ++
+    starIdempDiagHub_s68 h ++ starIdempRight_s68 h ++ starIdempBot_s68 h ++ [(0, h, h)]
+
+private theorem range_filter_ne_length_s68 (n a : Nat) (ha : a < n) :
+    ((List.range n).filter (fun b => b != a)).length = n - 1 := by
+  have h1 := filter_add_not_len (List.range n) (fun b => b != a)
+  rw [List.length_range] at h1
+  have h2 : ((List.range n).filter (fun b => !(b != a))).length = 1 := by
+    have heq : (List.range n).filter (fun b => !(b != a)) = [a] := by
+      have hmem : a ∈ (List.range n).filter (fun b => !(b != a)) :=
+        List.mem_filter.mpr ⟨List.mem_range.mpr ha, by simp⟩
+      have hnd : ((List.range n).filter (fun b => !(b != a))).Nodup :=
+        nodup_filter_fin _ _ List.nodup_range
+      have hall : ∀ x ∈ (List.range n).filter (fun b => !(b != a)), x = a := fun x hx => by
+        have h := (List.mem_filter.mp hx).2
+        exact Classical.byContradiction (fun hne => by
+          have hb : (x != a) = true := bne_iff_ne.mpr hne
+          rw [hb] at h; cases h)
+      cases hl : (List.range n).filter (fun b => !(b != a)) with
+      | nil => rw [hl] at hmem; cases hmem
+      | cons x rest =>
+          have hxa : x = a := hall x (by rw [hl]; exact List.mem_cons_self ..)
+          cases rest with
+          | nil => rw [hxa]
+          | cons y _ =>
+              exfalso
+              have hya : y = a := hall y (by rw [hl]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..))
+              rw [hl] at hnd
+              exact (List.nodup_cons.mp hnd).1 (by rw [hxa, hya]; exact List.mem_cons_self ..)
+    rw [heq]; rfl
+  omega
+
+private theorem starIdempOffX_length_s68 (s : Nat) :
+    (starIdempOffX_s68 s).length = s * (s - 1) := by
+  unfold starIdempOffX_s68
+  have hgen : ∀ l : List Nat, (∀ a ∈ l, a < s) →
+      (l.flatMap (fun a => ((List.range s).filter (fun b => b != a)).map
+        (fun b => (a, b, idempLatin s a b)))).length = l.length * (s - 1) := fun l => by
+    induction l with
+    | nil => intro _; simp
+    | cons a as ih =>
+        intro hall
+        rw [List.flatMap_cons, List.length_append, List.length_map,
+          range_filter_ne_length_s68 s a (hall a (List.mem_cons_self ..)),
+          ih (fun x hx => hall x (List.mem_cons_of_mem _ hx))]
+        simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+  rw [hgen (List.range s) (fun a ha => List.mem_range.mp ha), List.length_range]
+
+private theorem starIdempOffY_length_s68 (s1 s2 : Nat) :
+    (starIdempOffY_s68 s1 s2).length = s2 * (s2 - 1) := by
+  unfold starIdempOffY_s68
+  have hgen : ∀ l : List Nat, (∀ a ∈ l, a < s2) →
+      (l.flatMap (fun a => ((List.range s2).filter (fun b => b != a)).map
+        (fun b => (s1 + a, s1 + b, s1 + idempLatin s2 a b)))).length = l.length * (s2 - 1) := fun l => by
+    induction l with
+    | nil => intro _; simp
+    | cons a as ih =>
+        intro hall
+        rw [List.flatMap_cons, List.length_append, List.length_map,
+          range_filter_ne_length_s68 s2 a (hall a (List.mem_cons_self ..)),
+          ih (fun x hx => hall x (List.mem_cons_of_mem _ hx))]
+        simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+  rw [hgen (List.range s2) (fun a ha => List.mem_range.mp ha), List.length_range]
+
+theorem starIdempTriples_length_s68 {s1 s2 : Nat} (hs1 : 1 ≤ s1) (hs2 : 1 ≤ s2) :
+    (starIdempTriples_s68 s1 s2).length = s1 * s1 + s2 * s2 + 2 * (s1 + s2) + 1 := by
+  unfold starIdempTriples_s68 starIdempDiagHub_s68 starIdempRight_s68 starIdempBot_s68
+  simp only [List.length_append, List.length_map, List.length_range, List.length_singleton,
+    starIdempOffX_length_s68, starIdempOffY_length_s68]
+  have h1 : s1 * (s1 - 1) + s1 = s1 * s1 := by
+    have : s1 * (s1 - 1) + s1 * 1 = s1 * ((s1 - 1) + 1) := (Nat.mul_add s1 (s1 - 1) 1).symm
+    rw [Nat.mul_one, show s1 - 1 + 1 = s1 by omega] at this; exact this
+  have h2 : s2 * (s2 - 1) + s2 = s2 * s2 := by
+    have : s2 * (s2 - 1) + s2 * 1 = s2 * ((s2 - 1) + 1) := (Nat.mul_add s2 (s2 - 1) 1).symm
+    rw [Nat.mul_one, show s2 - 1 + 1 = s2 by omega] at this; exact this
+  omega
+
+/-- **Universal Star-Bordered Idempotent Latin Square Dominating Set (`v26.0.0`)**:
+    For ALL `s1 ≥ 3, s2 ≥ 3`, `H_{s1 + s2 + 1}^3` admits an explicit dominating set of size
+    `s1^2 + s2^2 + 2*(s1 + s2) + 1` (shaving a full linear term `p` off previous bounds). -/
+theorem hanoi_H3_star_idemp_dom {s1 s2 : Nat} (hs1 : 3 ≤ s1) (hs2 : 3 ≤ s2) :
+    ∃ L : List (State (s1 + s2 + 1) 3),
+      IsDomList (HanoiAdj (p := s1 + s2 + 1) (n := 3)) L ∧
+      L.length = s1 * s1 + s2 * s2 + 2 * (s1 + s2) + 1 := by
+  let p := s1 + s2 + 1
+  let h := s1 + s2
+  have hp : 0 < p := by omega
+  refine ⟨(starIdempTriples_s68 s1 s2).map (mk3 hp), ?_, ?_⟩
+  · intro v
+    suffices hex : ∃ t ∈ starIdempTriples_s68 s1 s2,
+        ClosedNb (HanoiAdj (p := p) (n := 3)) (mk3 hp t) v by
+      obtain ⟨t, ht, hcl⟩ := hex
+      exact ⟨mk3 hp t, List.mem_map.mpr ⟨t, ht, rfl⟩, hcl⟩
+    obtain ⟨x0, hx0⟩ : ∃ x, (v ⟨0, by decide⟩).val = x := ⟨_, rfl⟩
+    obtain ⟨x1, hx1⟩ : ∃ x, (v ⟨1, by decide⟩).val = x := ⟨_, rfl⟩
+    obtain ⟨x2, hx2⟩ : ∃ x, (v ⟨2, by decide⟩).val = x := ⟨_, rfl⟩
+    have h0p : x0 < p := by rw [← hx0]; exact (v ⟨0, by decide⟩).isLt
+    have h1p : x1 < p := by rw [← hx1]; exact (v ⟨1, by decide⟩).isLt
+    have h2p : x2 < p := by rw [← hx2]; exact (v ⟨2, by decide⟩).isLt
+    have D0 : ∀ a : Nat, ClosedNb (HanoiAdj (p := p) (n := 3)) (mk3 hp (a, x1, x2)) v := fun a => by
+      have hc := mk3_cover_d0 hp a v; rw [hx1, hx2] at hc; exact hc
+    have D1 : ∀ b : Nat, b < p → x0 ≠ b → x0 ≠ x1 →
+        ClosedNb (HanoiAdj (p := p) (n := 3)) (mk3 hp (x0, b, x2)) v := fun b hbp h0b h01 => by
+      have hc := mk3_cover_d1 hp b hbp v (by rw [hx0]; exact h0b) (by rw [hx0, hx1]; exact h01)
+      rw [hx0, hx2] at hc; exact hc
+    have D2 : ∀ c : Nat, c < p → x0 ≠ c → x1 ≠ c → x0 ≠ x2 → x1 ≠ x2 →
+        ClosedNb (HanoiAdj (p := p) (n := 3)) (mk3 hp (x0, x1, c)) v :=
+      fun c hcp h0c h1c h02 h12 => by
+        have hc := mk3_cover_d2 hp c hcp v (by rw [hx0]; exact h0c) (by rw [hx1]; exact h1c)
+          (by rw [hx0, hx2]; exact h02) (by rw [hx1, hx2]; exact h12)
+        rw [hx0, hx1] at hc; exact hc
+    have memOffX : ∀ a b, a < s1 → b < s1 → b ≠ a →
+        (a, b, idempLatin s1 a b) ∈ starIdempTriples_s68 s1 s2 := fun a b ha hb hba => by
+      unfold starIdempTriples_s68 starIdempOffX_s68
+      simp only [List.mem_append]; left; left; left; left; left
+      exact List.mem_flatMap.mpr ⟨a, List.mem_range.mpr ha,
+        List.mem_map.mpr ⟨b, List.mem_filter.mpr ⟨List.mem_range.mpr hb, bne_iff_ne.mpr hba⟩, rfl⟩⟩
+    have memOffY : ∀ a b, a < s2 → b < s2 → b ≠ a →
+        (s1 + a, s1 + b, s1 + idempLatin s2 a b) ∈ starIdempTriples_s68 s1 s2 := fun a b ha hb hba => by
+      unfold starIdempTriples_s68 starIdempOffY_s68
+      simp only [List.mem_append]; left; left; left; left; right
+      exact List.mem_flatMap.mpr ⟨a, List.mem_range.mpr ha,
+        List.mem_map.mpr ⟨b, List.mem_filter.mpr ⟨List.mem_range.mpr hb, bne_iff_ne.mpr hba⟩, rfl⟩⟩
+    have memDiag : ∀ i, i < h → (i, i, h) ∈ starIdempTriples_s68 s1 s2 := fun i hi => by
+      unfold starIdempTriples_s68 starIdempDiagHub_s68
+      simp only [List.mem_append]; left; left; left; right
+      exact List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
+    have memRight : ∀ i, i < h → (i, h, i) ∈ starIdempTriples_s68 s1 s2 := fun i hi => by
+      unfold starIdempTriples_s68 starIdempRight_s68
+      simp only [List.mem_append]; left; left; right
+      exact List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
+    have memBot : ∀ i, i < h → (h, i, i) ∈ starIdempTriples_s68 s1 s2 := fun i hi => by
+      unfold starIdempTriples_s68 starIdempBot_s68
+      simp only [List.mem_append]; left; right
+      exact List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
+    have memCorner : (0, h, h) ∈ starIdempTriples_s68 s1 s2 := by
+      unfold starIdempTriples_s68; simp only [List.mem_append]; right; exact List.mem_singleton.mpr rfl
+    by_cases hx2h : x2 = h
+    · by_cases hx1h : x1 = h
+      · exact ⟨(0, h, h), memCorner, by rw [hx1h, hx2h] at D0; exact D0 0⟩
+      · exact ⟨(x1, x1, h), memDiag x1 (by omega), by rw [hx2h] at D0; exact D0 x1⟩
+    · have hx2_lt : x2 < h := by omega
+      by_cases hx1h : x1 = h
+      · exact ⟨(x2, h, x2), memRight x2 hx2_lt, by rw [hx1h] at D0; exact D0 x2⟩
+      · by_cases hx12 : x1 = x2
+        · exact ⟨(h, x2, x2), memBot x2 hx2_lt, by rw [hx12] at D0; exact D0 h⟩
+        · by_cases hx0h : x0 = h
+          · exact ⟨(h, x2, x2), memBot x2 hx2_lt, by
+              have hc := D1 x2 (by omega) (by omega) (by omega); rwa [hx0h] at hc⟩
+          · by_cases hx02 : x0 = x2
+            · exact ⟨(x2, h, x2), memRight x2 hx2_lt, by
+                have hc := D1 h (by omega) (by omega) (by omega); rwa [hx02] at hc⟩
+            · by_cases hx01 : x0 = x1
+              · exact ⟨(x0, x0, h), memDiag x0 (by omega), by
+                  have hc := D2 h (by omega) (by omega) (by omega) (by omega) (by omega); rwa [← hx01] at hc⟩
+              · by_cases hx2_X : x2 < s1
+                · by_cases hx1_X : x1 < s1
+                  · obtain ⟨a', ha', heq⟩ := idempLatin_col_surj hs1 hx1_X hx2_X
+                    have ha'ne : x1 ≠ a' := fun e => by
+                      subst e; rw [idempLatin_diag hs1 hx1_X] at heq; exact hx12 heq
+                    exact ⟨(a', x1, x2), by rw [← heq]; exact memOffX a' x1 ha' hx1_X ha'ne, D0 a'⟩
+                  · by_cases hx0_X : x0 < s1
+                    · obtain ⟨b', hb', heq⟩ := idempLatin_row_surj hs1 hx0_X hx2_X
+                      have hb'ne : b' ≠ x0 := fun e => by
+                        subst e; rw [idempLatin_diag hs1 hx0_X] at heq; exact hx02 heq
+                      exact ⟨(x0, b', x2), by rw [← heq]; exact memOffX x0 b' hx0_X hb' hb'ne,
+                        D1 b' (by omega) (Ne.symm hb'ne) hx01⟩
+                    · let a2 := x0 - s1
+                      let b2 := x1 - s1
+                      have ha2 : a2 < s2 := by omega
+                      have hb2 : b2 < s2 := by omega
+                      have hab2 : b2 ≠ a2 := by omega
+                      let c' := s1 + idempLatin s2 a2 b2
+                      have hc'_lt : c' < p := by have := idempLatin_lt hs2 (i := a2) (j := b2); omega
+                      have hc'_ne0 : x0 ≠ c' := by
+                        have := idempLatin_ne_left_s68 hs2 ha2 hb2 (Ne.symm hab2); omega
+                      have hc'_ne1 : x1 ≠ c' := by
+                        have := idempLatin_ne_right_s68 hs2 ha2 hb2 (Ne.symm hab2); omega
+                      have hmem : (x0, x1, c') ∈ starIdempTriples_s68 s1 s2 := by
+                        have hx0e : s1 + a2 = x0 := by omega
+                        have hx1e : s1 + b2 = x1 := by omega
+                        have hm := memOffY a2 b2 ha2 hb2 hab2
+                        rwa [hx0e, hx1e] at hm
+                      exact ⟨(x0, x1, c'), hmem, D2 c' hc'_lt hc'_ne0 hc'_ne1 hx02 hx12⟩
+                · let c2 := x2 - s1
+                  have hc2 : c2 < s2 := by omega
+                  by_cases hx1_Y : s1 ≤ x1
+                  · let b2 := x1 - s1
+                    have hb2 : b2 < s2 := by omega
+                    obtain ⟨a', ha', heq⟩ := idempLatin_col_surj hs2 hb2 hc2
+                    have ha'ne : b2 ≠ a' := fun e => by
+                      subst e; rw [idempLatin_diag hs2 hb2] at heq; omega
+                    have hm := memOffY a' b2 ha' hb2 ha'ne
+                    have hx1e : s1 + b2 = x1 := by omega
+                    have hx2e : s1 + idempLatin s2 a' b2 = x2 := by omega
+                    rw [hx1e, hx2e] at hm
+                    exact ⟨(s1 + a', x1, x2), hm, D0 (s1 + a')⟩
+                  · by_cases hx0_Y : s1 ≤ x0
+                    · let a2 := x0 - s1
+                      have ha2 : a2 < s2 := by omega
+                      obtain ⟨b', hb', heq⟩ := idempLatin_row_surj hs2 ha2 hc2
+                      have hb'ne : b' ≠ a2 := fun e => by
+                        subst e; rw [idempLatin_diag hs2 ha2] at heq; omega
+                      have hm := memOffY a2 b' ha2 hb' hb'ne
+                      have hx0e : s1 + a2 = x0 := by omega
+                      have hx2e : s1 + idempLatin s2 a2 b' = x2 := by omega
+                      rw [hx0e, hx2e] at hm
+                      exact ⟨(x0, s1 + b', x2), hm, D1 (s1 + b') (by omega) (by omega) hx01⟩
+                    · have hx0_X : x0 < s1 := by omega
+                      have hx1_X : x1 < s1 := by omega
+                      let c' := idempLatin s1 x0 x1
+                      have hc'_lt : c' < p := by have := idempLatin_lt hs1 (i := x0) (j := x1); omega
+                      have hc'_ne0 : x0 ≠ c' := Ne.symm (idempLatin_ne_left_s68 hs1 hx0_X hx1_X hx01)
+                      have hc'_ne1 : x1 ≠ c' := Ne.symm (idempLatin_ne_right_s68 hs1 hx0_X hx1_X hx01)
+                      exact ⟨(x0, x1, c'), memOffX x0 x1 hx0_X hx1_X (Ne.symm hx01),
+                        D2 c' hc'_lt hc'_ne0 hc'_ne1 hx02 hx12⟩
+  · rw [List.length_map, starIdempTriples_length_s68 (by omega) (by omega)]
+
+/-- **Star-Bordered Odd-`p` Dominating Set (`k ≥ 3`)**: `γ(H_{2k+1}^3) ≤ 2k^2 + 4k + 1`. -/
+theorem hanoi_H3_star_odd_dom {k : Nat} (hk : 3 ≤ k) :
+    ∃ L : List (State (2 * k + 1) 3),
+      IsDomList (HanoiAdj (p := 2 * k + 1) (n := 3)) L ∧
+      L.length = 2 * k ^ 2 + 4 * k + 1 := by
+  have heq : k + k + 1 = 2 * k + 1 := by omega
+  have h0 : ∃ L : List (State (k + k + 1) 3),
+      IsDomList (HanoiAdj (p := k + k + 1) (n := 3)) L ∧ L.length = 2 * k ^ 2 + 4 * k + 1 := by
+    obtain ⟨L, hdom, hlen⟩ := hanoi_H3_star_idemp_dom hk hk
+    exact ⟨L, hdom, by rw [hlen, Nat.pow_two]; omega⟩
+  exact heq ▸ h0
+
+/-- **Star-Bordered Even-`p` Dominating Set (`k ≥ 4`)**: `γ(H_{2k}^3) ≤ 2k^2 + 2k`. -/
+theorem hanoi_H3_star_even_dom {k : Nat} (hk : 4 ≤ k) :
+    ∃ L : List (State (2 * k) 3),
+      IsDomList (HanoiAdj (p := 2 * k) (n := 3)) L ∧
+      L.length = 2 * k ^ 2 + 2 * k := by
+  have heq : (k - 1) + k + 1 = 2 * k := by omega
+  have h0 : ∃ L : List (State ((k - 1) + k + 1) 3),
+      IsDomList (HanoiAdj (p := (k - 1) + k + 1) (n := 3)) L ∧ L.length = 2 * k ^ 2 + 2 * k := by
+    obtain ⟨L, hdom, hlen⟩ := hanoi_H3_star_idemp_dom (s1 := k - 1) (s2 := k) (by omega) (by omega)
+    have hsq : (k - 1) * (k - 1) + 2 * k = k * k + 1 := by
+      have h1 : (k - 1) * (k - 1) + (k - 1) = (k - 1) * k := by
+        have := (Nat.mul_add (k - 1) (k - 1) 1).symm
+        rw [Nat.mul_one, show k - 1 + 1 = k by omega] at this; exact this
+      have h2 : (k - 1) * k + k = k * k := by
+        have := (Nat.add_mul (k - 1) 1 k).symm
+        rw [Nat.one_mul, show k - 1 + 1 = k by omega] at this; exact this
+      omega
+    exact ⟨L, hdom, by rw [hlen, Nat.pow_two]; omega⟩
+  exact heq ▸ h0
+
+/-- **Unified Sharp `H_p^3` Domination Upper Bound (`p ≥ 7`)**: `2 * γ(H_p^3) ≤ p^2 + 2 * p`. -/
+theorem hanoi_H3_star_dom_unified {p : Nat} (hp : 7 ≤ p) :
+    ∃ L : List (State p 3),
+      IsDomList (HanoiAdj (p := p) (n := 3)) L ∧
+      2 * L.length ≤ p ^ 2 + 2 * p := by
+  obtain ⟨k, rfl | rfl⟩ : ∃ k, p = 2 * k ∨ p = 2 * k + 1 := ⟨p / 2, by omega⟩
+  · obtain ⟨L, hdom, hlen⟩ := hanoi_H3_star_even_dom (k := k) (by omega)
+    refine ⟨L, hdom, ?_⟩
+    have hp2 : (2 * k) ^ 2 = 4 * k ^ 2 := by
+      rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.mul_assoc, Nat.mul_left_comm k 2 k]
+      rw [← Nat.mul_assoc 2 2]
+    omega
+  · obtain ⟨L, hdom, hlen⟩ := hanoi_H3_star_odd_dom (k := k) (by omega)
+    refine ⟨L, hdom, ?_⟩
+    have hp2 : (2 * k + 1) ^ 2 = 4 * k ^ 2 + 4 * k + 1 := by
+      rw [Nat.pow_two, Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]
+      have : (2 * k) * (2 * k) = 4 * (k * k) := by
+        simp only [Nat.mul_assoc, Nat.mul_left_comm k 2 k]; rw [← Nat.mul_assoc 2 2]
+      omega
+    omega
+
+-- ============================================================
+-- 3. Tightened Explicit 25-Vertex Dominating Set of `H_6^3`
+-- ============================================================
+
+def witTriples_6_3_25 : List (Nat × Nat × Nat) :=
+  [(0, 2, 4), (0, 4, 2), (1, 0, 1), (1, 1, 0), (1, 3, 5), (1, 5, 3),
+   (2, 0, 0), (2, 0, 2), (2, 2, 0), (2, 4, 0), (2, 4, 4), (3, 0, 3),
+   (3, 1, 5), (3, 3, 0), (3, 5, 1), (4, 0, 4), (4, 1, 1), (4, 2, 2),
+   (4, 3, 3), (4, 4, 5), (4, 5, 5), (5, 0, 5), (5, 1, 3), (5, 3, 1), (5, 5, 0)]
+
+def domCheck63_s68 (t : Nat × Nat × Nat) (a b c : Nat) : Bool :=
+  let (x, y, z) := t
+  (y == b && z == c) ||
+  (x == a && z == c && y != x && b != a) ||
+  (x == a && y == b && z != x && z != y && c != a && c != b)
+
+theorem domCheck63_s68_all :
+    (List.range 6).all (fun a => (List.range 6).all (fun b => (List.range 6).all (fun c =>
+      witTriples_6_3_25.any (fun t => domCheck63_s68 t a b c)))) = true := by
+  decide
+
+theorem witTriples_6_3_25_lt :
+    witTriples_6_3_25.all (fun t => decide (t.1 < 6 ∧ t.2.1 < 6 ∧ t.2.2 < 6)) = true := by
+  decide
+
+/-- **Tightened `H_6^3` Domination Upper Bound (`v26.0.0`)**: `γ(H_6^3) ≤ 25` (improving `28 → 25`). -/
+theorem domination_H63_le_25 :
+    ∃ L : List (State 6 3), IsDomList (HanoiAdj (p := 6) (n := 3)) L ∧ L.length = 25 := by
+  have hp : (0 : Nat) < 6 := by decide
+  refine ⟨witTriples_6_3_25.map (mk3 hp), ?_, by rw [List.length_map]; decide⟩
+  intro v
+  have ha := (v ⟨0, by decide⟩).isLt
+  have hb := (v ⟨1, by decide⟩).isLt
+  have hc := (v ⟨2, by decide⟩).isLt
+  have hall := List.all_eq_true.mp domCheck63_s68_all (v ⟨0, by decide⟩).val (List.mem_range.mpr ha)
+  have hall2 := List.all_eq_true.mp hall (v ⟨1, by decide⟩).val (List.mem_range.mpr hb)
+  have hall3 := List.all_eq_true.mp hall2 (v ⟨2, by decide⟩).val (List.mem_range.mpr hc)
+  obtain ⟨⟨x, y, z⟩, ht_mem, hok⟩ := List.any_eq_true.mp hall3
+  refine ⟨mk3 hp (x, y, z), List.mem_map.mpr ⟨(x, y, z), ht_mem, rfl⟩, ?_⟩
+  have hlt : x < 6 ∧ y < 6 ∧ z < 6 :=
+    of_decide_eq_true (List.all_eq_true.mp witTriples_6_3_25_lt (x, y, z) ht_mem)
+  unfold domCheck63_s68 at hok
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hok
+  rcases hok with (⟨hy, hz⟩ | ⟨⟨⟨hx, hz⟩, hyx⟩, hba⟩) | ⟨⟨⟨⟨⟨hx, hy⟩, hzx⟩, hzy⟩, hca⟩, hcb⟩
+  · have h := mk3_cover_d0 hp x v; rwa [← hy, ← hz] at h
+  · have h := mk3_cover_d1 hp y hlt.2.1 v (by omega) (by omega)
+    rwa [← hx, ← hz] at h
+  · have h := mk3_cover_d2 hp z hlt.2.2 v (by omega) (by omega) (by omega) (by omega)
+    rwa [← hx, ← hy] at h
+
+-- ============================================================
+-- 4. 5-Orbit Extreme-Clique Master Lower Bound (`p ≥ 4`)
+-- ============================================================
+
+def isOrb03_s68 {p : Nat} (u : State p 3) : Bool :=
+  decide (u ⟨1, by decide⟩ = u ⟨2, by decide⟩)
+
+def isOrb12_s68 {p : Nat} (u : State p 3) : Bool :=
+  decide (u ⟨1, by decide⟩ ≠ u ⟨2, by decide⟩ ∧
+    (u ⟨0, by decide⟩ = u ⟨1, by decide⟩ ∨ u ⟨0, by decide⟩ = u ⟨2, by decide⟩))
+
+def isOrb4_s68 {p : Nat} (u : State p 3) : Bool :=
+  decide (u ⟨0, by decide⟩ ≠ u ⟨1, by decide⟩ ∧
+    u ⟨0, by decide⟩ ≠ u ⟨2, by decide⟩ ∧
+    u ⟨1, by decide⟩ ≠ u ⟨2, by decide⟩)
+
+/-- Computable decidable boolean test for `ClosedNb (HanoiAdj (p := p) (n := 3)) u v`. -/
+def closedNbB_s68 {p : Nat} (u v : State p 3) : Bool :=
+  let a1 := u ⟨0, by decide⟩; let b1 := u ⟨1, by decide⟩; let c1 := u ⟨2, by decide⟩
+  let a2 := v ⟨0, by decide⟩; let b2 := v ⟨1, by decide⟩; let c2 := v ⟨2, by decide⟩
+  (b1 == b2 && c1 == c2) ||
+  (a1 == a2 && c1 == c2 && a1 != b1 && a1 != b2) ||
+  (a1 == a2 && b1 == b2 && a1 != c1 && a1 != c2 && b1 != c1 && b1 != c2)
+
+private theorem closedNb_H3_cases_s68 {p : Nat} {u v : State p 3}
+    (hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) u v) :
+    (v ⟨1, by decide⟩ = u ⟨1, by decide⟩ ∧ v ⟨2, by decide⟩ = u ⟨2, by decide⟩) ∨
+    (v ⟨0, by decide⟩ = u ⟨0, by decide⟩ ∧ v ⟨2, by decide⟩ = u ⟨2, by decide⟩ ∧
+      u ⟨0, by decide⟩ ≠ u ⟨1, by decide⟩ ∧ u ⟨0, by decide⟩ ≠ v ⟨1, by decide⟩) ∨
+    (v ⟨0, by decide⟩ = u ⟨0, by decide⟩ ∧ v ⟨1, by decide⟩ = u ⟨1, by decide⟩ ∧
+      u ⟨0, by decide⟩ ≠ u ⟨2, by decide⟩ ∧ u ⟨0, by decide⟩ ≠ v ⟨2, by decide⟩ ∧
+      u ⟨1, by decide⟩ ≠ u ⟨2, by decide⟩ ∧ u ⟨1, by decide⟩ ≠ v ⟨2, by decide⟩) := by
+  have h10 : (⟨1, by decide⟩ : Fin 3) ≠ ⟨0, by decide⟩ := by decide
+  have h20 : (⟨2, by decide⟩ : Fin 3) ≠ ⟨0, by decide⟩ := by decide
+  have h01 : (⟨0, by decide⟩ : Fin 3) ≠ ⟨1, by decide⟩ := by decide
+  have h21 : (⟨2, by decide⟩ : Fin 3) ≠ ⟨1, by decide⟩ := by decide
+  have h02 : (⟨0, by decide⟩ : Fin 3) ≠ ⟨2, by decide⟩ := by decide
+  have h12 : (⟨1, by decide⟩ : Fin 3) ≠ ⟨2, by decide⟩ := by decide
+  rcases hcl with rfl | ⟨d, _, heq, htop⟩
+  · exact Or.inl ⟨rfl, rfl⟩
+  · match d with
+    | ⟨0, _⟩ => exact Or.inl ⟨(heq ⟨1, by decide⟩ h10).symm, (heq ⟨2, by decide⟩ h20).symm⟩
+    | ⟨1, _⟩ =>
+        have ht0 := htop ⟨0, by decide⟩ Nat.zero_lt_one
+        exact Or.inr (Or.inl ⟨(heq ⟨0, by decide⟩ h01).symm, (heq ⟨2, by decide⟩ h21).symm, ht0.1, ht0.2⟩)
+    | ⟨2, _⟩ =>
+        have ht0 := htop ⟨0, by decide⟩ (Nat.zero_lt_succ 1)
+        have ht1 := htop ⟨1, by decide⟩ (Nat.lt_succ_self 1)
+        exact Or.inr (Or.inr ⟨(heq ⟨0, by decide⟩ h02).symm, (heq ⟨1, by decide⟩ h12).symm,
+          ht0.1, ht0.2, ht1.1, ht1.2⟩)
+
+theorem closedNbB_s68_iff {p : Nat} (u v : State p 3) :
+    closedNbB_s68 u v = true ↔ ClosedNb (HanoiAdj (p := p) (n := 3)) u v := by
+  constructor
+  · intro hb
+    unfold closedNbB_s68 at hb
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at hb
+    rcases hb with (⟨e1, e2⟩ | ⟨⟨⟨e0, e2⟩, h01⟩, h0v1⟩) | ⟨⟨⟨⟨⟨e0, e1⟩, h02⟩, h0v2⟩, h12⟩, h1v2⟩
+    · by_cases h0 : u ⟨0, by decide⟩ = v ⟨0, by decide⟩
+      · left; funext i; match i with | ⟨0, _⟩ => exact h0 | ⟨1, _⟩ => exact e1 | ⟨2, _⟩ => exact e2
+      · right; refine ⟨⟨0, by decide⟩, h0, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+        match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => exact e1 | ⟨2, _⟩ => exact e2
+    · by_cases h1 : u ⟨1, by decide⟩ = v ⟨1, by decide⟩
+      · left; funext i; match i with | ⟨0, _⟩ => exact e0 | ⟨1, _⟩ => exact h1 | ⟨2, _⟩ => exact e2
+      · right; refine ⟨⟨1, by decide⟩, h1, fun i hi => ?_, fun j hj => ?_⟩
+        · match i with | ⟨0, _⟩ => exact e0 | ⟨1, _⟩ => exact absurd rfl hi | ⟨2, _⟩ => exact e2
+        · match j with | ⟨0, _⟩ => exact ⟨h01, h0v1⟩ | ⟨1, _⟩ => exact absurd hj (Nat.lt_irrefl _) | ⟨2, _⟩ => dsimp at hj; omega
+    · by_cases h2 : u ⟨2, by decide⟩ = v ⟨2, by decide⟩
+      · left; funext i; match i with | ⟨0, _⟩ => exact e0 | ⟨1, _⟩ => exact e1 | ⟨2, _⟩ => exact h2
+      · right; refine ⟨⟨2, by decide⟩, h2, fun i hi => ?_, fun j hj => ?_⟩
+        · match i with | ⟨0, _⟩ => exact e0 | ⟨1, _⟩ => exact e1 | ⟨2, _⟩ => exact absurd rfl hi
+        · match j with | ⟨0, _⟩ => exact ⟨h02, h0v2⟩ | ⟨1, _⟩ => exact ⟨h12, h1v2⟩ | ⟨2, _⟩ => exact absurd hj (Nat.lt_irrefl _)
+  · intro hcl
+    unfold closedNbB_s68
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+    rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨e0, e2, h01, h0v1⟩ | ⟨e0, e1, h02, h0v2, h12, h1v2⟩
+    · exact Or.inl (Or.inl ⟨e1.symm, e2.symm⟩)
+    · exact Or.inl (Or.inr ⟨⟨⟨e0.symm, e2.symm⟩, h01⟩, h0v1⟩)
+    · exact Or.inr ⟨⟨⟨⟨⟨e0.symm, e1.symm⟩, h02⟩, h0v2⟩, h12⟩, h1v2⟩
+
+private theorem sum_map_le_s68 {α : Type} (l : List α) (f g : α → Nat)
+    (h : ∀ x ∈ l, f x ≤ g x) : (l.map f).sum ≤ (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.map_cons, List.sum_cons]
+      have hx := h x (List.mem_cons_self ..)
+      have hxs := ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
+      omega
+
+private theorem orb_partition_len_s68 {p : Nat} (L : List (State p 3)) :
+    L.length = (L.filter isOrb03_s68).length + (L.filter isOrb12_s68).length + (L.filter isOrb4_s68).length := by
+  induction L with
+  | nil => simp
+  | cons u us ih =>
+      simp only [List.length_cons, List.filter_cons]
+      by_cases h12 : u ⟨1, by decide⟩ = u ⟨2, by decide⟩
+      · have h03 : isOrb03_s68 u = true := decide_eq_true h12
+        have h12f : isOrb12_s68 u = false := decide_eq_false (fun h => h.1 h12)
+        have h4f : isOrb4_s68 u = false := decide_eq_false (fun h => h.2.2 h12)
+        simp [h03, h12f, h4f]; omega
+      · have h03f : isOrb03_s68 u = false := decide_eq_false h12
+        by_cases h012 : u ⟨0, by decide⟩ = u ⟨1, by decide⟩ ∨ u ⟨0, by decide⟩ = u ⟨2, by decide⟩
+        · have h12t : isOrb12_s68 u = true := decide_eq_true ⟨h12, h012⟩
+          have h4f : isOrb4_s68 u = false := decide_eq_false (fun h => h012.elim h.1 h.2.1)
+          simp [h03f, h12t, h4f]; omega
+        · have h12f : isOrb12_s68 u = false := decide_eq_false (fun h => h012 h.2)
+          have h4t : isOrb4_s68 u = true := decide_eq_true
+            ⟨fun e => h012 (Or.inl e), fun e => h012 (Or.inr e), h12⟩
+          simp [h03f, h12f, h4t]; omega
+
+private def mkSt3_s68 {p : Nat} (a b c : Fin p) : State p 3 :=
+  fun i => if i.val = 0 then a else if i.val = 1 then b else c
+
+private theorem mkSt3_s68_inj {p : Nat} {a1 b1 c1 a2 b2 c2 : Fin p}
+    (h : mkSt3_s68 a1 b1 c1 = mkSt3_s68 a2 b2 c2) : a1 = a2 ∧ b1 = b2 ∧ c1 = c2 :=
+  ⟨congrFun h ⟨0, by decide⟩, congrFun h ⟨1, by decide⟩, congrFun h ⟨2, by decide⟩⟩
+
+private theorem mkSt3_s68_eta {p : Nat} (u : State p 3) :
+    mkSt3_s68 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) = u := by
+  funext i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+
+private theorem finRange_erase_len_s68 {p : Nat} (a : Fin p) :
+    ((List.finRange p).erase a).length = p - 1 := by
+  have h := erase_length_of_mem (List.mem_finRange a)
+  rw [List.length_finRange] at h; omega
+
+private theorem finRange_erase2_len_s68 {p : Nat} {a b : Fin p} (hab : a ≠ b) :
+    (((List.finRange p).erase a).erase b).length = p - 2 := by
+  have hm : b ∈ (List.finRange p).erase a := mem_erase_of_ne (List.mem_finRange b) hab.symm
+  have h1 := erase_length_of_mem hm
+  have h2 := finRange_erase_len_s68 a
+  omega
+
+private theorem orb12_card_s68 (p : Nat) :
+    ((allStates p 3).filter isOrb12_s68).length = 2 * p * (p - 1) := by
+  let L1 : List (State p 3) := (List.finRange p).flatMap (fun b =>
+    ((List.finRange p).erase b).map (fun c => mkSt3_s68 b b c))
+  let L2 : List (State p 3) := (List.finRange p).flatMap (fun b =>
+    ((List.finRange p).erase b).map (fun c => mkSt3_s68 c b c))
+  let L := L1 ++ L2
+  have hL1_len : L1.length = p * (p - 1) := by
+    have hgen : ∀ l : List (Fin p),
+        (l.flatMap (fun b => ((List.finRange p).erase b).map (fun c => mkSt3_s68 b b c))).length =
+        l.length * (p - 1) := fun l => by
+      induction l with
+      | nil => simp
+      | cons b bs ih =>
+          rw [List.flatMap_cons, List.length_append, List.length_map, finRange_erase_len_s68 b, ih]
+          simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+    rw [hgen, List.length_finRange]
+  have hL2_len : L2.length = p * (p - 1) := by
+    have hgen : ∀ l : List (Fin p),
+        (l.flatMap (fun b => ((List.finRange p).erase b).map (fun c => mkSt3_s68 c b c))).length =
+        l.length * (p - 1) := fun l => by
+      induction l with
+      | nil => simp
+      | cons b bs ih =>
+          rw [List.flatMap_cons, List.length_append, List.length_map, finRange_erase_len_s68 b, ih]
+          simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+    rw [hgen, List.length_finRange]
+  have hL1_nd : L1.Nodup :=
+    nodup_flatMap_disj (List.nodup_finRange p) _
+      (fun b _ => nodup_map_inj _ (fun _ _ h => (mkSt3_s68_inj h).2.2)
+        (nodup_erase_of_nodup (List.nodup_finRange p)))
+      (fun b1 b2 u _ _ h1 h2 => by
+        obtain ⟨_, _, rfl⟩ := List.mem_map.mp h1
+        obtain ⟨_, _, heq⟩ := List.mem_map.mp h2
+        exact (mkSt3_s68_inj heq).2.1.symm)
+  have hL2_nd : L2.Nodup :=
+    nodup_flatMap_disj (List.nodup_finRange p) _
+      (fun b _ => nodup_map_inj _ (fun _ _ h => (mkSt3_s68_inj h).2.2)
+        (nodup_erase_of_nodup (List.nodup_finRange p)))
+      (fun b1 b2 u _ _ h1 h2 => by
+        obtain ⟨_, _, rfl⟩ := List.mem_map.mp h1
+        obtain ⟨_, _, heq⟩ := List.mem_map.mp h2
+        exact (mkSt3_s68_inj heq).2.1.symm)
+  have hL_nd : L.Nodup := by
+    refine nodup_append_s44 hL1_nd hL2_nd (fun u h1 h2 => ?_)
+    obtain ⟨b1, _, h1'⟩ := List.mem_flatMap.mp h1
+    obtain ⟨c1, hc1, rfl⟩ := List.mem_map.mp h1'
+    obtain ⟨b2, _, h2'⟩ := List.mem_flatMap.mp h2
+    obtain ⟨c2, hc2, heq⟩ := List.mem_map.mp h2'
+    have ⟨he0, he1, _⟩ := mkSt3_s68_inj heq
+    have hne : c2 ≠ b2 := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ hc2)
+    cases he0; cases he1; exact hne rfl
+  have hsub1 : ∀ u ∈ L, u ∈ (allStates p 3).filter isOrb12_s68 := fun u hu => by
+    refine List.mem_filter.mpr ⟨allStates_complete 3 u, decide_eq_true ?_⟩
+    cases List.mem_append.mp hu with
+    | inl h1 =>
+        obtain ⟨b, _, h1'⟩ := List.mem_flatMap.mp h1
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h1'
+        have hne : c ≠ b := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ hc)
+        exact ⟨Ne.symm hne, Or.inl rfl⟩
+    | inr h2 =>
+        obtain ⟨b, _, h2'⟩ := List.mem_flatMap.mp h2
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h2'
+        have hne : c ≠ b := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ hc)
+        exact ⟨Ne.symm hne, Or.inr rfl⟩
+  have hsub2 : ∀ u ∈ (allStates p 3).filter isOrb12_s68, u ∈ L := fun u hu => by
+    have ⟨h12, h0⟩ := of_decide_eq_true (List.mem_filter.mp hu).2
+    rw [← mkSt3_s68_eta u]
+    rcases h0 with h01 | h02
+    · rw [h01]; exact List.mem_append.mpr (Or.inl (List.mem_flatMap.mpr
+        ⟨u ⟨1, by decide⟩, List.mem_finRange _, List.mem_map.mpr
+          ⟨u ⟨2, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (Ne.symm h12), rfl⟩⟩))
+    · rw [h02]; exact List.mem_append.mpr (Or.inr (List.mem_flatMap.mpr
+        ⟨u ⟨1, by decide⟩, List.mem_finRange _, List.mem_map.mpr
+          ⟨u ⟨2, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (Ne.symm h12), rfl⟩⟩))
+  have hle1 := nodup_length_le_of_subset L _ hL_nd hsub1
+  have hle2 := nodup_length_le_of_subset _ L (nodup_filter_fin _ _ (allStates_nodup 3)) hsub2
+  have hL_len : L.length = 2 * p * (p - 1) := by
+    dsimp only [L]; rw [List.length_append, hL1_len, hL2_len, Nat.mul_assoc]; omega
+  omega
+
+private theorem orb4_card_s68 (p : Nat) :
+    ((allStates p 3).filter isOrb4_s68).length = p * (p - 1) * (p - 2) := by
+  let L : List (State p 3) := (List.finRange p).flatMap (fun a =>
+    ((List.finRange p).erase a).flatMap (fun b =>
+      (((List.finRange p).erase a).erase b).map (fun c => mkSt3_s68 a b c)))
+  have hL_len : L.length = p * (p - 1) * (p - 2) := by
+    have hinner : ∀ a : Fin p, ∀ l : List (Fin p), (∀ b ∈ l, b ≠ a) →
+        (l.flatMap (fun b => (((List.finRange p).erase a).erase b).map (fun c => mkSt3_s68 a b c))).length =
+        l.length * (p - 2) := fun a l => by
+      induction l with
+      | nil => intro _; simp
+      | cons b bs ih =>
+          intro hall
+          rw [List.flatMap_cons, List.length_append, List.length_map,
+            finRange_erase2_len_s68 (Ne.symm (hall b (List.mem_cons_self ..))),
+            ih (fun x hx => hall x (List.mem_cons_of_mem _ hx))]
+          simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+    have houter : ∀ l : List (Fin p),
+        (l.flatMap (fun a => ((List.finRange p).erase a).flatMap (fun b =>
+          (((List.finRange p).erase a).erase b).map (fun c => mkSt3_s68 a b c)))).length =
+        l.length * ((p - 1) * (p - 2)) := fun l => by
+      induction l with
+      | nil => simp
+      | cons a as ih =>
+          rw [List.flatMap_cons, List.length_append,
+            hinner a _ (fun b hb e => not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ hb)),
+            finRange_erase_len_s68 a, ih]
+          simp only [List.length_cons, Nat.add_mul, Nat.one_mul]; omega
+    rw [houter, List.length_finRange, Nat.mul_assoc]
+  have hL_nd : L.Nodup :=
+    nodup_flatMap_disj (List.nodup_finRange p) _
+      (fun a _ => nodup_flatMap_disj (nodup_erase_of_nodup (List.nodup_finRange p)) _
+        (fun b _ => nodup_map_inj _ (fun _ _ h => (mkSt3_s68_inj h).2.2)
+          (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))))
+        (fun b1 b2 u _ _ h1 h2 => by
+          obtain ⟨_, _, rfl⟩ := List.mem_map.mp h1
+          obtain ⟨_, _, heq⟩ := List.mem_map.mp h2
+          exact (mkSt3_s68_inj heq).2.1.symm))
+      (fun a1 a2 u _ _ h1 h2 => by
+        obtain ⟨_, _, h1'⟩ := List.mem_flatMap.mp h1
+        obtain ⟨_, _, rfl⟩ := List.mem_map.mp h1'
+        obtain ⟨_, _, h2'⟩ := List.mem_flatMap.mp h2
+        obtain ⟨_, _, heq⟩ := List.mem_map.mp h2'
+        exact (mkSt3_s68_inj heq).1.symm)
+  have hsub1 : ∀ u ∈ L, u ∈ (allStates p 3).filter isOrb4_s68 := fun u hu => by
+    obtain ⟨a, _, h1⟩ := List.mem_flatMap.mp hu
+    obtain ⟨b, hb, h2⟩ := List.mem_flatMap.mp h1
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h2
+    have hba : b ≠ a := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ hb)
+    have hcb : c ≠ b := fun e => not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p)) (e ▸ hc)
+    have hca : c ≠ a := fun e => not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ List.mem_of_mem_erase hc)
+    exact List.mem_filter.mpr ⟨allStates_complete 3 _, decide_eq_true ⟨Ne.symm hba, Ne.symm hca, Ne.symm hcb⟩⟩
+  have hsub2 : ∀ u ∈ (allStates p 3).filter isOrb4_s68, u ∈ L := fun u hu => by
+    have ⟨h01, h02, h12⟩ := of_decide_eq_true (List.mem_filter.mp hu).2
+    rw [← mkSt3_s68_eta u]
+    exact List.mem_flatMap.mpr ⟨u ⟨0, by decide⟩, List.mem_finRange _,
+      List.mem_flatMap.mpr ⟨u ⟨1, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (Ne.symm h01),
+        List.mem_map.mpr ⟨u ⟨2, by decide⟩,
+          mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (Ne.symm h02)) (Ne.symm h12), rfl⟩⟩⟩
+  have hle1 := nodup_length_le_of_subset L _ hL_nd hsub1
+  have hle2 := nodup_length_le_of_subset _ L (nodup_filter_fin _ _ (allStates_nodup 3)) hsub2
+  omega
+
+private theorem cov_O12_bound_s68 {p : Nat} (u : State p 3) :
+    ((allStates p 3).filter (fun v => isOrb12_s68 v && closedNbB_s68 u v)).length ≤
+      if isOrb03_s68 u then 0 else if isOrb12_s68 u then p else 2 := by
+  let S := (allStates p 3).filter (fun v => isOrb12_s68 v && closedNbB_s68 u v)
+  have hS_nd : S.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  by_cases h03 : isOrb03_s68 u = true
+  · rw [h03]; simp only [↓reduceIte]
+    have hu12 : u ⟨1, by decide⟩ = u ⟨2, by decide⟩ := of_decide_eq_true h03
+    have hnil : S = [] := by
+      cases hS : S with
+      | nil => rfl
+      | cons v _ =>
+          exfalso
+          have hv : v ∈ S := by rw [hS]; exact List.mem_cons_self ..
+          have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+          have ⟨hv12, hv0⟩ := of_decide_eq_true hcond.1
+          have hcl := (closedNbB_s68_iff u v).mp hcond.2
+          rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨e0, e2, h01, h0v1⟩ | ⟨_, _, _, _, h12', _⟩
+          · exact hv12 (by rw [e1, e2, hu12])
+          · rcases hv0 with h | h
+            · exact h0v1 (by rw [← e0, h])
+            · exact h01 (by rw [← e0, h, e2, hu12])
+          · exact h12' hu12
+    change S.length ≤ 0; rw [hnil]; simp
+  · have h03f : isOrb03_s68 u = false := Bool.eq_false_iff.mpr h03
+    have hu12 : u ⟨1, by decide⟩ ≠ u ⟨2, by decide⟩ := fun e => h03 (decide_eq_true e)
+    rw [h03f]; simp only [Bool.false_eq_true, ↓reduceIte]
+    by_cases h12 : isOrb12_s68 u = true
+    · rw [h12]; simp only [↓reduceIte]
+      have hu0 := (of_decide_eq_true h12).2
+      rcases hu0 with hu01 | hu02
+      · let C : List (State p 3) :=
+          mkSt3_s68 (u ⟨2, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) ::
+          ((List.finRange p).erase (u ⟨0, by decide⟩)).map (fun c => mkSt3_s68 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) c)
+        have hC_len : C.length = p := by
+          dsimp only [C]; rw [List.length_cons, List.length_map, finRange_erase_len_s68]
+          have := (u ⟨0, by decide⟩).isLt; omega
+        have hsub : ∀ v ∈ S, v ∈ C := fun v hv => by
+          have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+          have ⟨_, hv0⟩ := of_decide_eq_true hcond.1
+          have hcl := (closedNbB_s68_iff u v).mp hcond.2
+          rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨_, _, hne01, _⟩ | ⟨e0, e1, _, h0v2, _, _⟩
+          · rcases hv0 with h | h
+            · refine List.mem_cons.mpr (Or.inr (List.mem_map.mpr ⟨u ⟨2, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (by rw [hu01]; exact Ne.symm hu12), ?_⟩))
+              funext i; match i with
+              | ⟨0, _⟩ => exact hu01.trans (e1.symm.trans h.symm)
+              | ⟨1, _⟩ => exact e1.symm
+              | ⟨2, _⟩ => exact e2.symm
+            · refine List.mem_cons.mpr (Or.inl ?_)
+              funext i; match i with
+              | ⟨0, _⟩ => exact h.trans e2
+              | ⟨1, _⟩ => exact e1
+              | ⟨2, _⟩ => exact e2
+          · exact absurd hu01 hne01
+          · refine List.mem_cons.mpr (Or.inr (List.mem_map.mpr ⟨v ⟨2, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (Ne.symm h0v2), ?_⟩))
+            funext i; match i with
+            | ⟨0, _⟩ => exact e0.symm
+            | ⟨1, _⟩ => exact e1.symm
+            | ⟨2, _⟩ => rfl
+        exact Nat.le_trans (nodup_length_le_of_subset S C hS_nd hsub) (Nat.le_of_eq hC_len)
+      · let C : List (State p 3) :=
+          mkSt3_s68 (u ⟨1, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩) ::
+          ((List.finRange p).erase (u ⟨0, by decide⟩)).map (fun b => mkSt3_s68 (u ⟨0, by decide⟩) b (u ⟨2, by decide⟩))
+        have hC_len : C.length = p := by
+          dsimp only [C]; rw [List.length_cons, List.length_map, finRange_erase_len_s68]
+          have := (u ⟨0, by decide⟩).isLt; omega
+        have hsub : ∀ v ∈ S, v ∈ C := fun v hv => by
+          have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+          have ⟨_, hv0⟩ := of_decide_eq_true hcond.1
+          have hcl := (closedNbB_s68_iff u v).mp hcond.2
+          rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨e0, e2, _, h0v1⟩ | ⟨_, _, hne02, _, _, _⟩
+          · rcases hv0 with h | h
+            · refine List.mem_cons.mpr (Or.inl ?_)
+              funext i; match i with
+              | ⟨0, _⟩ => exact h.trans e1
+              | ⟨1, _⟩ => exact e1
+              | ⟨2, _⟩ => exact e2
+            · refine List.mem_cons.mpr (Or.inr (List.mem_map.mpr ⟨u ⟨1, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (by rw [hu02]; exact hu12), ?_⟩))
+              funext i; match i with
+              | ⟨0, _⟩ => exact hu02.trans (e2.symm.trans h.symm)
+              | ⟨1, _⟩ => exact e1.symm
+              | ⟨2, _⟩ => exact e2.symm
+          · refine List.mem_cons.mpr (Or.inr (List.mem_map.mpr ⟨v ⟨1, by decide⟩, mem_erase_of_ne (List.mem_finRange _) (Ne.symm h0v1), ?_⟩))
+            funext i; match i with
+            | ⟨0, _⟩ => exact e0.symm
+            | ⟨1, _⟩ => rfl
+            | ⟨2, _⟩ => exact e2.symm
+          · exact absurd hu02 hne02
+        exact Nat.le_trans (nodup_length_le_of_subset S C hS_nd hsub) (Nat.le_of_eq hC_len)
+    · have h12f : isOrb12_s68 u = false := Bool.eq_false_iff.mpr h12
+      rw [h12f]; simp only [Bool.false_eq_true, ↓reduceIte]
+      have hu01 : u ⟨0, by decide⟩ ≠ u ⟨1, by decide⟩ := fun e => h12 (decide_eq_true ⟨hu12, Or.inl e⟩)
+      have hu02 : u ⟨0, by decide⟩ ≠ u ⟨2, by decide⟩ := fun e => h12 (decide_eq_true ⟨hu12, Or.inr e⟩)
+      let C : List (State p 3) :=
+        [mkSt3_s68 (u ⟨1, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩),
+         mkSt3_s68 (u ⟨2, by decide⟩) (u ⟨1, by decide⟩) (u ⟨2, by decide⟩)]
+      have hsub : ∀ v ∈ S, v ∈ C := fun v hv => by
+        have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+        have ⟨_, hv0⟩ := of_decide_eq_true hcond.1
+        have hcl := (closedNbB_s68_iff u v).mp hcond.2
+        rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨e0, e2, _, h0v1⟩ | ⟨e0, e1, _, h0v2, _, _⟩
+        · rcases hv0 with h | h
+          · exact List.mem_cons.mpr (Or.inl (by rw [← mkSt3_s68_eta v, h, e1, e2]))
+          · exact List.mem_cons.mpr (Or.inr (List.mem_singleton.mpr (by rw [← mkSt3_s68_eta v, h, e1, e2])))
+        · exfalso; rcases hv0 with h | h
+          · exact h0v1 (by rw [← e0, h])
+          · exact hu02 (by rw [← e0, h, e2])
+        · exfalso; rcases hv0 with h | h
+          · exact hu01 (by rw [← e0, h, e1])
+          · exact h0v2 (by rw [← e0, h])
+      exact nodup_length_le_of_subset S C hS_nd hsub
+
+private theorem cov_O4_bound_s68 {p : Nat} (u : State p 3) :
+    ((allStates p 3).filter (fun v => isOrb4_s68 v && closedNbB_s68 u v)).length ≤
+      if isOrb4_s68 u then 3 * p - 8 else p - 2 := by
+  let S := (allStates p 3).filter (fun v => isOrb4_s68 v && closedNbB_s68 u v)
+  have hS_nd : S.Nodup := nodup_filter_fin _ _ (allStates_nodup 3)
+  by_cases h4 : isOrb4_s68 u = true
+  · rw [h4]; simp only [↓reduceIte]
+    have ⟨hu01, hu02, hu12⟩ := of_decide_eq_true h4
+    let ex3 := (((List.finRange p).erase (u ⟨0, by decide⟩)).erase (u ⟨1, by decide⟩)).erase (u ⟨2, by decide⟩)
+    have hex3_len : ex3.length = p - 3 := by
+      have hm2 : u ⟨2, by decide⟩ ∈ ((List.finRange p).erase (u ⟨0, by decide⟩)).erase (u ⟨1, by decide⟩) :=
+        mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (Ne.symm hu02)) (Ne.symm hu12)
+      have h1 := erase_length_of_mem hm2
+      have h2 := finRange_erase2_len_s68 hu01
+      dsimp only [ex3]; omega
+    let C : List (State p 3) :=
+      u :: (ex3.map (fun a' => mkSt3_s68 a' (u ⟨1, by decide⟩) (u ⟨2, by decide⟩)) ++
+            ex3.map (fun b' => mkSt3_s68 (u ⟨0, by decide⟩) b' (u ⟨2, by decide⟩)) ++
+            ex3.map (fun c' => mkSt3_s68 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) c'))
+    have hC_len : C.length ≤ 3 * p - 8 := by
+      dsimp only [C]; simp only [List.length_cons, List.length_append, List.length_map, hex3_len]
+      have hp3 : 3 ≤ p := by
+        have hlt0 := (u ⟨0, by decide⟩).isLt
+        have hlt1 := (u ⟨1, by decide⟩).isLt
+        have hlt2 := (u ⟨2, by decide⟩).isLt
+        have h01v : (u ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => hu01 (Fin.ext e)
+        have h02v : (u ⟨0, by decide⟩).val ≠ (u ⟨2, by decide⟩).val := fun e => hu02 (Fin.ext e)
+        have h12v : (u ⟨1, by decide⟩).val ≠ (u ⟨2, by decide⟩).val := fun e => hu12 (Fin.ext e)
+        omega
+      omega
+    have hsub : ∀ v ∈ S, v ∈ C := fun v hv => by
+      have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+      have ⟨hv01, hv02, hv12⟩ := of_decide_eq_true hcond.1
+      have hcl := (closedNbB_s68_iff u v).mp hcond.2
+      by_cases hvu : v = u
+      · rw [hvu]; exact List.mem_cons_self ..
+      · refine List.mem_cons_of_mem _ ?_
+        rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨e0, e2, _, _⟩ | ⟨e0, e1, _, _, _, _⟩
+        · have hv0u : v ⟨0, by decide⟩ ≠ u ⟨0, by decide⟩ := fun e => hvu (by
+            rw [← mkSt3_s68_eta v, ← mkSt3_s68_eta u, e, e1, e2])
+          have hm : v ⟨0, by decide⟩ ∈ ex3 :=
+            mem_erase_of_ne (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hv0u) (e1 ▸ hv01)) (e2 ▸ hv02)
+          simp only [List.mem_append]; left; left
+          refine List.mem_map.mpr ⟨v ⟨0, by decide⟩, hm, ?_⟩
+          funext i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => exact e1.symm | ⟨2, _⟩ => exact e2.symm
+        · have hv1u : v ⟨1, by decide⟩ ≠ u ⟨1, by decide⟩ := fun e => hvu (by
+            rw [← mkSt3_s68_eta v, ← mkSt3_s68_eta u, e0, e, e2])
+          have hm : v ⟨1, by decide⟩ ∈ ex3 :=
+            mem_erase_of_ne (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (e0 ▸ Ne.symm hv01)) hv1u) (e2 ▸ hv12)
+          simp only [List.mem_append]; left; right
+          refine List.mem_map.mpr ⟨v ⟨1, by decide⟩, hm, ?_⟩
+          funext i; match i with | ⟨0, _⟩ => exact e0.symm | ⟨1, _⟩ => rfl | ⟨2, _⟩ => exact e2.symm
+        · have hv2u : v ⟨2, by decide⟩ ≠ u ⟨2, by decide⟩ := fun e => hvu (by
+            rw [← mkSt3_s68_eta v, ← mkSt3_s68_eta u, e0, e1, e])
+          have hm : v ⟨2, by decide⟩ ∈ ex3 :=
+            mem_erase_of_ne (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (e0 ▸ Ne.symm hv02)) (e1 ▸ Ne.symm hv12)) hv2u
+          simp only [List.mem_append]; right
+          refine List.mem_map.mpr ⟨v ⟨2, by decide⟩, hm, ?_⟩
+          funext i; match i with | ⟨0, _⟩ => exact e0.symm | ⟨1, _⟩ => exact e1.symm | ⟨2, _⟩ => rfl
+    exact Nat.le_trans (nodup_length_le_of_subset S C hS_nd hsub) hC_len
+  · have h4f : isOrb4_s68 u = false := Bool.eq_false_iff.mpr h4
+    rw [h4f]; simp only [Bool.false_eq_true, ↓reduceIte]
+    by_cases h12 : u ⟨1, by decide⟩ = u ⟨2, by decide⟩
+    · by_cases h01 : u ⟨0, by decide⟩ = u ⟨1, by decide⟩
+      · have hnil : S = [] := by
+          cases hS : S with
+          | nil => rfl
+          | cons v _ =>
+              exfalso
+              have hv : v ∈ S := by rw [hS]; exact List.mem_cons_self ..
+              have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+              have ⟨_, _, hv12⟩ := of_decide_eq_true hcond.1
+              rcases closedNb_H3_cases_s68 ((closedNbB_s68_iff u v).mp hcond.2) with ⟨e1, e2⟩ | ⟨_, _, hne, _⟩ | ⟨_, _, _, _, hne, _⟩
+              · exact hv12 (by rw [e1, e2, h12])
+              · exact hne h01
+              · exact hne h12
+        change S.length ≤ p - 2; rw [hnil]; simp
+      · let C := (((List.finRange p).erase (u ⟨0, by decide⟩)).erase (u ⟨2, by decide⟩)).map
+          (fun b' => mkSt3_s68 (u ⟨0, by decide⟩) b' (u ⟨2, by decide⟩))
+        have hC_len : C.length = p - 2 := by
+          dsimp only [C]; rw [List.length_map, finRange_erase2_len_s68 (by rw [← h12]; exact h01)]
+        have hsub : ∀ v ∈ S, v ∈ C := fun v hv => by
+          have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+          have ⟨hv01, _, hv12⟩ := of_decide_eq_true hcond.1
+          rcases closedNb_H3_cases_s68 ((closedNbB_s68_iff u v).mp hcond.2) with ⟨e1, e2⟩ | ⟨e0, e2, _, _⟩ | ⟨_, _, _, _, hne, _⟩
+          · exact absurd (by rw [e1, e2, h12]) hv12
+          · refine List.mem_map.mpr ⟨v ⟨1, by decide⟩,
+              mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (e0 ▸ Ne.symm hv01)) (e2 ▸ hv12), ?_⟩
+            funext i; match i with | ⟨0, _⟩ => exact e0.symm | ⟨1, _⟩ => rfl | ⟨2, _⟩ => exact e2.symm
+          · exact absurd h12 hne
+        exact Nat.le_trans (nodup_length_le_of_subset S C hS_nd hsub) (Nat.le_of_eq hC_len)
+    · let C := (((List.finRange p).erase (u ⟨1, by decide⟩)).erase (u ⟨2, by decide⟩)).map
+        (fun a' => mkSt3_s68 a' (u ⟨1, by decide⟩) (u ⟨2, by decide⟩))
+      have hC_len : C.length = p - 2 := by
+        dsimp only [C]; rw [List.length_map, finRange_erase2_len_s68 h12]
+      have hsub : ∀ v ∈ S, v ∈ C := fun v hv => by
+        have hcond := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hv).2
+        have ⟨hv01, hv02, _⟩ := of_decide_eq_true hcond.1
+        rcases closedNb_H3_cases_s68 ((closedNbB_s68_iff u v).mp hcond.2) with ⟨e1, e2⟩ | ⟨e0, e2, h01, _⟩ | ⟨e0, e1, h02, _, _, _⟩
+        · refine List.mem_map.mpr ⟨v ⟨0, by decide⟩,
+            mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (e1 ▸ hv01)) (e2 ▸ hv02), ?_⟩
+          funext i; match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => exact e1.symm | ⟨2, _⟩ => exact e2.symm
+        · exfalso; exact h4 (decide_eq_true ⟨h01, fun e => hv02 (by rw [e0, e2, e]), h12⟩)
+        · exfalso; exact h4 (decide_eq_true ⟨fun e => hv01 (by rw [e0, e1, e]), h02, h12⟩)
+      exact Nat.le_trans (nodup_length_le_of_subset S C hS_nd hsub) (Nat.le_of_eq hC_len)
+
+private theorem filter_covered_union_le_s68 {α : Type} (P : α → Bool) (cov : α → α → Bool) :
+    ∀ (U S : List α),
+      (U.filter (fun v => P v && S.any (fun u => cov u v))).length ≤
+        (S.map (fun u => (U.filter (fun v => P v && cov u v)).length)).sum
+  | _, [] => by simp
+  | U, u :: us => by
+      simp only [List.map_cons, List.sum_cons]
+      have hih := filter_covered_union_le_s68 P cov U us
+      have hstep : ∀ l : List α,
+          (l.filter (fun v => P v && (u :: us).any (fun w => cov w v))).length ≤
+          (l.filter (fun v => P v && cov u v)).length +
+          (l.filter (fun v => P v && us.any (fun w => cov w v))).length := fun l => by
+        induction l with
+        | nil => simp
+        | cons x xs ihl =>
+            simp only [List.filter_cons, List.any_cons] at ihl ⊢
+            cases P x <;> cases cov u x <;> cases us.any (fun w => cov w x) <;>
+              simp only [Bool.true_and, Bool.false_and, Bool.true_or, Bool.false_or, Bool.false_eq_true, ↓reduceIte, List.length_cons] <;> omega
+      have hs := hstep U
+      omega
+
+private theorem sum_map_ite_orb12_s68 {p : Nat} (S : List (State p 3)) :
+    (S.map (fun u => if isOrb03_s68 u then 0 else if isOrb12_s68 u then p else 2)).sum =
+      p * (S.filter isOrb12_s68).length + 2 * (S.filter isOrb4_s68).length := by
+  induction S with
+  | nil => simp
+  | cons u us ih =>
+      simp only [List.map_cons, List.sum_cons, List.filter_cons]
+      by_cases h12 : u ⟨1, by decide⟩ = u ⟨2, by decide⟩
+      · have h03 : isOrb03_s68 u = true := decide_eq_true h12
+        have h12f : isOrb12_s68 u = false := decide_eq_false (fun h => h.1 h12)
+        have h4f : isOrb4_s68 u = false := decide_eq_false (fun h => h.2.2 h12)
+        simp [h03, h12f, h4f, ih]
+      · have h03f : isOrb03_s68 u = false := decide_eq_false h12
+        by_cases h012 : u ⟨0, by decide⟩ = u ⟨1, by decide⟩ ∨ u ⟨0, by decide⟩ = u ⟨2, by decide⟩
+        · have h12t : isOrb12_s68 u = true := decide_eq_true ⟨h12, h012⟩
+          have h4f : isOrb4_s68 u = false := decide_eq_false (fun h => h012.elim h.1 h.2.1)
+          simp only [h03f, h12t, h4f, Bool.false_eq_true, ↓reduceIte, List.length_cons, ih]
+          rw [Nat.mul_succ]; omega
+        · have h12f : isOrb12_s68 u = false := decide_eq_false (fun h => h012 h.2)
+          have h4t : isOrb4_s68 u = true := decide_eq_true
+            ⟨fun e => h012 (Or.inl e), fun e => h012 (Or.inr e), h12⟩
+          simp only [h03f, h12f, h4t, Bool.false_eq_true, ↓reduceIte, List.length_cons, ih]
+          rw [Nat.mul_succ]; omega
+
+private theorem sum_map_ite_orb4_s68 {p : Nat} (S : List (State p 3)) :
+    (S.map (fun u => if isOrb4_s68 u then 3 * p - 8 else p - 2)).sum =
+      (p - 2) * ((S.filter isOrb03_s68).length + (S.filter isOrb12_s68).length) +
+        (3 * p - 8) * (S.filter isOrb4_s68).length := by
+  induction S with
+  | nil => simp
+  | cons u us ih =>
+      simp only [List.map_cons, List.sum_cons, List.filter_cons]
+      by_cases h12 : u ⟨1, by decide⟩ = u ⟨2, by decide⟩
+      · have h03 : isOrb03_s68 u = true := decide_eq_true h12
+        have h12f : isOrb12_s68 u = false := decide_eq_false (fun h => h.1 h12)
+        have h4f : isOrb4_s68 u = false := decide_eq_false (fun h => h.2.2 h12)
+        simp only [h03, h12f, h4f, Bool.false_eq_true, ↓reduceIte, List.length_cons, ih]
+        simp only [Nat.mul_add, Nat.mul_one]; omega
+      · have h03f : isOrb03_s68 u = false := decide_eq_false h12
+        by_cases h012 : u ⟨0, by decide⟩ = u ⟨1, by decide⟩ ∨ u ⟨0, by decide⟩ = u ⟨2, by decide⟩
+        · have h12t : isOrb12_s68 u = true := decide_eq_true ⟨h12, h012⟩
+          have h4f : isOrb4_s68 u = false := decide_eq_false (fun h => h012.elim h.1 h.2.1)
+          simp only [h03f, h12t, h4f, Bool.false_eq_true, ↓reduceIte, List.length_cons, ih]
+          simp only [Nat.mul_add, Nat.mul_one]; omega
+        · have h12f : isOrb12_s68 u = false := decide_eq_false (fun h => h012 h.2)
+          have h4t : isOrb4_s68 u = true := decide_eq_true
+            ⟨fun e => h012 (Or.inl e), fun e => h012 (Or.inr e), h12⟩
+          simp only [h03f, h12f, h4t, Bool.false_eq_true, ↓reduceIte, List.length_cons, ih]
+          rw [Nat.mul_succ]; omega
+
+private theorem filter_and_split_len_s68 {α : Type} (l : List α) (P Q : α → Bool) :
+    (l.filter P).length =
+      (l.filter (fun x => P x && Q x)).length + (l.filter (fun x => P x && !Q x)).length := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.filter_cons]
+      cases P x <;> cases Q x <;> simp <;> omega
+
+/-- **5-Orbit Master Inequality (`p ≥ 4`)**:
+    For ANY `S1 : List (State p 3)` with at least `p` vertices in `O0 ∪ O3` and at most `R` uncovered
+    vertices in `O1 ∪ O2 ∪ O4`:
+      `p * (p^3 + p^2 + 8) ≤ (2*p - 6) * R + (3*p^2 - 10*p + 4) * S1.length + 14 * p^2`. -/
+theorem hanoi_H3_five_orbit_master_ineq {p R : Nat} (hp : 4 ≤ p) (S1 : List (State p 3))
+    (hz : p ≤ (S1.filter isOrb03_s68).length)
+    (hR : ((allStates p 3).filter (fun v => isOrb12_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length +
+          ((allStates p 3).filter (fun v => isOrb4_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length ≤ R) :
+    p * (p ^ 3 + p ^ 2 + 8) ≤ (2 * p - 6) * R + (3 * p ^ 2 - 10 * p + 4) * S1.length + 14 * p ^ 2 := by
+  let V := allStates p 3
+  let Q : State p 3 → Bool := fun v => S1.any (fun u => closedNbB_s68 u v)
+  let u12 := (V.filter (fun v => isOrb12_s68 v && !Q v)).length
+  let u4 := (V.filter (fun v => isOrb4_s68 v && !Q v)).length
+  let z := (S1.filter isOrb03_s68).length
+  let y := (S1.filter isOrb12_s68).length
+  let x4 := (S1.filter isOrb4_s68).length
+  have hpart : S1.length = z + y + x4 := orb_partition_len_s68 S1
+  have h12_cov : (V.filter (fun v => isOrb12_s68 v && Q v)).length ≤ p * y + 2 * x4 := by
+    have h1 := filter_covered_union_le_s68 isOrb12_s68 closedNbB_s68 V S1
+    have h2 : (S1.map (fun u => (V.filter (fun v => isOrb12_s68 v && closedNbB_s68 u v)).length)).sum ≤
+        (S1.map (fun u => if isOrb03_s68 u then 0 else if isOrb12_s68 u then p else 2)).sum :=
+      sum_map_le_s68 S1 _ _ (fun u _ => cov_O12_bound_s68 u)
+    rw [sum_map_ite_orb12_s68 S1] at h2
+    exact Nat.le_trans h1 h2
+  have h4_cov : (V.filter (fun v => isOrb4_s68 v && Q v)).length ≤ (p - 2) * (z + y) + (3 * p - 8) * x4 := by
+    have h1 := filter_covered_union_le_s68 isOrb4_s68 closedNbB_s68 V S1
+    have h2 : (S1.map (fun u => (V.filter (fun v => isOrb4_s68 v && closedNbB_s68 u v)).length)).sum ≤
+        (S1.map (fun u => if isOrb4_s68 u then 3 * p - 8 else p - 2)).sum :=
+      sum_map_le_s68 S1 _ _ (fun u _ => cov_O4_bound_s68 u)
+    rw [sum_map_ite_orb4_s68 S1] at h2
+    exact Nat.le_trans h1 h2
+  have h12_eq : 2 * p * (p - 1) = (V.filter (fun v => isOrb12_s68 v && Q v)).length + u12 := by
+    rw [← orb12_card_s68 p]; exact filter_and_split_len_s68 V isOrb12_s68 Q
+  have h4_eq : p * (p - 1) * (p - 2) = (V.filter (fun v => isOrb4_s68 v && Q v)).length + u4 := by
+    rw [← orb4_card_s68 p]; exact filter_and_split_len_s68 V isOrb4_s68 Q
+  have hineq1 : 2 * p * (p - 1) ≤ u12 + p * y + 2 * x4 := by omega
+  have hineq2 : p * (p - 1) * (p - 2) ≤ u4 + (p - 2) * (z + y) + (3 * p - 8) * x4 := by omega
+  have hm1 := Nat.mul_le_mul_left (2 * p - 6) hineq1
+  have hm2 := Nat.mul_le_mul_left (p - 2) hineq2
+  have hsum := Nat.add_le_add hm1 hm2
+  obtain ⟨q, rfl⟩ : ∃ q, p = q + 4 := ⟨p - 4, by omega⟩
+  have h2p6 : 2 * (q + 4) - 6 = 2 * q + 2 := by omega
+  have hp2 : (q + 4) - 2 = q + 2 := by omega
+  have hp1 : (q + 4) - 1 = q + 3 := by omega
+  have h3p8 : 3 * (q + 4) - 8 = 3 * q + 4 := by omega
+  have hcoef : 3 * (q + 4) ^ 2 - 10 * (q + 4) + 4 = 3 * q ^ 2 + 14 * q + 12 := by
+    rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+  rw [h2p6, hp2, hp1, h3p8] at hsum
+  rw [h2p6, hcoef]
+  have hcy : (2 * q + 2) * (q + 4) + (q + 2) * (q + 2) = 3 * q ^ 2 + 14 * q + 12 := by
+    rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]; omega
+  have hcx : (2 * q + 2) * 2 + (q + 2) * (3 * q + 4) = 3 * q ^ 2 + 14 * q + 12 := by
+    rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]
+    have : q * (3 * q) = 3 * (q * q) := Nat.mul_left_comm ..
+    omega
+  have hcz : (q + 2) * (q + 2) + (2 * q ^ 2 + 10 * q + 8) = 3 * q ^ 2 + 14 * q + 12 := by
+    rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+  have hR_mul : (2 * q + 2) * u12 + (q + 2) * u4 ≤ (2 * q + 2) * R := by
+    have h1 : (q + 2) * u4 ≤ (2 * q + 2) * u4 := Nat.mul_le_mul_right u4 (by omega)
+    have h2 : (2 * q + 2) * u12 + (2 * q + 2) * u4 = (2 * q + 2) * (u12 + u4) := (Nat.mul_add ..).symm
+    have h3 : (2 * q + 2) * (u12 + u4) ≤ (2 * q + 2) * R := Nat.mul_le_mul_left _ hR
+    omega
+  have hz_mul : (2 * q ^ 2 + 10 * q + 8) * (q + 4) ≤ (2 * q ^ 2 + 10 * q + 8) * z :=
+    Nat.mul_le_mul_left _ hz
+  have hS1_eq : (3 * q ^ 2 + 14 * q + 12) * S1.length =
+      (q + 2) * (q + 2) * z + (2 * q ^ 2 + 10 * q + 8) * z +
+      ((2 * q + 2) * (q + 4) + (q + 2) * (q + 2)) * y +
+      ((2 * q + 2) * 2 + (q + 2) * (3 * q + 4)) * x4 := by
+    rw [hpart, Nat.mul_add, Nat.mul_add, hcy, hcx, ← hcz, Nat.add_mul]
+  have hsum_exp : (2 * q + 2) * (u12 + (q + 4) * y + 2 * x4) +
+      (q + 2) * (u4 + (q + 2) * (z + y) + (3 * q + 4) * x4) =
+      ((2 * q + 2) * u12 + (q + 2) * u4) +
+      (q + 2) * (q + 2) * z +
+      ((2 * q + 2) * (q + 4) + (q + 2) * (q + 2)) * y +
+      ((2 * q + 2) * 2 + (q + 2) * (3 * q + 4)) * x4 := by
+    simp only [Nat.mul_add, Nat.add_mul, Nat.mul_assoc]; omega
+  have hlhs_sf : (q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8) ≤
+      (2 * q + 2) * (2 * (q + 4) * (q + 3)) + (q + 2) * ((q + 4) * (q + 3) * (q + 2)) +
+      (2 * q ^ 2 + 10 * q + 8) * (q + 4) + 14 * (q + 4) ^ 2 := by
+    have hq2 : (q + 4) ^ 2 = q * q + 8 * q + 16 := by
+      rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+    have hq3 : (q + 4) ^ 3 = q * (q * q) + 12 * (q * q) + 48 * q + 64 := by
+      rw [Nat.pow_succ, hq2, Nat.mul_add, Nat.add_mul, Nat.add_mul, Nat.add_mul, Nat.add_mul]
+      have h1 : q * q * q = q * (q * q) := Nat.mul_assoc ..
+      have h2 : q * q * 4 = 4 * (q * q) := Nat.mul_comm ..
+      have h3 : 8 * q * q = 8 * (q * q) := Nat.mul_assoc ..
+      have h4 : 8 * q * 4 = 32 * q := by rw [Nat.mul_comm (8 * q) 4, ← Nat.mul_assoc]
+      have h5 : 16 * q = 16 * q := rfl
+      omega
+    have hq2' : q ^ 2 = q * q := Nat.pow_two q
+    have h_l : (q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8) =
+        q * (q * (q * q)) + 17 * (q * (q * q)) + 108 * (q * q) + 312 * q + 352 := by
+      rw [hq3, hq2]
+      have h1 : q * (12 * (q * q)) = 12 * (q * (q * q)) := Nat.mul_left_comm ..
+      have h2 : q * (48 * q) = 48 * (q * q) := Nat.mul_left_comm ..
+      have h3 : q * (8 * q) = 8 * (q * q) := Nat.mul_left_comm ..
+      have h4 : q * 64 = 64 * q := Nat.mul_comm ..
+      have h5 : q * 16 = 16 * q := Nat.mul_comm ..
+      have h6 : q * 8 = 8 * q := Nat.mul_comm ..
+      simp only [Nat.add_mul, Nat.mul_add]
+      rw [h1, h2, h3, h4, h5, h6]; omega
+    have h_r1 : (2 * q + 2) * (2 * (q + 4) * (q + 3)) = 4 * (q * (q * q)) + 32 * (q * q) + 76 * q + 48 := by
+      have h0 : 2 * (q + 4) * (q + 3) = 2 * (q * q) + 14 * q + 24 := by
+        simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have : q * 3 = 3 * q := Nat.mul_comm ..
+        omega
+      rw [h0]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+      have h1 : q * (2 * (q * q)) = 2 * (q * (q * q)) := Nat.mul_left_comm ..
+      have h2 : q * (14 * q) = 14 * (q * q) := Nat.mul_left_comm ..
+      have h3 : q * 24 = 24 * q := Nat.mul_comm ..
+      rw [h1, h2, h3]; omega
+    have h_r2 : (q + 2) * ((q + 4) * (q + 3) * (q + 2)) =
+        q * (q * (q * q)) + 11 * (q * (q * q)) + 44 * (q * q) + 76 * q + 48 := by
+      have h0 : (q + 4) * (q + 3) * (q + 2) = q * (q * q) + 9 * (q * q) + 26 * q + 24 := by
+        have h00 : (q + 4) * (q + 3) = q * q + 7 * q + 12 := by
+          simp only [Nat.add_mul, Nat.mul_add]; have : q * 3 = 3 * q := Nat.mul_comm ..; omega
+        rw [h00]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * (q * 2) = 2 * (q * q) := by rw [Nat.mul_comm q 2, Nat.mul_left_comm]
+        have h2 : q * 2 = 2 * q := Nat.mul_comm ..
+        rw [h1, h2]; omega
+      rw [h0]; simp only [Nat.add_mul, Nat.mul_add]
+      have h1 : q * (9 * (q * q)) = 9 * (q * (q * q)) := Nat.mul_left_comm ..
+      have h2 : q * (26 * q) = 26 * (q * q) := Nat.mul_left_comm ..
+      have h3 : q * 24 = 24 * q := Nat.mul_comm ..
+      rw [h1, h2, h3]; omega
+    have h_r3 : (2 * q ^ 2 + 10 * q + 8) * (q + 4) = 2 * (q * (q * q)) + 18 * (q * q) + 48 * q + 32 := by
+      rw [hq2']; simp only [Nat.add_mul, Nat.mul_add]
+      have h0 : 2 * (q * q) * q = 2 * (q * (q * q)) := by rw [Nat.mul_assoc, Nat.mul_assoc]
+      have h1 : 2 * (q * q) * 4 = 8 * (q * q) := by rw [Nat.mul_comm (2 * (q * q)) 4, ← Nat.mul_assoc]
+      have h2 : 10 * q * q = 10 * (q * q) := Nat.mul_assoc ..
+      have h3 : 10 * q * 4 = 40 * q := by rw [Nat.mul_comm (10 * q) 4, ← Nat.mul_assoc]
+      omega
+    rw [h_l, h_r1, h_r2, h_r3, hq2]; omega
+  omega
+
+-- ============================================================
+-- 5. Extreme-Clique Lemma & Pure Domination Lower Bounds
+-- ============================================================
+
+theorem hanoi_H3_ext_closedNb_iff_s68 {p : Nat} (a : Fin p) (u : State p 3) :
+    ClosedNb (HanoiAdj (p := p) (n := 3)) (extState a) u ↔
+      u ⟨1, by decide⟩ = a ∧ u ⟨2, by decide⟩ = a := by
+  constructor
+  · intro hcl
+    rcases closedNb_H3_cases_s68 hcl with ⟨e1, e2⟩ | ⟨_, _, hne, _⟩ | ⟨_, _, hne, _, _, _⟩
+    · exact ⟨e1, e2⟩
+    · exact absurd rfl hne
+    · exact absurd rfl hne
+  · intro ⟨h1, h2⟩
+    by_cases h0 : u ⟨0, by decide⟩ = a
+    · left; funext i; match i with | ⟨0, _⟩ => exact h0.symm | ⟨1, _⟩ => exact h1.symm | ⟨2, _⟩ => exact h2.symm
+    · right
+      refine ⟨⟨0, by decide⟩, Ne.symm h0, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      match i with
+      | ⟨0, _⟩ => exact absurd rfl hi
+      | ⟨1, _⟩ => exact h1.symm
+      | ⟨2, _⟩ => exact h2.symm
+
+theorem hanoi_H3_ext_closedNb_clique_s68 {p : Nat} (a : Fin p) {u v : State p 3}
+    (hu : ClosedNb (HanoiAdj (p := p) (n := 3)) (extState a) u)
+    (hv : ClosedNb (HanoiAdj (p := p) (n := 3)) (extState a) v) :
+    u = v ∨ HanoiAdj (p := p) (n := 3) u v := by
+  obtain ⟨hu1, hu2⟩ := (hanoi_H3_ext_closedNb_iff_s68 a u).mp hu
+  obtain ⟨hv1, hv2⟩ := (hanoi_H3_ext_closedNb_iff_s68 a v).mp hv
+  by_cases h0 : u ⟨0, by decide⟩ = v ⟨0, by decide⟩
+  · left; funext i; match i with
+    | ⟨0, _⟩ => exact h0
+    | ⟨1, _⟩ => exact hu1.trans hv1.symm
+    | ⟨2, _⟩ => exact hu2.trans hv2.symm
+  · right
+    refine ⟨⟨0, by decide⟩, h0, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+    match i with
+    | ⟨0, _⟩ => exact absurd rfl hi
+    | ⟨1, _⟩ => exact hu1.trans hv1.symm
+    | ⟨2, _⟩ => exact hu2.trans hv2.symm
+
+/-- **5-Orbit Universal `H_p^3` Domination Lower Bound (`p ≥ 4`)**:
+    `(3*p^2 - 10*p + 4) * |L| + 14*p^2 ≥ p * (p^3 + p^2 + 8)`. -/
+theorem hanoi_H3_dom_five_orbit_lower {p : Nat} (hp : 4 ≤ p) (L : List (State p 3))
+    (hdom : IsDomList (HanoiAdj (p := p) (n := 3)) L) :
+    p * (p ^ 3 + p ^ 2 + 8) ≤ (3 * p ^ 2 - 10 * p + 4) * L.length + 14 * p ^ 2 := by
+  have hz : p ≤ (L.filter isOrb03_s68).length := by
+    let pick : Fin p → State p 3 := fun a => Classical.choose (hdom (extState a))
+    have hpick_mem : ∀ a : Fin p, pick a ∈ L.filter isOrb03_s68 := fun a => by
+      have hsp := Classical.choose_spec (hdom (extState a))
+      have hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) (extState a) (pick a) :=
+        hsp.2.elim (fun e => Or.inl e.symm) (fun h => Or.inr (hanoiAdj_symm h))
+      have ⟨h1, h2⟩ := (hanoi_H3_ext_closedNb_iff_s68 a (pick a)).mp hcl
+      exact List.mem_filter.mpr ⟨hsp.1, decide_eq_true (h1.trans h2.symm)⟩
+    have hpick_inj : ∀ a1 a2 : Fin p, pick a1 = pick a2 → a1 = a2 := fun a1 a2 heq => by
+      have h1 := ((hanoi_H3_ext_closedNb_iff_s68 a1 (pick a1)).mp
+        ((Classical.choose_spec (hdom (extState a1))).2.elim (fun e => Or.inl e.symm) (fun h => Or.inr (hanoiAdj_symm h)))).1
+      have h2 := ((hanoi_H3_ext_closedNb_iff_s68 a2 (pick a2)).mp
+        ((Classical.choose_spec (hdom (extState a2))).2.elim (fun e => Or.inl e.symm) (fun h => Or.inr (hanoiAdj_symm h)))).1
+      rw [heq] at h1; exact h1.symm.trans h2
+    have hnd : ((List.finRange p).map pick).Nodup := nodup_map_inj pick hpick_inj (List.nodup_finRange p)
+    have hle := nodup_length_le_of_subset _ _ hnd (fun u hu => by
+      obtain ⟨a, _, rfl⟩ := List.mem_map.mp hu; exact hpick_mem a)
+    rw [List.length_map, List.length_finRange] at hle; exact hle
+  have hR0 : ((allStates p 3).filter (fun v => isOrb12_s68 v && !L.any (fun u => closedNbB_s68 u v))).length +
+      ((allStates p 3).filter (fun v => isOrb4_s68 v && !L.any (fun u => closedNbB_s68 u v))).length ≤ 0 := by
+    have hall : ∀ v : State p 3, L.any (fun u => closedNbB_s68 u v) = true := fun v => by
+      obtain ⟨u, hu, hcl⟩ := hdom v
+      exact List.any_eq_true.mpr ⟨u, hu, (closedNbB_s68_iff u v).mpr hcl⟩
+    have h1 : (allStates p 3).filter (fun v => isOrb12_s68 v && !L.any (fun u => closedNbB_s68 u v)) = [] := by
+      have : ∀ l : List (State p 3), l.filter (fun v => isOrb12_s68 v && !L.any (fun u => closedNbB_s68 u v)) = [] := fun l => by
+        induction l with | nil => rfl | cons x xs ih => simp [hall x, ih]
+      exact this _
+    have h2 : (allStates p 3).filter (fun v => isOrb4_s68 v && !L.any (fun u => closedNbB_s68 u v)) = [] := by
+      have : ∀ l : List (State p 3), l.filter (fun v => isOrb4_s68 v && !L.any (fun u => closedNbB_s68 u v)) = [] := fun l => by
+        induction l with | nil => rfl | cons x xs ih => simp [hall x, ih]
+      exact this _
+    rw [h1, h2]; simp
+  have hm := hanoi_H3_five_orbit_master_ineq hp L hz hR0
+  simp only [Nat.mul_zero, Nat.zero_add] at hm
+  exact hm
+
+/-- **Tightened `H_6^3` Domination Sandwich (`v26.0.0`)**: `21 ≤ γ(H_6^3) ≤ 25`. -/
+theorem domination_H63_bounds :
+    (∀ L : List (State 6 3), IsDomList (HanoiAdj (p := 6) (n := 3)) L → 21 ≤ L.length) ∧
+    (∃ L : List (State 6 3), IsDomList (HanoiAdj (p := 6) (n := 3)) L ∧ L.length = 25) := by
+  refine ⟨fun L hdom => ?_, domination_H63_le_25⟩
+  have h := hanoi_H3_dom_five_orbit_lower (p := 6) (by decide) L hdom
+  omega
+
+/-- **Tightened `H_7^3` Domination Sandwich (`v26.0.0`)**: `27 ≤ γ(H_7^3) ≤ 31`. -/
+theorem domination_H73_bounds :
+    (∀ L : List (State 7 3), IsDomList (HanoiAdj (p := 7) (n := 3)) L → 27 ≤ L.length) ∧
+    (∃ L : List (State 7 3), IsDomList (HanoiAdj (p := 7) (n := 3)) L ∧ L.length = 31) := by
+  refine ⟨fun L hdom => ?_, ?_⟩
+  · have h := hanoi_H3_dom_five_orbit_lower (p := 7) (by decide) L hdom
+    omega
+  · obtain ⟨L, hdom, hlen⟩ := hanoi_H3_star_odd_dom (k := 3) (by decide)
+    exact ⟨L, hdom, by simpa using hlen⟩
+
+/-- **Tightened `H_8^3` Domination Sandwich (`v26.0.0`)**: `33 ≤ γ(H_8^3) ≤ 40`. -/
+theorem domination_H83_bounds :
+    (∀ L : List (State 8 3), IsDomList (HanoiAdj (p := 8) (n := 3)) L → 33 ≤ L.length) ∧
+    (∃ L : List (State 8 3), IsDomList (HanoiAdj (p := 8) (n := 3)) L ∧ L.length = 40) := by
+  refine ⟨fun L hdom => ?_, ?_⟩
+  · have h := hanoi_H3_dom_five_orbit_lower (p := 8) (by decide) L hdom
+    omega
+  · obtain ⟨L, hdom, hlen⟩ := hanoi_H3_star_even_dom (k := 4) (by decide)
+    exact ⟨L, hdom, by simpa using hlen⟩
+
+-- ============================================================
+-- 6. 5-Orbit Master Dominator Chromatic Theorem & Complete `χ_d(H_p^3)` for ALL `p ≥ 1`
+-- ============================================================
+
+/-- **5-Orbit Extreme-Clique Master Dominator Chromatic Lower Bound (`p ≥ 4`)**:
+    If `γ(H_p^3) ≤ B` and `(9*p^2 - 32*p + 18) * B + 10*p^3 + 18*p^2 < 5*p^4 + 16*p`,
+    then every dominator coloring of `H_p^3` uses at least `γ + p` colors! -/
+theorem dominator_chromatic_hanoi_n3_five_orbit_lower {p γ B : Nat} (hp : 4 ≤ p)
+    (hγ_le : γ ≤ B)
+    (hγ_lb : ∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)
+    (hineq : (9 * p ^ 2 - 32 * p + 18) * B + 10 * p ^ 3 + 18 * p ^ 2 < 5 * p ^ 4 + 16 * p) :
+    ∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → γ + p ≤ k := by
+  intro k c hc
+  by_cases hge : γ + p ≤ k
+  · exact hge
+  · exfalso
+    have hk_lt : k < γ + p := by omega
+    have hc_proper : IsProperColoring (HanoiAdj (p := p) (n := 3)) k c := hc.1
+    let V := allStates p 3
+    have hV_len : V.length = p ^ 3 := allStates_length 3
+    have hV_nd : V.Nodup := allStates_nodup 3
+    let domOfV : State p 3 → Fin k := fun v => Classical.choose (hc.2 v)
+    let isDomCol : Fin k → Bool := fun j => V.any (fun v => decide (domOfV v = j))
+    let D := (List.finRange k).filter isDomCol
+    let U := (List.finRange k).filter (fun j => !isDomCol j)
+    have hDU_sum : D.length + U.length = k := by
+      have := filter_add_not_len (List.finRange k) isDomCol; rwa [List.length_finRange] at this
+    have hD_nd : D.Nodup := nodup_filter_fin _ _ (List.nodup_finRange k)
+    have hD_ge_γ : γ ≤ D.length := by
+      let repOf : Fin k → State p 3 := fun j =>
+        @dite _ (∃ v : State p 3, c v = j) (Classical.propDecidable _)
+          (fun h => Classical.choose h) (fun _ => extState ⟨0, by omega⟩)
+      have hdom : IsDomList (HanoiAdj (p := p) (n := 3)) (D.map repOf) := fun v => by
+        let j := domOfV v
+        have hjD : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j, List.any_eq_true.mpr ⟨v, allStates_complete 3 v, decide_eq_true rfl⟩⟩
+        have hex : ∃ u : State p 3, c u = j := (Classical.choose_spec (hc.2 v)).1
+        have hrep_col : c (repOf j) = j := by
+          dsimp only [repOf]; rw [dite_eq_left hex]; exact Classical.choose_spec hex
+        have hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) v (repOf j) :=
+          (Classical.choose_spec (hc.2 v)).2 (repOf j) hrep_col
+        exact ⟨repOf j, List.mem_map.mpr ⟨j, hjD, rfl⟩,
+          hcl.elim (fun e => Or.inl e.symm) (fun h => Or.inr (hanoiAdj_symm h))⟩
+      have hlen := hγ_lb (D.map repOf) hdom
+      rw [List.length_map] at hlen; exact hlen
+    let classLen : Fin k → Nat := fun j => (V.filter (fun v => c v == j)).length
+    let domCount : Fin k → Nat := fun j => (V.filter (fun v => decide (domOfV v = j))).length
+    let D1 := D.filter (fun j => classLen j == 1)
+    let D2 := D.filter (fun j => classLen j == 2)
+    let D3 := D.filter (fun j => !(classLen j == 1) && !(classLen j == 2))
+    have hD_pos : ∀ j ∈ D, 1 ≤ classLen j := fun j hj => by
+      obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hj).2
+      obtain ⟨u₀, hu0⟩ := (Classical.choose_spec (hc.2 v₀)).1
+      have hmem : u₀ ∈ V.filter (fun v => c v == j) :=
+        List.mem_filter.mpr ⟨allStates_complete 3 u₀, beq_iff_eq.mpr (hu0.trans (of_decide_eq_true hv0))⟩
+      cases hf : V.filter (fun v => c v == j) with
+      | nil => rw [hf] at hmem; cases hmem
+      | cons _ _ => change (V.filter (fun v => c v == j)).length ≥ 1; rw [hf]; simp
+    have hD_split : ∀ (l : List (Fin k)) (g : Fin k → Nat),
+        (l.map g).sum = ((l.filter (fun j => classLen j == 1)).map g).sum +
+          ((l.filter (fun j => classLen j == 2)).map g).sum +
+          ((l.filter (fun j => !(classLen j == 1) && !(classLen j == 2))).map g).sum := fun l g => by
+      induction l with
+      | nil => simp
+      | cons j js ih =>
+          simp only [List.map_cons, List.sum_cons, List.filter_cons]
+          by_cases h1 : classLen j == 1
+          · have h2 : (classLen j == 2) = false := by
+              have := beq_iff_eq.mp h1; exact beq_false_of_ne (by omega)
+            simp [h1, h2]; omega
+          · have h1f : (classLen j == 1) = false := Bool.eq_false_iff.mpr h1
+            by_cases h2 : classLen j == 2
+            · simp [h1f, h2]; omega
+            · have h2f : (classLen j == 2) = false := Bool.eq_false_iff.mpr h2
+              simp [h1f, h2f]; omega
+    have hD_len_split : D.length = D1.length + D2.length + D3.length := by
+      have h := hD_split D (fun _ => 1)
+      have h1 : ∀ l : List (Fin k), (l.map (fun _ => 1)).sum = l.length := fun l => by
+        induction l with | nil => simp | cons _ _ ih => simp [ih]; omega
+      rw [h1 D, h1 D1, h1 D2, h1 D3] at h; exact h
+    have hD2_dom : (D2.map domCount).sum ≤ 2 * D2.length :=
+      sum_map_le_const_mul D2 domCount 2 (fun j hj => by
+        have hlen2 : (V.filter (fun v => c v == j)).length = 2 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+        cases hf : V.filter (fun v => c v == j) with
+        | nil => rw [hf] at hlen2; simp at hlen2
+        | cons u₁ r1 =>
+            cases r1 with
+            | nil => rw [hf] at hlen2; simp at hlen2
+            | cons u₂ _ =>
+                have hnd_f : (V.filter (fun v => c v == j)).Nodup := nodup_filter_fin _ _ hV_nd
+                rw [hf] at hnd_f
+                have hu12 : u₁ ≠ u₂ := fun e => (List.nodup_cons.mp hnd_f).1 (e ▸ List.mem_cons_self ..)
+                have hm1 : u₁ ∈ V.filter (fun v => c v == j) := by rw [hf]; exact List.mem_cons_self ..
+                have hm2 : u₂ ∈ V.filter (fun v => c v == j) := by rw [hf]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+                have hu1_col : c u₁ = j := beq_iff_eq.mp (List.mem_filter.mp hm1).2
+                have hu2_col : c u₂ = j := beq_iff_eq.mp (List.mem_filter.mp hm2).2
+                have hnonadj : ¬HanoiAdj (p := p) (n := 3) u₁ u₂ := fun hadj => hc_proper u₁ u₂ hadj (hu1_col.trans hu2_col.symm)
+                refine hanoi_nonadj_common_nb_le_two hu12 hnonadj _ (nodup_filter_fin _ V hV_nd) (fun w hw => ?_)
+                have hwj : domOfV w = j := of_decide_eq_true (List.mem_filter.mp hw).2
+                have hwa := (Classical.choose_spec (hc.2 w)).2 u₁ (hu1_col.trans hwj.symm)
+                have hwb := (Classical.choose_spec (hc.2 w)).2 u₂ (hu2_col.trans hwj.symm)
+                have hwa' : HanoiAdj (p := p) (n := 3) u₁ w := by
+                  rcases hwa with rfl | h
+                  · exfalso; rcases hwb with h' | h'
+                    · exact hu12 h'
+                    · exact hnonadj h'
+                  · exact hanoiAdj_symm h
+                have hwb' : HanoiAdj (p := p) (n := 3) u₂ w := by
+                  rcases hwb with rfl | h
+                  · exact absurd hwa' hnonadj
+                  · exact hanoiAdj_symm h
+                exact ⟨hwa', hwb'⟩)
+    have hD3_dom : (D3.map domCount).sum ≤ 1 * D3.length :=
+      sum_map_le_const_mul D3 domCount 1 (fun j hj => by
+        have hlen3 : 3 ≤ (V.filter (fun v => c v == j)).length := by
+          have hjD : j ∈ D := (List.mem_filter.mp hj).1
+          have hpos := hD_pos j hjD
+          have hnf := (Bool.and_eq_true _ _).mp (List.mem_filter.mp hj).2
+          have hne1 : classLen j ≠ 1 := fun e => by have := hnf.1; simp [e] at this
+          have hne2 : classLen j ≠ 2 := fun e => by have := hnf.2; simp [e] at this
+          change 3 ≤ classLen j; omega
+        have hfeq : ∃ a b d rest, V.filter (fun u => c u == j) = a :: b :: d :: rest := by
+          cases h1 : V.filter (fun u => c u == j) with
+          | nil => simp [h1] at hlen3
+          | cons a r1 =>
+              cases h2 : r1 with
+              | nil => simp [h1, h2] at hlen3
+              | cons b r2 =>
+                  cases h3 : r2 with
+                  | nil => simp [h1, h2, h3] at hlen3
+                  | cons d r3 => exact ⟨a, b, d, r3, rfl⟩
+        obtain ⟨a, b, d, rest, hf⟩ := hfeq
+        have hnd_c : (V.filter (fun u => c u == j)).Nodup := nodup_filter_fin _ V hV_nd
+        rw [hf] at hnd_c
+        have hc1 := List.nodup_cons.mp hnd_c; have hc2 := List.nodup_cons.mp hc1.2
+        have hab : a ≠ b := fun e => hc1.1 (by simp [e])
+        have had : a ≠ d := fun e => hc1.1 (by simp [e])
+        have hbd : b ≠ d := fun e => hc2.1 (by simp [e])
+        have hma : a ∈ V.filter (fun u => c u == j) := by rw [hf]; exact List.mem_cons_self ..
+        have hmb : b ∈ V.filter (fun u => c u == j) := by rw [hf]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+        have hmd : d ∈ V.filter (fun u => c u == j) := by rw [hf]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+        have hca : c a = j := beq_iff_eq.mp (List.mem_filter.mp hma).2
+        have hcb : c b = j := beq_iff_eq.mp (List.mem_filter.mp hmb).2
+        have hcd : c d = j := beq_iff_eq.mp (List.mem_filter.mp hmd).2
+        have hnab : ¬HanoiAdj (p := p) (n := 3) a b := fun h => hc_proper a b h (hca.trans hcb.symm)
+        have hnad : ¬HanoiAdj (p := p) (n := 3) a d := fun h => hc_proper a d h (hca.trans hcd.symm)
+        have hnbd : ¬HanoiAdj (p := p) (n := 3) b d := fun h => hc_proper b d h (hcb.trans hcd.symm)
+        cases hd : V.filter (fun v => decide (domOfV v = j)) with
+        | nil => change (V.filter (fun v => decide (domOfV v = j))).length ≤ 1; rw [hd]; simp
+        | cons v₁ d1 =>
+            cases d1 with
+            | nil => change (V.filter (fun v => decide (domOfV v = j))).length ≤ 1; rw [hd]; simp
+            | cons v₂ _ =>
+                exfalso
+                have hnd_d : (V.filter (fun v => decide (domOfV v = j))).Nodup := nodup_filter_fin _ _ hV_nd
+                rw [hd] at hnd_d
+                have hv12 : v₁ ≠ v₂ := fun e => (List.nodup_cons.mp hnd_d).1 (e ▸ List.mem_cons_self ..)
+                have hmv1 : v₁ ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hd]; exact List.mem_cons_self ..
+                have hmv2 : v₂ ∈ V.filter (fun v => decide (domOfV v = j)) := by rw [hd]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+                have hv1j : domOfV v₁ = j := of_decide_eq_true (List.mem_filter.mp hmv1).2
+                have hv2j : domOfV v₂ = j := of_decide_eq_true (List.mem_filter.mp hmv2).2
+                exact hv12 (hanoi_dom_class_ge_three_unique_dom hab had hbd hnab hnad hnbd
+                  ((Classical.choose_spec (hc.2 v₁)).2 a (hca.trans hv1j.symm))
+                  ((Classical.choose_spec (hc.2 v₁)).2 b (hcb.trans hv1j.symm))
+                  ((Classical.choose_spec (hc.2 v₁)).2 d (hcd.trans hv1j.symm))
+                  ((Classical.choose_spec (hc.2 v₂)).2 a (hca.trans hv2j.symm))
+                  ((Classical.choose_spec (hc.2 v₂)).2 b (hcb.trans hv2j.symm))
+                  ((Classical.choose_spec (hc.2 v₂)).2 d (hcd.trans hv2j.symm))))
+    have hBound2 : (p - U.length) * p ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length := by
+      have hU_card : (U.map classLen).sum ≤ p ^ 2 * U.length :=
+        sum_map_le_const_mul U classLen (p ^ 2) (fun j _ =>
+          (indep_number_hanoi_exact (p := p) (n := 3) (by omega) (by decide)).2 _
+            ⟨nodup_filter_fin _ _ hV_nd, fun u hu v hv hadj =>
+              hc_proper u v hadj
+                ((beq_iff_eq.mp (List.mem_filter.mp hu).2).trans (beq_iff_eq.mp (List.mem_filter.mp hv).2).symm)⟩)
+      have hD1_card : (D1.map classLen).sum ≤ D1.length := by
+        have := sum_map_le_const_mul D1 classLen 1 (fun j hj => by
+          have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+        omega
+      have hD2_card : (D2.map classLen).sum ≤ 2 * D2.length :=
+        sum_map_le_const_mul D2 classLen 2 (fun j hj => by
+          have := beq_iff_eq.mp (List.mem_filter.mp hj).2; omega)
+      have hD3_card : (D3.map classLen).sum ≤ 3 * D3.length :=
+        sum_map_le_const_mul D3 classLen 3 (fun j hj => by
+          have hjD : j ∈ D := (List.mem_filter.mp hj).1
+          obtain ⟨v₀, _, hv0⟩ := List.any_eq_true.mp (List.mem_filter.mp hjD).2
+          have hdom_v0 : ∀ u : State p 3, c u = j → ClosedNb (HanoiAdj (p := p) (n := 3)) v₀ u :=
+            fun u hu => (Classical.choose_spec (hc.2 v₀)).2 u (hu.trans (of_decide_eq_true hv0).symm)
+          exact hanoi_dom_class_card_le_n (n := 3) (by decide) c hc_proper j v₀ hdom_v0)
+      have hV_col_sum : p ^ 3 = (D.map classLen).sum + (U.map classLen).sum := by
+        have hpart := sum_filter_eq_length V (List.finRange k) c (List.nodup_finRange k)
+          (fun v _ => List.mem_finRange (c v))
+        rw [hV_len] at hpart
+        have hsame : (List.finRange k).map (fun j => (V.filter (fun v => decide (c v = j))).length) =
+            (List.finRange k).map classLen := by
+          refine List.map_congr_left (fun j _ => ?_)
+          dsimp only [classLen]; congr 1
+        rw [hsame] at hpart
+        have hsp : ∀ l : List (Fin k), (l.map classLen).sum =
+            ((l.filter isDomCol).map classLen).sum + ((l.filter (fun j => !isDomCol j)).map classLen).sum := fun l => by
+          induction l with | nil => simp | cons j js ih =>
+            simp only [List.map_cons, List.sum_cons, List.filter_cons]
+            cases isDomCol j <;> simp <;> omega
+        rw [← hpart]; exact hsp (List.finRange k)
+      have hD_card_split : (D.map classLen).sum = (D1.map classLen).sum + (D2.map classLen).sum + (D3.map classLen).sum :=
+        hD_split D classLen
+      have hU_le_p : U.length ≤ p := by omega
+      have hmul_sub : (p - U.length) * p ^ 2 + U.length * p ^ 2 = p ^ 3 := by
+        rw [← Nat.add_mul, show p - U.length + U.length = p by omega, Nat.mul_comm p (p ^ 2), ← Nat.pow_succ]
+      have hcomm : p ^ 2 * U.length = U.length * p ^ 2 := Nat.mul_comm ..
+      omega
+    let singleOf : Fin k → State p 3 := fun j =>
+      match V.filter (fun v => c v == j) with
+      | u :: _ => u
+      | [] => extState ⟨0, by omega⟩
+    have hsingle_col : ∀ j ∈ D1, c (singleOf j) = j := fun j hj => by
+      have hlen1 : (V.filter (fun v => c v == j)).length = 1 := beq_iff_eq.mp (List.mem_filter.mp hj).2
+      dsimp only [singleOf]
+      cases hf : V.filter (fun v => c v == j) with
+      | nil => rw [hf] at hlen1; simp at hlen1
+      | cons u _ =>
+          have hm : u ∈ V.filter (fun v => c v == j) := by rw [hf]; exact List.mem_cons_self ..
+          exact beq_iff_eq.mp (List.mem_filter.mp hm).2
+    let S1 : List (State p 3) := D1.map singleOf
+    have hS1_len : S1.length = D1.length := List.length_map ..
+    have hz_S1 : p ≤ (S1.filter isOrb03_s68).length := by
+      let f_ext : Fin p → State p 3 := fun a => singleOf (domOfV (extState a))
+      have hf_dom1 : ∀ a : Fin p, domOfV (extState a) ∈ D1 := fun a => by
+        let j := domOfV (extState a)
+        have hjD : j ∈ D := List.mem_filter.mpr ⟨List.mem_finRange j,
+          List.any_eq_true.mpr ⟨extState a, allStates_complete 3 _, decide_eq_true rfl⟩⟩
+        have hpos := hD_pos j hjD
+        have hle1 : classLen j ≤ 1 := by
+          cases hf : V.filter (fun v => c v == j) with
+          | nil => change (V.filter (fun v => c v == j)).length ≤ 1; rw [hf]; simp
+          | cons u₁ r1 =>
+              cases r1 with
+              | nil => change (V.filter (fun v => c v == j)).length ≤ 1; rw [hf]; simp
+              | cons u₂ _ =>
+                  exfalso
+                  have hnd_f : (V.filter (fun v => c v == j)).Nodup := nodup_filter_fin _ _ hV_nd
+                  rw [hf] at hnd_f
+                  have hu12 : u₁ ≠ u₂ := fun e => (List.nodup_cons.mp hnd_f).1 (e ▸ List.mem_cons_self ..)
+                  have hm1 : u₁ ∈ V.filter (fun v => c v == j) := by rw [hf]; exact List.mem_cons_self ..
+                  have hm2 : u₂ ∈ V.filter (fun v => c v == j) := by rw [hf]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+                  have hc1 : c u₁ = j := beq_iff_eq.mp (List.mem_filter.mp hm1).2
+                  have hc2 : c u₂ = j := beq_iff_eq.mp (List.mem_filter.mp hm2).2
+                  have hcl1 := (Classical.choose_spec (hc.2 (extState a))).2 u₁ hc1
+                  have hcl2 := (Classical.choose_spec (hc.2 (extState a))).2 u₂ hc2
+                  rcases hanoi_H3_ext_closedNb_clique_s68 a hcl1 hcl2 with e | hadj
+                  · exact hu12 e
+                  · exact hc_proper u₁ u₂ hadj (hc1.trans hc2.symm)
+        exact List.mem_filter.mpr ⟨hjD, beq_iff_eq.mpr (by dsimp only [j] at hpos hle1; omega)⟩
+      have hf_cl : ∀ a : Fin p, ClosedNb (HanoiAdj (p := p) (n := 3)) (extState a) (f_ext a) := fun a =>
+        (Classical.choose_spec (hc.2 (extState a))).2 (f_ext a) (hsingle_col _ (hf_dom1 a))
+      have hf_mem : ∀ a : Fin p, f_ext a ∈ S1.filter isOrb03_s68 := fun a => by
+        have ⟨h1, h2⟩ := (hanoi_H3_ext_closedNb_iff_s68 a (f_ext a)).mp (hf_cl a)
+        exact List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hf_dom1 a, rfl⟩, decide_eq_true (h1.trans h2.symm)⟩
+      have hf_inj : ∀ a1 a2 : Fin p, f_ext a1 = f_ext a2 → a1 = a2 := fun a1 a2 heq => by
+        have h1 := ((hanoi_H3_ext_closedNb_iff_s68 a1 (f_ext a1)).mp (hf_cl a1)).1
+        have h2 := ((hanoi_H3_ext_closedNb_iff_s68 a2 (f_ext a2)).mp (hf_cl a2)).1
+        rw [heq] at h1; exact h1.symm.trans h2
+      have hnd : ((List.finRange p).map f_ext).Nodup := nodup_map_inj f_ext hf_inj (List.nodup_finRange p)
+      have hle := nodup_length_le_of_subset _ _ hnd (fun u hu => by
+        obtain ⟨a, _, rfl⟩ := List.mem_map.mp hu; exact hf_mem a)
+      rw [List.length_map, List.length_finRange] at hle; exact hle
+    have hR_S1 : ((V.filter (fun v => isOrb12_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length +
+        (V.filter (fun v => isOrb4_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length) ≤
+        2 * D2.length + D3.length := by
+      let unc := V.filter (fun v => !S1.any (fun u => closedNbB_s68 u v))
+      have hdisj : (V.filter (fun v => isOrb12_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length +
+          (V.filter (fun v => isOrb4_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length ≤ unc.length := by
+        have hgen : ∀ l : List (State p 3),
+            (l.filter (fun v => isOrb12_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length +
+            (l.filter (fun v => isOrb4_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length ≤
+            (l.filter (fun v => !S1.any (fun u => closedNbB_s68 u v))).length := fun l => by
+          induction l with
+          | nil => simp
+          | cons v vs ih =>
+              simp only [List.filter_cons]
+              by_cases h12 : isOrb12_s68 v = true
+              · have h4f : isOrb4_s68 v = false := by
+                  have ⟨_, h0⟩ := of_decide_eq_true h12
+                  exact decide_eq_false (fun h => h0.elim h.1 h.2.1)
+                cases S1.any (fun u => closedNbB_s68 u v) <;> simp [h12, h4f] <;> omega
+              · have h12f : isOrb12_s68 v = false := Bool.eq_false_iff.mpr h12
+                cases isOrb4_s68 v <;> cases S1.any (fun u => closedNbB_s68 u v) <;> simp [h12f] <;> omega
+        exact hgen V
+      have hunc_sub : ∀ v ∈ unc, domOfV v ∈ D2 ++ D3 := fun v hv => by
+        have hnot : S1.any (fun u => closedNbB_s68 u v) = false := by
+          cases h : S1.any (fun u => closedNbB_s68 u v) with
+          | false => rfl
+          | true => have ht := (List.mem_filter.mp hv).2; rw [h] at ht; cases ht
+        have hjD : domOfV v ∈ D := List.mem_filter.mpr ⟨List.mem_finRange _,
+          List.any_eq_true.mpr ⟨v, allStates_complete 3 v, decide_eq_true rfl⟩⟩
+        have hnot1 : domOfV v ∉ D1 := fun h1 => by
+          have hcl : ClosedNb (HanoiAdj (p := p) (n := 3)) (singleOf (domOfV v)) v :=
+            ((Classical.choose_spec (hc.2 v)).2 _ (hsingle_col _ h1)).elim
+              (fun e => Or.inl e.symm) (fun h => Or.inr (hanoiAdj_symm h))
+          have htr : S1.any (fun u => closedNbB_s68 u v) = true :=
+            List.any_eq_true.mpr ⟨singleOf (domOfV v), List.mem_map.mpr ⟨_, h1, rfl⟩, (closedNbB_s68_iff _ _).mpr hcl⟩
+          rw [htr] at hnot; cases hnot
+        have hne1 : (classLen (domOfV v) == 1) = false :=
+          Bool.eq_false_iff.mpr (fun e => hnot1 (List.mem_filter.mpr ⟨hjD, e⟩))
+        rw [List.mem_append]
+        by_cases h2 : classLen (domOfV v) == 2
+        · left; exact List.mem_filter.mpr ⟨hjD, h2⟩
+        · right; exact List.mem_filter.mpr ⟨hjD, by simp [hne1, Bool.eq_false_iff.mpr h2]⟩
+      have hD23_nd : (D2 ++ D3).Nodup := by
+        refine nodup_append_s44 (nodup_filter_fin _ _ hD_nd) (nodup_filter_fin _ _ hD_nd) (fun j h2 h3 => ?_)
+        have h2t := (List.mem_filter.mp h2).2
+        have h3f := ((Bool.and_eq_true _ _).mp (List.mem_filter.mp h3).2).2
+        rw [h2t] at h3f; cases h3f
+      have hpart_unc := sum_filter_eq_length unc (D2 ++ D3) domOfV hD23_nd hunc_sub
+      have hle_dom : ((D2 ++ D3).map (fun j => (unc.filter (fun v => decide (domOfV v = j))).length)).sum ≤
+          ((D2 ++ D3).map domCount).sum :=
+        sum_map_le_s68 (D2 ++ D3) _ _ (fun j _ =>
+          nodup_length_le_of_subset _ _ (nodup_filter_fin _ _ (nodup_filter_fin _ _ hV_nd))
+            (fun v hv => List.mem_filter.mpr ⟨allStates_complete 3 v, (List.mem_filter.mp hv).2⟩))
+      have hle_tot : (V.filter (fun v => isOrb12_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length +
+          (V.filter (fun v => isOrb4_s68 v && !S1.any (fun u => closedNbB_s68 u v))).length ≤
+          (D2.map domCount).sum + (D3.map domCount).sum :=
+        Nat.le_trans hdisj (by rw [← hpart_unc, ← List.sum_append, ← List.map_append]; exact hle_dom)
+      omega
+    have hmaster := hanoi_H3_five_orbit_master_ineq hp S1 hz_S1 hR_S1
+    rw [hS1_len] at hmaster
+    let t := D.length - γ
+    have hD_le_Bt : D.length ≤ B + t := by dsimp [t]; omega
+    have hU_le_t : t + 1 ≤ p - U.length := by dsimp [t]; omega
+    have hBound2' : (t + 1) * p ^ 2 ≤ D1.length + 2 * D2.length + 3 * D3.length :=
+      Nat.le_trans (Nat.mul_le_mul_right (p ^ 2) hU_le_t) hBound2
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 4 := ⟨p - 4, by omega⟩
+    let A := 3 * (q + 4) ^ 2 - 10 * (q + 4) + 4
+    let C := 3 * (q + 4) ^ 2 - 12 * (q + 4) + 10
+    have hA_eq : A = 3 * q ^ 2 + 14 * q + 12 := by
+      dsimp [A]; rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+    have hC_eq : C = 3 * q ^ 2 + 12 * q + 10 := by
+      dsimp [C]; rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+    have h2p6 : 2 * (q + 4) - 6 = 2 * q + 2 := by omega
+    have hcomb1 : 2 * ((2 * q + 2) * (2 * D2.length + D3.length) + A * D1.length) +
+        C * (D2.length + 2 * D3.length) ≤ 2 * A * D.length := by
+      have hD_sp : 2 * A * D.length = 2 * A * D1.length + 2 * A * D2.length + 2 * A * D3.length := by
+        rw [hD_len_split, Nat.mul_add, Nat.mul_add]
+      rw [hD_sp]
+      have hD2_coef : 4 * (2 * q + 2) + C ≤ 2 * A := by rw [hA_eq, hC_eq]; omega
+      have hD3_coef : 2 * (2 * q + 2) + 2 * C = 2 * A := by rw [hA_eq, hC_eq]; omega
+      have h2 := Nat.mul_le_mul_right D2.length hD2_coef
+      have h3 := congrArg (· * D3.length) hD3_coef
+      have h_d2_eq : 2 * ((2 * q + 2) * (2 * D2.length)) = 4 * (2 * q + 2) * D2.length := by
+        rw [Nat.mul_left_comm (2 * q + 2) 2 D2.length, ← Nat.mul_assoc, ← Nat.mul_assoc]
+      have h_d3_eq : 2 * ((2 * q + 2) * D3.length) = 2 * (2 * q + 2) * D3.length := by
+        rw [← Nat.mul_assoc]
+      have h_c_d3 : C * (2 * D3.length) = 2 * C * D3.length := by
+        rw [← Nat.mul_assoc, Nat.mul_comm C 2]
+      have h_a_d1 : 2 * (A * D1.length) = 2 * A * D1.length := by rw [← Nat.mul_assoc]
+      rw [Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_add, h_d2_eq, h_d3_eq, h_c_d3, h_a_d1]
+      rw [Nat.add_mul] at h2 h3
+      omega
+    have hBound2_C : C * ((t + 1) * (q + 4) ^ 2) ≤ C * (D.length + (D2.length + 2 * D3.length)) :=
+      Nat.mul_le_mul_left C (by omega)
+    have hcomb2 : 2 * ((q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8)) + C * ((t + 1) * (q + 4) ^ 2) ≤
+        (2 * A + C) * D.length + 28 * (q + 4) ^ 2 := by
+      rw [h2p6] at hmaster
+      change (q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8) ≤ (2 * q + 2) * (2 * D2.length + D3.length) + A * D1.length + 14 * (q + 4) ^ 2 at hmaster
+      rw [Nat.mul_add C D.length] at hBound2_C
+      rw [Nat.add_mul (2 * A) C D.length]
+      omega
+    have ht_dom : (2 * A + C) * t ≤ C * (t * (q + 4) ^ 2) := by
+      have h1 : 2 * A + C ≤ C * (q + 4) ^ 2 := by
+        rw [hA_eq, hC_eq]
+        have hq2 : (q + 4) ^ 2 = q ^ 2 + 8 * q + 16 := by
+          rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+        rw [hq2]; simp only [Nat.add_mul, Nat.mul_add]; omega
+      calc (2 * A + C) * t ≤ (C * (q + 4) ^ 2) * t := Nat.mul_le_mul_right t h1
+        _ = C * (t * (q + 4) ^ 2) := by rw [Nat.mul_assoc, Nat.mul_comm ((q + 4) ^ 2) t]
+    have hD_mul : (2 * A + C) * D.length ≤ (2 * A + C) * B + (2 * A + C) * t := by
+      rw [← Nat.mul_add]; exact Nat.mul_le_mul_left _ hD_le_Bt
+    have hC_tp : C * ((t + 1) * (q + 4) ^ 2) = C * (t * (q + 4) ^ 2) + C * (q + 4) ^ 2 := by
+      rw [Nat.add_mul t 1 ((q + 4) ^ 2), Nat.one_mul, Nat.mul_add C]
+    have hfinal : 2 * ((q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8)) + C * (q + 4) ^ 2 ≤
+        (2 * A + C) * B + 28 * (q + 4) ^ 2 := by
+      rw [hC_tp] at hcomb2; omega
+    have h2AC : 2 * A + C = 9 * (q + 4) ^ 2 - 32 * (q + 4) + 18 := by
+      rw [hA_eq, hC_eq]
+      have hq2 : (q + 4) ^ 2 = q ^ 2 + 8 * q + 16 := by
+        rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+      rw [hq2]; omega
+    have hpoly : 5 * (q + 4) ^ 4 + 16 * (q + 4) + 28 * (q + 4) ^ 2 =
+        2 * ((q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8)) + C * (q + 4) ^ 2 +
+        (10 * (q + 4) ^ 3 + 18 * (q + 4) ^ 2) := by
+      rw [hC_eq]
+      have hq2 : (q + 4) ^ 2 = q * q + 8 * q + 16 := by
+        rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+      have hq3 : (q + 4) ^ 3 = q * (q * q) + 12 * (q * q) + 48 * q + 64 := by
+        rw [Nat.pow_succ, hq2]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * q * 4 = 4 * (q * q) := Nat.mul_comm ..
+        have h2 : q * (q * 4) = 4 * (q * q) := by rw [Nat.mul_comm q 4, Nat.mul_left_comm]
+        have h3 : q * 4 = 4 * q := Nat.mul_comm ..
+        rw [h2, h3]; omega
+      have hq4 : (q + 4) ^ 4 = q * (q * (q * q)) + 16 * (q * (q * q)) + 96 * (q * q) + 256 * q + 256 := by
+        rw [Nat.pow_succ, hq3]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * (q * (q * 4)) = 4 * (q * (q * q)) := by
+          rw [Nat.mul_comm q 4, Nat.mul_left_comm q 4, Nat.mul_left_comm q 4]
+        have h2 : q * (q * 4) = 4 * (q * q) := by rw [Nat.mul_comm q 4, Nat.mul_left_comm]
+        have h3 : q * 4 = 4 * q := Nat.mul_comm ..
+        rw [h1, h2, h3]; omega
+      have h_cx : (3 * q ^ 2 + 12 * q + 10) * (q + 4) ^ 2 =
+          3 * (q * (q * (q * q))) + 36 * (q * (q * q)) + 154 * (q * q) + 272 * q + 160 := by
+        rw [Nat.pow_two q, hq2]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * (q * (8 * q)) = 8 * (q * (q * q)) := by
+          rw [Nat.mul_left_comm q 8, Nat.mul_left_comm q 8]
+        have h2 : q * (q * 16) = 16 * (q * q) := by rw [Nat.mul_comm q 16, Nat.mul_left_comm]
+        have h3 : q * (8 * q) = 8 * (q * q) := Nat.mul_left_comm ..
+        have h4 : q * 16 = 16 * q := Nat.mul_comm ..
+        rw [h1, h2, h3, h4]; omega
+      have h_mul4 : (q + 4) * ((q + 4) ^ 3 + (q + 4) ^ 2 + 8) =
+          (q + 4) ^ 4 + (q + 4) ^ 3 + 8 * (q + 4) := by
+        rw [Nat.mul_add, Nat.mul_add, Nat.mul_comm (q + 4) ((q + 4) ^ 3), ← Nat.pow_succ,
+            Nat.mul_comm (q + 4) ((q + 4) ^ 2), ← Nat.pow_succ, Nat.mul_comm (q + 4) 8]
+      rw [h_cx, h_mul4, hq4, hq3, hq2]; omega
+    rw [h2AC] at hfinal
+    omega
+
+/-- **5-Orbit Extreme-Clique Exact Criterion (`p ≥ 4`)**:
+    Whenever `γ(H_p^3) ≤ B` and `(9*p^2 - 32*p + 18) * B + 10*p^3 + 18*p^2 < 5*p^4 + 16*p`,
+    `χ_d(H_p^3) = γ(H_p^3) + p`! -/
+theorem dominator_chromatic_hanoi_n3_five_orbit_exact {p B : Nat} (hp : 4 ≤ p)
+    (hdomB : ∃ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L ∧ L.length ≤ B)
+    (hineq : (9 * p ^ 2 - 32 * p + 18) * B + 10 * p ^ 3 + 18 * p ^ 2 < 5 * p ^ 4 + 16 * p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → γ + p ≤ k) := by
+  obtain ⟨L₀, hL₀_dom, hL₀_le⟩ := hdomB
+  obtain ⟨γ, ⟨Lγ, hLγ_len, hLγ_dom⟩, hγ_min⟩ :=
+    exists_min_nat (fun m => ∃ L : List (State p 3), L.length = m ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L)
+      (L₀.length + 1) L₀.length (Nat.lt_succ_self _) ⟨L₀, rfl, hL₀_dom⟩
+  have hγ_lb : ∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length := fun L hL =>
+    Classical.byContradiction fun hlt => hγ_min L.length (by omega) ⟨L, rfl, hL⟩
+  have hγ_le_B : γ ≤ B := Nat.le_trans (hγ_lb L₀ hL₀_dom) hL₀_le
+  obtain ⟨dc, hdc⟩ := (dominator_chromatic_hanoi_bounds (p := p) (n := 3) (by omega) (by decide)).1 Lγ hLγ_dom
+  have hlen_eq : p + Lγ.length = γ + p := by omega
+  refine ⟨γ, ⟨⟨Lγ, hLγ_len, hLγ_dom⟩, hγ_lb⟩,
+    ⟨fun v => Fin.cast hlen_eq (dc v), ?_, ?_⟩,
+    dominator_chromatic_hanoi_n3_five_orbit_lower hp hγ_le_B hγ_lb hineq⟩
+  · intro u v hadj heq
+    exact hdc.1 u v hadj (Fin.ext (by simpa using congrArg Fin.val heq))
+  · intro v
+    obtain ⟨j, ⟨u₀, hu₀⟩, hdom⟩ := hdc.2 v
+    refine ⟨Fin.cast hlen_eq j, ⟨u₀, by simp [hu₀]⟩, fun u hu => ?_⟩
+    exact hdom u (Fin.ext (by simpa using congrArg Fin.val hu))
+
+/-- **Unconditional Exact `χ_d(H_p^3) = γ(H_p^3) + p` for ALL `p ≥ 6` (`v26.0.0`)**:
+    Simultaneously closes ALL 9 previously open values `{6, 7, 8, 9, 10, 11, 12, 13, 14}` and ALL `p ≥ 15`
+    in a single uniform proof via `domination_H63_le_25`, `hanoi_H3_star_dom_unified`, and
+    `dominator_chromatic_hanoi_n3_five_orbit_exact`! -/
+theorem dominator_chromatic_hanoi_n3_exact_ge_6 {p : Nat} (hp : 6 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → γ + p ≤ k) := by
+  by_cases hp6 : p = 6
+  · subst hp6
+    obtain ⟨L, hdom, hlen⟩ := domination_H63_le_25
+    exact dominator_chromatic_hanoi_n3_five_orbit_exact (B := 25) (by decide) ⟨L, hdom, by omega⟩ (by decide)
+  · have hp7 : 7 ≤ p := by omega
+    obtain ⟨L, hdom, h2L⟩ := hanoi_H3_star_dom_unified hp7
+    refine dominator_chromatic_hanoi_n3_five_orbit_exact (B := L.length) (by omega) ⟨L, hdom, Nat.le_refl _⟩ ?_
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 7 := ⟨p - 7, by omega⟩
+    have hcoef_eq : 9 * (q + 7) ^ 2 - 32 * (q + 7) + 18 = 9 * q ^ 2 + 94 * q + 235 := by
+      rw [Nat.pow_two, Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+    rw [hcoef_eq]
+    have h2mul : (9 * q ^ 2 + 94 * q + 235) * (2 * L.length) ≤
+        (9 * q ^ 2 + 94 * q + 235) * ((q + 7) ^ 2 + 2 * (q + 7)) :=
+      Nat.mul_le_mul_left _ h2L
+    have hstrict : (9 * q ^ 2 + 94 * q + 235) * ((q + 7) ^ 2 + 2 * (q + 7)) +
+        2 * (10 * (q + 7) ^ 3 + 18 * (q + 7) ^ 2) < 2 * (5 * (q + 7) ^ 4 + 16 * (q + 7)) := by
+      have hq2 : (q + 7) ^ 2 = q * q + 14 * q + 49 := by
+        rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add]; omega
+      have hq3 : (q + 7) ^ 3 = q * (q * q) + 21 * (q * q) + 147 * q + 343 := by
+        rw [Nat.pow_succ, hq2]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * (q * 7) = 7 * (q * q) := by rw [Nat.mul_comm q 7, Nat.mul_left_comm]
+        have h2 : q * 7 = 7 * q := Nat.mul_comm ..
+        rw [h1, h2]; omega
+      have hq4 : (q + 7) ^ 4 = q * (q * (q * q)) + 28 * (q * (q * q)) + 294 * (q * q) + 1372 * q + 2401 := by
+        rw [Nat.pow_succ, hq3]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * (q * (q * 7)) = 7 * (q * (q * q)) := by
+          rw [Nat.mul_comm q 7, Nat.mul_left_comm q 7, Nat.mul_left_comm q 7]
+        have h2 : q * (q * 7) = 7 * (q * q) := by rw [Nat.mul_comm q 7, Nat.mul_left_comm]
+        have h3 : q * 7 = 7 * q := Nat.mul_comm ..
+        rw [h1, h2, h3]; omega
+      have h_prod : (9 * q ^ 2 + 94 * q + 235) * ((q + 7) ^ 2 + 2 * (q + 7)) =
+          9 * (q * (q * (q * q))) + 238 * (q * (q * q)) + 2306 * (q * q) + 9682 * q + 14805 := by
+        have h_rhs : (q + 7) ^ 2 + 2 * (q + 7) = q * q + 16 * q + 63 := by rw [hq2]; omega
+        rw [Nat.pow_two q, h_rhs]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc]
+        have h1 : q * (q * (16 * q)) = 16 * (q * (q * q)) := by
+          rw [Nat.mul_left_comm q 16, Nat.mul_left_comm q 16]
+        have h2 : q * (q * 63) = 63 * (q * q) := by rw [Nat.mul_comm q 63, Nat.mul_left_comm]
+        have h3 : q * (16 * q) = 16 * (q * q) := Nat.mul_left_comm ..
+        have h4 : q * 63 = 63 * q := Nat.mul_comm ..
+        rw [h1, h2, h3, h4]; omega
+      rw [h_prod, hq4, hq3, hq2]; omega
+    have hl_comm : (9 * q ^ 2 + 94 * q + 235) * (2 * L.length) =
+        2 * ((9 * q ^ 2 + 94 * q + 235) * L.length) := by
+      rw [Nat.mul_left_comm]
+    omega
+
+/-- **Complete Exact `χ_d(H_p^3) = γ(H_p^3) + p` for ALL `p ≥ 3` (`v26.0.0`)**:
+    Zero remaining exceptions across all `p ≥ 3`! -/
+theorem dominator_chromatic_hanoi_n3_exact_ge_3 {p : Nat} (hp : 3 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → γ + p ≤ k) := by
+  by_cases hp3 : p = 3
+  · subst hp3
+    refine ⟨7, ?_, ?_⟩
+    · have ⟨⟨L, hlen, hdom⟩, hlb⟩ := domination_Hp3_exact (n := 3) (by decide)
+      exact ⟨⟨L, by simpa using hlen, hdom⟩, fun L' hL' => by have := hlb L' hL'; simpa using this⟩
+    · have h := dominator_chromatic_hanoi_3_complete (n := 3) (by decide)
+      simpa [sierDomChi] using h
+  · by_cases hp4 : p = 4
+    · subst hp4
+      have ⟨⟨L, hlen, hdom⟩, hlb⟩ := domination_H43_exact
+      exact ⟨13, ⟨⟨L, hlen, hdom⟩, hlb⟩,
+        dominator_chromatic_H43_exact.1, fun k c hc => dominator_chromatic_H43_exact.2 k ⟨c, hc⟩⟩
+    · by_cases hp5 : p = 5
+      · subst hp5
+        have ⟨⟨L, hlen, hdom⟩, hlb⟩ := domination_H53_exact
+        exact ⟨19, ⟨⟨L, hlen, hdom⟩, hlb⟩, dominator_chromatic_H53_exact⟩
+      · exact dominator_chromatic_hanoi_n3_exact_ge_6 (by omega)
+
+/-- **Exact Dominator Chromatic Number of `H_2^3 ≅ 4 K_2`**: `χ_d(H_2^3) = 5`. -/
+theorem dominator_chromatic_H23_exact :
+    (∃ c : State 2 3 → Fin 5, IsDominatorColoring (HanoiAdj (p := 2) (n := 3)) 5 c) ∧
+    (∀ k (c : State 2 3 → Fin k), IsDominatorColoring (HanoiAdj (p := 2) (n := 3)) k c → 5 ≤ k) := by
+  constructor
+  · let c : State 2 3 → Fin 5 := fun u =>
+      if (u ⟨0, by decide⟩).val = 0 then
+        ⟨2 * (u ⟨1, by decide⟩).val + (u ⟨2, by decide⟩).val, by
+          have h1 := (u ⟨1, by decide⟩).isLt; have h2 := (u ⟨2, by decide⟩).isLt; omega⟩
+      else ⟨4, by decide⟩
+    refine ⟨c, ?_, ?_⟩
+    · intro u v ⟨d, hd_ne, _, htop⟩ heq
+      match d with
+      | ⟨0, _⟩ =>
+          have h0 : (u ⟨0, by decide⟩).val ≠ (v ⟨0, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+          have hu0 := (u ⟨0, by decide⟩).isLt; have hv0 := (v ⟨0, by decide⟩).isLt
+          have hv := congrArg Fin.val heq
+          dsimp only [c] at hv
+          by_cases hu : (u ⟨0, by decide⟩).val = 0
+          · have hv1 : (v ⟨0, by decide⟩).val ≠ 0 := by omega
+            rw [ite_eq_left hu, ite_eq_right hv1] at hv; dsimp only at hv
+            have h1 := (u ⟨1, by decide⟩).isLt; have h2 := (u ⟨2, by decide⟩).isLt; omega
+          · have hv0' : (v ⟨0, by decide⟩).val = 0 := by omega
+            rw [ite_eq_right hu, ite_eq_left hv0'] at hv; dsimp only at hv
+            have h1 := (v ⟨1, by decide⟩).isLt; have h2 := (v ⟨2, by decide⟩).isLt; omega
+      | ⟨1, _⟩ =>
+          have h01 := htop ⟨0, by decide⟩ Nat.zero_lt_one
+          have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt
+          have h1 : (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+          have h2 : (u ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => h01.1 (Fin.ext e)
+          have h3 : (u ⟨0, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => h01.2 (Fin.ext e)
+          omega
+      | ⟨2, _⟩ =>
+          have h02 := htop ⟨0, by decide⟩ (Nat.zero_lt_succ 1)
+          have := (u ⟨0, by decide⟩).isLt; have := (u ⟨2, by decide⟩).isLt; have := (v ⟨2, by decide⟩).isLt
+          have h1 : (u ⟨2, by decide⟩).val ≠ (v ⟨2, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+          have h2 : (u ⟨0, by decide⟩).val ≠ (u ⟨2, by decide⟩).val := fun e => h02.1 (Fin.ext e)
+          have h3 : (u ⟨0, by decide⟩).val ≠ (v ⟨2, by decide⟩).val := fun e => h02.2 (Fin.ext e)
+          omega
+    · intro u
+      let j : Fin 5 := ⟨2 * (u ⟨1, by decide⟩).val + (u ⟨2, by decide⟩).val, by
+        have h1 := (u ⟨1, by decide⟩).isLt; have h2 := (u ⟨2, by decide⟩).isLt; omega⟩
+      let w : State 2 3 := mkSt3_s68 ⟨0, by decide⟩ (u ⟨1, by decide⟩) (u ⟨2, by decide⟩)
+      refine ⟨j, ⟨w, by apply Fin.ext; dsimp only [c, w, mkSt3_s68, j]; simp⟩, fun x hx => ?_⟩
+      have hxv := congrArg Fin.val hx
+      dsimp only [c, j] at hxv
+      have hx0 : (x ⟨0, by decide⟩).val = 0 := by
+        by_cases h0 : (x ⟨0, by decide⟩).val = 0
+        · exact h0
+        · rw [ite_eq_right h0] at hxv; dsimp only at hxv
+          have h1 := (u ⟨1, by decide⟩).isLt; have h2 := (u ⟨2, by decide⟩).isLt; omega
+      rw [ite_eq_left hx0] at hxv; dsimp only at hxv
+      have hx1 : x ⟨1, by decide⟩ = u ⟨1, by decide⟩ := Fin.ext (by
+        have h1 := (x ⟨1, by decide⟩).isLt; have h2 := (x ⟨2, by decide⟩).isLt
+        have h3 := (u ⟨1, by decide⟩).isLt; have h4 := (u ⟨2, by decide⟩).isLt; omega)
+      have hx2 : x ⟨2, by decide⟩ = u ⟨2, by decide⟩ := Fin.ext (by
+        have h1 := (x ⟨1, by decide⟩).isLt; have h2 := (x ⟨2, by decide⟩).isLt
+        have h3 := (u ⟨1, by decide⟩).isLt; have h4 := (u ⟨2, by decide⟩).isLt; omega)
+      by_cases hu0 : u ⟨0, by decide⟩ = x ⟨0, by decide⟩
+      · left; funext i; match i with | ⟨0, _⟩ => exact hu0 | ⟨1, _⟩ => exact hx1.symm | ⟨2, _⟩ => exact hx2.symm
+      · right; refine ⟨⟨0, by decide⟩, hu0, fun i hi => ?_, fun r hr => absurd hr (Nat.not_lt_zero _)⟩
+        match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => exact hx1.symm | ⟨2, _⟩ => exact hx2.symm
+  · intro k c ⟨hprop, hdom⟩
+    by_cases hge : 5 ≤ k
+    · exact hge
+    · exfalso
+      have hnb2 : ∀ u v : State 2 3, ClosedNb (HanoiAdj (p := 2) (n := 3)) u v →
+          u ⟨1, by decide⟩ = v ⟨1, by decide⟩ ∧ u ⟨2, by decide⟩ = v ⟨2, by decide⟩ := fun u v hcl => by
+        rcases hcl with rfl | ⟨d, hd_ne, heq, htop⟩
+        · exact ⟨rfl, rfl⟩
+        · match d with
+          | ⟨0, _⟩ => exact ⟨heq ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp at this; omega),
+                              heq ⟨2, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp at this; omega)⟩
+          | ⟨1, _⟩ =>
+              exfalso; have ht0 := htop ⟨0, by decide⟩ Nat.zero_lt_one
+              have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt
+              have h1 : (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+              have h2 : (u ⟨0, by decide⟩).val ≠ (u ⟨1, by decide⟩).val := fun e => ht0.1 (Fin.ext e)
+              have h3 : (u ⟨0, by decide⟩).val ≠ (v ⟨1, by decide⟩).val := fun e => ht0.2 (Fin.ext e)
+              omega
+          | ⟨2, _⟩ =>
+              exfalso; have ht0 := htop ⟨0, by decide⟩ (Nat.zero_lt_succ 1)
+              have := (u ⟨0, by decide⟩).isLt; have := (u ⟨2, by decide⟩).isLt; have := (v ⟨2, by decide⟩).isLt
+              have h1 : (u ⟨2, by decide⟩).val ≠ (v ⟨2, by decide⟩).val := fun e => hd_ne (Fin.ext e)
+              have h2 : (u ⟨0, by decide⟩).val ≠ (u ⟨2, by decide⟩).val := fun e => ht0.1 (Fin.ext e)
+              have h3 : (u ⟨0, by decide⟩).val ≠ (v ⟨2, by decide⟩).val := fun e => ht0.2 (Fin.ext e)
+              omega
+      let wOf : Fin 2 × Fin 2 → State 2 3 := fun q => mkSt3_s68 ⟨0, by decide⟩ q.1 q.2
+      let colOf : Fin 2 × Fin 2 → Fin k := fun q => Classical.choose (hdom (wOf q))
+      have hcol_inj : ∀ q1 q2, colOf q1 = colOf q2 → q1 = q2 := fun q1 q2 heq => by
+        obtain ⟨u, hu⟩ := (Classical.choose_spec (hdom (wOf q1))).1
+        have h1 := hnb2 (wOf q1) u ((Classical.choose_spec (hdom (wOf q1))).2 u hu)
+        have h2 := hnb2 (wOf q2) u ((Classical.choose_spec (hdom (wOf q2))).2 u (hu.trans heq))
+        exact Prod.ext (h1.1.trans h2.1.symm) (h1.2.trans h2.2.symm)
+      let qs : List (Fin 2 × Fin 2) := [(⟨0, by decide⟩, ⟨0, by decide⟩), (⟨0, by decide⟩, ⟨1, by decide⟩),
+        (⟨1, by decide⟩, ⟨0, by decide⟩), (⟨1, by decide⟩, ⟨1, by decide⟩)]
+      have hqs_nd : qs.Nodup := by decide
+      have hcols_nd : (qs.map colOf).Nodup := nodup_map_inj colOf hcol_inj hqs_nd
+      have hsurj : ∀ j : Fin k, ∃ q ∈ qs, colOf q = j := fun j => by
+        apply Classical.byContradiction; intro hnot
+        have hsub : ∀ x ∈ qs.map colOf, x ∈ (List.finRange k).erase j := fun x hx => by
+          obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hx
+          exact mem_erase_of_ne (List.mem_finRange _) (fun e => hnot ⟨q, hq, e⟩)
+        have hle := nodup_length_le_of_subset _ _ hcols_nd hsub
+        have her := erase_length_of_mem (List.mem_finRange j)
+        rw [List.length_map] at hle; rw [List.length_finRange] at her; simp [qs] at hle; omega
+      let u0 := mkSt3_s68 (⟨0, by decide⟩ : Fin 2) ⟨0, by decide⟩ ⟨0, by decide⟩
+      let u1 := mkSt3_s68 (⟨1, by decide⟩ : Fin 2) ⟨0, by decide⟩ ⟨0, by decide⟩
+      have hadj01 : HanoiAdj (p := 2) (n := 3) u0 u1 :=
+        ⟨⟨0, by decide⟩, by decide, fun i hi => by
+          match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl,
+          fun r hr => absurd hr (Nat.not_lt_zero _)⟩
+      obtain ⟨q0, _, hq0⟩ := hsurj (c u0)
+      obtain ⟨q1, _, hq1⟩ := hsurj (c u1)
+      have hq0_eq : q0 = (⟨0, by decide⟩, ⟨0, by decide⟩) := by
+        have h := hnb2 (wOf q0) u0 ((Classical.choose_spec (hdom (wOf q0))).2 u0 hq0.symm)
+        exact Prod.ext h.1 h.2
+      have hq1_eq : q1 = (⟨0, by decide⟩, ⟨0, by decide⟩) := by
+        have h := hnb2 (wOf q1) u1 ((Classical.choose_spec (hdom (wOf q1))).2 u1 hq1.symm)
+        exact Prod.ext h.1 h.2
+      exact hprop u0 u1 hadj01 (by rw [← hq0, ← hq1, hq0_eq, hq1_eq])
+
+/-- **Complete Exact Dominator Chromatic Number of ALL 3-Disc Hanoi Graphs `H_p^3` (`v26.0.0`)**:
+    Resolves `χ_d(H_p^3)` completely for **EVERY `p ≥ 1`** with ZERO remaining exceptions:
+    - `p = 1`: `χ_d(H_1^3) = 1`;
+    - `p = 2`: `χ_d(H_2^3) = 5`;
+    - `p ≥ 3`: `χ_d(H_p^3) = γ(H_p^3) + p`! -/
+theorem dominator_chromatic_hanoi_n3_complete {p : Nat} (_hp : 1 ≤ p) :
+    (p = 1 → (∃ c : State p 3 → Fin 1, IsDominatorColoring (HanoiAdj (p := p) (n := 3)) 1 c) ∧
+             (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → 1 ≤ k)) ∧
+    (p = 2 → (∃ c : State p 3 → Fin 5, IsDominatorColoring (HanoiAdj (p := p) (n := 3)) 5 c) ∧
+             (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → 5 ≤ k)) ∧
+    (3 ≤ p → ∃ γ : Nat,
+      ((∃ L : List (State p 3), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 3)) L) ∧
+       (∀ L : List (State p 3), IsDomList (HanoiAdj (p := p) (n := 3)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 3 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) (γ + p) c) ∧
+      (∀ k (c : State p 3 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 3)) k c → γ + p ≤ k)) := by
+  refine ⟨fun h1 => ?_, fun h2 => ?_, fun h3 => dominator_chromatic_hanoi_n3_exact_ge_3 h3⟩
+  · subst h1
+    constructor
+    · refine ⟨fun _ => ⟨0, by decide⟩, fun u v ⟨d, hd_ne, _, _⟩ _ => ?_,
+        fun u => ⟨⟨0, by decide⟩, ⟨u, rfl⟩, fun v _ => Or.inl (funext fun i => Subsingleton.elim (u i) (v i))⟩⟩
+      exact hd_ne (Subsingleton.elim (u d) (v d))
+    · intro k c _
+      exact Nat.pos_of_ne_zero (fun hk0 => by subst hk0; exact Fin.elim0 (c (extState ⟨0, by decide⟩)))
+  · subst h2; exact dominator_chromatic_H23_exact
+
+/-! ### Track 2: Complete Exact Type-1 Total Chromatic Number `χ''(H_p^2)` for ALL `p ≥ 1` -/
+
+-- ============================================================
+-- 1. Column-Diagonal Swap Latin Coloring for Even `p = 2 * k` (`k ≥ 2`)
+-- ============================================================
+
+def f_s68 (k u : Nat) : Nat :=
+  if k % 2 = 0 then (u + 1) % k
+  else if u + 3 < k then u + 1
+  else if u = k - 3 then k - 1
+  else if u = k - 1 then k - 2
+  else 0
+
+def invf_s68 (k v : Nat) : Nat :=
+  if k % 2 = 0 then (v + k - 1) % k
+  else if v = 0 then k - 2
+  else if v = k - 2 then k - 1
+  else if v = k - 1 then k - 3
+  else v - 1
+
+def t_s68 (k u : Nat) : Nat :=
+  if k % 2 = 0 then u % 2
+  else if u + 3 < k then u % 2
+  else if u = k - 2 then 1
+  else 0
+
+def e0_6_s68 (u : Nat) : Nat :=
+  match u with
+  | 0 => 4
+  | 1 => 5
+  | _ => 0
+
+def vc6_s68 (a b : Nat) : Nat :=
+  match a, b with
+  | 0, 0 => 0 | 0, 1 => 0 | 0, 2 => 1 | 0, 3 => 2 | 0, 4 => 3 | 0, _ => 5
+  | 1, 0 => 1 | 1, 1 => 5 | 1, 2 => 0 | 1, 3 => 5 | 1, 4 => 2 | 1, _ => 3
+  | 2, 0 => 2 | 2, 1 => 1 | 2, 2 => 4 | 2, 3 => 3 | 2, 4 => 4 | 2, _ => 0
+  | 3, 0 => 3 | 3, 1 => 4 | 3, 2 => 2 | 3, 3 => 0 | 3, 4 => 0 | 3, _ => 1
+  | 4, 0 => 4 | 4, 1 => 3 | 4, 2 => 5 | 4, 3 => 1 | 4, 4 => 5 | 4, _ => 2
+  | _, 0 => 5 | _, 1 => 2 | _, 2 => 3 | _, 3 => 4 | _, 4 => 1 | _, _ => 4
+
+def e0_s68 (k u : Nat) : Nat :=
+  if k = 3 then e0_6_s68 u
+  else 2 * ((f_s68 k u + k - u) % k) + t_s68 k u
+
+def L_s68 (k a b : Nat) : Nat :=
+  2 * ((b / 2 + k - a / 2) % k) + ((a % 2 + b % 2) % 2)
+
+def aBad_s68 (k b : Nat) : Nat :=
+  2 * invf_s68 k (b / 2) + ((b % 2 + t_s68 k (invf_s68 k (b / 2))) % 2)
+
+def vcEven_s68 (k a b : Nat) : Nat :=
+  if k = 3 then vc6_s68 a b
+  else if a = b then e0_s68 k (invf_s68 k (b / 2))
+  else if a = aBad_s68 k b then 0
+  else L_s68 k a b
+
+theorem f_s68_lt {k u : Nat} (hk : 2 ≤ k) (_hk3 : k ≠ 3) (_hu : u < k) : f_s68 k u < k := by
+  unfold f_s68
+  by_cases he : k % 2 = 0
+  · rw [ite_eq_left he]; exact Nat.mod_lt _ (by omega)
+  · rw [ite_eq_right he]
+    split <;> try omega
+    split <;> try omega
+    split <;> omega
+
+theorem invf_s68_lt {k v : Nat} (hk : 2 ≤ k) (_hk3 : k ≠ 3) (hv : v < k) : invf_s68 k v < k := by
+  unfold invf_s68
+  by_cases he : k % 2 = 0
+  · rw [ite_eq_left he]; exact Nat.mod_lt _ (by omega)
+  · rw [ite_eq_right he]
+    split <;> try omega
+    split <;> try omega
+    split <;> omega
+
+theorem f_invf_s68 {k v : Nat} (hk : 2 ≤ k) (hk3 : k ≠ 3) (hv : v < k) :
+    f_s68 k (invf_s68 k v) = v := by
+  unfold f_s68 invf_s68
+  by_cases he : k % 2 = 0
+  · rw [ite_eq_left he, ite_eq_left he]
+    rw [Nat.add_mod ((v + k - 1) % k) 1 k, Nat.mod_mod, ← Nat.add_mod (v + k - 1) 1 k]
+    rw [show v + k - 1 + 1 = v + k by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hv]
+  · rw [ite_eq_right he, ite_eq_right he]
+    have hk5 : 5 ≤ k := by omega
+    by_cases h0 : v = 0
+    · rw [ite_eq_left h0]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), h0]
+    · rw [ite_eq_right h0]
+      by_cases h2 : v = k - 2
+      · rw [ite_eq_left h2]
+        rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left rfl, h2]
+      · rw [ite_eq_right h2]
+        by_cases h1 : v = k - 1
+        · rw [ite_eq_left h1]
+          rw [ite_eq_right (by omega), ite_eq_left rfl, h1]
+        · rw [ite_eq_right h1]
+          rw [ite_eq_left (by omega)]; omega
+
+theorem invf_f_s68 {k u : Nat} (hk : 2 ≤ k) (hk3 : k ≠ 3) (hu : u < k) :
+    invf_s68 k (f_s68 k u) = u := by
+  unfold invf_s68 f_s68
+  by_cases he : k % 2 = 0
+  · rw [ite_eq_left he, ite_eq_left he]
+    have h1 : ((u + 1) % k + k - 1) % k = ((u + 1) % k + (k - 1)) % k := by congr 1; omega
+    rw [h1, Nat.add_mod ((u + 1) % k) (k - 1) k, Nat.mod_mod, ← Nat.add_mod (u + 1) (k - 1) k]
+    rw [show u + 1 + (k - 1) = u + k by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hu]
+  · rw [ite_eq_right he, ite_eq_right he]
+    have hk5 : 5 ≤ k := by omega
+    by_cases h3 : u + 3 < k
+    · rw [ite_eq_left h3]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]; omega
+    · rw [ite_eq_right h3]
+      by_cases h3e : u = k - 3
+      · rw [ite_eq_left h3e]
+        rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left rfl, h3e]
+      · rw [ite_eq_right h3e]
+        by_cases h1e : u = k - 1
+        · rw [ite_eq_left h1e]
+          rw [ite_eq_right (by omega), ite_eq_left rfl, h1e]
+        · rw [ite_eq_right h1e]
+          rw [ite_eq_left rfl]; omega
+
+theorem f_ne_self_s68 {k u : Nat} (hk : 2 ≤ k) (hk3 : k ≠ 3) (hu : u < k) : f_s68 k u ≠ u := by
+  unfold f_s68
+  by_cases he : k % 2 = 0
+  · rw [ite_eq_left he]
+    by_cases hl : u + 1 < k
+    · rw [Nat.mod_eq_of_lt hl]; omega
+    · rw [show u + 1 = k by omega, Nat.mod_self]; omega
+  · rw [ite_eq_right he]
+    have hk5 : 5 ≤ k := by omega
+    by_cases h3 : u + 3 < k
+    · rw [ite_eq_left h3]; omega
+    · rw [ite_eq_right h3]
+      by_cases h3e : u = k - 3
+      · rw [ite_eq_left h3e]; omega
+      · rw [ite_eq_right h3e]
+        by_cases h1e : u = k - 1
+        · rw [ite_eq_left h1e]; omega
+        · rw [ite_eq_right h1e]; omega
+
+theorem e0_ne_zero_s68 {k u : Nat} (hk : 2 ≤ k) (hk3 : k ≠ 3) (hu : u < k) : e0_s68 k u ≠ 0 := by
+  unfold e0_s68; rw [ite_eq_right hk3]
+  have hne := f_ne_self_s68 hk hk3 hu
+  have hfl := f_s68_lt hk hk3 hu
+  have hmod : (f_s68 k u + k - u) % k ≠ 0 := by
+    by_cases hge : u ≤ f_s68 k u
+    · rw [show f_s68 k u + k - u = (f_s68 k u - u) + k by omega, Nat.add_mod_right,
+          Nat.mod_eq_of_lt (by omega : f_s68 k u - u < k)]; omega
+    · rw [Nat.mod_eq_of_lt (by omega : f_s68 k u + k - u < k)]; omega
+  omega
+
+theorem t_s68_lt {k u : Nat} : t_s68 k u < 2 := by
+  unfold t_s68
+  split
+  · exact Nat.mod_lt _ (by decide)
+  · split
+    · exact Nat.mod_lt _ (by decide)
+    · split <;> decide
+
+theorem e0_s68_lt {k u : Nat} (hk : 2 ≤ k) : e0_s68 k u < 2 * k := by
+  unfold e0_s68
+  by_cases hk3 : k = 3
+  · rw [ite_eq_left hk3]; subst hk3; unfold e0_6_s68; split <;> decide
+  · rw [ite_eq_right hk3]
+    have h1 := Nat.mod_lt (f_s68 k u + k - u) (by omega : 0 < k)
+    have h2 := t_s68_lt (k := k) (u := u)
+    omega
+
+theorem e0_ne_f_s68 {k u : Nat} (hk : 2 ≤ k) (hk3 : k ≠ 3) (hu : u < k) :
+    e0_s68 k u ≠ e0_s68 k (f_s68 k u) := by
+  unfold e0_s68; rw [ite_eq_right hk3, ite_eq_right hk3]
+  have ht1 := t_s68_lt (k := k) (u := u)
+  have ht2 := t_s68_lt (k := k) (u := f_s68 k u)
+  by_cases he : k % 2 = 0
+  · -- Even `k ≥ 2`: `t_s68 k u = u % 2`, `t_s68 k ((u+1)%k) = ((u+1)%k) % 2 ≠ u % 2`!
+    have htu : t_s68 k u = u % 2 := by unfold t_s68; rw [ite_eq_left he]
+    have htf : t_s68 k (f_s68 k u) = ((u + 1) % k) % 2 := by
+      unfold t_s68 f_s68; rw [ite_eq_left he, ite_eq_left he]
+    have hne : t_s68 k u ≠ t_s68 k (f_s68 k u) := by
+      rw [htu, htf]
+      by_cases hl : u + 1 < k
+      · rw [Nat.mod_eq_of_lt hl]; omega
+      · rw [show u + 1 = k by omega, Nat.mod_self]; omega
+    omega
+  · -- Odd `k ≥ 5`: check the 4 pieces of `f_s68`:
+    have hk5 : 5 ≤ k := by omega
+    have hdiff : ∀ x y, x < k → y < k →
+        (y + k - x) % k = if x ≤ y then y - x else y + k - x := fun x y hx hy => by
+      by_cases h : x ≤ y
+      · rw [ite_eq_left h, show y + k - x = (y - x) + k by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      · rw [ite_eq_right h, Nat.mod_eq_of_lt (by omega)]
+    have hfl := f_s68_lt hk hk3 hu
+    have hffl := f_s68_lt hk hk3 hfl
+    rw [hdiff u (f_s68 k u) hu hfl, hdiff (f_s68 k u) (f_s68 k (f_s68 k u)) hfl hffl]
+    by_cases h4 : u + 4 < k
+    · -- `u` and `u + 1` both satisfy `< k - 3`, so `t` flips parity!
+      have hf1 : f_s68 k u = u + 1 := by unfold f_s68; rw [ite_eq_right he, ite_eq_left (by omega)]
+      have ht1' : t_s68 k u = u % 2 := by unfold t_s68; rw [ite_eq_right he, ite_eq_left (by omega)]
+      have ht2' : t_s68 k (f_s68 k u) = (u + 1) % 2 := by
+        rw [hf1]; unfold t_s68; rw [ite_eq_right he, ite_eq_left (by omega)]
+      omega
+    · by_cases h4e : u = k - 4
+      · -- `u = k - 4`, `f u = k - 3` (step 1), `f (k - 3) = k - 1` (step 2): steps differ!
+        have hf1 : f_s68 k u = k - 3 := by unfold f_s68; rw [ite_eq_right he, ite_eq_left (by omega)]; omega
+        have hf2 : f_s68 k (f_s68 k u) = k - 1 := by
+          rw [hf1]; unfold f_s68; rw [ite_eq_right he, ite_eq_right (by omega), ite_eq_left rfl]
+        rw [hf2, hf1]; simp only [show u ≤ k - 3 by omega, show k - 3 ≤ k - 1 by omega, ↓reduceIte]; omega
+      · by_cases h3e : u = k - 3
+        · -- `u = k - 3`, `f u = k - 1` (step 2), `f (k - 1) = k - 2` (step `k - 1`): `2 ≠ k - 1` since `k ≥ 5`!
+          have hf1 : f_s68 k u = k - 1 := by
+            unfold f_s68; rw [ite_eq_right he, ite_eq_right (by omega), ite_eq_left h3e]
+          have hf2 : f_s68 k (f_s68 k u) = k - 2 := by
+            rw [hf1]; unfold f_s68; rw [ite_eq_right he, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left rfl]
+          rw [hf2, hf1]
+          rw [ite_eq_left (by omega), ite_eq_right (by omega)]; omega
+        · by_cases h1e : u = k - 1
+          · -- `u = k - 1`, `f u = k - 2` (step `k - 1`), `f (k - 2) = 0` (step `2`): `k - 1 ≠ 2` since `k ≥ 5`!
+            have hf1 : f_s68 k u = k - 2 := by
+              unfold f_s68; rw [ite_eq_right he, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h1e]
+            have hf2 : f_s68 k (f_s68 k u) = 0 := by
+              rw [hf1]; unfold f_s68; rw [ite_eq_right he, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+            rw [hf1] at ht2; rw [hf2, hf1]
+            rw [ite_eq_right (by omega), ite_eq_right (by omega)]; omega
+          · -- `u = k - 2`, `f u = 0` (step 2), `f 0 = 1` (step 1): `2 ≠ 1`!
+            have h2e : u = k - 2 := by omega
+            have hf1 : f_s68 k u = 0 := by
+              unfold f_s68; rw [ite_eq_right he, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+            have hf2 : f_s68 k (f_s68 k u) = 1 := by
+              rw [hf1]; unfold f_s68; rw [ite_eq_right he, ite_eq_left (by omega)]
+            rw [hf1] at ht2; rw [hf2, hf1]
+            rw [ite_eq_right (by omega), ite_eq_left (by omega)]; omega
+
+theorem L_s68_lt {k a b : Nat} (hk : 2 ≤ k) : L_s68 k a b < 2 * k := by
+  unfold L_s68
+  have h1 := Nat.mod_lt (b / 2 + k - a / 2) (by omega : 0 < k)
+  have h2 := Nat.mod_lt (a % 2 + b % 2) (by decide : 0 < 2)
+  omega
+
+theorem L_s68_col_inj {k a1 a2 b : Nat} (hk : 2 ≤ k) (ha1 : a1 < 2 * k) (ha2 : a2 < 2 * k)
+    (heq : L_s68 k a1 b = L_s68 k a2 b) : a1 = a2 := by
+  unfold L_s68 at heq
+  have hr1 := Nat.mod_lt (a1 % 2 + b % 2) (by decide : 0 < 2)
+  have hr2 := Nat.mod_lt (a2 % 2 + b % 2) (by decide : 0 < 2)
+  have hpar : a1 % 2 = a2 % 2 := by omega
+  have hmod : (b / 2 + k - a1 / 2) % k = (b / 2 + k - a2 / 2) % k := by omega
+  have h1 : a1 / 2 < k := by omega
+  have h2 : a2 / 2 < k := by omega
+  have hdiv : a1 / 2 = a2 / 2 := by
+    have hsub : ∀ x, x < k → (b / 2 + k - x) % k = (b / 2 % k + k - x) % k := fun x hx => by
+      have hdm : k * (b / 2 / k) + b / 2 % k = b / 2 := Nat.div_add_mod (b / 2) k
+      have hblt : b / 2 % k < k := Nat.mod_lt _ (by omega)
+      have hrew : b / 2 + k - x = (b / 2 % k + k - x) + (b / 2 / k) * k := by
+        rw [Nat.mul_comm (b / 2 / k) k]; omega
+      rw [hrew, Nat.add_mul_mod_self_right]
+    rw [hsub (a1 / 2) h1, hsub (a2 / 2) h2] at hmod
+    have hblt : b / 2 % k < k := Nat.mod_lt _ (by omega)
+    have hdiff : ∀ x, x < k → (b / 2 % k + k - x) % k =
+        if x ≤ b / 2 % k then b / 2 % k - x else b / 2 % k + k - x := fun x hx => by
+      by_cases c : x ≤ b / 2 % k
+      · rw [ite_eq_left c, show b / 2 % k + k - x = (b / 2 % k - x) + k by omega,
+            Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      · rw [ite_eq_right c, Nat.mod_eq_of_lt (by omega)]
+    rw [hdiff (a1 / 2) h1, hdiff (a2 / 2) h2] at hmod
+    by_cases c1 : a1 / 2 ≤ b / 2 % k <;> by_cases c2 : a2 / 2 ≤ b / 2 % k
+    · rw [ite_eq_left c1, ite_eq_left c2] at hmod; omega
+    · rw [ite_eq_left c1, ite_eq_right c2] at hmod; omega
+    · rw [ite_eq_right c1, ite_eq_left c2] at hmod; omega
+    · rw [ite_eq_right c1, ite_eq_right c2] at hmod; omega
+  omega
+
+theorem L_s68_diag {k a : Nat} (hk : 2 ≤ k) (_ha : a < 2 * k) : L_s68 k a a = 0 := by
+  unfold L_s68
+  rw [show a / 2 + k - a / 2 = k by omega, Nat.mod_self]
+  omega
+
+theorem L_s68_eq_zero_iff {k a b : Nat} (hk : 2 ≤ k) (ha : a < 2 * k) (hb : b < 2 * k) :
+    L_s68 k a b = 0 ↔ a = b := by
+  constructor
+  · intro h; exact L_s68_col_inj hk ha hb (h.trans (L_s68_diag hk hb).symm)
+  · intro h; subst h; exact L_s68_diag hk ha
+
+theorem L_s68_eq_e0_iff {k a b : Nat} (hk : 2 ≤ k) (hk3 : k ≠ 3) (ha : a < 2 * k) (hb : b < 2 * k) :
+    L_s68 k a b = e0_s68 k (a / 2) ↔ a = aBad_s68 k b := by
+  have hau : a / 2 < k := by omega
+  have hbv : b / 2 < k := by omega
+  unfold L_s68 e0_s68 aBad_s68
+  rw [ite_eq_right hk3]
+  have ht_u := t_s68_lt (k := k) (u := a / 2)
+  have ht_inv := t_s68_lt (k := k) (u := invf_s68 k (b / 2))
+  have hr := Nat.mod_lt (a % 2 + b % 2) (by decide : 0 < 2)
+  have hfl := f_s68_lt hk hk3 hau
+  constructor
+  · intro heq
+    have hpar : (a % 2 + b % 2) % 2 = t_s68 k (a / 2) := by omega
+    have hmod : (b / 2 + k - a / 2) % k = (f_s68 k (a / 2) + k - a / 2) % k := by omega
+    have hbf : b / 2 = f_s68 k (a / 2) := by
+      have h1 : (a / 2 + (b / 2 + k - a / 2) % k) % k = b / 2 := by
+        rw [Nat.add_mod (a / 2), Nat.mod_mod, ← Nat.add_mod,
+            show a / 2 + (b / 2 + k - a / 2) = b / 2 + k by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hbv]
+      have h2 : (a / 2 + (f_s68 k (a / 2) + k - a / 2) % k) % k = f_s68 k (a / 2) := by
+        rw [Nat.add_mod (a / 2), Nat.mod_mod, ← Nat.add_mod,
+            show a / 2 + (f_s68 k (a / 2) + k - a / 2) = f_s68 k (a / 2) + k by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hfl]
+      rw [← h1, ← h2, hmod]
+    have hinv : invf_s68 k (b / 2) = a / 2 := by rw [hbf, invf_f_s68 hk hk3 hau]
+    rw [hinv]; omega
+  · intro heq
+    have hinv_lt := invf_s68_lt hk hk3 hbv
+    have hadiv : a / 2 = invf_s68 k (b / 2) := by omega
+    have hamod : a % 2 = (b % 2 + t_s68 k (invf_s68 k (b / 2))) % 2 := by omega
+    rw [hadiv, f_invf_s68 hk hk3 hbv, hamod]
+    have hbit : ((b % 2 + t_s68 k (invf_s68 k (b / 2))) % 2 + b % 2) % 2 = t_s68 k (invf_s68 k (b / 2)) := by omega
+    rw [hbit]
+
+theorem vcEven_s68_lt {k a b : Nat} (hk : 2 ≤ k) : vcEven_s68 k a b < 2 * k := by
+  unfold vcEven_s68
+  by_cases hk3 : k = 3
+  · rw [ite_eq_left hk3]; subst hk3; unfold vc6_s68; split <;> decide
+  · rw [ite_eq_right hk3]
+    split
+    · exact e0_s68_lt hk
+    · split
+      · omega
+      · exact L_s68_lt hk
+
+theorem vcEven_s68_ne_e0 {k a b : Nat} (hk : 2 ≤ k) (ha : a < 2 * k) (hb : b < 2 * k) :
+    vcEven_s68 k a b ≠ e0_s68 k (a / 2) := by
+  by_cases hk3 : k = 3
+  · subst hk3
+    have hall : (List.range 6).all (fun a => (List.range 6).all (fun b =>
+        decide (vc6_s68 a b ≠ e0_6_s68 (a / 2)))) = true := by decide
+    have h1 := List.all_eq_true.mp hall a (List.mem_range.mpr ha)
+    have h2 := List.all_eq_true.mp h1 b (List.mem_range.mpr hb)
+    simpa [vcEven_s68, e0_s68] using of_decide_eq_true h2
+  · unfold vcEven_s68; rw [ite_eq_right hk3]
+    by_cases hab : a = b
+    · rw [ite_eq_left hab, hab]
+      have hinv_lt := invf_s68_lt hk hk3 (by omega : b / 2 < k)
+      have hne := e0_ne_f_s68 hk hk3 hinv_lt
+      rwa [f_invf_s68 hk hk3 (by omega : b / 2 < k)] at hne
+    · rw [ite_eq_right hab]
+      by_cases hbad : a = aBad_s68 k b
+      · rw [ite_eq_left hbad]; exact Ne.symm (e0_ne_zero_s68 hk hk3 (by omega))
+      · rw [ite_eq_right hbad]; intro heq; exact hbad ((L_s68_eq_e0_iff hk hk3 ha hb).mp heq)
+
+theorem vcEven_s68_col_inj {k a1 a2 b : Nat} (hk : 2 ≤ k) (ha1 : a1 < 2 * k) (ha2 : a2 < 2 * k)
+    (hb : b < 2 * k) (heq : vcEven_s68 k a1 b = vcEven_s68 k a2 b) : a1 = a2 := by
+  by_cases hk3 : k = 3
+  · subst hk3
+    have hall : (List.range 6).all (fun a1 => (List.range 6).all (fun a2 => (List.range 6).all (fun b =>
+        decide (vc6_s68 a1 b = vc6_s68 a2 b → a1 = a2)))) = true := by decide
+    have h1 := List.all_eq_true.mp hall a1 (List.mem_range.mpr ha1)
+    have h2 := List.all_eq_true.mp h1 a2 (List.mem_range.mpr ha2)
+    have h3 := List.all_eq_true.mp h2 b (List.mem_range.mpr hb)
+    exact of_decide_eq_true h3 (by simpa [vcEven_s68] using heq)
+  · unfold vcEven_s68 at heq; rw [ite_eq_right hk3, ite_eq_right hk3] at heq
+    have hinv_lt := invf_s68_lt hk hk3 (by omega : b / 2 < k)
+    have hbad_lt : aBad_s68 k b < 2 * k := by
+      unfold aBad_s68; have := Nat.mod_lt (b % 2 + t_s68 k (invf_s68 k (b / 2))) (by decide : 0 < 2); omega
+    have hbad_ne_b : aBad_s68 k b ≠ b := by
+      intro h; have h1 : (aBad_s68 k b) / 2 = b / 2 := congrArg (· / 2) h
+      have h2 : (aBad_s68 k b) / 2 = invf_s68 k (b / 2) := by
+        unfold aBad_s68; have := Nat.mod_lt (b % 2 + t_s68 k (invf_s68 k (b / 2))) (by decide : 0 < 2); omega
+      have h3 := f_ne_self_s68 hk hk3 hinv_lt
+      rw [f_invf_s68 hk hk3 (by omega : b / 2 < k)] at h3
+      exact h3 (h1.symm.trans h2)
+    have hL_bad : L_s68 k (aBad_s68 k b) b = e0_s68 k (invf_s68 k (b / 2)) := by
+      have h := (L_s68_eq_e0_iff hk hk3 hbad_lt hb).mpr rfl
+      have hdiv : (aBad_s68 k b) / 2 = invf_s68 k (b / 2) := by
+        unfold aBad_s68; have := Nat.mod_lt (b % 2 + t_s68 k (invf_s68 k (b / 2))) (by decide : 0 < 2); omega
+      rwa [hdiv] at h
+    -- Express `vcEven_s68 k a b` as `L_s68 k (swap a) b` where `swap` is the involution swapping `b` and `aBad_s68 k b`!
+    let sw : Nat → Nat := fun a => if a = b then aBad_s68 k b else if a = aBad_s68 k b then b else a
+    have hsw_val : ∀ a, a < 2 * k →
+        (if a = b then e0_s68 k (invf_s68 k (b / 2)) else if a = aBad_s68 k b then 0 else L_s68 k a b) =
+        L_s68 k (sw a) b := fun a ha => by
+      dsimp only [sw]
+      by_cases h1 : a = b
+      · rw [ite_eq_left h1, ite_eq_left h1, hL_bad]
+      · rw [ite_eq_right h1, ite_eq_right h1]
+        by_cases h2 : a = aBad_s68 k b
+        · rw [ite_eq_left h2, ite_eq_left h2, L_s68_diag hk hb]
+        · rw [ite_eq_right h2, ite_eq_right h2]
+    have hsw_lt : ∀ a, a < 2 * k → sw a < 2 * k := fun a ha => by
+      dsimp only [sw]; split; exact hbad_lt; split; exact hb; exact ha
+    rw [hsw_val a1 ha1, hsw_val a2 ha2] at heq
+    have hsw_eq := L_s68_col_inj hk (hsw_lt a1 ha1) (hsw_lt a2 ha2) heq
+    dsimp only [sw] at hsw_eq
+    by_cases h1 : a1 = b <;> by_cases h2 : a2 = b
+    · rw [h1, h2]
+    · rw [ite_eq_left h1, ite_eq_right h2] at hsw_eq
+      by_cases hb2 : a2 = aBad_s68 k b
+      · rw [ite_eq_left hb2] at hsw_eq; exact absurd hsw_eq hbad_ne_b
+      · rw [ite_eq_right hb2] at hsw_eq; exact absurd hsw_eq.symm hb2
+    · rw [ite_eq_right h1, ite_eq_left h2] at hsw_eq
+      by_cases hb1 : a1 = aBad_s68 k b
+      · rw [ite_eq_left hb1] at hsw_eq; exact absurd hsw_eq.symm hbad_ne_b
+      · rw [ite_eq_right hb1] at hsw_eq; exact absurd hsw_eq hb1
+    · rw [ite_eq_right h1, ite_eq_right h2] at hsw_eq
+      by_cases hb1 : a1 = aBad_s68 k b <;> by_cases hb2 : a2 = aBad_s68 k b
+      · rw [hb1, hb2]
+      · rw [ite_eq_left hb1, ite_eq_right hb2] at hsw_eq; exact absurd hsw_eq.symm h2
+      · rw [ite_eq_right hb1, ite_eq_left hb2] at hsw_eq; exact absurd hsw_eq h1
+      · rw [ite_eq_right hb1, ite_eq_right hb2] at hsw_eq; exact hsw_eq
+
+theorem vcEven_s68_row_inj {k a b1 b2 : Nat} (hk : 2 ≤ k) (ha : a < 2 * k)
+    (hb1 : b1 < 2 * k) (hb2 : b2 < 2 * k) (h1a : b1 ≠ a) (h2a : b2 ≠ a)
+    (heq : vcEven_s68 k a b1 = vcEven_s68 k a b2) : b1 = b2 := by
+  by_cases hk3 : k = 3
+  · subst hk3
+    have hall : (List.range 6).all (fun a => (List.range 6).all (fun b1 => (List.range 6).all (fun b2 =>
+        decide (b1 ≠ a → b2 ≠ a → vc6_s68 a b1 = vc6_s68 a b2 → b1 = b2)))) = true := by decide
+    have h1 := List.all_eq_true.mp hall a (List.mem_range.mpr ha)
+    have h2 := List.all_eq_true.mp h1 b1 (List.mem_range.mpr hb1)
+    have h3 := List.all_eq_true.mp h2 b2 (List.mem_range.mpr hb2)
+    exact of_decide_eq_true h3 h1a h2a (by simpa [vcEven_s68] using heq)
+  · unfold vcEven_s68 at heq; rw [ite_eq_right hk3, ite_eq_right hk3] at heq
+    rw [ite_eq_right (Ne.symm h1a), ite_eq_right (Ne.symm h2a)] at heq
+    -- Note: `a = aBad_s68 k b` uniquely determines `b` (since `b/2 = f_s68 k (a/2)` and `b%2 = (a%2 + t_s68 k (a/2))%2`)!
+    have hbad_uniq : ∀ b, b < 2 * k → a = aBad_s68 k b →
+        b = 2 * f_s68 k (a / 2) + (a % 2 + t_s68 k (a / 2)) % 2 := fun b hb hbad => by
+      have hinv_lt := invf_s68_lt hk hk3 (by omega : b / 2 < k)
+      have hadiv : a / 2 = invf_s68 k (b / 2) := by
+        unfold aBad_s68 at hbad
+        have := Nat.mod_lt (b % 2 + t_s68 k (invf_s68 k (b / 2))) (by decide : 0 < 2); omega
+      have hbf : b / 2 = f_s68 k (a / 2) := by rw [hadiv, f_invf_s68 hk hk3 (by omega)]
+      have hamod : a % 2 = (b % 2 + t_s68 k (a / 2)) % 2 := by
+        unfold aBad_s68 at hbad
+        have := Nat.mod_lt (b % 2 + t_s68 k (invf_s68 k (b / 2))) (by decide : 0 < 2)
+        have h1 : a % 2 = (b % 2 + t_s68 k (invf_s68 k (b / 2))) % 2 := by omega
+        rwa [← hadiv] at h1
+      have hbm : b % 2 = (a % 2 + t_s68 k (a / 2)) % 2 := by
+        have := t_s68_lt (k := k) (u := a / 2); omega
+      omega
+    by_cases hb1_bad : a = aBad_s68 k b1 <;> by_cases hb2_bad : a = aBad_s68 k b2
+    · rw [hbad_uniq b1 hb1 hb1_bad, hbad_uniq b2 hb2 hb2_bad]
+    · rw [ite_eq_left hb1_bad, ite_eq_right hb2_bad] at heq
+      exact absurd ((L_s68_eq_zero_iff hk ha hb2).mp heq.symm) (Ne.symm h2a)
+    · rw [ite_eq_right hb1_bad, ite_eq_left hb2_bad] at heq
+      exact absurd ((L_s68_eq_zero_iff hk ha hb1).mp heq) (Ne.symm h1a)
+    · rw [ite_eq_right hb1_bad, ite_eq_right hb2_bad] at heq
+      -- Both are `L_s68 k a b1 = L_s68 k a b2`:
+      unfold L_s68 at heq
+      have hr1 := Nat.mod_lt (a % 2 + b1 % 2) (by decide : 0 < 2)
+      have hr2 := Nat.mod_lt (a % 2 + b2 % 2) (by decide : 0 < 2)
+      have hpar : b1 % 2 = b2 % 2 := by omega
+      have hmod : (b1 / 2 + k - a / 2) % k = (b2 / 2 + k - a / 2) % k := by omega
+      have h1 : b1 / 2 < k := by omega
+      have h2 : b2 / 2 < k := by omega
+      have hau : a / 2 < k := by omega
+      have hadd : ∀ y, y < k → (a / 2 + (y + k - a / 2) % k) % k = y := fun y hy => by
+        rw [Nat.add_mod (a / 2), Nat.mod_mod, ← Nat.add_mod,
+            show a / 2 + (y + k - a / 2) = y + k by omega, Nat.add_mod_right, Nat.mod_eq_of_lt hy]
+      have hdiv : b1 / 2 = b2 / 2 := by rw [← hadd (b1 / 2) h1, ← hadd (b2 / 2) h2, hmod]
+      omega
+
+-- ============================================================
+-- 2. Horizontal Odd-`K_{2k-1}` Total Coloring & Exact Type-1 `H_{2k}^2`
+-- ============================================================
+
+def idxSkip_s68 (e c : Nat) : Nat := if c < e then c else c - 1
+def unidxSkip_s68 (e x : Nat) : Nat := if x < e then x else x + 1
+
+theorem idxSkip_s68_lt {m e c : Nat} (hc : c < m + 1) (he : e < m + 1) (hne : c ≠ e) : idxSkip_s68 e c < m := by
+  unfold idxSkip_s68
+  by_cases h : c < e
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
+
+theorem unidxSkip_s68_lt {m e x : Nat} (hx : x < m) : unidxSkip_s68 e x < m + 1 := by
+  unfold unidxSkip_s68; split <;> omega
+
+theorem unidxSkip_s68_ne {e x : Nat} : unidxSkip_s68 e x ≠ e := by
+  unfold unidxSkip_s68; split <;> omega
+
+theorem unidxSkip_idxSkip_s68 {e c : Nat} (hne : c ≠ e) : unidxSkip_s68 e (idxSkip_s68 e c) = c := by
+  unfold unidxSkip_s68 idxSkip_s68
+  by_cases h : c < e
+  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_right h, ite_eq_right (by omega)]; omega
+
+theorem unidxSkip_s68_inj {e x1 x2 : Nat} (h : unidxSkip_s68 e x1 = unidxSkip_s68 e x2) : x1 = x2 := by
+  unfold unidxSkip_s68 at h
+  by_cases h1 : x1 < e <;> by_cases h2 : x2 < e
+  · rw [ite_eq_left h1, ite_eq_left h2] at h; exact h
+  · rw [ite_eq_left h1, ite_eq_right h2] at h; omega
+  · rw [ite_eq_right h1, ite_eq_left h2] at h; omega
+  · rw [ite_eq_right h1, ite_eq_right h2] at h; omega
+
+theorem idxSkip_s68_inj {e c1 c2 : Nat} (h1 : c1 ≠ e) (h2 : c2 ≠ e)
+    (heq : idxSkip_s68 e c1 = idxSkip_s68 e c2) : c1 = c2 := by
+  rw [← unidxSkip_idxSkip_s68 h1, ← unidxSkip_idxSkip_s68 h2, heq]
+
+def rval_s68 (k a b : Nat) : Nat :=
+  (k * idxSkip_s68 (e0_s68 k (a / 2)) (vcEven_s68 k a b)) % (2 * k - 1)
+
+theorem rval_s68_lt {k a b : Nat} (hk : 2 ≤ k) : rval_s68 k a b < 2 * k - 1 :=
+  Nat.mod_lt _ (by omega)
+
+theorem two_mul_rval_mod_s68 {k a b : Nat} (hk : 2 ≤ k) (ha : a < 2 * k) (hb : b < 2 * k) :
+    (2 * rval_s68 k a b) % (2 * k - 1) = idxSkip_s68 (e0_s68 k (a / 2)) (vcEven_s68 k a b) := by
+  let x := idxSkip_s68 (e0_s68 k (a / 2)) (vcEven_s68 k a b)
+  have hx : x < 2 * k - 1 := idxSkip_s68_lt (m := 2 * k - 1)
+    (by have := vcEven_s68_lt (a := a) (b := b) hk; omega)
+    (by have := e0_s68_lt (u := a / 2) hk; omega)
+    (vcEven_s68_ne_e0 hk ha hb)
+  unfold rval_s68
+  rw [Nat.mul_mod 2 _ (2 * k - 1), Nat.mod_mod, ← Nat.mul_mod 2 (k * x) (2 * k - 1)]
+  have heq : 2 * (k * x) = x * (2 * k - 1) + x := by
+    have h2k : 2 * k = (2 * k - 1) + 1 := by omega
+    calc 2 * (k * x) = (2 * k) * x := (Nat.mul_assoc 2 k x).symm
+      _ = ((2 * k - 1) + 1) * x := congrArg (· * x) h2k
+      _ = (2 * k - 1) * x + x := by rw [Nat.add_mul, Nat.one_mul]
+      _ = x * (2 * k - 1) + x := by rw [Nat.mul_comm]
+  rw [heq, Nat.mul_add_mod_of_lt hx]
+
+theorem rval_s68_row_inj {k a b1 b2 : Nat} (hk : 2 ≤ k) (ha : a < 2 * k)
+    (hb1 : b1 < 2 * k) (hb2 : b2 < 2 * k) (h1a : b1 ≠ a) (h2a : b2 ≠ a)
+    (heq : rval_s68 k a b1 = rval_s68 k a b2) : b1 = b2 := by
+  have h2 : idxSkip_s68 (e0_s68 k (a / 2)) (vcEven_s68 k a b1) =
+            idxSkip_s68 (e0_s68 k (a / 2)) (vcEven_s68 k a b2) := by
+    rw [← two_mul_rval_mod_s68 hk ha hb1, ← two_mul_rval_mod_s68 hk ha hb2, heq]
+  have hvc := idxSkip_s68_inj (vcEven_s68_ne_e0 hk ha hb1) (vcEven_s68_ne_e0 hk ha hb2) h2
+  exact vcEven_s68_row_inj hk ha hb1 hb2 h1a h2a hvc
+
+/-- Explicit Type-1 `(4 * k - 2)`-total edge coloring value for `H_{2k}^2` (`k ≥ 2`). -/
+def ecEvenH2Val_s68 (k a1 b1 a2 b2 : Nat) : Nat :=
+  if b1 = b2 then
+    if a1 / 2 = a2 / 2 then e0_s68 k (a1 / 2)
+    else (2 * k - 1) + k2kCol_s56 k (piEven_s56 k a1) (piEven_s56 k a2)
+  else
+    unidxSkip_s68 (e0_s68 k (a1 / 2)) ((rval_s68 k a1 b1 + rval_s68 k a1 b2) % (2 * k - 1))
+
+theorem ecEvenH2Val_s68_lt {k a1 b1 a2 b2 : Nat} (hk : 2 ≤ k) :
+    ecEvenH2Val_s68 k a1 b1 a2 b2 < 4 * k - 2 := by
+  unfold ecEvenH2Val_s68
+  by_cases hb : b1 = b2
+  · rw [ite_eq_left hb]
+    by_cases hp : a1 / 2 = a2 / 2
+    · rw [ite_eq_left hp]; have := e0_s68_lt (u := a1 / 2) hk; omega
+    · rw [ite_eq_right hp]; have := k2kCol_s56_lt (x := piEven_s56 k a1) (y := piEven_s56 k a2) hk; omega
+  · rw [ite_eq_right hb]
+    have h := unidxSkip_s68_lt (m := 2 * k - 1) (e := e0_s68 k (a1 / 2))
+      (Nat.mod_lt (rval_s68 k a1 b1 + rval_s68 k a1 b2) (by omega : 0 < 2 * k - 1))
+    omega
+
+theorem ecEvenH2Val_s68_symm {k a1 b1 a2 b2 : Nat}
+    (h : (b1 = b2 ∧ a1 ≠ a2) ∨ (a1 = a2 ∧ b1 ≠ b2)) :
+    ecEvenH2Val_s68 k a1 b1 a2 b2 = ecEvenH2Val_s68 k a2 b2 a1 b1 := by
+  unfold ecEvenH2Val_s68
+  rcases h with ⟨hb, _⟩ | ⟨ha, hb⟩
+  · rw [ite_eq_left hb, ite_eq_left hb.symm]
+    by_cases hp : a1 / 2 = a2 / 2
+    · rw [ite_eq_left hp, ite_eq_left hp.symm, hp]
+    · rw [ite_eq_right hp, ite_eq_right (Ne.symm hp), k2kCol_s56_symm]
+  · rw [ite_eq_right hb, ite_eq_right (Ne.symm hb), ha, Nat.add_comm]
+
+theorem ecEvenH2Val_s68_ne_vc {k a1 b1 a2 b2 : Nat} (hk : 2 ≤ k)
+    (ha1 : a1 < 2 * k) (hb1 : b1 < 2 * k) (ha2 : a2 < 2 * k) (hb2 : b2 < 2 * k)
+    (hadj : (b1 = b2 ∧ a1 ≠ a2) ∨ (a1 = a2 ∧ b1 ≠ b2 ∧ b1 ≠ a1 ∧ b2 ≠ a1)) :
+    ecEvenH2Val_s68 k a1 b1 a2 b2 ≠ vcEven_s68 k a1 b1 := by
+  unfold ecEvenH2Val_s68
+  rcases hadj with ⟨hb, hne⟩ | ⟨ha, hb, h1a, h2a⟩
+  · rw [ite_eq_left hb]
+    by_cases hp : a1 / 2 = a2 / 2
+    · rw [ite_eq_left hp]; exact Ne.symm (vcEven_s68_ne_e0 hk ha1 hb1)
+    · rw [ite_eq_right hp]
+      have hpos := k2kCol_s56_pos_of_ne_pair hk ha1 ha2 hp
+      have hlt := vcEven_s68_lt (a := a1) (b := b1) hk
+      omega
+  · rw [ite_eq_right hb]
+    intro heq
+    have hvc_eq : vcEven_s68 k a1 b1 =
+        unidxSkip_s68 (e0_s68 k (a1 / 2)) ((2 * rval_s68 k a1 b1) % (2 * k - 1)) := by
+      rw [two_mul_rval_mod_s68 hk ha1 hb1, unidxSkip_idxSkip_s68 (vcEven_s68_ne_e0 hk ha1 hb1)]
+    rw [hvc_eq] at heq
+    have hmod := unidxSkip_s68_inj heq
+    rw [show 2 * rval_s68 k a1 b1 = rval_s68 k a1 b1 + rval_s68 k a1 b1 by omega] at hmod
+    have hr_eq := mod_add_inj_s56 (by omega : 0 < 2 * k - 1) (rval_s68_lt hk) (rval_s68_lt hk) hmod
+    exact hb (rval_s68_row_inj hk ha1 hb2 hb1 h2a h1a hr_eq).symm
+
+theorem ecEvenH2Val_s68_proper {k a b a1 b1 a2 b2 : Nat} (hk : 2 ≤ k)
+    (ha : a < 2 * k) (_hb : b < 2 * k) (ha1 : a1 < 2 * k) (hb1 : b1 < 2 * k)
+    (ha2 : a2 < 2 * k) (hb2 : b2 < 2 * k)
+    (hadj1 : (b = b1 ∧ a ≠ a1) ∨ (a = a1 ∧ b ≠ b1 ∧ b ≠ a ∧ b1 ≠ a))
+    (hadj2 : (b = b2 ∧ a ≠ a2) ∨ (a = a2 ∧ b ≠ b2 ∧ b ≠ a ∧ b2 ≠ a))
+    (hne : a1 ≠ a2 ∨ b1 ≠ b2) :
+    ecEvenH2Val_s68 k a b a1 b1 ≠ ecEvenH2Val_s68 k a b a2 b2 := by
+  unfold ecEvenH2Val_s68
+  rcases hadj1 with ⟨hb1e, ha1ne⟩ | ⟨ha1e, hb1ne, hba, hb1a⟩ <;>
+  rcases hadj2 with ⟨hb2e, ha2ne⟩ | ⟨ha2e, hb2ne, _, hb2a⟩
+  · -- Both vertical:
+    rw [ite_eq_left hb1e, ite_eq_left hb2e]
+    by_cases hp1 : a / 2 = a1 / 2 <;> by_cases hp2 : a / 2 = a2 / 2
+    · exfalso; rcases hne with h | h; omega; omega
+    · rw [ite_eq_left hp1, ite_eq_right hp2]
+      have hpos := k2kCol_s56_pos_of_ne_pair hk ha ha2 hp2
+      have hlt := e0_s68_lt (u := a / 2) hk; omega
+    · rw [ite_eq_right hp1, ite_eq_left hp2]
+      have hpos := k2kCol_s56_pos_of_ne_pair hk ha ha1 hp1
+      have hlt := e0_s68_lt (u := a / 2) hk; omega
+    · rw [ite_eq_right hp1, ite_eq_right hp2]; intro heq
+      have hpi := k2kCol_s56_proper hk (piEven_s56_lt ha) (piEven_s56_lt ha1) (piEven_s56_lt ha2)
+        (fun e => ha1ne (piEven_s56_inj ha ha1 e))
+        (fun e => ha2ne (piEven_s56_inj ha ha2 e)) (by omega)
+      have ha12 := piEven_s56_inj ha1 ha2 hpi
+      rcases hne with h | h; exact h ha12; omega
+  · -- Vertical vs Horizontal:
+    rw [ite_eq_left hb1e, ite_eq_right hb2ne]
+    by_cases hp1 : a / 2 = a1 / 2
+    · rw [ite_eq_left hp1]; exact Ne.symm unidxSkip_s68_ne
+    · rw [ite_eq_right hp1]
+      have hpos := k2kCol_s56_pos_of_ne_pair hk ha ha1 hp1
+      have hlt := unidxSkip_s68_lt (m := 2 * k - 1) (e := e0_s68 k (a / 2))
+        (Nat.mod_lt (rval_s68 k a b + rval_s68 k a b2) (by omega : 0 < 2 * k - 1))
+      omega
+  · -- Horizontal vs Vertical:
+    rw [ite_eq_right hb1ne, ite_eq_left hb2e]
+    by_cases hp2 : a / 2 = a2 / 2
+    · rw [ite_eq_left hp2]; exact unidxSkip_s68_ne
+    · rw [ite_eq_right hp2]
+      have hpos := k2kCol_s56_pos_of_ne_pair hk ha ha2 hp2
+      have hlt := unidxSkip_s68_lt (m := 2 * k - 1) (e := e0_s68 k (a / 2))
+        (Nat.mod_lt (rval_s68 k a b + rval_s68 k a b1) (by omega : 0 < 2 * k - 1))
+      omega
+  · -- Both horizontal:
+    rw [ite_eq_right hb1ne, ite_eq_right hb2ne]; intro heq
+    have hmod := unidxSkip_s68_inj heq
+    have hr := mod_add_inj_s56 (by omega : 0 < 2 * k - 1) (rval_s68_lt hk) (rval_s68_lt hk) hmod
+    have hb12 := rval_s68_row_inj hk ha hb1 hb2 hb1a hb2a hr
+    rcases hne with h | h; exact h (ha1e.symm.trans ha2e); exact h hb12
+
+private theorem hanoi2_adj_coords_s68 {p : Nat} {u v : State p 2}
+    (hadj : HanoiAdj (p := p) (n := 2) u v) :
+    ((u ⟨1, by decide⟩).val = (v ⟨1, by decide⟩).val ∧ (u ⟨0, by decide⟩).val ≠ (v ⟨0, by decide⟩).val) ∨
+    ((u ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val ∧ (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val ∧
+      (u ⟨1, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧ (v ⟨1, by decide⟩).val ≠ (u ⟨0, by decide⟩).val) := by
+  have h10 : (⟨1, by decide⟩ : Fin 2) ≠ ⟨0, by decide⟩ := by decide
+  have h01 : (⟨0, by decide⟩ : Fin 2) ≠ ⟨1, by decide⟩ := by decide
+  obtain ⟨d, hd_ne, hd_eq, htop⟩ := hadj
+  match d with
+  | ⟨0, _⟩ =>
+      exact Or.inl ⟨congrArg Fin.val (hd_eq ⟨1, by decide⟩ h10), fun e => hd_ne (Fin.ext e)⟩
+  | ⟨1, _⟩ =>
+      have ht0 := htop ⟨0, by decide⟩ Nat.zero_lt_one
+      exact Or.inr ⟨congrArg Fin.val (hd_eq ⟨0, by decide⟩ h01), fun e => hd_ne (Fin.ext e),
+        fun e => ht0.1 (Fin.ext e.symm), fun e => ht0.2 (Fin.ext e.symm)⟩
+
+/-- **Exact Type-1 Total Chromatic Number of ALL Even-`p` 2-Disc Hanoi Graphs (`v26.0.0`)**:
+    For ALL even `p ≥ 4`, `χ''(H_p^2) = 2 * p - 2 = Δ(H_p^2) + 1` (closing the `v18.0.0` even-`p` gap!). -/
+theorem total_chromatic_hanoi_n2_even_exact {p : Nat} (hp : 4 ≤ p) (heven : p % 2 = 0) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 2)) (2 * p - 2) := by
+  obtain ⟨k, rfl⟩ : ∃ k, p = 2 * k := ⟨p / 2, by omega⟩
+  have hk : 2 ≤ k := by omega
+  let vc : State (2 * k) 2 → Fin (2 * (2 * k) - 2) := fun u =>
+    ⟨vcEven_s68 k (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val, by
+      have := vcEven_s68_lt (a := (u ⟨0, by decide⟩).val) (b := (u ⟨1, by decide⟩).val) hk; omega⟩
+  let ec : State (2 * k) 2 → State (2 * k) 2 → Fin (2 * (2 * k) - 2) := fun u v =>
+    ⟨ecEvenH2Val_s68 k (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val
+      (v ⟨0, by decide⟩).val (v ⟨1, by decide⟩).val, by
+      have := ecEvenH2Val_s68_lt (a1 := (u ⟨0, by decide⟩).val) (b1 := (u ⟨1, by decide⟩).val)
+        (a2 := (v ⟨0, by decide⟩).val) (b2 := (v ⟨1, by decide⟩).val) hk; omega⟩
+  constructor
+  · refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+    · -- Proper vertex coloring
+      intro u v hadj heq
+      have hval : vcEven_s68 k (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val =
+                  vcEven_s68 k (v ⟨0, by decide⟩).val (v ⟨1, by decide⟩).val := congrArg Fin.val heq
+      rcases hanoi2_adj_coords_s68 hadj with ⟨hb, ha⟩ | ⟨ha, hb, h1a, h2a⟩
+      · rw [hb] at hval
+        exact ha (vcEven_s68_col_inj hk (u ⟨0, by decide⟩).isLt (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt hval)
+      · rw [ha] at hval
+        exact hb (vcEven_s68_row_inj hk (v ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (v ⟨1, by decide⟩).isLt
+          (by omega) (by omega) hval)
+    · -- Edge coloring symmetry
+      intro u v hadj
+      apply Fin.ext
+      rcases hanoi2_adj_coords_s68 hadj with ⟨hb, ha⟩ | ⟨ha, hb, _, _⟩
+      · exact ecEvenH2Val_s68_symm (Or.inl ⟨hb, ha⟩)
+      · exact ecEvenH2Val_s68_symm (Or.inr ⟨ha, hb⟩)
+    · -- Proper edge coloring
+      intro u v w huv huw hvw heq
+      have hne : (v ⟨0, by decide⟩).val ≠ (w ⟨0, by decide⟩).val ∨ (v ⟨1, by decide⟩).val ≠ (w ⟨1, by decide⟩).val := by
+        apply Classical.byContradiction; intro hnot
+        exact hvw (funext fun i => match i with
+          | ⟨0, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inl h))
+          | ⟨1, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inr h)))
+      exact ecEvenH2Val_s68_proper hk (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt
+        (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt (w ⟨0, by decide⟩).isLt (w ⟨1, by decide⟩).isLt
+        (hanoi2_adj_coords_s68 huv) (hanoi2_adj_coords_s68 huw) hne (congrArg Fin.val heq)
+    · -- Incident vertex-edge distinctness
+      intro u v hadj
+      constructor
+      · intro heq
+        exact ecEvenH2Val_s68_ne_vc hk (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt
+          (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt (hanoi2_adj_coords_s68 hadj) (congrArg Fin.val heq)
+      · intro heq
+        have hsym : ec u v = ec v u := by
+          apply Fin.ext
+          rcases hanoi2_adj_coords_s68 hadj with ⟨hb, ha⟩ | ⟨ha, hb, _, _⟩
+          · exact ecEvenH2Val_s68_symm (Or.inl ⟨hb, ha⟩)
+          · exact ecEvenH2Val_s68_symm (Or.inr ⟨ha, hb⟩)
+        rw [hsym] at heq
+        exact ecEvenH2Val_s68_ne_vc hk (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt
+          (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (hanoi2_adj_coords_s68 (hanoiAdj_symm hadj))
+          (congrArg Fin.val heq)
+  · intro k' vc' ec' ht'
+    exact total_chromatic_hanoi_n2_ge_s59 (by omega) vc' ec' ht'
+
+/-- **Exact Type-1 Total Chromatic Number of ALL `H_p^2` for `p ≥ 3` (`v26.0.0`)**:
+    `χ''(H_p^2) = 2 * p - 2 = Δ(H_p^2) + 1` for ALL `p ≥ 3` (both odd and even!). -/
+theorem total_chromatic_hanoi_n2_exact_ge_3 {p : Nat} (hp : 3 ≤ p) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 2)) (2 * p - 2) := by
+  by_cases hodd : p % 2 = 1
+  · exact total_chromatic_hanoi_n2_odd_exact hp hodd
+  · exact total_chromatic_hanoi_n2_even_exact (by omega) (by omega)
+
+/-- **Complete Exact Total Chromatic Number of ALL 2-Disc Hanoi Graphs `H_p^2` (`v26.0.0`)**:
+    - `p = 1`: `χ''(H_1^2) = 1` (`= Δ + 1`, Type 1);
+    - `p = 2`: `χ''(H_2^2) = 3` (`= Δ + 2`, Type 2 since `H_2^2 ≅ 2 K_2`);
+    - `p ≥ 3`: `χ''(H_p^2) = 2 * p - 2` (`= Δ + 1`, Type 1)! -/
+theorem total_chromatic_hanoi_n2_complete {p : Nat} (hp : 1 ≤ p) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 2))
+      (if p = 1 then 1 else if p = 2 then 3 else 2 * p - 2) := by
+  by_cases hp1 : p = 1
+  · rw [ite_eq_left hp1]; subst hp1
+    constructor
+    · refine ⟨fun _ => ⟨0, by decide⟩, fun _ _ => ⟨0, by decide⟩,
+        fun u v ⟨d, hd, _, _⟩ _ => hd (Subsingleton.elim (u d) (v d)),
+        ⟨fun _ _ _ => rfl, fun _ v w _ _ hvw _ => hvw (funext fun i => Subsingleton.elim (v i) (w i))⟩,
+        fun u v ⟨d, hd, _, _⟩ => absurd (Subsingleton.elim (u d) (v d)) hd⟩
+    · intro k' vc' _ _
+      exact Nat.pos_of_ne_zero (fun hk0 => by subst hk0; exact Fin.elim0 (vc' (extState ⟨0, by decide⟩)))
+  · rw [ite_eq_right hp1]
+    by_cases hp2 : p = 2
+    · rw [ite_eq_left hp2]; subst hp2
+      constructor
+      · refine ⟨fun u => ⟨(u ⟨0, by decide⟩).val, by have := (u ⟨0, by decide⟩).isLt; omega⟩,
+          fun _ _ => ⟨2, by decide⟩, ?_, ⟨fun _ _ _ => rfl, ?_⟩, ?_⟩
+        · intro u v hadj heq
+          rcases hanoi2_adj_coords_s68 hadj with ⟨_, ha⟩ | ⟨_, _, h1a, h2a⟩
+          · have hv := congrArg Fin.val heq; dsimp only at hv; exact ha hv
+          · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt; omega
+        · intro u v w huv huw hvw _
+          rcases hanoi2_adj_coords_s68 huv with ⟨hbv, hav⟩ | ⟨_, _, h1a, h2a⟩
+          · rcases hanoi2_adj_coords_s68 huw with ⟨hbw, haw⟩ | ⟨_, _, h1a', h2a'⟩
+            · have := (u ⟨0, by decide⟩).isLt; have := (v ⟨0, by decide⟩).isLt; have := (w ⟨0, by decide⟩).isLt
+              exact hvw (funext fun i => match i with | ⟨0, _⟩ => Fin.ext (by omega) | ⟨1, _⟩ => Fin.ext (by omega))
+            · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (w ⟨1, by decide⟩).isLt; omega
+          · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt; omega
+        · intro u v _
+          have := (u ⟨0, by decide⟩).isLt; have := (v ⟨0, by decide⟩).isLt
+          exact ⟨fun h => by have hv := congrArg Fin.val h; dsimp only at hv; omega,
+                 fun h => by have hv := congrArg Fin.val h; dsimp only at hv; omega⟩
+      · intro k' vc' ec' ⟨hvp, _, hinc⟩
+        let u0 : State 2 2 := fun _ => ⟨0, by decide⟩
+        let u1 : State 2 2 := fun i => if i.val = 0 then ⟨1, by decide⟩ else ⟨0, by decide⟩
+        have hadj : HanoiAdj (p := 2) (n := 2) u0 u1 :=
+          ⟨⟨0, by decide⟩, by decide, fun i hi => by
+            match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => rfl,
+            fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+        have h1 : (vc' u0).val ≠ (vc' u1).val := fun e => hvp u0 u1 hadj (Fin.ext e)
+        have h2 : (vc' u0).val ≠ (ec' u0 u1).val := fun e => (hinc u0 u1 hadj).1 (Fin.ext e.symm)
+        have h3 : (vc' u1).val ≠ (ec' u0 u1).val := fun e => (hinc u0 u1 hadj).2 (Fin.ext e.symm)
+        have := (vc' u0).isLt; have := (vc' u1).isLt; have := (ec' u0 u1).isLt; omega
+    · rw [ite_eq_right hp2]
+      exact total_chromatic_hanoi_n2_exact_ge_3 (by omega)
+
+/-! ### Track 3: Exact Type-1 Total Chromatic Number `χ''(H_p^3) = 3p - 5` for ALL Even `p ≥ 4` & Complete Total Coloring Conjecture for ALL `H_p^3` (`p ≥ 1`) -/
+
+-- ============================================================
+-- 1. Universal Lower Bound `χ''(H_p^3) ≥ 3 * p - 5` for ALL `p ≥ 4`
+-- ============================================================
+
+private theorem hanoi3_adj_coords_s68 {p : Nat} {u v : State p 3}
+    (hadj : HanoiAdj (p := p) (n := 3) u v) :
+    ((u ⟨1, by decide⟩).val = (v ⟨1, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val ∧
+     (u ⟨0, by decide⟩).val ≠ (v ⟨0, by decide⟩).val) ∨
+    ((u ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val ∧
+     (u ⟨1, by decide⟩).val ≠ (v ⟨1, by decide⟩).val ∧
+     (u ⟨1, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧
+     (v ⟨1, by decide⟩).val ≠ (u ⟨0, by decide⟩).val) ∨
+    ((u ⟨0, by decide⟩).val = (v ⟨0, by decide⟩).val ∧
+     (u ⟨1, by decide⟩).val = (v ⟨1, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val ≠ (v ⟨2, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧
+     (v ⟨2, by decide⟩).val ≠ (u ⟨0, by decide⟩).val ∧
+     (u ⟨2, by decide⟩).val ≠ (u ⟨1, by decide⟩).val ∧
+     (v ⟨2, by decide⟩).val ≠ (u ⟨1, by decide⟩).val) := by
+  have h10 : (⟨1, by decide⟩ : Fin 3) ≠ ⟨0, by decide⟩ := by decide
+  have h20 : (⟨2, by decide⟩ : Fin 3) ≠ ⟨0, by decide⟩ := by decide
+  have h01 : (⟨0, by decide⟩ : Fin 3) ≠ ⟨1, by decide⟩ := by decide
+  have h21 : (⟨2, by decide⟩ : Fin 3) ≠ ⟨1, by decide⟩ := by decide
+  have h02 : (⟨0, by decide⟩ : Fin 3) ≠ ⟨2, by decide⟩ := by decide
+  have h12 : (⟨1, by decide⟩ : Fin 3) ≠ ⟨2, by decide⟩ := by decide
+  obtain ⟨d, hd_ne, hd_eq, htop⟩ := hadj
+  match d with
+  | ⟨0, _⟩ =>
+      exact Or.inl ⟨congrArg Fin.val (hd_eq ⟨1, by decide⟩ h10),
+        congrArg Fin.val (hd_eq ⟨2, by decide⟩ h20), fun e => hd_ne (Fin.ext e)⟩
+  | ⟨1, _⟩ =>
+      have ht0 := htop ⟨0, by decide⟩ Nat.zero_lt_one
+      exact Or.inr (Or.inl ⟨congrArg Fin.val (hd_eq ⟨0, by decide⟩ h01),
+        congrArg Fin.val (hd_eq ⟨2, by decide⟩ h21), fun e => hd_ne (Fin.ext e),
+        fun e => ht0.1 (Fin.ext e.symm), fun e => ht0.2 (Fin.ext e.symm)⟩)
+  | ⟨2, _⟩ =>
+      have ht0 := htop ⟨0, by decide⟩ (Nat.zero_lt_succ 1)
+      have ht1 := htop ⟨1, by decide⟩ (Nat.lt_succ_self 1)
+      exact Or.inr (Or.inr ⟨congrArg Fin.val (hd_eq ⟨0, by decide⟩ h02),
+        congrArg Fin.val (hd_eq ⟨1, by decide⟩ h12), fun e => hd_ne (Fin.ext e),
+        fun e => ht0.1 (Fin.ext e.symm), fun e => ht0.2 (Fin.ext e.symm),
+        fun e => ht1.1 (Fin.ext e.symm), fun e => ht1.2 (Fin.ext e.symm)⟩)
+
+/-- **Universal Lower Bound `χ''(H_p^3) ≥ 3 * p - 5` for ALL `p ≥ 4` (`v26.0.0`)**:
+    The rainbow vertex `(0, 1, 2)` has degree `3 * p - 6`, so its vertex color together with its
+    `3 * p - 6` incident edge colors form `3 * p - 5` pairwise distinct colors in `Fin k`. -/
+theorem total_chromatic_hanoi_n3_ge_s68 {p k : Nat} (hp : 4 ≤ p)
+    (vc : State p 3 → Fin k) (ec : State p 3 → State p 3 → Fin k)
+    (ht : IsTotalColoring (HanoiAdj (p := p) (n := 3)) k vc ec) :
+    3 * p - 5 ≤ k := by
+  let u0 : State p 3 := fun i =>
+    match i with
+    | ⟨0, _⟩ => ⟨0, by omega⟩
+    | ⟨1, _⟩ => ⟨1, by omega⟩
+    | ⟨2, _⟩ => ⟨2, by omega⟩
+  let nb0 : List (State p 3) :=
+    ((List.finRange p).erase ⟨0, by omega⟩).map (fun a => fun i =>
+      match i with | ⟨0, _⟩ => a | ⟨1, _⟩ => ⟨1, by omega⟩ | ⟨2, _⟩ => ⟨2, by omega⟩)
+  let nb1 : List (State p 3) :=
+    (((List.finRange p).erase ⟨0, by omega⟩).erase ⟨1, by omega⟩).map (fun b => fun i =>
+      match i with | ⟨0, _⟩ => ⟨0, by omega⟩ | ⟨1, _⟩ => b | ⟨2, _⟩ => ⟨2, by omega⟩)
+  let nb2 : List (State p 3) :=
+    ((((List.finRange p).erase ⟨0, by omega⟩).erase ⟨1, by omega⟩).erase ⟨2, by omega⟩).map (fun c => fun i =>
+      match i with | ⟨0, _⟩ => ⟨0, by omega⟩ | ⟨1, _⟩ => ⟨1, by omega⟩ | ⟨2, _⟩ => c)
+  let nbs := nb0 ++ nb1 ++ nb2
+  have hnbs_adj : ∀ w ∈ nbs, HanoiAdj (p := p) (n := 3) u0 w := fun w hw => by
+    simp only [nbs, List.mem_append] at hw
+    rcases hw with (h0 | h1) | h2
+    · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp h0
+      have hne : (⟨0, by omega⟩ : Fin p) ≠ a := fun e =>
+        not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ ha)
+      refine ⟨⟨0, by decide⟩, hne, fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl
+    · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp h1
+      have hne1 : (⟨1, by omega⟩ : Fin p) ≠ b := fun e =>
+        not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p)) (e ▸ hb)
+      have hne0 : (⟨0, by omega⟩ : Fin p) ≠ b := fun e =>
+        not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ List.mem_of_mem_erase hb)
+      refine ⟨⟨1, by decide⟩, hne1, fun i hi => ?_, fun j hj => ?_⟩
+      · match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => exact absurd rfl hi | ⟨2, _⟩ => rfl
+      · match j with
+        | ⟨0, _⟩ => exact ⟨by intro e; dsimp only [u0] at e; have := congrArg Fin.val e; dsimp at this; omega, hne0⟩
+        | ⟨1, _⟩ => exact absurd hj (Nat.lt_irrefl _)
+        | ⟨2, _⟩ => dsimp at hj; omega
+    · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h2
+      have hne2 : (⟨2, by omega⟩ : Fin p) ≠ c := fun e =>
+        not_mem_erase_self_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))) (e ▸ hc)
+      have hne1 : (⟨1, by omega⟩ : Fin p) ≠ c := fun e =>
+        not_mem_erase_self_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p)) (e ▸ List.mem_of_mem_erase hc)
+      have hne0 : (⟨0, by omega⟩ : Fin p) ≠ c := fun e =>
+        not_mem_erase_self_of_nodup (List.nodup_finRange p) (e ▸ List.mem_of_mem_erase (List.mem_of_mem_erase hc))
+      refine ⟨⟨2, by decide⟩, hne2, fun i hi => ?_, fun j hj => ?_⟩
+      · match i with | ⟨0, _⟩ => rfl | ⟨1, _⟩ => rfl | ⟨2, _⟩ => exact absurd rfl hi
+      · match j with
+        | ⟨0, _⟩ => exact ⟨by intro e; dsimp only [u0] at e; have := congrArg Fin.val e; dsimp at this; omega, hne0⟩
+        | ⟨1, _⟩ => exact ⟨by intro e; dsimp only [u0] at e; have := congrArg Fin.val e; dsimp at this; omega, hne1⟩
+        | ⟨2, _⟩ => exact absurd hj (Nat.lt_irrefl _)
+  have hnb0_nd : nb0.Nodup :=
+    nodup_map_inj _ (fun _ _ e => congrFun e ⟨0, by decide⟩) (nodup_erase_of_nodup (List.nodup_finRange p))
+  have hnb1_nd : nb1.Nodup :=
+    nodup_map_inj _ (fun _ _ e => congrFun e ⟨1, by decide⟩)
+      (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p)))
+  have hnb2_nd : nb2.Nodup :=
+    nodup_map_inj _ (fun _ _ e => congrFun e ⟨2, by decide⟩)
+      (nodup_erase_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))))
+  have h01_nd : (nb0 ++ nb1).Nodup := by
+    refine nodup_append_s44 hnb0_nd hnb1_nd (fun w h0 h1 => ?_)
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp h0
+    obtain ⟨b, _, heq⟩ := List.mem_map.mp h1
+    have h0e : a = ⟨0, by omega⟩ := (congrFun heq ⟨0, by decide⟩).symm
+    exact not_mem_erase_self_of_nodup (List.nodup_finRange p) (h0e ▸ ha)
+  have hnbs_nd : nbs.Nodup := by
+    refine nodup_append_s44 h01_nd hnb2_nd (fun w h01 h2 => ?_)
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h2
+    rcases List.mem_append.mp h01 with h0 | h1
+    · obtain ⟨a, _, heq⟩ := List.mem_map.mp h0
+      have h2e : c = ⟨2, by omega⟩ := (congrFun heq ⟨2, by decide⟩).symm
+      exact not_mem_erase_self_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))) (h2e ▸ hc)
+    · obtain ⟨b, _, heq⟩ := List.mem_map.mp h1
+      have h2e : c = ⟨2, by omega⟩ := (congrFun heq ⟨2, by decide⟩).symm
+      exact not_mem_erase_self_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))) (h2e ▸ hc)
+  have hnbs_len : nbs.length = 3 * p - 6 := by
+    have h0 : nb0.length = p - 1 := by
+      dsimp only [nb0]; rw [List.length_map]
+      have h1 := erase_length_of_mem (List.mem_finRange (⟨0, by omega⟩ : Fin p))
+      rw [List.length_finRange] at h1; omega
+    have h1 : nb1.length = p - 2 := by
+      dsimp only [nb1]; rw [List.length_map]
+      have hm : (⟨1, by omega⟩ : Fin p) ∈ (List.finRange p).erase ⟨0, by omega⟩ :=
+        mem_erase_of_ne (List.mem_finRange _) (fun e => by have := congrArg Fin.val e; dsimp at this; omega)
+      have he1 := erase_length_of_mem hm
+      have he0 := erase_length_of_mem (List.mem_finRange (⟨0, by omega⟩ : Fin p))
+      rw [List.length_finRange] at he0; omega
+    have h2 : nb2.length = p - 3 := by
+      dsimp only [nb2]; rw [List.length_map]
+      have hm1 : (⟨1, by omega⟩ : Fin p) ∈ (List.finRange p).erase ⟨0, by omega⟩ :=
+        mem_erase_of_ne (List.mem_finRange _) (fun e => by have := congrArg Fin.val e; dsimp at this; omega)
+      have hm2 : (⟨2, by omega⟩ : Fin p) ∈ ((List.finRange p).erase ⟨0, by omega⟩).erase ⟨1, by omega⟩ :=
+        mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (fun e => by have := congrArg Fin.val e; dsimp at this; omega))
+          (fun e => by have := congrArg Fin.val e; dsimp at this; omega)
+      have he2 := erase_length_of_mem hm2
+      have he1 := erase_length_of_mem hm1
+      have he0 := erase_length_of_mem (List.mem_finRange (⟨0, by omega⟩ : Fin p))
+      rw [List.length_finRange] at he0; omega
+    dsimp only [nbs]; rw [List.length_append, List.length_append, h0, h1, h2]; omega
+  let cols : List (Fin k) := vc u0 :: nbs.map (fun w => ec u0 w)
+  have hcols_nd : cols.Nodup := by
+    refine List.nodup_cons.mpr ⟨?_, ?_⟩
+    · intro hmem
+      obtain ⟨w, hw, heq⟩ := List.mem_map.mp hmem
+      exact (ht.2.2 u0 w (hnbs_adj w hw)).1 heq
+    · have hmap_nd : ∀ l : List (State p 3), l.Nodup → (∀ w ∈ l, HanoiAdj (p := p) (n := 3) u0 w) →
+          (l.map (fun w => ec u0 w)).Nodup := fun l hnd hadj => by
+        induction l with
+        | nil => exact List.nodup_nil
+        | cons x xs ih =>
+            have ⟨hx, hxs⟩ := List.nodup_cons.mp hnd
+            refine List.nodup_cons.mpr ⟨fun hmem => ?_, ih hxs (fun w hw => hadj w (List.mem_cons_of_mem x hw))⟩
+            obtain ⟨w, hw, heq⟩ := List.mem_map.mp hmem
+            have hne : x ≠ w := fun e => hx (e ▸ hw)
+            exact ht.2.1.2 u0 x w (hadj x (List.mem_cons_self ..)) (hadj w (List.mem_cons_of_mem x hw)) hne heq.symm
+      exact hmap_nd nbs hnbs_nd hnbs_adj
+  have hle := nodup_length_le_of_subset cols (List.finRange k) hcols_nd (fun c _ => List.mem_finRange c)
+  rw [List.length_finRange] at hle
+  dsimp only [cols] at hle
+  rw [List.length_cons, List.length_map, hnbs_len] at hle
+  omega
+
+-- ============================================================
+-- 2. Zigzag Path Permutation `pathP_s68` & Palette-H Offset `off_s68`
+-- ============================================================
+
+def pathP_s68 (m j : Nat) : Nat :=
+  if j = 0 then 0 else if j % 2 = 1 then (j + 1) / 2 else m - j / 2
+
+theorem pathP_s68_lt {m j : Nat} (hm : 3 ≤ m) (hj : j < m) : pathP_s68 m j < m := by
+  unfold pathP_s68
+  by_cases h0 : j = 0
+  · rw [ite_eq_left h0]; omega
+  · rw [ite_eq_right h0]
+    by_cases h1 : j % 2 = 1
+    · rw [ite_eq_left h1]; omega
+    · rw [ite_eq_right h1]; omega
+
+theorem pathP_s68_inj {m j1 j2 : Nat} (hm : 3 ≤ m) (h1 : j1 < m) (h2 : j2 < m)
+    (heq : pathP_s68 m j1 = pathP_s68 m j2) : j1 = j2 := by
+  unfold pathP_s68 at heq
+  by_cases z1 : j1 = 0 <;> by_cases z2 : j2 = 0
+  · omega
+  · rw [ite_eq_left z1, ite_eq_right z2] at heq
+    by_cases p2 : j2 % 2 = 1
+    · rw [ite_eq_left p2] at heq; omega
+    · rw [ite_eq_right p2] at heq; omega
+  · rw [ite_eq_right z1, ite_eq_left z2] at heq
+    by_cases p1 : j1 % 2 = 1
+    · rw [ite_eq_left p1] at heq; omega
+    · rw [ite_eq_right p1] at heq; omega
+  · rw [ite_eq_right z1, ite_eq_right z2] at heq
+    by_cases p1 : j1 % 2 = 1 <;> by_cases p2 : j2 % 2 = 1
+    · rw [ite_eq_left p1, ite_eq_left p2] at heq; omega
+    · rw [ite_eq_left p1, ite_eq_right p2] at heq; omega
+    · rw [ite_eq_right p1, ite_eq_left p2] at heq; omega
+    · rw [ite_eq_right p1, ite_eq_right p2] at heq; omega
+
+theorem pathP_s68_sum_ge_2 {m j1 j2 : Nat} (hm : 3 ≤ m) (hodd : m % 2 = 1)
+    (h1 : j1 < m) (h2 : j2 < m) (hlt : j1 < j2) (hgap : j2 ≠ j1 + 1) :
+    2 ≤ (pathP_s68 m j1 + pathP_s68 m j2) % m := by
+  have hp1 := pathP_s68_lt hm h1
+  have hp2 := pathP_s68_lt hm h2
+  have hmod : ∀ s, s < 2 * m → s % m = if s < m then s else s - m := fun s hs => by
+    by_cases h : s < m
+    · rw [ite_eq_left h, Nat.mod_eq_of_lt h]
+    · rw [ite_eq_right h]
+      have hsub : (s - m + m) % m = s - m := by rw [Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      rw [← hsub]; congr 1; omega
+  rw [hmod _ (by omega)]
+  have hv : ∀ j, j < m →
+      (j = 0 ∧ pathP_s68 m j = 0) ∨
+      (j ≠ 0 ∧ j % 2 = 1 ∧ pathP_s68 m j = (j + 1) / 2) ∨
+      (j ≠ 0 ∧ j % 2 = 0 ∧ pathP_s68 m j = m - j / 2) := fun j _ => by
+    unfold pathP_s68
+    by_cases h0 : j = 0
+    · exact Or.inl ⟨h0, by rw [ite_eq_left h0]⟩
+    · by_cases h1 : j % 2 = 1
+      · exact Or.inr (Or.inl ⟨h0, h1, by rw [ite_eq_right h0, ite_eq_left h1]⟩)
+      · exact Or.inr (Or.inr ⟨h0, by omega, by rw [ite_eq_right h0, ite_eq_right h1]⟩)
+  rcases hv j1 h1 with ⟨_, e1⟩ | ⟨_, _, e1⟩ | ⟨_, _, e1⟩ <;>
+  rcases hv j2 h2 with ⟨_, e2⟩ | ⟨_, _, e2⟩ | ⟨_, _, e2⟩ <;>
+  rw [e1, e2] <;> split <;> omega
+
+def off_s68 (k a : Nat) : Nat :=
+  let p := 2 * k
+  let x1 := vcEven_s68 k a a
+  let x2 := e0_s68 k (a / 2)
+  let ok (o : Nat) : Bool :=
+    o != x1 && o != x2 && o != (x1 + 1) % p && o != (x2 + 1) % p
+  if ok 0 then 0 else if ok 1 then 1 else if ok 2 then 2 else if ok 3 then 3 else 4
+
+theorem off_s68_lt {k a : Nat} (hk : 2 ≤ k) (ha : a < 2 * k) : off_s68 k a < 2 * k := by
+  by_cases hk2 : k = 2
+  · subst hk2
+    have hall : (List.range 4).all (fun a => decide (off_s68 2 a < 4)) = true := by decide
+    exact of_decide_eq_true (List.all_eq_true.mp hall a (List.mem_range.mpr ha))
+  · unfold off_s68; dsimp only
+    split <;> try omega
+    split <;> try omega
+    split <;> try omega
+    split <;> omega
+
+theorem off_s68_avoids {k a : Nat} (hk : 2 ≤ k) (ha : a < 2 * k) :
+    off_s68 k a ≠ vcEven_s68 k a a ∧
+    off_s68 k a ≠ e0_s68 k (a / 2) ∧
+    off_s68 k a ≠ (vcEven_s68 k a a + 1) % (2 * k) ∧
+    off_s68 k a ≠ (e0_s68 k (a / 2) + 1) % (2 * k) := by
+  by_cases hk2 : k = 2
+  · subst hk2
+    have hall : (List.range 4).all (fun a => decide (
+        off_s68 2 a ≠ vcEven_s68 2 a a ∧
+        off_s68 2 a ≠ e0_s68 2 (a / 2) ∧
+        off_s68 2 a ≠ (vcEven_s68 2 a a + 1) % 4 ∧
+        off_s68 2 a ≠ (e0_s68 2 (a / 2) + 1) % 4)) = true := by decide
+    exact of_decide_eq_true (List.all_eq_true.mp hall a (List.mem_range.mpr ha))
+  · unfold off_s68; dsimp only
+    let x1 := vcEven_s68 k a a
+    let x2 := e0_s68 k (a / 2)
+    let y1 := (x1 + 1) % (2 * k)
+    let y2 := (x2 + 1) % (2 * k)
+    let ok : Nat → Bool := fun o => o != x1 && o != x2 && o != y1 && o != y2
+    have hok_iff : ∀ o, ok o = true ↔ o ≠ x1 ∧ o ≠ x2 ∧ o ≠ y1 ∧ o ≠ y2 := fun o => by
+      dsimp only [ok]; simp only [Bool.and_eq_true, bne_iff_ne]
+      constructor
+      · rintro ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩; exact ⟨h1, h2, h3, h4⟩
+      · rintro ⟨h1, h2, h3, h4⟩; exact ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
+    by_cases h0 : ok 0 = true
+    · rw [ite_eq_left h0]; exact (hok_iff 0).mp h0
+    · rw [ite_eq_right h0]
+      by_cases h1 : ok 1 = true
+      · rw [ite_eq_left h1]; exact (hok_iff 1).mp h1
+      · rw [ite_eq_right h1]
+        by_cases h2 : ok 2 = true
+        · rw [ite_eq_left h2]; exact (hok_iff 2).mp h2
+        · rw [ite_eq_right h2]
+          by_cases h3 : ok 3 = true
+          · rw [ite_eq_left h3]; exact (hok_iff 3).mp h3
+          · rw [ite_eq_right h3]
+            have hf : ∀ o, ok o ≠ true → o = x1 ∨ o = x2 ∨ o = y1 ∨ o = y2 := fun o ho => by
+              apply Classical.byContradiction; intro hnot
+              exact ho ((hok_iff o).mpr ⟨fun e => hnot (Or.inl e), fun e => hnot (Or.inr (Or.inl e)),
+                fun e => hnot (Or.inr (Or.inr (Or.inl e))), fun e => hnot (Or.inr (Or.inr (Or.inr e)))⟩)
+            have c0 := hf 0 h0; have c1 := hf 1 h1; have c2 := hf 2 h2; have c3 := hf 3 h3
+            change 4 ≠ x1 ∧ 4 ≠ x2 ∧ 4 ≠ y1 ∧ 4 ≠ y2
+            refine ⟨?_, ?_, ?_, ?_⟩ <;> intro h4 <;> omega
+
+-- ============================================================
+-- 3. Exact Type-1 `(3 * p - 5)`-Total Coloring of ALL Even `H_p^3` (`p = 2 * k, k ≥ 2`)
+-- ============================================================
+
+def vc3Even_s68 (k a b c : Nat) : Nat :=
+  (vcEven_s68 k a b + c) % (2 * k)
+
+def ec3EvenLayer_s68 (k a1 b1 a2 b2 c : Nat) : Nat :=
+  let raw := ecEvenH2Val_s68 k a1 b1 a2 b2
+  if raw < 2 * k then (raw + c) % (2 * k) else raw
+
+def ec3EvenD2_s68 (k a b c1 c2 : Nat) : Nat :=
+  if a ≠ b then
+    (4 * k - 2) + k2mCol_s57 (k - 1) (skip2_s57 a b c1) (skip2_s57 a b c2)
+  else
+    let p := 2 * k
+    let j1 := (c1 + p - a - 1) % p
+    let j2 := (c2 + p - a - 1) % p
+    let lo := if j1 < j2 then j1 else j2
+    let hi := if j1 < j2 then j2 else j1
+    let cLo := if j1 < j2 then c1 else c2
+    if hi = lo + 1 then (off_s68 k a + cLo) % p
+    else (4 * k - 2) + ((pathP_s68 (p - 1) lo + pathP_s68 (p - 1) hi) % (p - 1) - 2)
+
+def ec3EvenVal_s68 (k a1 b1 c1 a2 b2 c2 : Nat) : Nat :=
+  if c1 = c2 then ec3EvenLayer_s68 k a1 b1 a2 b2 c1
+  else ec3EvenD2_s68 k a1 b1 c1 c2
+
+theorem vc3Even_s68_lt {k a b c : Nat} (hk : 2 ≤ k) : vc3Even_s68 k a b c < 6 * k - 5 := by
+  unfold vc3Even_s68
+  have h := Nat.mod_lt (vcEven_s68 k a b + c) (by omega : 0 < 2 * k)
+  omega
+
+theorem ec3EvenLayer_s68_lt {k a1 b1 a2 b2 c : Nat} (hk : 2 ≤ k) :
+    ec3EvenLayer_s68 k a1 b1 a2 b2 c < 4 * k - 2 := by
+  unfold ec3EvenLayer_s68; dsimp only
+  by_cases h : ecEvenH2Val_s68 k a1 b1 a2 b2 < 2 * k
+  · rw [ite_eq_left h]; have := Nat.mod_lt (ecEvenH2Val_s68 k a1 b1 a2 b2 + c) (by omega : 0 < 2 * k); omega
+  · rw [ite_eq_right h]; exact ecEvenH2Val_s68_lt hk
+
+theorem ec3EvenLayer_s68_inj {k c x y : Nat} (hk : 2 ≤ k) (_hx : x < 4 * k - 2) (_hy : y < 4 * k - 2)
+    (heq : (if x < 2 * k then (x + c) % (2 * k) else x) = (if y < 2 * k then (y + c) % (2 * k) else y)) :
+    x = y := by
+  by_cases cx : x < 2 * k <;> by_cases cy : y < 2 * k
+  · rw [ite_eq_left cx, ite_eq_left cy] at heq
+    rw [Nat.add_comm x c, Nat.add_comm y c] at heq
+    exact mod_add_inj_s56 (by omega) cx cy heq
+  · rw [ite_eq_left cx, ite_eq_right cy] at heq
+    have := Nat.mod_lt (x + c) (by omega : 0 < 2 * k); omega
+  · rw [ite_eq_right cx, ite_eq_left cy] at heq
+    have := Nat.mod_lt (y + c) (by omega : 0 < 2 * k); omega
+  · rw [ite_eq_right cx, ite_eq_right cy] at heq; exact heq
+
+private theorem j_of_c_lt_s68 {p a c : Nat} (_hp : 2 ≤ p) (ha : a < p) (hc : c < p) (hne : c ≠ a) :
+    (c + p - a - 1) % p < p - 1 := by
+  by_cases hca : a < c
+  · rw [show c + p - a - 1 = (c - a - 1) + p by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]; omega
+  · rw [Nat.mod_eq_of_lt (by omega)]; omega
+
+private theorem j_of_c_inj_s68 {p a c1 c2 : Nat} (_hp : 2 ≤ p) (ha : a < p)
+    (hc1 : c1 < p) (hc2 : c2 < p) (h1 : c1 ≠ a) (h2 : c2 ≠ a)
+    (heq : (c1 + p - a - 1) % p = (c2 + p - a - 1) % p) : c1 = c2 := by
+  have hval : ∀ c, c < p → c ≠ a → (c + p - a - 1) % p = if a < c then c - a - 1 else c + p - a - 1 := fun c hc hne => by
+    by_cases hca : a < c
+    · rw [ite_eq_left hca, show c + p - a - 1 = (c - a - 1) + p by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+    · rw [ite_eq_right hca, Nat.mod_eq_of_lt (by omega)]
+  rw [hval c1 hc1 h1, hval c2 hc2 h2] at heq
+  by_cases h1a : a < c1 <;> by_cases h2a : a < c2
+  · rw [ite_eq_left h1a, ite_eq_left h2a] at heq; omega
+  · rw [ite_eq_left h1a, ite_eq_right h2a] at heq; omega
+  · rw [ite_eq_right h1a, ite_eq_left h2a] at heq; omega
+  · rw [ite_eq_right h1a, ite_eq_right h2a] at heq; omega
+
+private theorem c_succ_of_j_succ_s68 {p a c1 c2 : Nat} (hp : 2 ≤ p) (ha : a < p)
+    (hc1 : c1 < p) (hc2 : c2 < p) (h1 : c1 ≠ a) (h2 : c2 ≠ a)
+    (hsucc : (c2 + p - a - 1) % p = (c1 + p - a - 1) % p + 1) :
+    c2 = (c1 + 1) % p := by
+  have hval : ∀ c, c < p → c ≠ a → (c + p - a - 1) % p = if a < c then c - a - 1 else c + p - a - 1 := fun c hc hne => by
+    by_cases hca : a < c
+    · rw [ite_eq_left hca, show c + p - a - 1 = (c - a - 1) + p by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+    · rw [ite_eq_right hca, Nat.mod_eq_of_lt (by omega)]
+  rw [hval c1 hc1 h1, hval c2 hc2 h2] at hsucc
+  by_cases h1a : a < c1 <;> by_cases h2a : a < c2
+  · rw [ite_eq_left h1a, ite_eq_left h2a] at hsucc
+    rw [Nat.mod_eq_of_lt (by omega)]; omega
+  · rw [ite_eq_left h1a, ite_eq_right h2a] at hsucc
+    have hc1p : c1 + 1 = p := by omega
+    rw [hc1p, Nat.mod_self]; omega
+  · rw [ite_eq_right h1a, ite_eq_left h2a] at hsucc; omega
+  · rw [ite_eq_right h1a, ite_eq_right h2a] at hsucc
+    rw [Nat.mod_eq_of_lt (by omega)]; omega
+
+theorem ec3EvenD2_s68_lt {k a b c1 c2 : Nat} (hk : 2 ≤ k) :
+    ec3EvenD2_s68 k a b c1 c2 < 6 * k - 5 := by
+  unfold ec3EvenD2_s68; dsimp only
+  by_cases hab : a ≠ b
+  · rw [ite_eq_left hab]
+    have h := k2mCol_s57_lt (m := k - 1) (x := skip2_s57 a b c1) (y := skip2_s57 a b c2) (by omega)
+    omega
+  · rw [ite_eq_right hab]
+    by_cases hpath :
+        (if (c1 + 2 * k - a - 1) % (2 * k) < (c2 + 2 * k - a - 1) % (2 * k) then (c2 + 2 * k - a - 1) % (2 * k) else (c1 + 2 * k - a - 1) % (2 * k)) =
+        (if (c1 + 2 * k - a - 1) % (2 * k) < (c2 + 2 * k - a - 1) % (2 * k) then (c1 + 2 * k - a - 1) % (2 * k) else (c2 + 2 * k - a - 1) % (2 * k)) + 1
+    · rw [ite_eq_left hpath]
+      have hlt := Nat.mod_lt (off_s68 k a + (if (c1 + 2 * k - a - 1) % (2 * k) < (c2 + 2 * k - a - 1) % (2 * k) then c1 else c2)) (by omega : 0 < 2 * k)
+      omega
+    · rw [ite_eq_right hpath]
+      have hlt := Nat.mod_lt (pathP_s68 (2 * k - 1) (if (c1 + 2 * k - a - 1) % (2 * k) < (c2 + 2 * k - a - 1) % (2 * k) then (c1 + 2 * k - a - 1) % (2 * k) else (c2 + 2 * k - a - 1) % (2 * k)) +
+        pathP_s68 (2 * k - 1) (if (c1 + 2 * k - a - 1) % (2 * k) < (c2 + 2 * k - a - 1) % (2 * k) then (c2 + 2 * k - a - 1) % (2 * k) else (c1 + 2 * k - a - 1) % (2 * k))) (by omega : 0 < 2 * k - 1)
+      omega
+
+theorem ec3EvenD2_s68_symm {k a b c1 c2 : Nat} (hk : 2 ≤ k)
+    (ha : a < 2 * k) (hc1 : c1 < 2 * k) (hc2 : c2 < 2 * k)
+    (h1a : c1 ≠ a) (h2a : c2 ≠ a) (hne : c1 ≠ c2) :
+    ec3EvenD2_s68 k a b c1 c2 = ec3EvenD2_s68 k a b c2 c1 := by
+  unfold ec3EvenD2_s68; dsimp only
+  by_cases hab : a ≠ b
+  · rw [ite_eq_left hab, ite_eq_left hab, k2mCol_s57_symm]
+  · rw [ite_eq_right hab, ite_eq_right hab]
+    let j1 := (c1 + 2 * k - a - 1) % (2 * k)
+    let j2 := (c2 + 2 * k - a - 1) % (2 * k)
+    have hjne : j1 ≠ j2 := fun e => hne (j_of_c_inj_s68 (by omega) ha hc1 hc2 h1a h2a e)
+    by_cases hlt : j1 < j2
+    · have hgt : ¬j2 < j1 := by omega
+      simp only [show (c1 + 2 * k - a - 1) % (2 * k) = j1 from rfl,
+                 show (c2 + 2 * k - a - 1) % (2 * k) = j2 from rfl,
+                 ite_eq_left hlt, ite_eq_right hgt]
+    · have hgt : j2 < j1 := by omega
+      simp only [show (c1 + 2 * k - a - 1) % (2 * k) = j1 from rfl,
+                 show (c2 + 2 * k - a - 1) % (2 * k) = j2 from rfl,
+                 ite_eq_right hlt, ite_eq_left hgt]
+
+theorem ec3EvenVal_s68_lt {k a1 b1 c1 a2 b2 c2 : Nat} (hk : 2 ≤ k) :
+    ec3EvenVal_s68 k a1 b1 c1 a2 b2 c2 < 6 * k - 5 := by
+  unfold ec3EvenVal_s68
+  by_cases hc : c1 = c2
+  · rw [ite_eq_left hc]; have := ec3EvenLayer_s68_lt (a1 := a1) (b1 := b1) (a2 := a2) (b2 := b2) (c := c1) hk; omega
+  · rw [ite_eq_right hc]; exact ec3EvenD2_s68_lt hk
+
+private theorem ec3EvenLayer_vs_d2_s68 {k ax bx cx a' b' c' : Nat} (hk : 2 ≤ k)
+    (hax : ax < 2 * k) (_hbx : bx < 2 * k) (hcx : cx < 2 * k) (ha' : a' < 2 * k) (_hb' : b' < 2 * k) (hc' : c' < 2 * k)
+    (hlay : (bx = b' ∧ ax ≠ a') ∨ (ax = a' ∧ bx ≠ b' ∧ bx ≠ ax ∧ b' ≠ ax))
+    (hd2 : c' ≠ cx ∧ cx ≠ ax ∧ c' ≠ ax ∧ cx ≠ bx ∧ c' ≠ bx) :
+    ec3EvenLayer_s68 k ax bx a' b' cx ≠ ec3EvenD2_s68 k ax bx cx c' := by
+  intro heql
+  have hlay_lt := ec3EvenLayer_s68_lt (a1 := ax) (b1 := bx) (a2 := a') (b2 := b') (c := cx) hk
+  unfold ec3EvenD2_s68 at heql; dsimp only at heql
+  by_cases hab : ax ≠ bx
+  · rw [ite_eq_left hab] at heql; omega
+  · rw [ite_eq_right hab] at heql
+    have hab_eq : ax = bx := Classical.byContradiction hab
+    have hdisc0 : bx = b' ∧ ax ≠ a' := by
+      rcases hlay with h | ⟨_, _, hne, _⟩
+      · exact h
+      · exact absurd hab_eq.symm hne
+    let jx := (cx + 2 * k - ax - 1) % (2 * k)
+    let jy := (c' + 2 * k - ax - 1) % (2 * k)
+    let lo := if jx < jy then jx else jy
+    let hi := if jx < jy then jy else jx
+    by_cases hpath : hi = lo + 1
+    · rw [ite_eq_left hpath] at heql
+      have hrhs_lt : (off_s68 k ax + if (cx + 2 * k - ax - 1) % (2 * k) < (c' + 2 * k - ax - 1) % (2 * k) then cx else c') % (2 * k) < 2 * k :=
+        Nat.mod_lt _ (by omega)
+      unfold ec3EvenLayer_s68 at heql; dsimp only at heql
+      by_cases hraw : ecEvenH2Val_s68 k ax bx a' b' < 2 * k
+      · rw [ite_eq_left hraw] at heql
+        unfold ecEvenH2Val_s68 at hraw heql
+        rw [ite_eq_left hdisc0.1] at hraw heql
+        by_cases hpair : ax / 2 = a' / 2
+        · rw [ite_eq_left hpair] at heql
+          have hav := off_s68_avoids hk hax
+          have he0_lt := e0_s68_lt (u := ax / 2) hk
+          have hoff_lt := off_s68_lt hk hax
+          by_cases hlt : jx < jy
+          · rw [ite_eq_left hlt] at heql
+            rw [Nat.add_comm _ cx, Nat.add_comm _ cx] at heql
+            exact hav.2.1 (mod_add_inj_s56 (by omega) he0_lt hoff_lt heql).symm
+          · have hjne : jx ≠ jy := fun e => hd2.1 (j_of_c_inj_s68 (by omega) hax hcx hc' hd2.2.1 hd2.2.2.1 e).symm
+            have hsucc : jx = jy + 1 := by dsimp only [lo, hi] at hpath; rw [ite_eq_right hlt, ite_eq_right hlt] at hpath; exact hpath
+            have hcx_eq : cx = (c' + 1) % (2 * k) := c_succ_of_j_succ_s68 (by omega) hax hc' hcx hd2.2.2.1 hd2.2.1 hsucc
+            rw [ite_eq_right hlt, hcx_eq] at heql
+            have hrew : (e0_s68 k (ax / 2) + (c' + 1) % (2 * k)) % (2 * k) =
+                ((e0_s68 k (ax / 2) + 1) % (2 * k) + c') % (2 * k) := by
+              rw [Nat.add_mod (e0_s68 k (ax / 2)), Nat.mod_mod, ← Nat.add_mod,
+                  Nat.add_mod ((e0_s68 k (ax / 2) + 1) % (2 * k)), Nat.mod_mod, ← Nat.add_mod]
+              congr 1; omega
+            rw [hrew, Nat.add_comm _ c', Nat.add_comm _ c'] at heql
+            exact hav.2.2.2 (mod_add_inj_s56 (by omega) (Nat.mod_lt _ (by omega)) hoff_lt heql).symm
+        · rw [ite_eq_right hpair] at hraw
+          have hpos := k2kCol_s56_pos_of_ne_pair hk hax ha' hpair
+          omega
+      · rw [ite_eq_right hraw] at heql; omega
+    · rw [ite_eq_right hpath] at heql; omega
+
+private theorem ec3EvenD2_s68_proper {k a b c c1 c2 : Nat} (hk : 2 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k) (hc : c < 2 * k) (hc1 : c1 < 2 * k) (hc2 : c2 < 2 * k)
+    (hc1ne : c ≠ c1) (hc2ne : c ≠ c2) (hc12 : c1 ≠ c2)
+    (hca : c ≠ a) (hc1a : c1 ≠ a) (hc2a : c2 ≠ a)
+    (hcb : c ≠ b) (hc1b : c1 ≠ b) (hc2b : c2 ≠ b) :
+    ec3EvenD2_s68 k a b c c1 ≠ ec3EvenD2_s68 k a b c c2 := by
+  intro hval
+  unfold ec3EvenD2_s68 at hval; dsimp only at hval
+  by_cases hab : a ≠ b
+  · rw [ite_eq_left hab, ite_eq_left hab] at hval
+    have hcol : k2mCol_s57 (k - 1) (skip2_s57 a b c) (skip2_s57 a b c1) =
+                k2mCol_s57 (k - 1) (skip2_s57 a b c) (skip2_s57 a b c2) := Nat.add_left_cancel hval
+    have hsk := k2mCol_s57_proper (by omega)
+      (by have := skip2_s57_lt ha hb hc hab hca hcb; omega)
+      (by have := skip2_s57_lt ha hb hc1 hab hc1a hc1b; omega)
+      (by have := skip2_s57_lt ha hb hc2 hab hc2a hc2b; omega)
+      (fun e => hc1ne (skip2_s57_inj hab hca hcb hc1a hc1b e))
+      (fun e => hc2ne (skip2_s57_inj hab hca hcb hc2a hc2b e)) hcol
+    exact hc12 (skip2_s57_inj hab hc1a hc1b hc2a hc2b hsk)
+  · rw [ite_eq_right hab, ite_eq_right hab] at hval
+    let j := (c + 2 * k - a - 1) % (2 * k)
+    let j1 := (c1 + 2 * k - a - 1) % (2 * k)
+    let j2 := (c2 + 2 * k - a - 1) % (2 * k)
+    have hj_lt : j < 2 * k - 1 := j_of_c_lt_s68 (by omega) ha hc hca
+    have hj1_lt : j1 < 2 * k - 1 := j_of_c_lt_s68 (by omega) ha hc1 hc1a
+    have hj2_lt : j2 < 2 * k - 1 := j_of_c_lt_s68 (by omega) ha hc2 hc2a
+    have hjj1 : j ≠ j1 := fun e => hc1ne (j_of_c_inj_s68 (by omega) ha hc hc1 hca hc1a e)
+    have hjj2 : j ≠ j2 := fun e => hc2ne (j_of_c_inj_s68 (by omega) ha hc hc2 hca hc2a e)
+    have hj12 : j1 ≠ j2 := fun e => hc12 (j_of_c_inj_s68 (by omega) ha hc1 hc2 hc1a hc2a e)
+    let lo1 := if j < j1 then j else j1; let hi1 := if j < j1 then j1 else j
+    let lo2 := if j < j2 then j else j2; let hi2 := if j < j2 then j2 else j
+    by_cases hp1 : hi1 = lo1 + 1 <;> by_cases hp2 : hi2 = lo2 + 1
+    · rw [ite_eq_left hp1, ite_eq_left hp2] at hval
+      have hcLo_ne : (if j < j1 then c else c1) ≠ (if j < j2 then c else c2) := by
+        by_cases h1 : j < j1 <;> by_cases h2 : j < j2
+        · dsimp only [lo1, hi1, lo2, hi2] at hp1 hp2
+          rw [ite_eq_left h1, ite_eq_left h1] at hp1; rw [ite_eq_left h2, ite_eq_left h2] at hp2; omega
+        · rw [ite_eq_left h1, ite_eq_right h2]; exact hc2ne
+        · rw [ite_eq_right h1, ite_eq_left h2]; exact Ne.symm hc1ne
+        · dsimp only [lo1, hi1, lo2, hi2] at hp1 hp2
+          rw [ite_eq_right h1, ite_eq_right h1] at hp1; rw [ite_eq_right h2, ite_eq_right h2] at hp2; omega
+      have hlt1 : (if j < j1 then c else c1) < 2 * k := by by_cases h : j < j1; rw [ite_eq_left h]; exact hc; rw [ite_eq_right h]; exact hc1
+      have hlt2 : (if j < j2 then c else c2) < 2 * k := by by_cases h : j < j2; rw [ite_eq_left h]; exact hc; rw [ite_eq_right h]; exact hc2
+      exact hcLo_ne (mod_add_inj_s56 (by omega) hlt1 hlt2 hval)
+    · rw [ite_eq_left hp1, ite_eq_right hp2] at hval
+      have hlt : (off_s68 k a + if (c + 2 * k - a - 1) % (2 * k) < (c1 + 2 * k - a - 1) % (2 * k) then c else c1) % (2 * k) < 2 * k :=
+        Nat.mod_lt _ (by omega)
+      omega
+    · rw [ite_eq_right hp1, ite_eq_left hp2] at hval
+      have hlt : (off_s68 k a + if (c + 2 * k - a - 1) % (2 * k) < (c2 + 2 * k - a - 1) % (2 * k) then c else c2) % (2 * k) < 2 * k :=
+        Nat.mod_lt _ (by omega)
+      omega
+    · rw [ite_eq_right hp1, ite_eq_right hp2] at hval
+      have hlo1_lt : lo1 < 2 * k - 1 := by dsimp only [lo1]; by_cases h : j < j1; rw [ite_eq_left h]; exact hj_lt; rw [ite_eq_right h]; exact hj1_lt
+      have hhi1_lt : hi1 < 2 * k - 1 := by dsimp only [hi1]; by_cases h : j < j1; rw [ite_eq_left h]; exact hj1_lt; rw [ite_eq_right h]; exact hj_lt
+      have hlt1' : lo1 < hi1 := by dsimp only [lo1, hi1]; by_cases h : j < j1; rw [ite_eq_left h, ite_eq_left h]; exact h; rw [ite_eq_right h, ite_eq_right h]; omega
+      have hlo2_lt : lo2 < 2 * k - 1 := by dsimp only [lo2]; by_cases h : j < j2; rw [ite_eq_left h]; exact hj_lt; rw [ite_eq_right h]; exact hj2_lt
+      have hhi2_lt : hi2 < 2 * k - 1 := by dsimp only [hi2]; by_cases h : j < j2; rw [ite_eq_left h]; exact hj2_lt; rw [ite_eq_right h]; exact hj_lt
+      have hlt2' : lo2 < hi2 := by dsimp only [lo2, hi2]; by_cases h : j < j2; rw [ite_eq_left h, ite_eq_left h]; exact h; rw [ite_eq_right h, ite_eq_right h]; omega
+      have hge1 : 2 ≤ (pathP_s68 (2 * k - 1) lo1 + pathP_s68 (2 * k - 1) hi1) % (2 * k - 1) :=
+        pathP_s68_sum_ge_2 (by omega) (by omega) hlo1_lt hhi1_lt hlt1' hp1
+      have hge2 : 2 ≤ (pathP_s68 (2 * k - 1) lo2 + pathP_s68 (2 * k - 1) hi2) % (2 * k - 1) :=
+        pathP_s68_sum_ge_2 (by omega) (by omega) hlo2_lt hhi2_lt hlt2' hp2
+      have hsub_eq : (pathP_s68 (2 * k - 1) lo1 + pathP_s68 (2 * k - 1) hi1) % (2 * k - 1) - 2 =
+          (pathP_s68 (2 * k - 1) lo2 + pathP_s68 (2 * k - 1) hi2) % (2 * k - 1) - 2 := Nat.add_left_cancel hval
+      have hmod : (pathP_s68 (2 * k - 1) lo1 + pathP_s68 (2 * k - 1) hi1) % (2 * k - 1) =
+                  (pathP_s68 (2 * k - 1) lo2 + pathP_s68 (2 * k - 1) hi2) % (2 * k - 1) := by omega
+      have hs1 : pathP_s68 (2 * k - 1) lo1 + pathP_s68 (2 * k - 1) hi1 =
+          pathP_s68 (2 * k - 1) j + pathP_s68 (2 * k - 1) j1 := by
+        dsimp only [lo1, hi1]; by_cases h : j < j1; rw [ite_eq_left h, ite_eq_left h]; rw [ite_eq_right h, ite_eq_right h, Nat.add_comm]
+      have hs2 : pathP_s68 (2 * k - 1) lo2 + pathP_s68 (2 * k - 1) hi2 =
+          pathP_s68 (2 * k - 1) j + pathP_s68 (2 * k - 1) j2 := by
+        dsimp only [lo2, hi2]; by_cases h : j < j2; rw [ite_eq_left h, ite_eq_left h]; rw [ite_eq_right h, ite_eq_right h, Nat.add_comm]
+      rw [hs1, hs2] at hmod
+      have hpeq := mod_add_inj_s56 (by omega) (pathP_s68_lt (by omega) hj1_lt) (pathP_s68_lt (by omega) hj2_lt) hmod
+      exact hj12 (pathP_s68_inj (by omega) hj1_lt hj2_lt hpeq)
+
+/-- **Exact Type-1 Total Chromatic Number of ALL Even-`p` 3-Disc Hanoi Graphs (`v26.0.0`)**:
+    For ALL even `p ≥ 4`, `χ''(H_p^3) = 3 * p - 5 = Δ(H_p^3) + 1`! -/
+theorem total_chromatic_hanoi_n3_even_exact {p : Nat} (hp : 4 ≤ p) (heven : p % 2 = 0) :
+    HasTotalChromaticNumber (HanoiAdj (p := p) (n := 3)) (3 * p - 5) := by
+  obtain ⟨k, rfl⟩ : ∃ k, p = 2 * k := ⟨p / 2, by omega⟩
+  have hk : 2 ≤ k := by omega
+  let vc : State (2 * k) 3 → Fin (3 * (2 * k) - 5) := fun u =>
+    ⟨vc3Even_s68 k (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val, by
+      have := vc3Even_s68_lt (a := (u ⟨0, by decide⟩).val) (b := (u ⟨1, by decide⟩).val) (c := (u ⟨2, by decide⟩).val) hk; omega⟩
+  let ec : State (2 * k) 3 → State (2 * k) 3 → Fin (3 * (2 * k) - 5) := fun u v =>
+    ⟨ec3EvenVal_s68 k (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val
+      (v ⟨0, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨2, by decide⟩).val, by
+      have := ec3EvenVal_s68_lt (a1 := (u ⟨0, by decide⟩).val) (b1 := (u ⟨1, by decide⟩).val)
+        (c1 := (u ⟨2, by decide⟩).val) (a2 := (v ⟨0, by decide⟩).val)
+        (b2 := (v ⟨1, by decide⟩).val) (c2 := (v ⟨2, by decide⟩).val) hk; omega⟩
+  constructor
+  · refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+    · -- 1. Proper vertex coloring
+      intro u v hadj heq
+      have hval : vc3Even_s68 k (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val =
+                  vc3Even_s68 k (v ⟨0, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨2, by decide⟩).val :=
+        congrArg Fin.val heq
+      unfold vc3Even_s68 at hval
+      rcases hanoi3_adj_coords_s68 hadj with ⟨hb, hc, ha⟩ | ⟨ha, hc, hb, h1a, h2a⟩ | ⟨ha, hb, hc, _, _, _, _⟩
+      · rw [hb, hc] at hval
+        rw [Nat.add_comm _ (v ⟨2, by decide⟩).val, Nat.add_comm _ (v ⟨2, by decide⟩).val] at hval
+        have hvc := mod_add_inj_s56 (by omega) (vcEven_s68_lt hk) (vcEven_s68_lt hk) hval
+        exact ha (vcEven_s68_col_inj hk (u ⟨0, by decide⟩).isLt (v ⟨0, by decide⟩).isLt (v ⟨1, by decide⟩).isLt hvc)
+      · rw [ha, hc] at hval
+        rw [Nat.add_comm _ (v ⟨2, by decide⟩).val, Nat.add_comm _ (v ⟨2, by decide⟩).val] at hval
+        have hvc := mod_add_inj_s56 (by omega) (vcEven_s68_lt hk) (vcEven_s68_lt hk) hval
+        exact hb (vcEven_s68_row_inj hk (v ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (v ⟨1, by decide⟩).isLt
+          (by omega) (by omega) hvc)
+      · rw [ha, hb] at hval
+        exact hc (mod_add_inj_s56 (by omega) (u ⟨2, by decide⟩).isLt (v ⟨2, by decide⟩).isLt hval)
+    · -- 2. Edge coloring symmetry
+      intro u v hadj
+      apply Fin.ext
+      dsimp only [ec]; unfold ec3EvenVal_s68
+      rcases hanoi3_adj_coords_s68 hadj with ⟨hb, hc, ha⟩ | ⟨ha, hc, hb, _, _⟩ | ⟨ha, hb, hc, h1a, h2a, _, _⟩
+      · rw [ite_eq_left hc, ite_eq_left hc.symm, hc]
+        unfold ec3EvenLayer_s68; rw [ecEvenH2Val_s68_symm (Or.inl ⟨hb, ha⟩)]
+      · rw [ite_eq_left hc, ite_eq_left hc.symm, hc]
+        unfold ec3EvenLayer_s68; rw [ecEvenH2Val_s68_symm (Or.inr ⟨ha, hb⟩)]
+      · rw [ite_eq_right hc, ite_eq_right (Ne.symm hc), ha, hb]
+        exact ec3EvenD2_s68_symm hk (v ⟨0, by decide⟩).isLt (u ⟨2, by decide⟩).isLt (v ⟨2, by decide⟩).isLt
+          (by omega) (by omega) hc
+    · -- 3. Proper edge coloring
+      intro u v w huv huw hvw heq
+      have hval := congrArg Fin.val heq
+      dsimp only [ec] at hval; unfold ec3EvenVal_s68 at hval
+      let a := (u ⟨0, by decide⟩).val; let b := (u ⟨1, by decide⟩).val; let c := (u ⟨2, by decide⟩).val
+      let a1 := (v ⟨0, by decide⟩).val; let b1 := (v ⟨1, by decide⟩).val; let c1 := (v ⟨2, by decide⟩).val
+      let a2 := (w ⟨0, by decide⟩).val; let b2 := (w ⟨1, by decide⟩).val; let c2 := (w ⟨2, by decide⟩).val
+      have ha : a < 2 * k := (u ⟨0, by decide⟩).isLt
+      have hb : b < 2 * k := (u ⟨1, by decide⟩).isLt
+      have hc : c < 2 * k := (u ⟨2, by decide⟩).isLt
+      have ha1 : a1 < 2 * k := (v ⟨0, by decide⟩).isLt
+      have hb1 : b1 < 2 * k := (v ⟨1, by decide⟩).isLt
+      have hc1 : c1 < 2 * k := (v ⟨2, by decide⟩).isLt
+      have ha2 : a2 < 2 * k := (w ⟨0, by decide⟩).isLt
+      have hb2 : b2 < 2 * k := (w ⟨1, by decide⟩).isLt
+      have hc2 : c2 < 2 * k := (w ⟨2, by decide⟩).isLt
+      have hne_vw : a1 ≠ a2 ∨ b1 ≠ b2 ∨ c1 ≠ c2 := by
+        apply Classical.byContradiction; intro hnot
+        exact hvw (funext fun i => match i with
+          | ⟨0, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inl h))
+          | ⟨1, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inr (Or.inl h)))
+          | ⟨2, _⟩ => Fin.ext (Classical.byContradiction fun h => hnot (Or.inr (Or.inr h))))
+      -- Now dispatch all 9 adjacency pairs cleanly using the helper lemmas
+      rcases hanoi3_adj_coords_s68 huv with ⟨hb1e, hc1e, ha1ne⟩ | ⟨ha1e, hc1e, hb1ne, hba1, hb1a⟩ | ⟨ha1e, hb1e, hc1ne, hca1, hc1a, hcb1, hc1b⟩ <;>
+      rcases hanoi3_adj_coords_s68 huw with ⟨hb2e, hc2e, ha2ne⟩ | ⟨ha2e, hc2e, hb2ne, hba2, hb2a⟩ | ⟨ha2e, hb2e, hc2ne, hca2, hc2a, hcb2, hc2b⟩
+      · -- Both disc-0
+        rw [ite_eq_left hc1e, ite_eq_left hc2e] at hval
+        have hraw := ec3EvenLayer_s68_inj hk (ecEvenH2Val_s68_lt hk) (ecEvenH2Val_s68_lt hk) hval
+        exact ecEvenH2Val_s68_proper hk ha hb ha1 hb1 ha2 hb2 (Or.inl ⟨hb1e, ha1ne⟩) (Or.inl ⟨hb2e, ha2ne⟩)
+          (by rcases hne_vw with h | h | h; exact Or.inl h; exact Or.inr h; omega) hraw
+      · -- Disc-0 vs Disc-1
+        rw [ite_eq_left hc1e, ite_eq_left hc2e] at hval
+        have hraw := ec3EvenLayer_s68_inj hk (ecEvenH2Val_s68_lt hk) (ecEvenH2Val_s68_lt hk) hval
+        exact ecEvenH2Val_s68_proper hk ha hb ha1 hb1 ha2 hb2 (Or.inl ⟨hb1e, ha1ne⟩) (Or.inr ⟨ha2e, hb2ne, hba2, hb2a⟩)
+          (by rcases hne_vw with h | h | h; exact Or.inl h; exact Or.inr h; omega) hraw
+      · -- Disc-0 vs Disc-2
+        rw [ite_eq_left hc1e, ite_eq_right hc2ne] at hval
+        exact ec3EvenLayer_vs_d2_s68 hk ha hb hc ha1 hb1 hc2 (Or.inl ⟨hb1e, ha1ne⟩)
+          ⟨Ne.symm hc2ne, hca2, hc2a, hcb2, hc2b⟩ hval
+      · -- Disc-1 vs Disc-0
+        rw [ite_eq_left hc1e, ite_eq_left hc2e] at hval
+        have hraw := ec3EvenLayer_s68_inj hk (ecEvenH2Val_s68_lt hk) (ecEvenH2Val_s68_lt hk) hval
+        exact ecEvenH2Val_s68_proper hk ha hb ha1 hb1 ha2 hb2 (Or.inr ⟨ha1e, hb1ne, hba1, hb1a⟩) (Or.inl ⟨hb2e, ha2ne⟩)
+          (by rcases hne_vw with h | h | h; exact Or.inl h; exact Or.inr h; omega) hraw
+      · -- Both disc-1
+        rw [ite_eq_left hc1e, ite_eq_left hc2e] at hval
+        have hraw := ec3EvenLayer_s68_inj hk (ecEvenH2Val_s68_lt hk) (ecEvenH2Val_s68_lt hk) hval
+        exact ecEvenH2Val_s68_proper hk ha hb ha1 hb1 ha2 hb2 (Or.inr ⟨ha1e, hb1ne, hba1, hb1a⟩) (Or.inr ⟨ha2e, hb2ne, hba2, hb2a⟩)
+          (by rcases hne_vw with h | h | h; exact Or.inl h; exact Or.inr h; omega) hraw
+      · -- Disc-1 vs Disc-2
+        rw [ite_eq_left hc1e, ite_eq_right hc2ne] at hval
+        exact ec3EvenLayer_vs_d2_s68 hk ha hb hc ha1 hb1 hc2 (Or.inr ⟨ha1e, hb1ne, hba1, hb1a⟩)
+          ⟨Ne.symm hc2ne, hca2, hc2a, hcb2, hc2b⟩ hval
+      · -- Disc-2 vs Disc-0
+        rw [ite_eq_right hc1ne, ite_eq_left hc2e] at hval
+        exact ec3EvenLayer_vs_d2_s68 hk ha hb hc ha2 hb2 hc1 (Or.inl ⟨hb2e, ha2ne⟩)
+          ⟨Ne.symm hc1ne, hca1, hc1a, hcb1, hc1b⟩ hval.symm
+      · -- Disc-2 vs Disc-1
+        rw [ite_eq_right hc1ne, ite_eq_left hc2e] at hval
+        exact ec3EvenLayer_vs_d2_s68 hk ha hb hc ha2 hb2 hc1 (Or.inr ⟨ha2e, hb2ne, hba2, hb2a⟩)
+          ⟨Ne.symm hc1ne, hca1, hc1a, hcb1, hc1b⟩ hval.symm
+      · -- Both disc-2
+        rw [ite_eq_right hc1ne, ite_eq_right hc2ne] at hval
+        have hc12 : c1 ≠ c2 := by rcases hne_vw with h | h | h; omega; omega; exact h
+        exact ec3EvenD2_s68_proper hk ha hb hc hc1 hc2 hc1ne hc2ne hc12 hca1 hc1a hc2a hcb1 hc1b hc2b hval
+    · -- 4. Incident vertex-edge distinctness
+      have hinc_one : ∀ (u v : State (2 * k) 3), HanoiAdj (p := 2 * k) (n := 3) u v → ec u v ≠ vc u := by
+        intro u v hadj heq
+        have hval := congrArg Fin.val heq
+        dsimp only [vc, ec] at hval; unfold ec3EvenVal_s68 vc3Even_s68 at hval
+        let a := (u ⟨0, by decide⟩).val; let b := (u ⟨1, by decide⟩).val; let c := (u ⟨2, by decide⟩).val
+        let a1 := (v ⟨0, by decide⟩).val; let b1 := (v ⟨1, by decide⟩).val; let c1 := (v ⟨2, by decide⟩).val
+        have ha : a < 2 * k := (u ⟨0, by decide⟩).isLt
+        have hb : b < 2 * k := (u ⟨1, by decide⟩).isLt
+        have hc : c < 2 * k := (u ⟨2, by decide⟩).isLt
+        have ha1 : a1 < 2 * k := (v ⟨0, by decide⟩).isLt
+        have hb1 : b1 < 2 * k := (v ⟨1, by decide⟩).isLt
+        have hc1 : c1 < 2 * k := (v ⟨2, by decide⟩).isLt
+        rcases hanoi3_adj_coords_s68 hadj with ⟨hb1e, hc1e, ha1ne⟩ | ⟨ha1e, hc1e, hb1ne, hba, hb1a⟩ | ⟨ha1e, hb1e, hc1ne, hca, hc1a, _, _⟩
+        · rw [ite_eq_left hc1e] at hval
+          have hvclt := vcEven_s68_lt (a := a) (b := b) hk
+          have hraw := ec3EvenLayer_s68_inj (y := vcEven_s68 k a b) hk (ecEvenH2Val_s68_lt hk) (by omega)
+            (by rw [ite_eq_left hvclt]; exact hval)
+          exact ecEvenH2Val_s68_ne_vc hk ha hb ha1 hb1 (Or.inl ⟨hb1e, ha1ne⟩) hraw
+        · rw [ite_eq_left hc1e] at hval
+          have hvclt := vcEven_s68_lt (a := a) (b := b) hk
+          have hraw := ec3EvenLayer_s68_inj (y := vcEven_s68 k a b) hk (ecEvenH2Val_s68_lt hk) (by omega)
+            (by rw [ite_eq_left hvclt]; exact hval)
+          exact ecEvenH2Val_s68_ne_vc hk ha hb ha1 hb1 (Or.inr ⟨ha1e, hb1ne, hba, hb1a⟩) hraw
+        · rw [ite_eq_right hc1ne] at hval
+          have hvclt : (vcEven_s68 k a b + c) % (2 * k) < 2 * k := Nat.mod_lt _ (by omega)
+          unfold ec3EvenD2_s68 at hval; dsimp only at hval
+          by_cases hab : a ≠ b
+          · rw [ite_eq_left hab] at hval; dsimp only [a, b, c] at hvclt; omega
+          · rw [ite_eq_right hab] at hval
+            have hab_eq : a = b := Classical.byContradiction hab
+            let j := (c + 2 * k - a - 1) % (2 * k)
+            let j1 := (c1 + 2 * k - a - 1) % (2 * k)
+            let lo := if j < j1 then j else j1; let hi := if j < j1 then j1 else j
+            by_cases hpath : hi = lo + 1
+            · rw [ite_eq_left hpath] at hval
+              have hab_val : (u ⟨1, by decide⟩).val = a := hab_eq.symm
+              rw [hab_val] at hval
+              have hav := off_s68_avoids hk ha
+              have hoff_lt := off_s68_lt hk ha
+              have hvca_lt := vcEven_s68_lt (a := a) (b := a) hk
+              by_cases hlt : j < j1
+              · rw [ite_eq_left hlt, Nat.add_comm _ c, Nat.add_comm _ c] at hval
+                exact hav.1 (mod_add_inj_s56 (by omega) hoff_lt hvca_lt hval)
+              · have hjne : j ≠ j1 := fun e => hc1ne (j_of_c_inj_s68 (by omega) ha hc hc1 hca hc1a e)
+                have hsucc : j = j1 + 1 := by dsimp only [lo, hi] at hpath; rw [ite_eq_right hlt, ite_eq_right hlt] at hpath; exact hpath
+                have hc_eq : c = (c1 + 1) % (2 * k) := c_succ_of_j_succ_s68 (by omega) ha hc1 hc hc1a hca hsucc
+                rw [ite_eq_right hlt] at hval
+                have hc_val : (u ⟨2, by decide⟩).val = (c1 + 1) % (2 * k) := hc_eq
+                rw [hc_val] at hval
+                have hrew : (vcEven_s68 k a a + (c1 + 1) % (2 * k)) % (2 * k) =
+                    ((vcEven_s68 k a a + 1) % (2 * k) + c1) % (2 * k) := by
+                  rw [Nat.add_mod (vcEven_s68 k a a), Nat.mod_mod, ← Nat.add_mod,
+                      Nat.add_mod ((vcEven_s68 k a a + 1) % (2 * k)), Nat.mod_mod, ← Nat.add_mod]
+                  congr 1; omega
+                rw [hrew, Nat.add_comm _ c1, Nat.add_comm _ c1] at hval
+                exact hav.2.2.1 (mod_add_inj_s56 (by omega) hoff_lt (Nat.mod_lt _ (by omega)) hval)
+            · rw [ite_eq_right hpath] at hval; dsimp only [a, b, c] at hvclt; omega
+      intro u v hadj
+      refine ⟨hinc_one u v hadj, fun heq => ?_⟩
+      have hsym : ec u v = ec v u := by
+        apply Fin.ext; dsimp only [ec]; unfold ec3EvenVal_s68
+        rcases hanoi3_adj_coords_s68 hadj with ⟨hb, hc, ha⟩ | ⟨ha, hc, hb, _, _⟩ | ⟨ha, hb, hc, h1a, h2a, _, _⟩
+        · rw [ite_eq_left hc, ite_eq_left hc.symm, hc]
+          unfold ec3EvenLayer_s68; rw [ecEvenH2Val_s68_symm (Or.inl ⟨hb, ha⟩)]
+        · rw [ite_eq_left hc, ite_eq_left hc.symm, hc]
+          unfold ec3EvenLayer_s68; rw [ecEvenH2Val_s68_symm (Or.inr ⟨ha, hb⟩)]
+        · rw [ite_eq_right hc, ite_eq_right (Ne.symm hc), ha, hb]
+          exact ec3EvenD2_s68_symm hk (v ⟨0, by decide⟩).isLt (u ⟨2, by decide⟩).isLt (v ⟨2, by decide⟩).isLt
+            (by omega) (by omega) hc
+      rw [hsym] at heq
+      exact hinc_one v u (hanoiAdj_symm hadj) heq
+  · intro k' vc' ec' ht'
+    exact total_chromatic_hanoi_n3_ge_s68 (by omega) vc' ec' ht'
+
+-- ============================================================
+-- 4. Odd `p ≥ 5` Total Coloring Conjecture & Complete TCC for ALL `H_p^3` (`p ≥ 1`)
+-- ============================================================
+
+/-- **Total Coloring Conjecture for ALL Odd `p ≥ 5` 3-Disc Hanoi Graphs (`v26.0.0`)**:
+    `3 * p - 5 ≤ χ''(H_p^3) ≤ 3 * p - 4` (i.e. `Δ + 1 ≤ χ'' ≤ Δ + 2`). -/
+theorem total_chromatic_hanoi_n3_odd_tcc {p : Nat} (hp : 5 ≤ p) (hodd : p % 2 = 1) :
+    (∃ (vc : State p 3 → Fin (3 * p - 4)) (ec : State p 3 → State p 3 → Fin (3 * p - 4)),
+      IsTotalColoring (HanoiAdj (p := p) (n := 3)) (3 * p - 4) vc ec) ∧
+    (∀ k (vc : State p 3 → Fin k) (ec : State p 3 → State p 3 → Fin k),
+      IsTotalColoring (HanoiAdj (p := p) (n := 3)) k vc ec → 3 * p - 5 ≤ k) := by
+  refine ⟨?_, fun k vc ec ht => total_chromatic_hanoi_n3_ge_s68 (by omega) vc ec ht⟩
+  obtain ⟨r, rfl⟩ : ∃ r, p = 2 * r + 1 := ⟨p / 2, by omega⟩
+  have hr : 2 ≤ r := by omega
+  obtain ⟨⟨vc2, ec2, hvp2, ⟨hes2, hep2⟩, hinc2⟩, _⟩ :=
+    total_chromatic_hanoi_n2_odd_exact (p := 2 * r + 1) (by omega) (by omega)
+  let proj2 : State (2 * r + 1) 3 → State (2 * r + 1) 2 := fun u i =>
+    match i with | ⟨0, _⟩ => u ⟨0, by decide⟩ | ⟨1, _⟩ => u ⟨1, by decide⟩
+  have hproj_adj : ∀ {u v : State (2 * r + 1) 3},
+      HanoiAdj (p := 2 * r + 1) (n := 3) u v → (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val →
+      HanoiAdj (p := 2 * r + 1) (n := 2) (proj2 u) (proj2 v) := fun {u v} hadj hc => by
+    rcases hanoi3_adj_coords_s68 hadj with ⟨hb, _, ha⟩ | ⟨ha, _, hb, h1a, h2a⟩ | ⟨_, _, hcne, _, _, _, _⟩
+    · refine ⟨⟨0, by decide⟩, fun e => ha (congrArg Fin.val e), fun i hi => ?_, fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => exact Fin.ext hb
+    · refine ⟨⟨1, by decide⟩, fun e => hb (congrArg Fin.val e), fun i hi => ?_, fun j hj => ?_⟩
+      · match i with | ⟨0, _⟩ => exact Fin.ext ha | ⟨1, _⟩ => exact absurd rfl hi
+      · match j with
+        | ⟨0, _⟩ => exact ⟨fun e => h1a (congrArg Fin.val e).symm, fun e => h2a (congrArg Fin.val e).symm⟩
+        | ⟨1, _⟩ => exact absurd hj (Nat.lt_irrefl _)
+    · exact absurd hc hcne
+  let M := 2 * (2 * r + 1) - 2
+  have hM : M = 4 * r := by dsimp only [M]; omega
+  let vc : State (2 * r + 1) 3 → Fin (3 * (2 * r + 1) - 4) := fun u =>
+    ⟨((vc2 (proj2 u)).val + (u ⟨2, by decide⟩).val) % M, by
+      have := Nat.mod_lt ((vc2 (proj2 u)).val + (u ⟨2, by decide⟩).val) (by omega : 0 < M); omega⟩
+  let ecD2 : State (2 * r + 1) 3 → State (2 * r + 1) 3 → Nat := fun u v =>
+    let a := (u ⟨0, by decide⟩).val; let b := (u ⟨1, by decide⟩).val
+    let c1 := (u ⟨2, by decide⟩).val; let c2 := (v ⟨2, by decide⟩).val
+    if a = b then M + k2mCol_s57 r (skipIdx a c1) (skipIdx a c2)
+    else M + (skip2_s57 a b c1 + skip2_s57 a b c2) % (2 * r - 1)
+  have hecD2_lt : ∀ u v, ecD2 u v < 3 * (2 * r + 1) - 4 := fun u v => by
+    dsimp only [ecD2]; split
+    · have := k2mCol_s57_lt (m := r) (x := skipIdx (u ⟨0, by decide⟩).val (u ⟨2, by decide⟩).val)
+        (y := skipIdx (u ⟨0, by decide⟩).val (v ⟨2, by decide⟩).val) (by omega)
+      omega
+    · have := Nat.mod_lt (skip2_s57 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val +
+        skip2_s57 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (v ⟨2, by decide⟩).val) (by omega : 0 < 2 * r - 1)
+      omega
+  let ec : State (2 * r + 1) 3 → State (2 * r + 1) 3 → Fin (3 * (2 * r + 1) - 4) := fun u v =>
+    if (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val then
+      ⟨((ec2 (proj2 u) (proj2 v)).val + (u ⟨2, by decide⟩).val) % M, by
+        have := Nat.mod_lt ((ec2 (proj2 u) (proj2 v)).val + (u ⟨2, by decide⟩).val) (by omega : 0 < M); omega⟩
+    else ⟨ecD2 u v, hecD2_lt u v⟩
+  refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+  · -- Proper vertex coloring
+    intro u v hadj heq
+    have hval : ((vc2 (proj2 u)).val + (u ⟨2, by decide⟩).val) % M =
+                ((vc2 (proj2 v)).val + (v ⟨2, by decide⟩).val) % M := congrArg Fin.val heq
+    by_cases hc : (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val
+    · rw [hc, Nat.add_comm _ (v ⟨2, by decide⟩).val, Nat.add_comm _ (v ⟨2, by decide⟩).val] at hval
+      have hvc := mod_add_inj_s56 (by omega) (vc2 (proj2 u)).isLt (vc2 (proj2 v)).isLt hval
+      exact hvp2 (proj2 u) (proj2 v) (hproj_adj hadj hc) (Fin.ext hvc)
+    · rcases hanoi3_adj_coords_s68 hadj with ⟨_, hce, _⟩ | ⟨_, hce, _, _, _⟩ | ⟨ha, hb, _, _, _, _, _⟩
+      · exact hc hce
+      · exact hc hce
+      · have hpeq : proj2 u = proj2 v := funext fun i => match i with
+          | ⟨0, _⟩ => Fin.ext ha | ⟨1, _⟩ => Fin.ext hb
+        rw [hpeq] at hval
+        have hu2 : (u ⟨2, by decide⟩).val < M := by have := (u ⟨2, by decide⟩).isLt; omega
+        have hv2 : (v ⟨2, by decide⟩).val < M := by have := (v ⟨2, by decide⟩).isLt; omega
+        exact hc (mod_add_inj_s56 (by omega) hu2 hv2 hval)
+  · -- Edge coloring symmetry
+    intro u v hadj
+    apply Fin.ext; dsimp only [ec]
+    by_cases hc : (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val
+    · rw [ite_eq_left hc, ite_eq_left hc.symm]; dsimp only
+      rw [hc, hes2 (proj2 u) (proj2 v) (hproj_adj hadj hc)]
+    · rw [ite_eq_right hc, ite_eq_right (Ne.symm hc)]; dsimp only [ecD2]
+      rcases hanoi3_adj_coords_s68 hadj with ⟨_, hce, _⟩ | ⟨_, hce, _, _, _⟩ | ⟨ha, hb, _, _, _, _, _⟩
+      · exact absurd hce hc
+      · exact absurd hce hc
+      · rw [ha, hb]
+        by_cases hab : (v ⟨0, by decide⟩).val = (v ⟨1, by decide⟩).val
+        · rw [ite_eq_left hab, ite_eq_left hab, k2mCol_s57_symm]
+        · rw [ite_eq_right hab, ite_eq_right hab]; congr 1; rw [Nat.add_comm]
+  · -- Proper edge coloring
+    intro u v w huv huw hvw heq
+    have hval := congrArg Fin.val heq
+    dsimp only [ec] at hval
+    by_cases hcv : (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val <;>
+    by_cases hcw : (u ⟨2, by decide⟩).val = (w ⟨2, by decide⟩).val
+    · rw [ite_eq_left hcv, ite_eq_left hcw] at hval; dsimp only at hval
+      rw [Nat.add_comm _ (u ⟨2, by decide⟩).val, Nat.add_comm _ (u ⟨2, by decide⟩).val] at hval
+      have heeq := mod_add_inj_s56 (by omega) (ec2 (proj2 u) (proj2 v)).isLt (ec2 (proj2 u) (proj2 w)).isLt hval
+      have hpne : proj2 v ≠ proj2 w := fun e => hvw (funext fun i => match i with
+        | ⟨0, _⟩ => congrFun e ⟨0, by decide⟩
+        | ⟨1, _⟩ => congrFun e ⟨1, by decide⟩
+        | ⟨2, _⟩ => Fin.ext (hcv.symm.trans hcw))
+      exact hep2 (proj2 u) (proj2 v) (proj2 w) (hproj_adj huv hcv) (hproj_adj huw hcw) hpne (Fin.ext heeq)
+    · rw [ite_eq_left hcv, ite_eq_right hcw] at hval; dsimp only [ecD2] at hval
+      have hlt := Nat.mod_lt ((ec2 (proj2 u) (proj2 v)).val + (u ⟨2, by decide⟩).val) (by omega : 0 < M)
+      split at hval <;> omega
+    · rw [ite_eq_right hcv, ite_eq_left hcw] at hval; dsimp only [ecD2] at hval
+      have hlt := Nat.mod_lt ((ec2 (proj2 u) (proj2 w)).val + (u ⟨2, by decide⟩).val) (by omega : 0 < M)
+      split at hval <;> omega
+    · rw [ite_eq_right hcv, ite_eq_right hcw] at hval; dsimp only [ecD2] at hval
+      rcases hanoi3_adj_coords_s68 huv with ⟨_, hce, _⟩ | ⟨_, hce, _, _, _⟩ | ⟨ha1, hb1, hc1ne, hca1, hc1a, hcb1, hc1b⟩
+      · exact absurd hce hcv
+      · exact absurd hce hcv
+      · rcases hanoi3_adj_coords_s68 huw with ⟨_, hce, _⟩ | ⟨_, hce, _, _, _⟩ | ⟨ha2, hb2, hc2ne, hca2, hc2a, hcb2, hc2b⟩
+        · exact absurd hce hcw
+        · exact absurd hce hcw
+        · have hc12 : (v ⟨2, by decide⟩).val ≠ (w ⟨2, by decide⟩).val := fun e =>
+            hvw (funext fun i => match i with
+              | ⟨0, _⟩ => Fin.ext (ha1.symm.trans ha2)
+              | ⟨1, _⟩ => Fin.ext (hb1.symm.trans hb2)
+              | ⟨2, _⟩ => Fin.ext e)
+          by_cases hab : (u ⟨0, by decide⟩).val = (u ⟨1, by decide⟩).val
+          · rw [ite_eq_left hab, ite_eq_left hab] at hval
+            have hcol : k2mCol_s57 r (skipIdx (u ⟨0, by decide⟩).val (u ⟨2, by decide⟩).val)
+                (skipIdx (u ⟨0, by decide⟩).val (v ⟨2, by decide⟩).val) =
+                k2mCol_s57 r (skipIdx (u ⟨0, by decide⟩).val (u ⟨2, by decide⟩).val)
+                (skipIdx (u ⟨0, by decide⟩).val (w ⟨2, by decide⟩).val) := by omega
+            have hsk := k2mCol_s57_proper (by omega)
+              (skipIdx_lt_s57 (u ⟨0, by decide⟩).isLt (u ⟨2, by decide⟩).isLt hca1)
+              (skipIdx_lt_s57 (u ⟨0, by decide⟩).isLt (v ⟨2, by decide⟩).isLt hc1a)
+              (skipIdx_lt_s57 (u ⟨0, by decide⟩).isLt (w ⟨2, by decide⟩).isLt hc2a)
+              (fun e => hc1ne (skipIdx_inj_s57 hca1 hc1a e))
+              (fun e => hc2ne (skipIdx_inj_s57 hca2 hc2a e)) hcol
+            exact hc12 (skipIdx_inj_s57 hc1a hc2a hsk)
+          · rw [ite_eq_right hab, ite_eq_right hab] at hval
+            have hmod : (skip2_s57 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val +
+                skip2_s57 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (v ⟨2, by decide⟩).val) % (2 * r - 1) =
+                (skip2_s57 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨2, by decide⟩).val +
+                skip2_s57 (u ⟨0, by decide⟩).val (u ⟨1, by decide⟩).val (w ⟨2, by decide⟩).val) % (2 * r - 1) := by omega
+            have hsk := mod_add_inj_s56 (by omega)
+              (skip2_s57_lt (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (v ⟨2, by decide⟩).isLt hab hc1a hc1b)
+              (skip2_s57_lt (u ⟨0, by decide⟩).isLt (u ⟨1, by decide⟩).isLt (w ⟨2, by decide⟩).isLt hab hc2a hc2b) hmod
+            exact hc12 (skip2_s57_inj hab hc1a hc1b hc2a hc2b hsk)
+  · -- Incident vertex-edge distinctness
+    have hinc_one : ∀ u v, HanoiAdj (p := 2 * r + 1) (n := 3) u v → ec u v ≠ vc u := fun u v hadj heq => by
+      have hval := congrArg Fin.val heq
+      dsimp only [vc, ec] at hval
+      by_cases hc : (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val
+      · rw [ite_eq_left hc] at hval; dsimp only at hval
+        rw [Nat.add_comm _ (u ⟨2, by decide⟩).val, Nat.add_comm _ (u ⟨2, by decide⟩).val] at hval
+        have heq2 := mod_add_inj_s56 (by omega) (ec2 (proj2 u) (proj2 v)).isLt (vc2 (proj2 u)).isLt hval
+        exact (hinc2 (proj2 u) (proj2 v) (hproj_adj hadj hc)).1 (Fin.ext heq2)
+      · rw [ite_eq_right hc] at hval; dsimp only [ecD2] at hval
+        have hlt := Nat.mod_lt ((vc2 (proj2 u)).val + (u ⟨2, by decide⟩).val) (by omega : 0 < M)
+        split at hval <;> omega
+    intro u v hadj
+    refine ⟨hinc_one u v hadj, fun heq => ?_⟩
+    have hsym : ec u v = ec v u := by
+      apply Fin.ext; dsimp only [ec]
+      by_cases hc : (u ⟨2, by decide⟩).val = (v ⟨2, by decide⟩).val
+      · rw [ite_eq_left hc, ite_eq_left hc.symm]; dsimp only
+        rw [hc, hes2 (proj2 u) (proj2 v) (hproj_adj hadj hc)]
+      · rw [ite_eq_right hc, ite_eq_right (Ne.symm hc)]; dsimp only [ecD2]
+        rcases hanoi3_adj_coords_s68 hadj with ⟨_, hce, _⟩ | ⟨_, hce, _, _, _⟩ | ⟨ha, hb, _, _, _, _, _⟩
+        · exact absurd hce hc
+        · exact absurd hce hc
+        · rw [ha, hb]
+          by_cases hab : (v ⟨0, by decide⟩).val = (v ⟨1, by decide⟩).val
+          · rw [ite_eq_left hab, ite_eq_left hab, k2mCol_s57_symm]
+          · rw [ite_eq_right hab, ite_eq_right hab]; congr 1; rw [Nat.add_comm]
+    rw [hsym] at heq
+    exact hinc_one v u (hanoiAdj_symm hadj) heq
+
+/-- **Complete Classification & Total Coloring Conjecture for ALL 3-Disc Hanoi Graphs `H_p^3` (`p ≥ 1`) (`v26.0.0`)**:
+    - `p = 1`: `χ''(H_1^3) = 1` (Type 1);
+    - `p = 2`: `χ''(H_2^3) = 3` (Type 2, `H_2^3 ≅ 4 K_2`);
+    - `p = 3`: `χ''(H_3^3) = 4` (Type 1, `Δ = 3`);
+    - even `p ≥ 4`: `χ''(H_p^3) = 3 * p - 5` (Type 1, `Δ = 3 * p - 6`);
+    - odd `p ≥ 5`: `3 * p - 5 ≤ χ''(H_p^3) ≤ 3 * p - 4` (`Δ + 1 ≤ χ'' ≤ Δ + 2`, TCC proved!). -/
+theorem total_chromatic_hanoi_n3_tcc_complete {p : Nat} (_hp : 1 ≤ p) :
+    (p = 1 → HasTotalChromaticNumber (HanoiAdj (p := 1) (n := 3)) 1) ∧
+    (p = 2 → HasTotalChromaticNumber (HanoiAdj (p := 2) (n := 3)) 3) ∧
+    (p = 3 → HasTotalChromaticNumber (HanoiAdj (p := 3) (n := 3)) 4) ∧
+    (4 ≤ p → p % 2 = 0 → HasTotalChromaticNumber (HanoiAdj (p := p) (n := 3)) (3 * p - 5)) ∧
+    (5 ≤ p → p % 2 = 1 →
+      (∃ (vc : State p 3 → Fin (3 * p - 4)) (ec : State p 3 → State p 3 → Fin (3 * p - 4)),
+        IsTotalColoring (HanoiAdj (p := p) (n := 3)) (3 * p - 4) vc ec) ∧
+      (∀ k (vc : State p 3 → Fin k) (ec : State p 3 → State p 3 → Fin k),
+        IsTotalColoring (HanoiAdj (p := p) (n := 3)) k vc ec → 3 * p - 5 ≤ k)) := by
+  refine ⟨fun _ => ?_, fun _ => ?_, fun _ => ?_, fun h4 he => total_chromatic_hanoi_n3_even_exact h4 he,
+    fun h5 ho => total_chromatic_hanoi_n3_odd_tcc h5 ho⟩
+  · constructor
+    · refine ⟨fun _ => ⟨0, by decide⟩, fun _ _ => ⟨0, by decide⟩,
+        fun u v ⟨d, hd, _, _⟩ _ => hd (Subsingleton.elim (u d) (v d)),
+        ⟨fun _ _ _ => rfl, fun _ v w _ _ hvw _ => hvw (funext fun i => Subsingleton.elim (v i) (w i))⟩,
+        fun u v ⟨d, hd, _, _⟩ => absurd (Subsingleton.elim (u d) (v d)) hd⟩
+    · intro k' vc' _ _
+      exact Nat.pos_of_ne_zero (fun hk0 => by subst hk0; exact Fin.elim0 (vc' (extState ⟨0, by decide⟩)))
+  · constructor
+    · refine ⟨fun u => ⟨(u ⟨0, by decide⟩).val, by have := (u ⟨0, by decide⟩).isLt; omega⟩,
+        fun _ _ => ⟨2, by decide⟩, ?_, ⟨fun _ _ _ => rfl, ?_⟩, ?_⟩
+      · intro u v hadj heq
+        rcases hanoi3_adj_coords_s68 hadj with ⟨_, _, ha⟩ | ⟨_, _, _, h1a, h2a⟩ | ⟨_, _, _, h1a, h2a, _, _⟩
+        · have hv := congrArg Fin.val heq; dsimp only at hv; exact ha hv
+        · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt; omega
+        · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨2, by decide⟩).isLt; have := (v ⟨2, by decide⟩).isLt; omega
+      · intro u v w huv huw hvw _
+        rcases hanoi3_adj_coords_s68 huv with ⟨hbv, hcv, hav⟩ | ⟨_, _, _, h1a, h2a⟩ | ⟨_, _, _, h1a, h2a, _, _⟩
+        · rcases hanoi3_adj_coords_s68 huw with ⟨hbw, hcw, haw⟩ | ⟨_, _, _, h1a', h2a'⟩ | ⟨_, _, _, h1a', h2a', _, _⟩
+          · have := (u ⟨0, by decide⟩).isLt; have := (v ⟨0, by decide⟩).isLt; have := (w ⟨0, by decide⟩).isLt
+            exact hvw (funext fun i => match i with
+              | ⟨0, _⟩ => Fin.ext (by omega) | ⟨1, _⟩ => Fin.ext (by omega) | ⟨2, _⟩ => Fin.ext (by omega))
+          · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (w ⟨1, by decide⟩).isLt; omega
+          · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨2, by decide⟩).isLt; have := (w ⟨2, by decide⟩).isLt; omega
+        · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨1, by decide⟩).isLt; have := (v ⟨1, by decide⟩).isLt; omega
+        · have := (u ⟨0, by decide⟩).isLt; have := (u ⟨2, by decide⟩).isLt; have := (v ⟨2, by decide⟩).isLt; omega
+      · intro u v _
+        have := (u ⟨0, by decide⟩).isLt; have := (v ⟨0, by decide⟩).isLt
+        exact ⟨fun h => by have hv := congrArg Fin.val h; dsimp only at hv; omega,
+               fun h => by have hv := congrArg Fin.val h; dsimp only at hv; omega⟩
+    · intro k' vc' ec' ⟨hvp, _, hinc⟩
+      let u0 : State 2 3 := fun _ => ⟨0, by decide⟩
+      let u1 : State 2 3 := fun i => if i.val = 0 then ⟨1, by decide⟩ else ⟨0, by decide⟩
+      have hadj : HanoiAdj (p := 2) (n := 3) u0 u1 :=
+        ⟨⟨0, by decide⟩, by decide, fun i hi => by
+          match i with | ⟨0, _⟩ => exact absurd rfl hi | ⟨1, _⟩ => rfl | ⟨2, _⟩ => rfl,
+          fun j hj => absurd hj (Nat.not_lt_zero _)⟩
+      have h1 : (vc' u0).val ≠ (vc' u1).val := fun e => hvp u0 u1 hadj (Fin.ext e)
+      have h2 : (vc' u0).val ≠ (ec' u0 u1).val := fun e => (hinc u0 u1 hadj).1 (Fin.ext e.symm)
+      have h3 : (vc' u1).val ≠ (ec' u0 u1).val := fun e => (hinc u0 u1 hadj).2 (Fin.ext e.symm)
+      have := (vc' u0).isLt; have := (vc' u1).isLt; have := (ec' u0 u1).isLt; omega
+  · simpa [sierTotalChi] using total_chromatic_hanoi_p3_complete (n := 3) (by decide)
+
+/-- **Uniform Total Coloring Conjecture (`χ''(H_p^3) ≤ Δ(H_p^3) + 2`) for ALL `p ≥ 1` (`v26.0.0`)**:
+    Every 3-disc Hanoi graph `H_p^3` (`p ≥ 1`) satisfies Behzad–Vizing's Total Coloring Conjecture! -/
+theorem total_chromatic_hanoi_n3_tcc_all_p {p : Nat} (hp : 1 ≤ p) :
+    ∃ (vc : State p 3 → Fin (hanoiMaxDeg p 3 + 2)) (ec : State p 3 → State p 3 → Fin (hanoiMaxDeg p 3 + 2)),
+      IsTotalColoring (HanoiAdj (p := p) (n := 3)) (hanoiMaxDeg p 3 + 2) vc ec := by
+  have hcast : ∀ {a b : Nat}, a ≤ b →
+      (∃ (vc : State p 3 → Fin a) (ec : State p 3 → State p 3 → Fin a),
+        IsTotalColoring (HanoiAdj (p := p) (n := 3)) a vc ec) →
+      (∃ (vc : State p 3 → Fin b) (ec : State p 3 → State p 3 → Fin b),
+        IsTotalColoring (HanoiAdj (p := p) (n := 3)) b vc ec) := fun hab ⟨vc, ec, hvp, ⟨hes, hep⟩, hinc⟩ =>
+    ⟨fun u => ⟨(vc u).val, Nat.lt_of_lt_of_le (vc u).isLt hab⟩,
+     fun u v => ⟨(ec u v).val, Nat.lt_of_lt_of_le (ec u v).isLt hab⟩,
+     fun u v hadj heq => hvp u v hadj (Fin.ext (by have hv := congrArg Fin.val heq; dsimp only at hv; exact hv)),
+     ⟨fun u v hadj => Fin.ext (by dsimp only; exact congrArg Fin.val (hes u v hadj)),
+      fun u v w huv huw hvw heq => hep u v w huv huw hvw (Fin.ext (by have hv := congrArg Fin.val heq; dsimp only at hv; exact hv))⟩,
+     fun u v hadj => ⟨fun h => (hinc u v hadj).1 (Fin.ext (by have hv := congrArg Fin.val h; dsimp only at hv; exact hv)),
+       fun h => (hinc u v hadj).2 (Fin.ext (by have hv := congrArg Fin.val h; dsimp only at hv; exact hv))⟩⟩
+  have htcc := total_chromatic_hanoi_n3_tcc_complete hp
+  by_cases hp1 : p = 1
+  · subst hp1; exact hcast (by decide) (htcc.1 rfl).1
+  · by_cases hp2 : p = 2
+    · subst hp2; exact hcast (by decide) (htcc.2.1 rfl).1
+    · by_cases hp3 : p = 3
+      · subst hp3; exact hcast (by decide) (htcc.2.2.1 rfl).1
+      · have hd : hanoiMaxDeg p 3 = 3 * p - 6 := by
+          unfold hanoiMaxDeg
+          have hmin : min 3 (p - 1) = 3 := by omega
+          rw [hmin]
+        rw [hd]
+        by_cases he : p % 2 = 0
+        · exact hcast (by omega) (htcc.2.2.2.1 (by omega) he).1
+        · exact hcast (by omega) (htcc.2.2.2.2 (by omega) (by omega)).1
+
 end HanoiSierpinski
