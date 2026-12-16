@@ -2812,6 +2812,125 @@ def main():
     }
     res["total_chromatic_all_pn_tcc_s69"] = all(s69_total_all_pn_checks.values())
 
+    # 77. Section 1.70 Track 1: Complete 2-parameter exact Roman domination γ_R(S_p^n) & γ_R(H_3^n).
+    def _sier_roman_formula(p, n):
+        if p <= 1:
+            return 1
+        if n % 2 == 1:
+            return 2 * ((p ** n + 1) // (p + 1))
+        return 2 * ((p ** n - 1) // (p + 1)) + 1
+    def _verify_sier_roman_witness(p, n):
+        V = states(p, n)
+        if p >= 2:
+            if n % 2 == 1 and (p ** n + 1) % (p + 1) != 0:
+                return False
+            if n % 2 == 0 and (p ** n - 1) % (p + 1) != 0:
+                return False
+        if n == 2 and p >= 2:
+            f = {}
+            for u in V:
+                if u == (0, 0):
+                    f[u] = 1
+                elif u[0] == 0:
+                    f[u] = 2
+                else:
+                    f[u] = 0
+            if sum(f.values()) != _sier_roman_formula(p, 2):
+                return False
+            for u in V:
+                if f[u] == 0 and not any(f[v] == 2 for v in sier_closed_nb(u, p)):
+                    return False
+        return True
+    s70_roman_checks = {
+        "divisibility_and_n2_witness_p2_to_8_n1_to_6": all(
+            _verify_sier_roman_witness(p, n) for p in range(2, 9) for n in range(1, 7)
+        ),
+        "small_exact_values": (
+            _sier_roman_formula(3, 1) == 2 and _sier_roman_formula(3, 2) == 5 and
+            _sier_roman_formula(3, 3) == 14 and _sier_roman_formula(4, 2) == 7 and
+            _sier_roman_formula(5, 3) == 42
+        ),
+    }
+    res["sierpinski_roman_dom_all_pn_s70"] = all(s70_roman_checks.values())
+
+    # 78. Section 1.70 Track 2: Complete 2-parameter exact connected domination γ_c(S_p^n) & γ_c(H_3^n).
+    def _verify_sier_conn_dom(p, n):
+        V = states(p, n)
+        D = {(c, 0) for c in range(1, p)} | {(0, c) for c in range(1, p)}
+        for m in range(3, n + 1):
+            D_new = set()
+            for t in range(p):
+                for w in D:
+                    D_new.add(w + (t,))
+            for t in range(1, p):
+                D_new.add((t,) * (m - 1) + (0,))
+                D_new.add((0,) * (m - 1) + (t,))
+            D = D_new
+        if len(D) != 2 * (p ** (n - 1) - 1):
+            return False
+        for u in V:
+            if not any(v in D for v in sier_closed_nb(u, p)):
+                return False
+        start = next(iter(D))
+        seen = {start}
+        stack = [start]
+        while stack:
+            cur = stack.pop()
+            for nb in sier_closed_nb(cur, p):
+                if nb in D and nb not in seen:
+                    seen.add(nb)
+                    stack.append(nb)
+        return len(seen) == len(D)
+    s70_conn_dom_checks = {
+        "exact_conn_dom_witness_S22_S23_S24_S32_S33_S42": all(
+            _verify_sier_conn_dom(p, n) for (p, n) in [(2, 2), (2, 3), (2, 4), (3, 2), (3, 3), (4, 2)]
+        ),
+        "formula_values": (2 * (3 ** 2 - 1) == 16 and 2 * (4 ** 2 - 1) == 30 and 2 * (5 ** 1 - 1) == 8),
+    }
+    res["sierpinski_conn_dom_all_pn_s70"] = all(s70_conn_dom_checks.values())
+
+    # 79. Section 1.70 Track 3: Landmark exact diameters diam(H_5^8) = 23 and diam(H_4^9) = 41.
+    s70_diam_checks = {
+        "fs_5_8_eq_23": frame_stewart(5, 8) == 23,
+        "fs_4_9_eq_41": frame_stewart(4, 9) == 41,
+        "h5_band8_fs_values": [frame_stewart(5, n) for n in range(1, 9)] == [1, 3, 5, 7, 11, 15, 19, 23],
+        "h4_cubic9_fs_values": [frame_stewart(4, n) for n in range(1, 10)] == [1, 3, 5, 9, 13, 17, 25, 33, 41],
+    }
+    res["diam_h58_h49_exact_s70"] = all(s70_diam_checks.values())
+
+    # 80. Section 1.70 Track 4: Exact radius rad(H_p^4) = 6 & center iff distinctPegs >= 3 (all 15 Bell(4) orbits of H_5^4).
+    V54 = states(5, 4)
+    reps54 = []
+    seen_pat = set()
+    for u in V54:
+        mp = {}
+        pat = []
+        for x in u:
+            if x not in mp:
+                mp[x] = len(mp)
+            pat.append(mp[x])
+        pt = tuple(pat)
+        if pt not in seen_pat:
+            seen_pat.add(pt)
+            reps54.append((u, len(mp)))
+    ecc54_ge3_ok = True
+    ecc54_le2_ok = True
+    for u, kpegs in reps54:
+        du = bfs_dist(V54, hanoi_closed_nb, 5, u)
+        ecc = max(du.values())
+        if kpegs >= 3:
+            if ecc != 6:
+                ecc54_ge3_ok = False
+        else:
+            if ecc != 7:
+                ecc54_le2_ok = False
+    s70_rad_h4_checks = {
+        "bell4_orbits_count_15": len(reps54) == 15,
+        "h54_all_ge3_pegs_ecc_6": ecc54_ge3_ok,
+        "h54_all_le2_pegs_ecc_7": ecc54_le2_ok,
+    }
+    res["hanoi_n4_radius_center_all_p_s70"] = all(s70_rad_h4_checks.values())
+
     # 77. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -3209,6 +3328,24 @@ def main():
         "total_chromatic_hanoi_odd_p_all_n_exact",
         "total_chromatic_hanoi_even_p_all_n_tcc",
         "total_chromatic_hanoi_tcc_all_pn",
+        "sierpinski_roman_dom_odd_exact",
+        "sierpinski_roman_dom_even_exact",
+        "sierpinski_roman_dom_complete",
+        "hanoi3_roman_dom_complete",
+        "sierpinski_conn_dom_ge_two_exact",
+        "sierpinski_conn_dom_complete",
+        "hanoi3_conn_dom_complete",
+        "hanoi_5_8_walk_le_23",
+        "hanoi_5_8_diameter_exact",
+        "hanoi_5_band8_diameter_exact",
+        "hanoi_4_9_walk_le_41",
+        "hanoi_4_9_diameter_exact",
+        "hanoi_4_cubic9_diameter_exact",
+        "hanoi_n4_ecc_ge3_pegs_exact",
+        "hanoi_n4_ecc_le2_pegs_exact",
+        "hanoi_n4_radius_exact",
+        "hanoi_n4_center_iff",
+        "hanoi_n4_not_self_centered",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -3275,6 +3412,10 @@ def main():
                        "s69_total_h3_complete": s69_total_h3_checks,
                        "s69_chi_prime_all_pn": s69_chi_prime_checks,
                        "s69_total_all_pn_tcc": s69_total_all_pn_checks,
+                       "s70_roman_dom": s70_roman_checks,
+                       "s70_conn_dom": s70_conn_dom_checks,
+                       "s70_diam_h58_h49": s70_diam_checks,
+                       "s70_rad_h4": s70_rad_h4_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

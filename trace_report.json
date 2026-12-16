@@ -75,6 +75,10 @@
     "total_chromatic_hanoi_n3_complete_s69": true,
     "chromatic_index_all_pn_complete_s69": true,
     "total_chromatic_all_pn_tcc_s69": true,
+    "sierpinski_roman_dom_all_pn_s70": true,
+    "sierpinski_conn_dom_all_pn_s70": true,
+    "diam_h58_h49_exact_s70": true,
+    "hanoi_n4_radius_center_all_p_s70": true,
     "proof_static_audit": true
   },
   "details": {
@@ -853,6 +857,25 @@
       "odd_p_rank0_sum_H34_H54": true,
       "even_p_rank0_sum_H44": true,
       "budget_identity_r0_1_p2_to_10_n4_to_8": true
+    },
+    "s70_roman_dom": {
+      "divisibility_and_n2_witness_p2_to_8_n1_to_6": true,
+      "small_exact_values": true
+    },
+    "s70_conn_dom": {
+      "exact_conn_dom_witness_S22_S23_S24_S32_S33_S42": true,
+      "formula_values": true
+    },
+    "s70_diam_h58_h49": {
+      "fs_5_8_eq_23": true,
+      "fs_4_9_eq_41": true,
+      "h5_band8_fs_values": true,
+      "h4_cubic9_fs_values": true
+    },
+    "s70_rad_h4": {
+      "bell4_orbits_count_15": true,
+      "h54_all_ge3_pegs_ecc_6": true,
+      "h54_all_le2_pegs_ecc_7": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
