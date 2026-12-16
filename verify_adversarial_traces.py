@@ -2931,7 +2931,83 @@ def main():
     }
     res["hanoi_n4_radius_center_all_p_s70"] = all(s70_rad_h4_checks.values())
 
-    # 77. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 81. Section 1.71 Track 1: Complete 2-parameter rad(H_p^n) = floor(3n/2) (1 <= n < p), rad(H_4^4) = 7, & complete self-centeredness (1 <= n <= p).
+    V44 = states(4, 4)
+    d44_rain = bfs_dist(V44, hanoi_closed_nb, 4, (0, 1, 2, 3))
+    reps44 = []
+    seen44 = set()
+    for u in V44:
+        mp = {}
+        pat = tuple(mp.setdefault(x, len(mp)) for x in u)
+        if pat not in seen44:
+            seen44.add(pat)
+            reps44.append(u)
+    min_ecc_44 = min(max(bfs_dist(V44, hanoi_closed_nb, 4, u).values()) for u in reps44)
+    V65 = states(6, 5)
+    ecc65_rain = max(bfs_dist(V65, hanoi_closed_nb, 6, (0, 1, 2, 3, 4)).values())
+    s71_rad_sc_checks = {
+        "h44_rain_ecc_eq_7": max(d44_rain.values()) == 7,
+        "h44_exact_rad_eq_7": min_ecc_44 == 7,
+        "h65_rain_ecc_eq_7_eq_floor_3n_2": ecc65_rain == 3 * 5 // 2 == 7,
+        "subdiag_rad_lt_diam_n3_to_20": all(3 * n // 2 < 2 * n - 1 for n in range(3, 21)),
+        "diag_bound_lt_diam_p4_to_20": all(4 + 3 * (p - 1) // 2 <= 2 * p < 2 * p + 1 for p in range(4, 21)),
+    }
+    res["hanoi_lt_p_radius_and_sc_le_p_s71"] = all(s71_rad_sc_checks.values())
+
+    # 82. Section 1.71 Track 2: Complete 2-parameter exact total & paired domination gamma_t(S_p^n) = gamma_pr(S_p^n) & H_3^n.
+    def _verify_sier_paired_even(p, n):
+        V = states(p, n)
+        M = []
+        for w in states(p, n - 2):
+            for i in range(p // 2):
+                M.append(((2 * i + 1, 2 * i) + w, (2 * i, 2 * i + 1) + w))
+        verts = [x for e in M for x in e]
+        if len(verts) != p ** (n - 1) or len(set(verts)) != len(verts):
+            return False
+        vset = set(verts)
+        for u, v in M:
+            if v not in sier_closed_nb(u, p) or u == v:
+                return False
+        for v in V:
+            if not any(u in vset for u in sier_closed_nb(v, p)):
+                return False
+        return True
+    def _build_sier_odd_partial(p, n, a):
+        if n == 1:
+            return []
+        others = [x for x in range(p) if x != a]
+        M = [(e1 + (a,), e2 + (a,)) for (e1, e2) in _build_sier_odd_partial(p, n - 1, a)]
+        for i in range(0, len(others), 2):
+            b, c = others[i], others[i + 1]
+            M.append(((c,) * (n - 1) + (b,), (b,) * (n - 1) + (c,)))
+            M.extend((e1 + (b,), e2 + (b,)) for (e1, e2) in _build_sier_odd_partial(p, n - 1, c))
+            M.extend((e1 + (c,), e2 + (c,)) for (e1, e2) in _build_sier_odd_partial(p, n - 1, b))
+        return M
+    def _verify_sier_paired_odd(p, n):
+        V = states(p, n)
+        M = [((0,) * n, (1,) + (0,) * (n - 1))] + _build_sier_odd_partial(p, n, 0)
+        verts = [x for e in M for x in e]
+        if len(verts) != p ** (n - 1) + 1 or len(set(verts)) != len(verts):
+            return False
+        vset = set(verts)
+        for u, v in M:
+            if v not in sier_closed_nb(u, p) or u == v:
+                return False
+        for v in V:
+            if not any(u in vset for u in sier_closed_nb(v, p)):
+                return False
+        return True
+    s71_total_paired_checks = {
+        "even_p_paired_dom_S22_S23_S24_S42": all(
+            _verify_sier_paired_even(p, n) for (p, n) in [(2, 2), (2, 3), (2, 4), (4, 2)]
+        ),
+        "odd_p_paired_dom_S31_S32_S33_S52": all(
+            _verify_sier_paired_odd(p, n) for (p, n) in [(3, 1), (3, 2), (3, 3), (5, 2)]
+        ),
+    }
+    res["sierpinski_total_paired_dom_all_pn_s71"] = all(s71_total_paired_checks.values())
+
+    # 83. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -3346,6 +3422,23 @@ def main():
         "hanoi_n4_radius_exact",
         "hanoi_n4_center_iff",
         "hanoi_n4_not_self_centered",
+        "hanoi_ecc_ge_three_halves",
+        "hanoi_lt_p_rainbow_walk_le",
+        "hanoi_lt_p_rainbow_ecc_exact",
+        "hanoi_lt_p_radius_exact",
+        "hanoi_lt_p_not_self_centered",
+        "hanoi_eq_p_rainbow_walk_le",
+        "hanoi_eq_p_not_self_centered",
+        "hanoi_4_4_radius_exact",
+        "hanoi_self_centered_le_p_iff",
+        "sierpinski_total_dom_even_exact",
+        "sierpinski_total_dom_odd_exact",
+        "sierpinski_total_dom_complete",
+        "sierpinski_paired_dom_even_exact",
+        "sierpinski_paired_dom_odd_exact",
+        "sierpinski_paired_dom_complete",
+        "hanoi3_total_dom_complete",
+        "hanoi3_paired_dom_complete",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -3416,6 +3509,8 @@ def main():
                        "s70_conn_dom": s70_conn_dom_checks,
                        "s70_diam_h58_h49": s70_diam_checks,
                        "s70_rad_h4": s70_rad_h4_checks,
+                       "s71_rad_sc": s71_rad_sc_checks,
+                       "s71_total_paired_dom": s71_total_paired_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Complete 2-Parameter Roman & Connected Domination of S_p^n/H_3^n, Exact diam(H_5^8)=23 & diam(H_4^9)=41, and Exact rad(H_p^4)=6 (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact Radius rad(H_p^n)=floor(3n/2) (n<p) & rad(H_4^4)=7, Self-Centeredness Classification (n<=p), and Complete 2-Parameter Total & Paired Domination of S_p^n/H_3^n (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "28.0.0"
+version: "29.0.0"
 date-released: "2026-12-17"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25307681"

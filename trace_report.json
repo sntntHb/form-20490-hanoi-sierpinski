@@ -79,6 +79,8 @@
     "sierpinski_conn_dom_all_pn_s70": true,
     "diam_h58_h49_exact_s70": true,
     "hanoi_n4_radius_center_all_p_s70": true,
+    "hanoi_lt_p_radius_and_sc_le_p_s71": true,
+    "sierpinski_total_paired_dom_all_pn_s71": true,
     "proof_static_audit": true
   },
   "details": {
@@ -876,6 +878,17 @@
       "bell4_orbits_count_15": true,
       "h54_all_ge3_pegs_ecc_6": true,
       "h54_all_le2_pegs_ecc_7": true
+    },
+    "s71_rad_sc": {
+      "h44_rain_ecc_eq_7": true,
+      "h44_exact_rad_eq_7": true,
+      "h65_rain_ecc_eq_7_eq_floor_3n_2": true,
+      "subdiag_rad_lt_diam_n3_to_20": true,
+      "diag_bound_lt_diam_p4_to_20": true
+    },
+    "s71_total_paired_dom": {
+      "even_p_paired_dom_S22_S23_S24_S42": true,
+      "odd_p_paired_dom_S31_S32_S33_S52": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
