@@ -105,6 +105,9 @@
     "s79_prime_hamming_dom": true,
     "s79_bertrand_chi_d_all_n": true,
     "s79_superdiag_band_2p_minus_3": true,
+    "s80_subdiag_dist_metric_dim": true,
+    "s80_gf4_dom_n5_chi_d": true,
+    "s80_superdiag_2p2_exact_rad": true,
     "proof_static_audit": true
   },
   "details": {
@@ -985,6 +988,15 @@
     },
     "s79_superdiag_band_2p_minus_3": {
       "s79_superdiag_band_2p_minus_3": true
+    },
+    "s80_subdiag_dist_metric_dim": {
+      "s80_subdiag_dist_metric_dim": true
+    },
+    "s80_gf4_dom_n5_chi_d": {
+      "s80_gf4_dom_n5_chi_d": true
+    },
+    "s80_superdiag_2p2_exact_rad": {
+      "s80_superdiag_2p2_exact_rad": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
