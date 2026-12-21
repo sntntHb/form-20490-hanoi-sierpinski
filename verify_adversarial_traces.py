@@ -4178,7 +4178,76 @@ def main():
     s78_superdiag_wedge_checks = {"s78_superdiag_wedge": _verify_s78_track3()}
     res["s78_superdiag_wedge"] = all(s78_superdiag_wedge_checks.values())
 
-    # 104. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
+    # 104. Section 1.79 Track 1 (v37.0.0): General Prime q-ary Hamming-Latin Dominating Set on H_p^{q+1} & H_p^6.
+    def _verify_s79_track1():
+        def is_prime(q):
+            return q >= 2 and all(q % d != 0 for d in range(2, int(q ** 0.5) + 1))
+        for q_val in (3, 5, 7, 11):
+            if not is_prime(q_val):
+                return False
+            for p_val in (2 * q_val, 2 * q_val + 1, 3 * q_val):
+                m = (p_val + q_val - 1) // q_val
+                ub = (q_val ** (q_val - 1)) * (m ** q_val) + 3 * ((q_val + 1) ** 3) * (p_val ** (q_val - 1))
+                lhs = q_val * ub
+                rhs = (p_val + q_val - 1) ** q_val + 3 * q_val * ((q_val + 1) ** 3) * (p_val ** (q_val - 1))
+                if lhs > rhs:
+                    return False
+        # Concrete H_p^6 factor-of-5 bound: 625 * ((p+4)/5)^5 + 648 * p^4 <= (p^5/5) + O(p^4)
+        for p_val in (10, 11, 20, 50):
+            ub6 = 625 * (((p_val + 4) // 5) ** 5) + 648 * (p_val ** 4)
+            if 5 * ub6 > (p_val + 4) ** 5 + 3240 * (p_val ** 4):
+                return False
+        return True
+    s79_prime_hamming_dom_checks = {"s79_prime_hamming_dom": _verify_s79_track1()}
+    res["s79_prime_hamming_dom"] = all(s79_prime_hamming_dom_checks.values())
+
+    # 105. Section 1.79 Track 2 (v37.0.0): Bertrand's Postulate, Universal (2/n) Domination,
+    #      Historic All-n chi_d(H_p^n)=gamma+p (p >= 4n^6+1), and Sharp n=6 (p >= 6172).
+    def _verify_s79_track2():
+        def is_prime(q):
+            return q >= 2 and all(q % d != 0 for d in range(2, int(q ** 0.5) + 1))
+        for m_val in range(1, 200):
+            if not any(is_prime(q) for q in range(m_val + 1, 2 * m_val + 1)):
+                return False
+        # Check exact n=6 threshold: 6171 fails, 6172..6200 pass
+        def n6_ok(p_val):
+            b = 625 * (((p_val + 4) // 5) ** 5) + 648 * (p_val ** 4)
+            return (6 * (6 * p_val - 20) - 1) * b < 5 * (p_val ** 6) + (6 * p_val - 21) * (p_val ** 5)
+        if n6_ok(6171):
+            return False
+        for p_val in range(6172, 6200):
+            if not n6_ok(p_val):
+                return False
+        # Check all-n polynomial threshold p >= 4*n^6 + 1 for n = 4..10
+        for n_val in range(4, 11):
+            p_val = 4 * (n_val ** 6) + 1
+            q_val = next(q for q in range(n_val // 2 + 1, n_val) if is_prime(q)) if n_val >= 6 else 3
+            m = (p_val + q_val - 1) // q_val
+            b = ((q_val ** (q_val - 1)) * (m ** q_val) + 3 * ((q_val + 1) ** 3) * (p_val ** (q_val - 1))) * (p_val ** (n_val - (q_val + 1)))
+            max_d = n_val * p_val - n_val * (n_val + 1) // 2
+            if not ((n_val * (max_d + 1) - 1) * b < (n_val - 1) * (p_val ** n_val) + max_d * (p_val ** (n_val - 1))):
+                return False
+        return True
+    s79_bertrand_chi_d_all_n_checks = {"s79_bertrand_chi_d_all_n": _verify_s79_track2()}
+    res["s79_bertrand_chi_d_all_n"] = all(s79_bertrand_chi_d_all_n_checks.values())
+
+    # 106. Section 1.79 Track 3 (v37.0.0): Full Super-Diagonal Band Radius rad(H_p^{p+k}) <= floor(3p/2) + 4k + 3
+    #      & Non-Self-Centeredness across the ENTIRE Band p+1 <= n <= 2p-3 (p >= 6).
+    def _verify_s79_track3():
+        for p_val in range(6, 31):
+            for k_val in range(1, p_val - 2):
+                ub = (3 * p_val) // 2 + 4 * k_val + 3
+                lb_diam = 4 * (p_val + k_val) - 2 * p_val + 1
+                gap = (p_val + 1) // 2 - 2
+                if ub + gap > lb_diam:
+                    return False
+                if ub >= lb_diam:
+                    return False
+        return True
+    s79_superdiag_band_2p_minus_3_checks = {"s79_superdiag_band_2p_minus_3": _verify_s79_track3()}
+    res["s79_superdiag_band_2p_minus_3"] = all(s79_superdiag_band_2p_minus_3_checks.values())
+
+    # 107. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
     bad = [t for t in ["sorry", "admit", "axiom", "native_decide", "implemented_by", "extern",
@@ -4713,6 +4782,19 @@ def main():
         "hanoi_superdiag_wedge_radius_le",
         "hanoi_superdiag_wedge_not_self_centered",
         "hanoi_self_centered_wedge_iff",
+        # Section 1.79 (v37.0.0)
+        "hanoi_prime_hamming_latin_dom",
+        "hanoi_prime_dom_lift_upper",
+        "hanoi_prime_dom_asymp_one_over_q",
+        "hanoi_H6_dom_one_fifth_upper",
+        "bertrand_postulate",
+        "hanoi_dom_universal_two_over_n",
+        "dominator_chromatic_hanoi_all_n_exact_ge_poly",
+        "dominator_chromatic_hanoi_n6_exact_ge_6172",
+        "hanoi_superdiag_band_radius_le",
+        "hanoi_superdiag_band_diam_rad_gap",
+        "hanoi_superdiag_band_not_self_centered",
+        "hanoi_self_centered_band_iff",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -4806,6 +4888,9 @@ def main():
                        "s78_h4_hamming_dom": s78_h4_hamming_dom_checks,
                        "s78_chi_d_all_pn_n4_n5": s78_chi_d_all_pn_checks,
                        "s78_superdiag_wedge": s78_superdiag_wedge_checks,
+                       "s79_prime_hamming_dom": s79_prime_hamming_dom_checks,
+                       "s79_bertrand_chi_d_all_n": s79_bertrand_chi_d_all_n_checks,
+                       "s79_superdiag_band_2p_minus_3": s79_superdiag_band_2p_minus_3_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

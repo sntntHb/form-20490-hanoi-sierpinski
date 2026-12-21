@@ -102,6 +102,9 @@
     "s78_h4_hamming_dom": true,
     "s78_chi_d_all_pn_n4_n5": true,
     "s78_superdiag_wedge": true,
+    "s79_prime_hamming_dom": true,
+    "s79_bertrand_chi_d_all_n": true,
+    "s79_superdiag_band_2p_minus_3": true,
     "proof_static_audit": true
   },
   "details": {
@@ -973,6 +976,15 @@
     },
     "s78_superdiag_wedge": {
       "s78_superdiag_wedge": true
+    },
+    "s79_prime_hamming_dom": {
+      "s79_prime_hamming_dom": true
+    },
+    "s79_bertrand_chi_d_all_n": {
+      "s79_bertrand_chi_d_all_n": true
+    },
+    "s79_superdiag_band_2p_minus_3": {
+      "s79_superdiag_band_2p_minus_3": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

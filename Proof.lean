@@ -130455,4 +130455,3313 @@ theorem hanoi_self_centered_wedge_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n)
     · intro h; exact absurd h (hanoi_superdiag_wedge_not_self_centered hw.1 hk1 h4k)
     · intro h; omega
 
+
+/-!
+## Section 1.79 (v37.0.0): Historic All-`n` Generalized Infinite-Family Breakthroughs:
+General Prime `q`-ary Hamming–Latin Dominating Sets on `H_p^{q+1}` (`∀ q ≥ 3 prime, p ≥ 2q`) &
+Prefix Lift to All `H_p^n` (`n ≥ q + 1`) + `H_p^6` Factor-of-5 Bound (`p ≥ 10`);
+Pure-Core-Lean Erdős Proof of Bertrand's Postulate (`∀ m ≥ 1`), Universal Factor-of-2 Domination
+Upper Bound `γ(H_p^n) ≤ (2/n) p^{n-1} + O_n(p^{n-2})` (`∀ n ≥ 4, p ≥ 2n`), HISTORIC All-`n` Exact
+Dominator Chromatic Theorem `χ_d(H_p^n) = γ(H_p^n) + p` (`∀ n ≥ 3, p ≥ 4n^6 + 1`), and Sharp `n = 6`
+Corollary (`∀ p ≥ 6172`); and Full Super-Diagonal Band Radius `rad(H_p^{p+k}) ≤ ⌊3p/2⌋ + 4k + 3`,
+Growing `Ω(p)` Diameter–Radius Gap, Non-Self-Centeredness Across the Entire Band `p + 1 ≤ n ≤ 2p - 3`
+(`p ≥ 6`), and Extended Complete Self-Centeredness Classification
+-/
+
+/-!
+### Track 1 (`v37.0.0`): General Prime `q`-ary Hamming–Latin Dominating Set on `H_p^{q+1}`
+& Universal Prefix Lift to `H_p^n` (`∀ q ≥ 3 prime, n ≥ q + 1, p ≥ 2q`)
+- `hanoi_prime_hamming_latin_dom`: `γ(H_p^{q+1}) ≤ q^{q-1} * ⌈p/q⌉^q + 3 * (q + 1)^3 * p^{q-1}`.
+- `hanoi_prime_dom_lift_upper`: `γ(H_p^n) ≤ (q^{q-1} * ⌈p/q⌉^q + 3 * (q + 1)^3 * p^{q-1}) * p^{n - (q + 1)}`.
+- `hanoi_prime_dom_asymp_one_over_q`: division-free `(1/q) * p^{n-1} + O_q(p^{n-2})` bound.
+- `hanoi_H6_dom_one_fifth_upper`: concrete `H_p^6` bound `γ(H_p^6) ≤ 625 * ⌈p/5⌉^5 + 648 * p^4` (`∀ p ≥ 10`).
+-/
+
+/-- Elementary primality predicate on `Nat` (pure core Lean 4, zero external imports). -/
+def IsPrimeNat (q : Nat) : Prop :=
+  2 ≤ q ∧ ∀ d : Nat, 2 ≤ d → d < q → q % d ≠ 0
+
+private theorem isPrimeNat_coprime_s79 {q a : Nat} (hq : IsPrimeNat q) (ha0 : 0 < a) (haq : a < q) :
+    Nat.Coprime q a := by
+  unfold Nat.Coprime
+  have hdvd_q : Nat.gcd q a ∣ q := Nat.gcd_dvd_left q a
+  have hdvd_a : Nat.gcd q a ∣ a := Nat.gcd_dvd_right q a
+  have hle_a : Nat.gcd q a ≤ a := Nat.le_of_dvd ha0 hdvd_a
+  have hpos : 0 < Nat.gcd q a := Nat.gcd_pos_of_pos_right q ha0
+  by_cases h1 : Nat.gcd q a = 1
+  · exact h1
+  · have hge2 : 2 ≤ Nat.gcd q a := by omega
+    have hltq : Nat.gcd q a < q := by omega
+    exact absurd (Nat.mod_eq_zero_of_dvd hdvd_q) (hq.2 _ hge2 hltq)
+
+private theorem dvd_sub_of_mod_eq_s79 {q x y : Nat} (hle : x ≤ y) (h : x % q = y % q) :
+    q ∣ (y - x) := by
+  have hx := Nat.div_add_mod x q
+  have hy := Nat.div_add_mod y q
+  refine ⟨y / q - x / q, ?_⟩
+  rw [Nat.mul_sub_left_distrib]
+  omega
+
+private theorem exists_modInv_prime_s79 {q a : Nat} (hq : IsPrimeNat q) (ha0 : 0 < a) (haq : a < q) :
+    ∃ inv : Nat, inv < q ∧ (a * inv) % q = 1 := by
+  have hq0 : 0 < q := by have := hq.1; omega
+  have hcop : Nat.Coprime q a := isPrimeNat_coprime_s79 hq ha0 haq
+  let f : Fin q → Fin q := fun x => ⟨(a * x.val) % q, Nat.mod_lt _ hq0⟩
+  have hfinj : ∀ x y : Fin q, f x = f y → x = y := fun x y hxy => by
+    have hmod : (a * x.val) % q = (a * y.val) % q := congrArg Fin.val hxy
+    by_cases hle : x.val ≤ y.val
+    · have hdvd : q ∣ a * (y.val - x.val) := by
+        rw [Nat.mul_sub_left_distrib]
+        exact dvd_sub_of_mod_eq_s79 (Nat.mul_le_mul_left a hle) hmod
+      have hdvd2 : q ∣ (y.val - x.val) := hcop.dvd_of_dvd_mul_left hdvd
+      have hlt : y.val - x.val < q := by have := y.isLt; omega
+      have h0 : y.val - x.val = 0 := by
+        rcases hdvd2 with ⟨k, hk⟩
+        cases k with
+        | zero => simp at hk; exact hk
+        | succ k' => simp [Nat.mul_succ] at hk; omega
+      exact Fin.ext (by omega)
+    · have hdvd : q ∣ a * (x.val - y.val) := by
+        rw [Nat.mul_sub_left_distrib]
+        exact dvd_sub_of_mod_eq_s79 (Nat.mul_le_mul_left a (by omega)) hmod.symm
+      have hdvd2 : q ∣ (x.val - y.val) := hcop.dvd_of_dvd_mul_left hdvd
+      have hlt : x.val - y.val < q := by have := x.isLt; omega
+      have h0 : x.val - y.val = 0 := by
+        rcases hdvd2 with ⟨k, hk⟩
+        cases k with
+        | zero => simp at hk; exact hk
+        | succ k' => simp [Nat.mul_succ] at hk; omega
+      exact Fin.ext (by omega)
+  let L := (List.finRange q).map f
+  have hL_nd : L.Nodup := nodup_map_inj f hfinj (List.nodup_finRange q)
+  have hL_len : L.length = q := by simp [L]
+  let oneF : Fin q := ⟨1, by have := hq.1; omega⟩
+  have hone_in : oneF ∈ L := by
+    apply Classical.byContradiction
+    intro hnot
+    have hnd' : (oneF :: L).Nodup := List.nodup_cons.mpr ⟨hnot, hL_nd⟩
+    have hle := nodup_length_le_of_subset (oneF :: L) (List.finRange q) hnd' (fun z _ => List.mem_finRange z)
+    rw [List.length_cons, hL_len, List.length_finRange] at hle
+    omega
+  obtain ⟨x, _, hx⟩ := List.mem_map.mp hone_in
+  exact ⟨x.val, x.isLt, congrArg Fin.val hx⟩
+
+/-! #### Pure-`Nat` Sums `sumUpTo_s79`, Modular Recovery, and `State p d` Helpers -/
+
+private def sumUpTo_s79 : Nat → (Nat → Nat) → Nat
+  | 0, _ => 0
+  | k + 1, f => sumUpTo_s79 k f + f k
+
+private theorem sumUpTo_congr_s79 : ∀ (k : Nat) {f g : Nat → Nat},
+    (∀ i, i < k → f i = g i) → sumUpTo_s79 k f = sumUpTo_s79 k g
+  | 0, _, _, _ => rfl
+  | k + 1, f, g, h => by
+      unfold sumUpTo_s79
+      rw [sumUpTo_congr_s79 k (fun i hi => h i (by omega)), h k (by omega)]
+
+private theorem sumUpTo_zero_succ_s79 : ∀ (k : Nat) (f : Nat → Nat),
+    sumUpTo_s79 (k + 1) f = f 0 + sumUpTo_s79 k (fun i => f (i + 1))
+  | 0, f => by simp [sumUpTo_s79]
+  | k + 1, f => by
+      unfold sumUpTo_s79
+      rw [sumUpTo_zero_succ_s79 k f]
+      dsimp only; omega
+
+private theorem sumUpTo_split_at_s79 : ∀ (k j : Nat) (f : Nat → Nat), j < k →
+    sumUpTo_s79 k f = f j + sumUpTo_s79 k (fun i => if i = j then 0 else f i)
+  | 0, _, _, h => by omega
+  | k + 1, j, f, h => by
+      unfold sumUpTo_s79; dsimp only
+      by_cases hjk : j = k
+      · subst hjk
+        rw [ite_eq_left rfl]
+        have heq := sumUpTo_congr_s79 j (f := f) (g := fun i => if i = j then 0 else f i)
+          (fun i hi => (ite_eq_right (by omega : i ≠ j)).symm)
+        rw [heq]; omega
+      · have hlt : j < k := by omega
+        rw [ite_eq_right (by omega : k ≠ j), sumUpTo_split_at_s79 k j f hlt]
+        omega
+
+private theorem sumUpTo_update_s79 : ∀ (k j : Nat) (f : Nat → Nat) (y : Nat), j < k →
+    sumUpTo_s79 k (fun i => if i = j then y else f i) + f j = sumUpTo_s79 k f + y
+  | 0, _, _, _, h => by omega
+  | k + 1, j, f, y, h => by
+      unfold sumUpTo_s79; dsimp only
+      by_cases hjk : j = k
+      · subst hjk
+        rw [ite_eq_left rfl]
+        have heq := sumUpTo_congr_s79 j (f := fun i => if i = j then y else f i) (g := f)
+          (fun i hi => ite_eq_right (by omega : i ≠ j))
+        rw [heq]; omega
+      · have hlt : j < k := by omega
+        rw [ite_eq_right (by omega : k ≠ j)]
+        have ih := sumUpTo_update_s79 k j f y hlt
+        omega
+
+private theorem mod_recover_s79 {M x S : Nat} (hM : 0 < M) (hx : x < M) (h0 : (x + S) % M = 0) :
+    x = (M - S % M) % M := by
+  have h1 : (x + S % M) % M = 0 := by
+    rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod, h0]
+  have hSm : S % M < M := Nat.mod_lt S hM
+  by_cases hS0 : S % M = 0
+  · rw [hS0] at h1 ⊢
+    simp only [Nat.add_zero, Nat.sub_zero, Nat.mod_self] at h1 ⊢
+    rwa [Nat.mod_eq_of_lt hx] at h1
+  · have hlt : M - S % M < M := by omega
+    rw [Nat.mod_eq_of_lt hlt]
+    have hsum : x + S % M < 2 * M := by omega
+    have hpos : 0 < x + S % M := by omega
+    have hdvd : M ∣ (x + S % M) := Nat.dvd_of_mod_eq_zero h1
+    rcases hdvd with ⟨k, hk⟩
+    cases k with
+    | zero => simp at hk; omega
+    | succ k' =>
+        cases k' with
+        | zero => simp at hk; omega
+        | succ k'' => simp [Nat.mul_succ] at hk; omega
+
+private theorem mod_recover_zero_s79 {M S : Nat} (hM : 0 < M) :
+    ((M - S % M) % M + S) % M = 0 := by
+  have hSm : S % M < M := Nat.mod_lt S hM
+  rw [Nat.add_mod, Nat.mod_mod]
+  by_cases hS0 : S % M = 0
+  · rw [hS0]; simp
+  · have hlt : M - S % M < M := by omega
+    rw [Nat.mod_eq_of_lt hlt, show M - S % M + S % M = M by omega, Nat.mod_self]
+
+private def setDisc_s79 {p d : Nat} (u : State p d) (j : Fin d) (y : Fin p) : State p d :=
+  fun i => if i = j then y else u i
+
+private theorem setDisc_self_s79 {p d : Nat} (u : State p d) (j : Fin d) (y : Fin p) :
+    setDisc_s79 u j y j = y := by
+  unfold setDisc_s79; rw [ite_eq_left rfl]
+
+private theorem setDisc_ne_s79 {p d : Nat} (u : State p d) (j i : Fin d) (y : Fin p) (h : i ≠ j) :
+    setDisc_s79 u j y i = u i := by
+  unfold setDisc_s79; rw [ite_eq_right h]
+
+private theorem closedNb_setDisc_s79 {p d : Nat} (u : State p d) (j : Fin d) (y : Fin p)
+    (h1 : ∀ t : Fin d, t.val < j.val → u t ≠ y)
+    (h2 : ∀ t : Fin d, t.val < j.val → u t ≠ u j) :
+    ClosedNb (HanoiAdj (p := p) (n := d)) (setDisc_s79 u j y) u := by
+  by_cases h : y = u j
+  · refine Or.inl ?_
+    funext i
+    by_cases hij : i = j
+    · subst hij; rw [setDisc_self_s79, h]
+    · rw [setDisc_ne_s79 u j i y hij]
+  · refine Or.inr ⟨j, ?_, ?_, ?_⟩
+    · rw [setDisc_self_s79]; exact h
+    · intro i hi; rw [setDisc_ne_s79 u j i y hi]
+    · intro t ht
+      have htj : t ≠ j := fun e => by have := congrArg Fin.val e; omega
+      rw [setDisc_ne_s79 u j t y htj, setDisc_self_s79]
+      exact ⟨h1 t ht, h2 t ht⟩
+
+private theorem length_flatMap_le_const_s79 {α β : Type} (L : List α) (f : α → List β) (k : Nat)
+    (hf : ∀ a ∈ L, (f a).length ≤ k) : (L.flatMap f).length ≤ L.length * k := by
+  induction L with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
+      have hx := hf x (List.mem_cons_self ..)
+      have hxs := ih (fun a ha => hf a (List.mem_cons_of_mem x ha))
+      omega
+
+private theorem length_filterMap_le_s79 {α β : Type} (f : α → Option β) (L : List α) :
+    (L.filterMap f).length ≤ L.length := by
+  induction L with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.filterMap_cons, List.length_cons]
+      cases f x <;> simp <;> omega
+
+private theorem pick_free_le_s79 {p d : Nat} (hd : d ≤ p) (u : State p d) (j : Fin d) :
+    ∃ qf : Fin d, qf.val ≤ j.val ∧ ∀ t : Fin d, t.val < j.val → u t ≠ ⟨qf.val, by omega⟩ := by
+  let used := ((List.finRange j.val).map (fun t => u ⟨t.val, by omega⟩))
+  let cands := (List.finRange (j.val + 1)).filter (fun z => !used.contains ⟨z.val, by omega⟩)
+  have hsub : ∀ z ∈ List.finRange (j.val + 1), (⟨z.val, by omega⟩ : Fin p) ∈ used ++ cands.map (fun w => ⟨w.val, by omega⟩) := by
+    intro z hz
+    by_cases hu : (⟨z.val, by omega⟩ : Fin p) ∈ used
+    · exact List.mem_append_left _ hu
+    · apply List.mem_append_right
+      apply List.mem_map.mpr
+      refine ⟨z, List.mem_filter.mpr ⟨hz, ?_⟩, rfl⟩
+      simp [hu]
+  let candsP := (List.finRange (j.val + 1)).map (fun z => (⟨z.val, by omega⟩ : Fin p))
+  have hcP_nd : candsP.Nodup := nodup_map_inj (fun z : Fin (j.val + 1) => (⟨z.val, by omega⟩ : Fin p))
+    (fun a b h => Fin.ext (by have := congrArg Fin.val h; dsimp only at this; exact this)) (List.nodup_finRange _)
+  have hsubP : ∀ x ∈ candsP, x ∈ used ++ cands.map (fun w => (⟨w.val, by omega⟩ : Fin p)) := by
+    intro x hx
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hx
+    exact hsub z hz
+  have hle := nodup_length_le_of_subset candsP _ hcP_nd hsubP
+  simp only [candsP, used, List.length_append, List.length_map, List.length_finRange] at hle
+  cases hc : cands with
+  | nil => rw [hc] at hle; simp at hle; omega
+  | cons z zs =>
+      have hz_in : z ∈ cands := by rw [hc]; exact List.mem_cons_self ..
+      have hz_not : (⟨z.val, by omega⟩ : Fin p) ∉ used := by
+        have := (List.mem_filter.mp hz_in).2
+        simp at this; exact this
+      refine ⟨⟨z.val, by omega⟩, by dsimp only; have := z.isLt; omega, fun t ht hEq => ?_⟩
+      apply hz_not
+      apply List.mem_map.mpr
+      refine ⟨⟨t.val, ht⟩, List.mem_finRange _, ?_⟩
+      exact hEq
+
+/-! #### `putTwo_s79` / `dropTwo_s79`: Generic `(d - 2)`-Coordinate Reconstruction Engine -/
+
+private def putTwo_s79 {p d : Nat} (a b : Nat) (va vb : Fin p) (s : State p (d - 2)) : State p d :=
+  fun i =>
+    if i.val < a then
+      if h1' : i.val < d - 2 then s ⟨i.val, h1'⟩ else va
+    else if i.val = a then va
+    else if i.val < b then
+      if h2' : i.val - 1 < d - 2 then s ⟨i.val - 1, h2'⟩ else va
+    else if i.val = b then vb
+    else
+      if h3' : i.val - 2 < d - 2 then s ⟨i.val - 2, h3'⟩ else vb
+
+private def dropTwo_s79 {p d : Nat} (a b : Nat) (w : State p d) : State p (d - 2) :=
+  fun idx =>
+    if idx.val < a then w ⟨idx.val, by have := idx.isLt; omega⟩
+    else if idx.val + 1 < b then w ⟨idx.val + 1, by have := idx.isLt; omega⟩
+    else w ⟨idx.val + 2, by have := idx.isLt; omega⟩
+
+private theorem putTwo_dropTwo_s79 {p d : Nat} (a b : Nat) (hab : a < b) (hbd : b < d) (w : State p d) :
+    putTwo_s79 a b (w ⟨a, by omega⟩) (w ⟨b, hbd⟩) (dropTwo_s79 a b w) = w := by
+  funext i
+  unfold putTwo_s79
+  by_cases h1 : i.val < a
+  · rw [ite_eq_left h1]
+    have h1' : i.val < d - 2 := by omega
+    rw [dite_eq_left h1']
+    unfold dropTwo_s79
+    rw [ite_eq_left (by dsimp only; exact h1)]
+  · rw [ite_eq_right h1]
+    by_cases h1e : i.val = a
+    · rw [ite_eq_left h1e]; congr 1; exact Fin.ext h1e.symm
+    · rw [ite_eq_right h1e]
+      by_cases h2 : i.val < b
+      · rw [ite_eq_left h2]
+        have h2' : i.val - 1 < d - 2 := by omega
+        rw [dite_eq_left h2']
+        unfold dropTwo_s79
+        rw [ite_eq_right (by dsimp only; omega)]
+        rw [ite_eq_left (by dsimp only; omega)]
+        congr 1; exact Fin.ext (by dsimp only; omega)
+      · rw [ite_eq_right h2]
+        by_cases h2e : i.val = b
+        · rw [ite_eq_left h2e]; congr 1; exact Fin.ext h2e.symm
+        · rw [ite_eq_right h2e]
+          have h3' : i.val - 2 < d - 2 := by have := i.isLt; omega
+          rw [dite_eq_left h3']
+          unfold dropTwo_s79
+          rw [ite_eq_right (by dsimp only; omega)]
+          rw [ite_eq_right (by dsimp only; omega)]
+          congr 1; exact Fin.ext (by dsimp only; omega)
+
+private def putTwoUnord_s79 {p d : Nat} (j k : Nat) (vj vk : Fin p) (s : State p (d - 2)) : State p d :=
+  if j < k then putTwo_s79 j k vj vk s else putTwo_s79 k j vk vj s
+
+private def dropTwoUnord_s79 {p d : Nat} (j k : Nat) (w : State p d) : State p (d - 2) :=
+  if j < k then dropTwo_s79 j k w else dropTwo_s79 k j w
+
+private theorem putTwoUnord_dropTwoUnord_s79 {p d : Nat} (j k : Fin d) (hjk : j ≠ k) (w : State p d) :
+    putTwoUnord_s79 j.val k.val (w j) (w k) (dropTwoUnord_s79 j.val k.val w) = w := by
+  unfold putTwoUnord_s79 dropTwoUnord_s79
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt, ite_eq_left hlt]
+    exact putTwo_dropTwo_s79 j.val k.val hlt k.isLt w
+  · rw [ite_eq_right hlt, ite_eq_right hlt]
+    have hgt : k.val < j.val := by
+      have : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+      omega
+    exact putTwo_dropTwo_s79 k.val j.val hgt j.isLt w
+
+private theorem putTwoUnord_val_other_s79 {p d : Nat} (j k : Fin d) (hjk : j ≠ k)
+    (vj vk : Fin p) (w : State p d) (i : Fin d) (hij : i ≠ j) (hik : i ≠ k) :
+    putTwoUnord_s79 j.val k.val vj vk (dropTwoUnord_s79 j.val k.val w) i = w i := by
+  have hdrop := putTwoUnord_dropTwoUnord_s79 j k hjk w
+  have heq_at : ∀ a b : Nat, a < b → b < d → i.val ≠ a → i.val ≠ b →
+      ∀ v1 v2 : Fin p, putTwo_s79 a b v1 v2 (dropTwo_s79 a b w) i = w i := by
+    intro a b hab hbd hia hib v1 v2
+    have hfull := congrFun (putTwo_dropTwo_s79 a b hab hbd w) i
+    unfold putTwo_s79 at hfull ⊢
+    by_cases h1 : i.val < a
+    · rw [ite_eq_left h1] at hfull ⊢
+      have h1' : i.val < d - 2 := by omega
+      rw [dite_eq_left h1'] at hfull ⊢; exact hfull
+    · rw [ite_eq_right h1, ite_eq_right hia] at hfull ⊢
+      by_cases h2 : i.val < b
+      · rw [ite_eq_left h2] at hfull ⊢
+        have h2' : i.val - 1 < d - 2 := by omega
+        rw [dite_eq_left h2'] at hfull ⊢; exact hfull
+      · rw [ite_eq_right h2, ite_eq_right hib] at hfull ⊢
+        have h3' : i.val - 2 < d - 2 := by have := i.isLt; omega
+        rw [dite_eq_left h3'] at hfull ⊢; exact hfull
+  unfold putTwoUnord_s79 dropTwoUnord_s79
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt, ite_eq_left hlt]
+    exact heq_at j.val k.val hlt k.isLt (fun e => hij (Fin.ext e)) (fun e => hik (Fin.ext e)) vj vk
+  · rw [ite_eq_right hlt, ite_eq_right hlt]
+    have hgt : k.val < j.val := by
+      have : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+      omega
+    exact heq_at k.val j.val hgt j.isLt (fun e => hik (Fin.ext e)) (fun e => hij (Fin.ext e)) vk vj
+
+/-! #### Part 1: Main Prime `q`-ary Hamming–Latin Code `domMainQ_s79` (`≤ q^(q-1) * m^q`) -/
+
+private def s1Block_s79 (q : Nat) (b : Nat → Nat) : Nat :=
+  sumUpTo_s79 q b % q
+
+private def s2Block_s79 (q : Nat) (b : Nat → Nat) : Nat :=
+  (sumUpTo_s79 q (fun i => i * b i) + b q) % q
+
+private def isHq_s79 (q : Nat) (b : Nat → Nat) : Prop :=
+  s1Block_s79 q b = 0 ∧ s2Block_s79 q b = 0
+
+private def buildBlockHq_s79 (q : Nat) (sb : State q (q - 1)) : Nat → Nat :=
+  let sum0 := sumUpTo_s79 (q - 1) (fun i => if h : i < q - 1 then (sb ⟨i, h⟩).val else 0)
+  let bqm1 := (q - sum0 % q) % q
+  let bLo : Nat → Nat := fun i =>
+    if h : i < q - 1 then (sb ⟨i, h⟩).val else bqm1
+  let sumW := sumUpTo_s79 q (fun i => i * bLo i)
+  let bq := (q - sumW % q) % q
+  fun i => if i < q then bLo i else bq
+
+private def buildOff_s79 (q m : Nat) (sr : State m q) : Nat → Nat :=
+  let sumR := sumUpTo_s79 q (fun i => if h : i < q then (sr ⟨i, h⟩).val else 0)
+  let r0 := (m - sumR % m) % m
+  fun i => if i = 0 then r0 else if h : i - 1 < q then (sr ⟨i - 1, h⟩).val else 0
+
+private def buildStateOpt_s79 (p d : Nat) (f : Nat → Nat) : Option (State p d) :=
+  if h : ∀ i : Fin d, f i.val < p then some (fun i => ⟨f i.val, h i⟩) else none
+
+private theorem buildStateOpt_eq_some_s79 {p d : Nat} {f : Nat → Nat} (h : ∀ i : Fin d, f i.val < p) :
+    buildStateOpt_s79 p d f = some (fun i => ⟨f i.val, h i⟩) := by
+  unfold buildStateOpt_s79; rw [dite_eq_left h]
+
+private def domMainQ_s79 (p q : Nat) : List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (allStates q (q - 1)).flatMap fun sb =>
+    let b := buildBlockHq_s79 q sb
+    (allStates m q).filterMap fun sr =>
+      let r := buildOff_s79 q m sr
+      buildStateOpt_s79 p (q + 1) (fun i => b i * m + r i)
+
+private theorem domMainQ_length_le_s79 (p q : Nat) :
+    (domMainQ_s79 p q).length ≤ q ^ (q - 1) * ((p + q - 1) / q) ^ q := by
+  let m := (p + q - 1) / q
+  unfold domMainQ_s79
+  have h1 := length_flatMap_le_const_s79 (L := allStates q (q - 1)) (k := m ^ q)
+    (fun sb => (allStates m q).filterMap fun sr =>
+      buildStateOpt_s79 p (q + 1) (fun i => buildBlockHq_s79 q sb i * m + buildOff_s79 q m sr i))
+    (fun sb _ => by
+      have := length_filterMap_le_s79 (fun sr =>
+        buildStateOpt_s79 p (q + 1) (fun i => buildBlockHq_s79 q sb i * m + buildOff_s79 q m sr i)) (allStates m q)
+      rwa [allStates_length q] at this)
+  rwa [allStates_length (q - 1)] at h1
+
+private theorem mem_domMainQ_s79 {p q : Nat} (hq : 3 ≤ q) (hp : 2 * q ≤ p) (w : State p (q + 1))
+    (hb : isHq_s79 q (fun i => if h : i < q + 1 then (w ⟨i, h⟩).val / ((p + q - 1) / q) else 0))
+    (hr : sumUpTo_s79 (q + 1) (fun i => if h : i < q + 1 then (w ⟨i, h⟩).val % ((p + q - 1) / q) else 0) % ((p + q - 1) / q) = 0) :
+    w ∈ domMainQ_s79 p q := by
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  let bf : Nat → Nat := fun i => if h : i < q + 1 then (w ⟨i, h⟩).val / m else 0
+  let rf : Nat → Nat := fun i => if h : i < q + 1 then (w ⟨i, h⟩).val % m else 0
+  have hbf_lt : ∀ i, i < q + 1 → bf i < q := fun i hi => by
+    dsimp only [bf]; rw [dite_eq_left hi]
+    exact Nat.div_lt_of_lt_mul (by have := (w ⟨i, hi⟩).isLt; rw [Nat.mul_comm] at hqm; omega)
+  have hrf_lt : ∀ i, i < q + 1 → rf i < m := fun i hi => by
+    dsimp only [rf]; rw [dite_eq_left hi]; exact Nat.mod_lt _ (by omega)
+  let sb : State q (q - 1) := fun i => ⟨bf i.val, hbf_lt i.val (by omega)⟩
+  let sr : State m q := fun i => ⟨rf (i.val + 1), hrf_lt (i.val + 1) (by omega)⟩
+  have hbf_eq : ∀ i, i < q + 1 → buildBlockHq_s79 q sb i = bf i := by
+    have hsum0 : sumUpTo_s79 (q - 1) (fun i => if h : i < q - 1 then (sb ⟨i, h⟩).val else 0) = sumUpTo_s79 (q - 1) bf := by
+      apply sumUpTo_congr_s79; intro i hi; rw [dite_eq_left hi]
+    have hsp_q : sumUpTo_s79 q bf = sumUpTo_s79 (q - 1) bf + bf (q - 1) := by
+      cases hq' : q with
+      | zero => omega
+      | succ q' => simp [sumUpTo_s79]
+    have hb_qm1 : bf (q - 1) = (q - sumUpTo_s79 (q - 1) bf % q) % q := by
+      apply mod_recover_s79 (by omega) (hbf_lt (q - 1) (by omega))
+      have hs1 : sumUpTo_s79 q bf % q = 0 := hb.1
+      rw [hsp_q, Nat.add_comm] at hs1
+      exact hs1
+    have hbLo_eq : ∀ i, i < q → (if h : i < q - 1 then (sb ⟨i, h⟩).val else (q - sumUpTo_s79 (q - 1) (fun j => if hj : j < q - 1 then (sb ⟨j, hj⟩).val else 0) % q) % q) = bf i := by
+      intro i hi
+      by_cases h1 : i < q - 1
+      · rw [dite_eq_left h1]
+      · rw [dite_eq_right h1, hsum0]
+        have hiq : i = q - 1 := by omega
+        rw [hiq, hb_qm1]
+    have hsumW : sumUpTo_s79 q (fun i => i * (if h : i < q - 1 then (sb ⟨i, h⟩).val else (q - sumUpTo_s79 (q - 1) (fun j => if hj : j < q - 1 then (sb ⟨j, hj⟩).val else 0) % q) % q)) =
+        sumUpTo_s79 q (fun i => i * bf i) := by
+      apply sumUpTo_congr_s79; intro i hi; rw [hbLo_eq i hi]
+    have hb_q : bf q = (q - sumUpTo_s79 q (fun i => i * bf i) % q) % q := by
+      apply mod_recover_s79 (by omega) (hbf_lt q (by omega))
+      have hs2 : (sumUpTo_s79 q (fun i => i * bf i) + bf q) % q = 0 := hb.2
+      rwa [Nat.add_comm] at hs2
+    intro i hi
+    unfold buildBlockHq_s79; dsimp only
+    by_cases hq' : i < q
+    · rw [ite_eq_left hq']; exact hbLo_eq i hq'
+    · rw [ite_eq_right hq', hsumW]
+      have hiq : i = q := by omega
+      rw [hiq, hb_q]
+  have hrf_eq : ∀ i, i < q + 1 → buildOff_s79 q m sr i = rf i := by
+    have hsumR : sumUpTo_s79 q (fun i => if h : i < q then (sr ⟨i, h⟩).val else 0) =
+        sumUpTo_s79 q (fun i => rf (i + 1)) := by
+      apply sumUpTo_congr_s79; intro i hi; rw [dite_eq_left hi]
+    have hr0 : rf 0 = (m - sumUpTo_s79 q (fun i => rf (i + 1)) % m) % m := by
+      apply mod_recover_s79 (by omega) (hrf_lt 0 (by omega))
+      have hr' : sumUpTo_s79 (q + 1) rf % m = 0 := hr
+      rwa [sumUpTo_zero_succ_s79 q rf] at hr'
+    intro i hi
+    unfold buildOff_s79
+    by_cases h0 : i = 0
+    · rw [ite_eq_left h0, hsumR, h0, hr0]
+    · rw [ite_eq_right h0]
+      have h1 : i - 1 < q := by omega
+      rw [dite_eq_left h1]
+      dsimp only [sr]
+      rw [show i - 1 + 1 = i by omega]
+  unfold domMainQ_s79
+  rw [List.mem_flatMap]; refine ⟨sb, allStates_complete (q - 1) sb, ?_⟩
+  rw [List.mem_filterMap]; refine ⟨sr, allStates_complete q sr, ?_⟩
+  have hval : ∀ i : Fin (q + 1), buildBlockHq_s79 q sb i.val * m + buildOff_s79 q m sr i.val = (w i).val := by
+    intro i
+    rw [hbf_eq i.val i.isLt, hrf_eq i.val i.isLt]
+    dsimp only [bf, rf]
+    rw [dite_eq_left i.isLt, dite_eq_left i.isLt, Nat.mul_comm ((w i).val / m) m]
+    exact Nat.div_add_mod (w i).val m
+  have hlt : ∀ i : Fin (q + 1), buildBlockHq_s79 q sb i.val * m + buildOff_s79 q m sr i.val < p := fun i => by
+    rw [hval i]; exact (w i).isLt
+  rw [buildStateOpt_eq_some_s79 hlt]
+  congr 1; funext i; exact Fin.ext (hval i)
+
+/-! #### Part 2: Collision Repair Set `domCollQ_s79` (`≤ (d^2 + 2d) * p^(d-2)`) -/
+
+private def domCollQ_s79 (p d : Nat) (hd : 4 ≤ d) (hp : 2 ≤ p) : List (State p d) :=
+  let p0 : Fin p := ⟨0, by omega⟩
+  let p1 : Fin p := ⟨1, by omega⟩
+  let qalt : Fin p → Fin p := fun x => if x.val = 0 then p1 else p0
+  let partA := (List.finRange d).flatMap fun a =>
+    (List.finRange d).flatMap fun b =>
+      if h : 0 < a.val ∧ a.val < b.val then
+        (allStates p (d - 2)).map fun s =>
+          let va := s ⟨a.val - 1, by omega⟩
+          putTwo_s79 0 b.val p0 va s
+      else []
+  let partB := (allStates p (d - 2)).flatMap fun s =>
+    let v0 := s ⟨0, by omega⟩
+    [putTwo_s79 1 2 v0 v0 s, putTwo_s79 1 2 v0 (qalt v0) s]
+  let partC := (List.finRange d).flatMap fun b =>
+    if h : 2 ≤ b.val then
+      (allStates p (d - 2)).flatMap fun s =>
+        let v0 := s ⟨0, by omega⟩
+        [putTwo_s79 1 b.val v0 v0 s, putTwo_s79 1 b.val (qalt v0) v0 s]
+    else []
+  partA ++ partB ++ partC
+
+private theorem domCollQ_length_le_s79 (p d : Nat) (hd : 4 ≤ d) (hp : 2 ≤ p) :
+    (domCollQ_s79 p d hd hp).length ≤ (d * d + 2 * d + 2) * p ^ (d - 2) := by
+  unfold domCollQ_s79; dsimp only
+  simp only [List.length_append]
+  have hA : ((List.finRange d).flatMap fun a => (List.finRange d).flatMap fun b =>
+      if h : 0 < a.val ∧ a.val < b.val then
+        (allStates p (d - 2)).map fun s => putTwo_s79 0 b.val ⟨0, by omega⟩ (s ⟨a.val - 1, by omega⟩) s
+      else []).length ≤ d * (d * p ^ (d - 2)) := by
+    calc _ ≤ (List.finRange d).length * (d * p ^ (d - 2)) := by
+          apply length_flatMap_le_const_s79; intro a _
+          calc _ ≤ (List.finRange d).length * p ^ (d - 2) := by
+                apply length_flatMap_le_const_s79; intro b _
+                by_cases h : 0 < a.val ∧ a.val < b.val
+                · rw [dite_eq_left h, List.length_map, allStates_length]; exact Nat.le_refl _
+                · rw [dite_eq_right h]; simp
+            _ = d * p ^ (d - 2) := by rw [List.length_finRange]
+      _ = d * (d * p ^ (d - 2)) := by rw [List.length_finRange]
+  have hB : ((allStates p (d - 2)).flatMap fun s =>
+      [putTwo_s79 1 2 (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+       putTwo_s79 1 2 (s ⟨0, by omega⟩) (if (s ⟨0, by omega⟩).val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩) s]).length ≤ p ^ (d - 2) * 2 := by
+    calc _ ≤ (allStates p (d - 2)).length * 2 := by
+          apply length_flatMap_le_const_s79; intro _ _; exact Nat.le_refl _
+      _ = p ^ (d - 2) * 2 := by rw [allStates_length]
+  have hC : ((List.finRange d).flatMap fun b =>
+      if h : 2 ≤ b.val then
+        (allStates p (d - 2)).flatMap fun s =>
+          [putTwo_s79 1 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+           putTwo_s79 1 b.val (if (s ⟨0, by omega⟩).val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩) (s ⟨0, by omega⟩) s]
+      else []).length ≤ d * (p ^ (d - 2) * 2) := by
+    calc _ ≤ (List.finRange d).length * (p ^ (d - 2) * 2) := by
+          apply length_flatMap_le_const_s79; intro b _
+          by_cases h : 2 ≤ b.val
+          · rw [dite_eq_left h]
+            calc _ ≤ (allStates p (d - 2)).length * 2 := by
+                  apply length_flatMap_le_const_s79; intro _ _; exact Nat.le_refl _
+              _ = p ^ (d - 2) * 2 := by rw [allStates_length]
+          · rw [dite_eq_right h]; simp
+      _ = d * (p ^ (d - 2) * 2) := by rw [List.length_finRange]
+  have hmulA : d * (d * p ^ (d - 2)) = (d * d) * p ^ (d - 2) := (Nat.mul_assoc d d _).symm
+  have hmulB : p ^ (d - 2) * 2 = 2 * p ^ (d - 2) := Nat.mul_comm _ 2
+  have hmulC : d * (p ^ (d - 2) * 2) = (2 * d) * p ^ (d - 2) := by
+    rw [Nat.mul_comm (p ^ (d - 2)) 2, ← Nat.mul_assoc, Nat.mul_comm d 2]
+  have hdist : (d * d + 2 * d + 2) * p ^ (d - 2) = (d * d) * p ^ (d - 2) + (2 * d) * p ^ (d - 2) + 2 * p ^ (d - 2) := by
+    rw [Nat.add_mul, Nat.add_mul]
+  omega
+
+private theorem domCollQ_covers_s79 {p d : Nat} (hd : 4 ≤ d) (hp : 2 ≤ p) (u : State p d)
+    (a b : Fin d) (hab : a.val < b.val) (heq : u a = u b) :
+    ∃ w ∈ domCollQ_s79 p d hd hp, ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+  let p0 : Fin p := ⟨0, by omega⟩
+  let p1 : Fin p := ⟨1, by omega⟩
+  let qalt : Fin p → Fin p := fun x => if x.val = 0 then p1 else p0
+  have hqne : ∀ x : Fin p, x ≠ qalt x := fun x => by
+    dsimp only [qalt]
+    by_cases hx0 : x.val = 0
+    · rw [ite_eq_left hx0]; intro h; have := congrArg Fin.val h; dsimp only [p1] at this; omega
+    · rw [ite_eq_right hx0]; intro h; have := congrArg Fin.val h; dsimp only [p0] at this; omega
+  by_cases ha0 : 0 < a.val
+  · let w := setDisc_s79 u ⟨0, by omega⟩ p0
+    have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u :=
+      closedNb_setDisc_s79 u ⟨0, by omega⟩ p0 (fun t ht => by dsimp only at ht; omega) (fun t ht => by dsimp only at ht; omega)
+    refine ⟨w, ?_, hnb⟩
+    unfold domCollQ_s79; dsimp only
+    apply List.mem_append_left; apply List.mem_append_left
+    rw [List.mem_flatMap]; refine ⟨a, List.mem_finRange a, ?_⟩
+    rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+    rw [dite_eq_left ⟨ha0, hab⟩, List.mem_map]
+    refine ⟨dropTwo_s79 0 b.val w, allStates_complete (d - 2) _, ?_⟩
+    have hw0 : w ⟨0, by omega⟩ = p0 := setDisc_self_s79 u ⟨0, by omega⟩ p0
+    have hwb : w b = dropTwo_s79 0 b.val w ⟨a.val - 1, by omega⟩ := by
+      unfold dropTwo_s79
+      rw [ite_eq_right (by dsimp only; omega), ite_eq_left (by dsimp only; omega)]
+      have hwa : w ⟨a.val - 1 + 1, by omega⟩ = u a := by
+        have hne : (⟨a.val - 1 + 1, by omega⟩ : Fin d) ≠ ⟨0, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+        dsimp only [w]; rw [setDisc_ne_s79 u _ _ _ hne]; congr 1; exact Fin.ext (by dsimp only; omega)
+      have hwb' : w b = u b := setDisc_ne_s79 u _ _ _ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      rw [hwa, hwb', heq]
+    have hr := putTwo_dropTwo_s79 0 b.val (by omega) b.isLt w
+    rw [hw0, hwb] at hr
+    exact hr
+  · have ha_eq : a = ⟨0, by omega⟩ := Fin.ext (by dsimp only; omega)
+    rw [ha_eq] at hab heq
+    by_cases hb1 : b.val = 1
+    · have hb_eq : b = ⟨1, by omega⟩ := Fin.ext (by dsimp only; exact hb1)
+      rw [hb_eq] at heq
+      let d0 : Fin d := ⟨0, by omega⟩
+      let d1 : Fin d := ⟨1, by omega⟩
+      let d2 : Fin d := ⟨2, by omega⟩
+      by_cases h2 : u d2 = u d0
+      · refine ⟨u, ?_, Or.inl rfl⟩
+        unfold domCollQ_s79; dsimp only
+        apply List.mem_append_left; apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨dropTwo_s79 1 2 u, allStates_complete (d - 2) _, ?_⟩
+        have hs0 : dropTwo_s79 1 2 u ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s79; rw [ite_eq_left (by dsimp only; omega)]
+        have hr := putTwo_dropTwo_s79 1 2 (by decide) (by omega) u
+        rw [← heq, h2, ← hs0] at hr
+        simp [hr]
+      · let w := setDisc_s79 u d2 (qalt (u d0))
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+          apply closedNb_setDisc_s79
+          · intro t ht
+            by_cases ht0 : t.val = 0
+            · have : t = d0 := Fin.ext ht0; rw [this]; exact hqne (u d0)
+            · have : t = d1 := Fin.ext (by dsimp only [d2] at ht; omega); rw [this, ← heq]; exact hqne (u d0)
+          · intro t ht
+            by_cases ht0 : t.val = 0
+            · have : t = d0 := Fin.ext ht0; rw [this]; exact fun e => h2 e.symm
+            · have : t = d1 := Fin.ext (by dsimp only [d2] at ht; omega); rw [this, ← heq]; exact fun e => h2 e.symm
+        refine ⟨w, ?_, hnb⟩
+        unfold domCollQ_s79; dsimp only
+        apply List.mem_append_left; apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨dropTwo_s79 1 2 w, allStates_complete (d - 2) _, ?_⟩
+        have hw0 : w d0 = u d0 := setDisc_ne_s79 u d2 d0 _ (fun e => by have := congrArg Fin.val e; dsimp only [d0, d2] at this; omega)
+        have hw1 : w d1 = u d0 := by
+          dsimp only [w]; rw [setDisc_ne_s79 u d2 d1 _ (fun e => by have := congrArg Fin.val e; dsimp only [d1, d2] at this; omega), ← heq]
+        have hw2 : w d2 = qalt (u d0) := setDisc_self_s79 u d2 _
+        have hs0 : dropTwo_s79 1 2 w ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s79; rw [ite_eq_left (by dsimp only; omega)]; exact hw0
+        have hr := putTwo_dropTwo_s79 1 2 (by decide) (by omega) w
+        have h1' : w ⟨1, by omega⟩ = dropTwo_s79 1 2 w ⟨0, by omega⟩ := by rw [hs0]; exact hw1
+        have h2' : w ⟨2, by omega⟩ = qalt (dropTwo_s79 1 2 w ⟨0, by omega⟩) := by rw [hs0]; exact hw2
+        rw [h1', h2'] at hr
+        dsimp only [qalt, p0, p1] at hr
+        simp [hr]
+    · have hb2 : 2 ≤ b.val := by dsimp only at hab; omega
+      let d0 : Fin d := ⟨0, by omega⟩
+      let d1 : Fin d := ⟨1, by omega⟩
+      by_cases h1 : u d1 = u d0
+      · refine ⟨u, ?_, Or.inl rfl⟩
+        unfold domCollQ_s79; dsimp only
+        apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+        rw [dite_eq_left hb2, List.mem_flatMap]
+        refine ⟨dropTwo_s79 1 b.val u, allStates_complete (d - 2) _, ?_⟩
+        have hs0 : dropTwo_s79 1 b.val u ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s79; rw [ite_eq_left (by dsimp only; omega)]
+        have hr := putTwo_dropTwo_s79 1 b.val (by omega) b.isLt u
+        have hu1 : u ⟨1, by omega⟩ = dropTwo_s79 1 b.val u ⟨0, by omega⟩ := by rw [hs0]; exact h1
+        have hub : u ⟨b.val, b.isLt⟩ = dropTwo_s79 1 b.val u ⟨0, by omega⟩ := by rw [hs0]; exact heq.symm
+        rw [hu1, hub] at hr
+        simp [hr]
+      · let w := setDisc_s79 u d1 (qalt (u d0))
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+          apply closedNb_setDisc_s79
+          · intro t ht
+            have : t = d0 := Fin.ext (by dsimp only [d1] at ht; omega)
+            rw [this]; exact hqne (u d0)
+          · intro t ht
+            have : t = d0 := Fin.ext (by dsimp only [d1] at ht; omega)
+            rw [this]; exact fun e => h1 e.symm
+        refine ⟨w, ?_, hnb⟩
+        unfold domCollQ_s79; dsimp only
+        apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+        rw [dite_eq_left hb2, List.mem_flatMap]
+        refine ⟨dropTwo_s79 1 b.val w, allStates_complete (d - 2) _, ?_⟩
+        have hw0 : w d0 = u d0 := setDisc_ne_s79 u d1 d0 _ (fun e => by have := congrArg Fin.val e; dsimp only [d0, d1] at this; omega)
+        have hw1 : w d1 = qalt (u d0) := setDisc_self_s79 u d1 _
+        have hwb : w b = u d0 := by
+          dsimp only [w]; rw [setDisc_ne_s79 u d1 b _ (fun e => by have := congrArg Fin.val e; dsimp only [d1] at this; omega), ← heq]
+        have hs0 : dropTwo_s79 1 b.val w ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s79; rw [ite_eq_left (by dsimp only; omega)]; exact hw0
+        have hr := putTwo_dropTwo_s79 1 b.val (by omega) b.isLt w
+        have h1' : w ⟨1, by omega⟩ = qalt (dropTwo_s79 1 b.val w ⟨0, by omega⟩) := by rw [hs0]; exact hw1
+        have hb' : w ⟨b.val, b.isLt⟩ = dropTwo_s79 1 b.val w ⟨0, by omega⟩ := by rw [hs0]; exact hwb
+        rw [h1', hb'] at hr
+        dsimp only [qalt, p0, p1] at hr
+        simp [hr]
+
+/-! #### Part 3: Out-of-Range (`domT1Q_s79`) & Target-Collision (`domT2Q_s79`) Repair Sets -/
+
+private def reconstructWk_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (j k : Fin (q + 1)) (qf : Fin p) (bstar rstar : Nat) (s : State p (q + 1 - 2)) : Option (Fin p) :=
+  let m := (p + q - 1) / q
+  let dummy : Fin p := ⟨0, by omega⟩
+  let wBase := putTwoUnord_s79 j.val k.val qf dummy s
+  let bk :=
+    if j.val < q then
+      let sw := sumUpTo_s79 q (fun i =>
+        if i = j.val then i * bstar
+        else if hi : i < q + 1 then i * ((wBase ⟨i, hi⟩).val / m) else 0)
+      (q - sw % q) % q
+    else
+      let sb := sumUpTo_s79 q (fun i =>
+        if i = k.val then 0
+        else if hi : i < q + 1 then (wBase ⟨i, hi⟩).val / m else 0)
+      (q - sb % q) % q
+  let sr := sumUpTo_s79 (q + 1) (fun i =>
+    if i = j.val then rstar
+    else if i = k.val then 0
+    else if hi : i < q + 1 then (wBase ⟨i, hi⟩).val % m else 0)
+  let rk := (m - sr % m) % m
+  let xk := bk * m + rk
+  if h : xk < p then some ⟨xk, h⟩ else none
+
+private theorem reconstructWk_eq_some_s79 {p q : Nat} (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (u : State p (q + 1)) (j k : Fin (q + 1)) (hjk : j ≠ k) (qf : Fin p)
+    (bstar rstar : Nat)
+    (hk_spec : (j.val < q ∧ k.val = q) ∨ (j.val = q ∧ k.val < q))
+    (hs1 : (sumUpTo_s79 q (fun i => if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / ((p + q - 1) / q) else 0)) % q = 0)
+    (hs2 : (sumUpTo_s79 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / ((p + q - 1) / q) else 0)) +
+            (if q = j.val then bstar else (u ⟨q, by omega⟩).val / ((p + q - 1) / q))) % q = 0)
+    (hrmod : (sumUpTo_s79 (q + 1) (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % ((p + q - 1) / q) else 0)) % ((p + q - 1) / q) = 0) :
+    let w := setDisc_s79 u j qf
+    reconstructWk_s79 p q hq hp j k qf bstar rstar (dropTwoUnord_s79 j.val k.val w) = some (w k) := by
+  intro w
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  have hwk_u : w k = u k := setDisc_ne_s79 u j k qf hjk.symm
+  have hbase_other : ∀ i : Fin (q + 1), i ≠ j → i ≠ k →
+      putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) i = u i := by
+    intro i hij hik
+    rw [putTwoUnord_val_other_s79 j k hjk qf ⟨0, by omega⟩ w i hij hik]
+    exact setDisc_ne_s79 u j i qf hij
+  have hbk_lt : (u k).val / m < q := Nat.div_lt_of_lt_mul (by have := (u k).isLt; rw [Nat.mul_comm] at hqm; omega)
+  have hrk_lt : (u k).val % m < m := Nat.mod_lt _ (by omega)
+  have hbk_eq : (if j.val < q then
+      (q - sumUpTo_s79 q (fun i =>
+        if i = j.val then i * bstar
+        else if hi : i < q + 1 then i * ((putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) ⟨i, hi⟩).val / m) else 0) % q) % q
+    else
+      (q - sumUpTo_s79 q (fun i =>
+        if i = k.val then 0
+        else if hi : i < q + 1 then (putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) ⟨i, hi⟩).val / m else 0) % q) % q) = (u k).val / m := by
+    rcases hk_spec with ⟨hjlt, hkq⟩ | ⟨hjq, hklt⟩
+    · rw [ite_eq_left hjlt]
+      have hkeq : k = ⟨q, by omega⟩ := Fin.ext hkq
+      have hsum_eq : sumUpTo_s79 q (fun i =>
+          if i = j.val then i * bstar
+          else if hi : i < q + 1 then i * ((putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) ⟨i, hi⟩).val / m) else 0) =
+          sumUpTo_s79 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) := by
+        apply sumUpTo_congr_s79; intro i hi
+        by_cases hij : i = j.val
+        · rw [ite_eq_left hij, ite_eq_left hij]
+        · rw [ite_eq_right hij, ite_eq_right hij, dite_eq_left (by omega : i < q + 1), dite_eq_left (by omega : i < q + 1)]
+          have hne_j : (⟨i, by omega⟩ : Fin (q + 1)) ≠ j := fun e => hij (congrArg Fin.val e)
+          have hne_k : (⟨i, by omega⟩ : Fin (q + 1)) ≠ k := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+          rw [hbase_other ⟨i, by omega⟩ hne_j hne_k]
+      rw [hsum_eq]
+      have hs2' : ((u k).val / m + sumUpTo_s79 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0))) % q = 0 := by
+        rw [ite_eq_right (by omega : q ≠ j.val)] at hs2
+        rw [hkeq, Nat.add_comm]; exact hs2
+      exact (mod_recover_s79 (by omega) hbk_lt hs2').symm
+    · rw [ite_eq_right (by omega : ¬ j.val < q)]
+      have hsum_eq : sumUpTo_s79 q (fun i =>
+          if i = k.val then 0
+          else if hi : i < q + 1 then (putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) ⟨i, hi⟩).val / m else 0) =
+          sumUpTo_s79 q (fun i => if i = k.val then 0 else if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0) := by
+        apply sumUpTo_congr_s79; intro i hi
+        by_cases hik : i = k.val
+        · rw [ite_eq_left hik, ite_eq_left hik]
+        · rw [ite_eq_right hik, ite_eq_right hik, ite_eq_right (by omega : i ≠ j.val),
+              dite_eq_left (by omega : i < q + 1), dite_eq_left (by omega : i < q + 1)]
+          have hne_j : (⟨i, by omega⟩ : Fin (q + 1)) ≠ j := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+          have hne_k : (⟨i, by omega⟩ : Fin (q + 1)) ≠ k := fun e => hik (congrArg Fin.val e)
+          rw [hbase_other ⟨i, by omega⟩ hne_j hne_k]
+      rw [hsum_eq]
+      have hsp := sumUpTo_split_at_s79 q k.val (fun i => if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0) hklt
+      rw [ite_eq_right (by omega : k.val ≠ j.val), dite_eq_left k.isLt] at hsp
+      have hs1' : ((u k).val / m + sumUpTo_s79 q (fun i => if i = k.val then 0 else if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) % q = 0 := by
+        rw [← hsp]; exact hs1
+      exact (mod_recover_s79 (by omega) hbk_lt hs1').symm
+  have hrk_eq : (m - sumUpTo_s79 (q + 1) (fun i =>
+      if i = j.val then rstar
+      else if i = k.val then 0
+      else if hi : i < q + 1 then (putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) ⟨i, hi⟩).val % m else 0) % m) % m = (u k).val % m := by
+    have hsum_eq : sumUpTo_s79 (q + 1) (fun i =>
+        if i = j.val then rstar
+        else if i = k.val then 0
+        else if hi : i < q + 1 then (putTwoUnord_s79 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s79 j.val k.val w) ⟨i, hi⟩).val % m else 0) =
+        sumUpTo_s79 (q + 1) (fun i => if i = k.val then 0 else if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0) := by
+      apply sumUpTo_congr_s79; intro i hi
+      by_cases hij : i = j.val
+      · have hik : i ≠ k.val := fun e => hjk (Fin.ext (by omega))
+        rw [ite_eq_left hij, ite_eq_right hik, ite_eq_left hij]
+      · by_cases hik : i = k.val
+        · rw [ite_eq_right hij, ite_eq_left hik, ite_eq_left hik]
+        · rw [ite_eq_right hij, ite_eq_right hik, ite_eq_right hik, ite_eq_right hij,
+              dite_eq_left hi, dite_eq_left hi]
+          have hne_j : (⟨i, hi⟩ : Fin (q + 1)) ≠ j := fun e => hij (congrArg Fin.val e)
+          have hne_k : (⟨i, hi⟩ : Fin (q + 1)) ≠ k := fun e => hik (congrArg Fin.val e)
+          rw [hbase_other ⟨i, hi⟩ hne_j hne_k]
+    rw [hsum_eq]
+    have hsp := sumUpTo_split_at_s79 (q + 1) k.val (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0) k.isLt
+    have hkj : k.val ≠ j.val := fun e => hjk (Fin.ext e.symm)
+    rw [ite_eq_right hkj, dite_eq_left k.isLt] at hsp
+    have hr' : ((u k).val % m + sumUpTo_s79 (q + 1) (fun i => if i = k.val then 0 else if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0)) % m = 0 := by
+      rw [← hsp]; exact hrmod
+    exact (mod_recover_s79 (by omega) hrk_lt hr').symm
+  unfold reconstructWk_s79; dsimp only
+  rw [hbk_eq, hrk_eq]
+  have hdiv : ((u k).val / m) * m + (u k).val % m = (u k).val := by
+    rw [Nat.mul_comm]; exact Nat.div_add_mod (u k).val m
+  have hlt : ((u k).val / m) * m + (u k).val % m < p := by rw [hdiv]; exact (u k).isLt
+  rw [dite_eq_left hlt, hwk_u]
+  congr 1; exact Fin.ext hdiv
+
+private def domT1Q_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) : List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (List.finRange (q + 1)).flatMap fun j =>
+    let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩
+    (List.finRange (q + 1)).flatMap fun qf =>
+      let qfp : Fin p := ⟨qf.val, by omega⟩
+      (List.finRange q).flatMap fun e =>
+        let xstar := p + e.val
+        let bstar := xstar / m
+        let rstar := xstar % m
+        (allStates p (q + 1 - 2)).filterMap fun s =>
+          match reconstructWk_s79 p q hq hp j k qfp bstar rstar s with
+          | some wk => some (putTwoUnord_s79 j.val k.val qfp wk s)
+          | none => none
+
+private theorem domT1Q_length_le_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (domT1Q_s79 p q hq hp).length ≤ q * (q + 1) ^ 2 * p ^ (q - 1) := by
+  unfold domT1Q_s79; dsimp only
+  have h1 : ((List.finRange (q + 1)).flatMap fun j =>
+      (List.finRange (q + 1)).flatMap fun qf =>
+        (List.finRange q).flatMap fun e =>
+          (allStates p (q + 1 - 2)).filterMap fun s =>
+            match reconstructWk_s79 p q hq hp j (if j.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩)
+                ⟨qf.val, by omega⟩ ((p + e.val) / ((p + q - 1) / q)) ((p + e.val) % ((p + q - 1) / q)) s with
+            | some wk => some (putTwoUnord_s79 j.val (if j.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩ : Fin (q + 1)).val ⟨qf.val, by omega⟩ wk s)
+            | none => none).length ≤ (q + 1) * ((q + 1) * (q * p ^ (q - 1))) := by
+    calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * (q * p ^ (q - 1))) := by
+          apply length_flatMap_le_const_s79; intro j _
+          calc _ ≤ (List.finRange (q + 1)).length * (q * p ^ (q - 1)) := by
+                apply length_flatMap_le_const_s79; intro qf _
+                calc _ ≤ (List.finRange q).length * p ^ (q - 1) := by
+                      apply length_flatMap_le_const_s79; intro e _
+                      calc _ ≤ (allStates p (q + 1 - 2)).length := length_filterMap_le_s79 _ _
+                        _ = p ^ (q - 1) := by rw [allStates_length, show q + 1 - 2 = q - 1 by omega]
+                  _ = q * p ^ (q - 1) := by rw [List.length_finRange]
+            _ = (q + 1) * (q * p ^ (q - 1)) := by rw [List.length_finRange]
+      _ = (q + 1) * ((q + 1) * (q * p ^ (q - 1))) := by rw [List.length_finRange]
+  have heq : (q + 1) * ((q + 1) * (q * p ^ (q - 1))) = q * (q + 1) ^ 2 * p ^ (q - 1) := by
+    rw [Nat.pow_two]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+  rwa [heq] at h1
+
+private def domT2Q_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) : List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (List.finRange (q + 1)).flatMap fun j =>
+    (List.finRange (q + 1)).flatMap fun t =>
+      if htj : t.val < j.val then
+        let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+        (List.finRange (q + 1)).flatMap fun qf =>
+          let qfp : Fin p := ⟨qf.val, by omega⟩
+          (allStates p (q + 1 - 2)).filterMap fun s =>
+            let wt := putTwoUnord_s79 j.val k.val qfp ⟨0, by omega⟩ s t
+            match reconstructWk_s79 p q hq hp j k qfp (wt.val / m) (wt.val % m) s with
+            | some wk => some (putTwoUnord_s79 j.val k.val qfp wk s)
+            | none => none
+      else []
+
+private theorem domT2Q_length_le_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (domT2Q_s79 p q hq hp).length ≤ (q + 1) ^ 3 * p ^ (q - 1) := by
+  unfold domT2Q_s79; dsimp only
+  have h1 : ((List.finRange (q + 1)).flatMap fun j =>
+      (List.finRange (q + 1)).flatMap fun t =>
+        if htj : t.val < j.val then
+          let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+          (List.finRange (q + 1)).flatMap fun qf =>
+            let qfp : Fin p := ⟨qf.val, by omega⟩
+            (allStates p (q + 1 - 2)).filterMap fun s =>
+              let wt := putTwoUnord_s79 j.val k.val qfp ⟨0, by omega⟩ s t
+              match reconstructWk_s79 p q hq hp j k qfp (wt.val / ((p + q - 1) / q)) (wt.val % ((p + q - 1) / q)) s with
+              | some wk => some (putTwoUnord_s79 j.val k.val qfp wk s)
+              | none => none
+        else []).length ≤ (q + 1) * ((q + 1) * ((q + 1) * p ^ (q - 1))) := by
+    calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * ((q + 1) * p ^ (q - 1))) := by
+          apply length_flatMap_le_const_s79; intro j _
+          calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * p ^ (q - 1)) := by
+                apply length_flatMap_le_const_s79; intro t _
+                by_cases htj : t.val < j.val
+                · rw [dite_eq_left htj]
+                  calc _ ≤ (List.finRange (q + 1)).length * p ^ (q - 1) := by
+                        apply length_flatMap_le_const_s79; intro qf _
+                        calc _ ≤ (allStates p (q + 1 - 2)).length := length_filterMap_le_s79 _ _
+                          _ = p ^ (q - 1) := by rw [allStates_length, show q + 1 - 2 = q - 1 by omega]
+                    _ = (q + 1) * p ^ (q - 1) := by rw [List.length_finRange]
+                · rw [dite_eq_right htj]; simp
+            _ = (q + 1) * ((q + 1) * p ^ (q - 1)) := by rw [List.length_finRange]
+      _ = (q + 1) * ((q + 1) * ((q + 1) * p ^ (q - 1))) := by rw [List.length_finRange]
+  have heq : (q + 1) * ((q + 1) * ((q + 1) * p ^ (q - 1))) = (q + 1) ^ 3 * p ^ (q - 1) := by
+    simp only [Nat.pow_succ, Nat.pow_zero, Nat.one_mul, Nat.mul_assoc]
+  rwa [heq] at h1
+
+/-! #### Part 4: Master Combination & Track 1 Headlines -/
+
+private def primeHammingDom_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) : List (State p (q + 1)) :=
+  domMainQ_s79 p q ++ domCollQ_s79 p (q + 1) (by omega) (by omega) ++
+    domT1Q_s79 p q hq hp ++ domT2Q_s79 p q hq hp
+
+private theorem primeHammingDom_length_le_s79 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (primeHammingDom_s79 p q hq hp).length ≤
+      q ^ (q - 1) * ((p + q - 1) / q) ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1) := by
+  unfold primeHammingDom_s79
+  simp only [List.length_append]
+  have h1 := domMainQ_length_le_s79 p q
+  have h2 := domCollQ_length_le_s79 p (q + 1) (by omega) (by omega)
+  rw [show q + 1 - 2 = q - 1 by omega] at h2
+  have h3 := domT1Q_length_le_s79 p q hq hp
+  have h4 := domT2Q_length_le_s79 p q hq hp
+  have hcoeff : ((q + 1) * (q + 1) + 2 * (q + 1) + 2) + q * (q + 1) ^ 2 + (q + 1) ^ 3 ≤ 3 * (q + 1) ^ 3 := by
+    have hpow2 : (q + 1) ^ 2 = (q + 1) * (q + 1) := Nat.pow_two (q + 1)
+    have hpow3 : (q + 1) ^ 3 = (q + 1) ^ 2 * (q + 1) := Nat.pow_succ (q + 1) 2
+    have hqle : q * (q + 1) ^ 2 ≤ (q + 1) ^ 3 := by
+      rw [hpow3, Nat.mul_comm ((q + 1) ^ 2) (q + 1)]
+      exact Nat.mul_le_mul_right ((q + 1) ^ 2) (by omega)
+    have hrem : (q + 1) * (q + 1) + 2 * (q + 1) + 2 ≤ (q + 1) ^ 3 := by
+      rw [hpow3, hpow2]
+      have hge4 : 4 * ((q + 1) * (q + 1)) ≤ ((q + 1) * (q + 1)) * (q + 1) := by
+        rw [Nat.mul_comm 4 _]
+        exact Nat.mul_le_mul_left _ (by omega)
+      have hlin : 2 * (q + 1) + 2 ≤ 3 * ((q + 1) * (q + 1)) := by
+        have hsq : q + 1 ≤ (q + 1) * (q + 1) := Nat.le_mul_self (q + 1)
+        omega
+      omega
+    omega
+  have hcomb : ((q + 1) * (q + 1) + 2 * (q + 1) + 2) * p ^ (q - 1) +
+      q * (q + 1) ^ 2 * p ^ (q - 1) + (q + 1) ^ 3 * p ^ (q - 1) ≤
+      3 * (q + 1) ^ 3 * p ^ (q - 1) := by
+    rw [← Nat.add_mul, ← Nat.add_mul]
+    exact Nat.mul_le_mul_right (p ^ (q - 1)) hcoeff
+  omega
+
+private theorem primeHammingDom_isDom_s79 {p q : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q) (hp : 2 * q ≤ p) :
+    IsDomList (HanoiAdj (p := p) (n := q + 1)) (primeHammingDom_s79 p q hq hp) := by
+  intro u
+  by_cases hcoll : ∃ a b : Fin (q + 1), a.val < b.val ∧ u a = u b
+  · obtain ⟨a, b, hab, heq⟩ := hcoll
+    obtain ⟨w, hw, hnb⟩ := domCollQ_covers_s79 (hd := by omega) (hp := by omega) u a b hab heq
+    refine ⟨w, ?_, hnb⟩
+    unfold primeHammingDom_s79
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hw))
+  · have hdist : ∀ a b : Fin (q + 1), a.val < b.val → u a ≠ u b := fun a b hab heq => hcoll ⟨a, b, hab, heq⟩
+    let m := (p + q - 1) / q
+    have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+    have hqm : p ≤ q * m := by
+      dsimp only [m]
+      have h1 := Nat.div_add_mod (p + q - 1) q
+      have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+      omega
+    have hqm_lt : q * m < p + q := by
+      dsimp only [m]
+      have h1 := Nat.div_add_mod (p + q - 1) q
+      omega
+    let bf : Nat → Nat := fun i => if h : i < q + 1 then (u ⟨i, h⟩).val / m else 0
+    let rf : Nat → Nat := fun i => if h : i < q + 1 then (u ⟨i, h⟩).val % m else 0
+    have hbf_lt : ∀ i, i < q + 1 → bf i < q := fun i hi => by
+      dsimp only [bf]; rw [dite_eq_left hi]
+      exact Nat.div_lt_of_lt_mul (by have := (u ⟨i, hi⟩).isLt; rw [Nat.mul_comm] at hqm; omega)
+    let s1 := sumUpTo_s79 q bf % q
+    let s2 := (sumUpTo_s79 q (fun i => i * bf i) + bf q) % q
+    -- Choose target coordinate jstar and target block bstar so updated block satisfies isHq
+    have htarget : ∃ (jstar : Fin (q + 1)) (bstar : Nat),
+        bstar < q ∧
+        (sumUpTo_s79 q (fun i => if i = jstar.val then bstar else bf i)) % q = 0 ∧
+        (sumUpTo_s79 q (fun i => i * (if i = jstar.val then bstar else bf i)) +
+          (if q = jstar.val then bstar else bf q)) % q = 0 := by
+      by_cases hs10 : s1 = 0
+      · refine ⟨⟨q, by omega⟩, (bf q + q - s2) % q, Nat.mod_lt _ (by omega), ?_, ?_⟩
+        · have heq : sumUpTo_s79 q (fun i => if i = q then (bf q + q - s2) % q else bf i) = sumUpTo_s79 q bf := by
+            apply sumUpTo_congr_s79; intro i hi; rw [ite_eq_right (by omega)]
+          rw [heq]; exact hs10
+        · have heq : sumUpTo_s79 q (fun i => i * (if i = q then (bf q + q - s2) % q else bf i)) =
+              sumUpTo_s79 q (fun i => i * bf i) := by
+            apply sumUpTo_congr_s79; intro i hi; rw [ite_eq_right (by omega)]
+          rw [heq, ite_eq_left rfl]
+          have hs2_lt : s2 < q := Nat.mod_lt _ (by omega)
+          have hadd : (sumUpTo_s79 q (fun i => i * bf i) + (bf q + q - s2) % q) % q =
+              (sumUpTo_s79 q (fun i => i * bf i) + bf q + q - s2) % q := by
+            rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+            congr 1; omega
+          rw [hadd]
+          have hsub : sumUpTo_s79 q (fun i => i * bf i) + bf q + q - s2 =
+              (sumUpTo_s79 q (fun i => i * bf i) + bf q - s2) + q := by
+            have : s2 ≤ sumUpTo_s79 q (fun i => i * bf i) + bf q := Nat.mod_le _ _
+            omega
+          rw [hsub, Nat.add_mod_right]
+          have hdvd : q ∣ (sumUpTo_s79 q (fun i => i * bf i) + bf q - s2) := by
+            have := Nat.div_add_mod (sumUpTo_s79 q (fun i => i * bf i) + bf q) q
+            refine ⟨(sumUpTo_s79 q (fun i => i * bf i) + bf q) / q, ?_⟩
+            dsimp only [s2] at this ⊢; omega
+          exact Nat.mod_eq_zero_of_dvd hdvd
+      · have hs1_pos : 0 < s1 := by omega
+        have hs1_lt : s1 < q := Nat.mod_lt _ (by omega)
+        obtain ⟨inv, hinv_lt, hinv⟩ := exists_modInv_prime_s79 hprime hs1_pos hs1_lt
+        let jval := (s2 * inv) % q
+        have hjlt : jval < q := Nat.mod_lt _ (by omega)
+        let bstar := (bf jval + q - s1) % q
+        refine ⟨⟨jval, by omega⟩, bstar, Nat.mod_lt _ (by omega), ?_, ?_⟩
+        · have hup := sumUpTo_update_s79 q jval bf bstar hjlt
+          have h1 : (sumUpTo_s79 q (fun i => if i = jval then bstar else bf i) + bf jval) % q =
+              (sumUpTo_s79 q bf + bstar) % q := congrArg (· % q) hup
+          have h2 : (sumUpTo_s79 q bf + bstar) % q = bf jval % q := by
+            dsimp only [bstar]
+            rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+            have hle_s1 : s1 ≤ sumUpTo_s79 q bf := Nat.mod_le _ _
+            have hrew : sumUpTo_s79 q bf + (bf jval + q - s1) = (sumUpTo_s79 q bf - s1) + q + bf jval := by omega
+            rw [hrew, Nat.add_mod, Nat.add_mod_right]
+            have h0 : (sumUpTo_s79 q bf - s1) % q = 0 := by
+              have := Nat.div_add_mod (sumUpTo_s79 q bf) q
+              exact Nat.mod_eq_zero_of_dvd ⟨sumUpTo_s79 q bf / q, by dsimp only [s1] at this ⊢; omega⟩
+            rw [h0, Nat.zero_add, Nat.mod_mod]
+          rw [h2] at h1
+          have hlt_bj : bf jval < q := hbf_lt jval (by omega)
+          rw [Nat.mod_eq_of_lt hlt_bj] at h1
+          have h3 : (sumUpTo_s79 q (fun i => if i = jval then bstar else bf i) % q + bf jval) % q = bf jval := by
+            rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]; exact h1
+          have hmod_lt : sumUpTo_s79 q (fun i => if i = jval then bstar else bf i) % q < q := Nat.mod_lt _ (by omega)
+          by_cases hz : sumUpTo_s79 q (fun i => if i = jval then bstar else bf i) % q = 0
+          · exact hz
+          · have hdvd : q ∣ (sumUpTo_s79 q (fun i => if i = jval then bstar else bf i) % q + bf jval - bf jval) := by
+              have hmod_eq : bf jval % q = (sumUpTo_s79 q (fun i => if i = jval then bstar else bf i) % q + bf jval) % q := by
+                rw [h3, Nat.mod_eq_of_lt hlt_bj]
+              exact dvd_sub_of_mod_eq_s79 (by omega) hmod_eq
+            rw [Nat.add_sub_cancel] at hdvd
+            rcases hdvd with ⟨c, hc⟩
+            cases c with
+            | zero => simp at hc; omega
+            | succ c' => simp [Nat.mul_succ] at hc; omega
+        · rw [ite_eq_right (by omega : q ≠ jval)]
+          have hf_eq : (fun i => i * (if i = jval then bstar else bf i)) =
+              (fun i => if i = jval then jval * bstar else i * bf i) := by
+            funext i
+            by_cases hij : i = jval
+            · rw [ite_eq_left hij, ite_eq_left hij, hij]
+            · rw [ite_eq_right hij, ite_eq_right hij]
+          rw [hf_eq]
+          have hup := sumUpTo_update_s79 q jval (fun i => i * bf i) (jval * bstar) hjlt
+          have hS : sumUpTo_s79 q (fun i => if i = jval then jval * bstar else i * bf i) + bf q + jval * bf jval =
+              (sumUpTo_s79 q (fun i => i * bf i) + bf q) + jval * bstar := by omega
+          have hmod_eq := congrArg (· % q) hS
+          have hrhs_mod : ((sumUpTo_s79 q (fun i => i * bf i) + bf q) + jval * bstar) % q = (jval * bf jval) % q := by
+            have hjs : (jval * s1) % q = s2 := by
+              dsimp only [jval]
+              rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
+                  Nat.mul_mod s2 (inv * s1), Nat.mul_comm inv s1, hinv, Nat.mul_one, Nat.mod_mod]
+              exact Nat.mod_eq_of_lt (Nat.mod_lt _ (by omega))
+            have h1 : (jval * bstar + jval * s1) % q = (jval * bf jval) % q := by
+              have hb_mod : (jval * bstar) % q = (jval * (bf jval + q - s1)) % q := by
+                have hgen : ∀ a b : Nat, (a * (b % q)) % q = (a * b) % q := fun a b => by
+                  rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+                exact hgen jval (bf jval + q - s1)
+              rw [Nat.add_mod, hb_mod, ← Nat.add_mod, ← Nat.mul_add]
+              have hsub : bf jval + q - s1 + s1 = bf jval + q := by omega
+              rw [hsub, Nat.mul_add, Nat.mul_comm jval q, Nat.add_mul_mod_self_left]
+            have h2 : (s2 + jval * bstar) % q = (jval * bstar + jval * s1) % q := by
+              rw [Nat.add_mod, ← hjs, Nat.mod_mod, Nat.add_comm, ← Nat.add_mod]
+            have hstep : ∀ a b : Nat, (a % q + b % q) % q = (a % q + b) % q := fun a b => by
+              symm; rw [Nat.add_mod (a % q) b, Nat.mod_mod]
+            calc ((sumUpTo_s79 q (fun i => i * bf i) + bf q) + jval * bstar) % q
+                = (s2 + (jval * bstar) % q) % q := Nat.add_mod _ _ q
+              _ = (s2 + jval * bstar) % q := hstep (sumUpTo_s79 q (fun i => i * bf i) + bf q) (jval * bstar)
+              _ = (jval * bstar + jval * s1) % q := h2
+              _ = (jval * bf jval) % q := h1
+          rw [hrhs_mod] at hmod_eq
+          let A := sumUpTo_s79 q (fun i => if i = jval then jval * bstar else i * bf i) + bf q
+          have hA : (A % q + (jval * bf jval) % q) % q = (jval * bf jval) % q := by
+            rw [← Nat.add_mod]; exact hmod_eq
+          have hAlt : A % q < q := Nat.mod_lt _ (by omega)
+          have hBlt : (jval * bf jval) % q < q := Nat.mod_lt _ (by omega)
+          by_cases hA0 : A % q = 0
+          · exact hA0
+          · have hdvd : q ∣ (A % q + (jval * bf jval) % q - (jval * bf jval) % q) := by
+              have hme : ((jval * bf jval) % q) % q = (A % q + (jval * bf jval) % q) % q := by
+                rw [hA, Nat.mod_eq_of_lt hBlt]
+              exact dvd_sub_of_mod_eq_s79 (by omega) hme
+            rw [Nat.add_sub_cancel] at hdvd
+            rcases hdvd with ⟨c, hc⟩
+            cases c with
+            | zero => simp at hc; omega
+            | succ c' => simp [Nat.mul_succ] at hc; omega
+    obtain ⟨jstar, bstar, hbstar_lt, hs1_0, hs2_0⟩ := htarget
+    let sumR_other := sumUpTo_s79 (q + 1) (fun i => if i = jstar.val then 0 else rf i)
+    let rstar := (m - sumR_other % m) % m
+    have hrstar_lt : rstar < m := Nat.mod_lt _ (by omega)
+    have hrmod_0 : sumUpTo_s79 (q + 1) (fun i => if i = jstar.val then rstar else rf i) % m = 0 := by
+      have hsp := sumUpTo_split_at_s79 (q + 1) jstar.val (fun i => if i = jstar.val then rstar else rf i) jstar.isLt
+      rw [ite_eq_left rfl] at hsp
+      have hcon : sumUpTo_s79 (q + 1) (fun i => if i = jstar.val then 0 else if i = jstar.val then rstar else rf i) = sumR_other := by
+        apply sumUpTo_congr_s79; intro i _
+        by_cases hij : i = jstar.val
+        · rw [ite_eq_left hij, ite_eq_left hij]
+        · rw [ite_eq_right hij, ite_eq_right hij, ite_eq_right hij]
+      rw [hcon] at hsp
+      rw [hsp]
+      exact mod_recover_zero_s79 (by omega)
+    let xstar := bstar * m + rstar
+    have hxstar_lt_qm : xstar < q * m := by
+      have h1 : (bstar + 1) * m ≤ q * m := Nat.mul_le_mul_right m (by omega)
+      rw [Nat.add_mul, Nat.one_mul] at h1; omega
+    have hxstar_div : xstar / m = bstar := by
+      dsimp only [xstar]
+      rw [Nat.mul_comm bstar m, Nat.mul_add_div (by omega : 0 < m), Nat.div_eq_of_lt hrstar_lt, Nat.add_zero]
+    have hxstar_mod : xstar % m = rstar := by
+      dsimp only [xstar]
+      rw [Nat.mul_comm bstar m, Nat.mul_add_mod, Nat.mod_eq_of_lt hrstar_lt]
+    by_cases hx_in : xstar < p
+    · let xfin : Fin p := ⟨xstar, hx_in⟩
+      by_cases hfree : ∀ t : Fin (q + 1), t.val < jstar.val → u t ≠ xfin
+      · -- Case A: direct legal move into domMainQ_s79!
+        let w := setDisc_s79 u jstar xfin
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+          closedNb_setDisc_s79 u jstar xfin hfree (fun t ht => hdist t jstar ht)
+        refine ⟨w, ?_, hnb⟩
+        unfold primeHammingDom_s79
+        apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_left
+        apply mem_domMainQ_s79 hq hp w
+        · have hb_eq : ∀ i, i < q + 1 → (if h : i < q + 1 then (w ⟨i, h⟩).val / m else 0) =
+              (if i = jstar.val then bstar else bf i) := fun i hi => by
+            rw [dite_eq_left hi]
+            by_cases hij : i = jstar.val
+            · have hfeq : (⟨i, hi⟩ : Fin (q + 1)) = jstar := Fin.ext hij
+              dsimp only [w]; rw [hfeq, setDisc_self_s79, ite_eq_left hij]; exact hxstar_div
+            · have hne : (⟨i, hi⟩ : Fin (q + 1)) ≠ jstar := fun e => hij (congrArg Fin.val e)
+              dsimp only [w]; rw [setDisc_ne_s79 u jstar _ xfin hne, ite_eq_right hij]
+              dsimp only [bf]; rw [dite_eq_left hi]
+          constructor
+          · unfold s1Block_s79
+            rw [sumUpTo_congr_s79 q (fun i hi => hb_eq i (by omega))]
+            exact hs1_0
+          · unfold s2Block_s79
+            dsimp only
+            rw [sumUpTo_congr_s79 q (fun i hi => congrArg (i * ·) (hb_eq i (by omega))),
+                hb_eq q (by omega)]
+            exact hs2_0
+        · have hr_eq : ∀ i, i < q + 1 → (if h : i < q + 1 then (w ⟨i, h⟩).val % m else 0) =
+              (if i = jstar.val then rstar else rf i) := fun i hi => by
+            rw [dite_eq_left hi]
+            by_cases hij : i = jstar.val
+            · have hfeq : (⟨i, hi⟩ : Fin (q + 1)) = jstar := Fin.ext hij
+              dsimp only [w]; rw [hfeq, setDisc_self_s79, ite_eq_left hij]; exact hxstar_mod
+            · have hne : (⟨i, hi⟩ : Fin (q + 1)) ≠ jstar := fun e => hij (congrArg Fin.val e)
+              dsimp only [w]; rw [setDisc_ne_s79 u jstar _ xfin hne, ite_eq_right hij]
+              dsimp only [rf]; rw [dite_eq_left hi]
+          rw [sumUpTo_congr_s79 (q + 1) hr_eq]
+          exact hrmod_0
+      · -- Case C: target collision u t = xfin for some t < jstar → domT2Q_s79!
+        have hex_t : ∃ t : Fin (q + 1), t.val < jstar.val ∧ u t = xfin := by
+          apply Classical.byContradiction
+          intro hno
+          exact hfree (fun t ht hEq => hno ⟨t, ht, hEq⟩)
+        obtain ⟨t, htj, hut⟩ := hex_t
+        obtain ⟨qf, hqf_le, hqf_free⟩ := pick_free_le_s79 (by omega : q + 1 ≤ p) u jstar
+        let qfp : Fin p := ⟨qf.val, by omega⟩
+        let w := setDisc_s79 u jstar qfp
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+          closedNb_setDisc_s79 u jstar qfp hqf_free (fun s hs => hdist s jstar hs)
+        refine ⟨w, ?_, hnb⟩
+        unfold primeHammingDom_s79
+        apply List.mem_append_right
+        unfold domT2Q_s79; dsimp only
+        rw [List.mem_flatMap]; refine ⟨jstar, List.mem_finRange jstar, ?_⟩
+        rw [List.mem_flatMap]; refine ⟨t, List.mem_finRange t, ?_⟩
+        rw [dite_eq_left htj]
+        let k : Fin (q + 1) := if jstar.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+        have hjk : jstar ≠ k := by
+          intro heq
+          have hv := congrArg Fin.val heq
+          dsimp only [k] at hv
+          by_cases hjl : jstar.val < q
+          · rw [ite_eq_left hjl] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right hjl] at hv
+            by_cases ht0 : t.val = 0
+            · rw [ite_eq_left ht0] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right ht0] at hv; dsimp only at hv; omega
+        have htk : t ≠ k := by
+          intro heq
+          have hv := congrArg Fin.val heq
+          dsimp only [k] at hv
+          by_cases hjl : jstar.val < q
+          · rw [ite_eq_left hjl] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right hjl] at hv
+            by_cases ht0 : t.val = 0
+            · rw [ite_eq_left ht0] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right ht0] at hv; dsimp only at hv; omega
+        have htj_ne : t ≠ jstar := fun e => by have := congrArg Fin.val e; omega
+        have hk_spec : (jstar.val < q ∧ k.val = q) ∨ (jstar.val = q ∧ k.val < q) := by
+          dsimp only [k]
+          by_cases hjl : jstar.val < q
+          · left; rw [ite_eq_left hjl]; exact ⟨hjl, rfl⟩
+          · right; rw [ite_eq_right hjl]
+            have hjq : jstar.val = q := by have := jstar.isLt; omega
+            by_cases ht0 : t.val = 0
+            · rw [ite_eq_left ht0]; exact ⟨hjq, by dsimp only; omega⟩
+            · rw [ite_eq_right ht0]; exact ⟨hjq, by dsimp only; omega⟩
+        rw [List.mem_flatMap]; refine ⟨qf, List.mem_finRange qf, ?_⟩
+        rw [List.mem_filterMap]; refine ⟨dropTwoUnord_s79 jstar.val k.val w, allStates_complete _ _, ?_⟩
+        have hwt : putTwoUnord_s79 jstar.val k.val qfp ⟨0, by omega⟩ (dropTwoUnord_s79 jstar.val k.val w) t = xfin := by
+          rw [putTwoUnord_val_other_s79 jstar k hjk qfp ⟨0, by omega⟩ w t htj_ne htk]
+          dsimp only [w]; rw [setDisc_ne_s79 u jstar t qfp htj_ne, hut]
+        have hs2_0' : (sumUpTo_s79 q (fun i => i * (if i = jstar.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) +
+            (if q = jstar.val then bstar else (u ⟨q, by omega⟩).val / m)) % q = 0 := by
+          have hbq : bf q = (u ⟨q, by omega⟩).val / m := by dsimp only [bf]; rw [dite_eq_left (by omega)]
+          rwa [← hbq]
+        have hrec := reconstructWk_eq_some_s79 hq hp u jstar k hjk qfp bstar rstar hk_spec hs1_0 hs2_0' hrmod_0
+        dsimp only at hrec ⊢
+        rw [hwt]
+        have hxd : xfin.val / m = bstar := hxstar_div
+        have hxm : xfin.val % m = rstar := hxstar_mod
+        rw [hxd, hxm, hrec]
+        have hwj : w jstar = qfp := setDisc_self_s79 u jstar qfp
+        have hput := putTwoUnord_dropTwoUnord_s79 jstar k hjk w
+        rw [hwj] at hput
+        exact congrArg some hput
+    · -- Case B: out-of-range p ≤ xstar < q * m → domT1Q_s79!
+      obtain ⟨qf, hqf_le, hqf_free⟩ := pick_free_le_s79 (by omega : q + 1 ≤ p) u jstar
+      let qfp : Fin p := ⟨qf.val, by omega⟩
+      let w := setDisc_s79 u jstar qfp
+      have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+        closedNb_setDisc_s79 u jstar qfp hqf_free (fun s hs => hdist s jstar hs)
+      refine ⟨w, ?_, hnb⟩
+      unfold primeHammingDom_s79
+      apply List.mem_append_left; apply List.mem_append_right
+      unfold domT1Q_s79; dsimp only
+      rw [List.mem_flatMap]; refine ⟨jstar, List.mem_finRange jstar, ?_⟩
+      let k : Fin (q + 1) := if jstar.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩
+      have hjk : jstar ≠ k := by
+        intro heq; have hv := congrArg Fin.val heq; dsimp only [k] at hv
+        by_cases hjl : jstar.val < q
+        · rw [ite_eq_left hjl] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right hjl] at hv; dsimp only at hv; omega
+      have hk_spec : (jstar.val < q ∧ k.val = q) ∨ (jstar.val = q ∧ k.val < q) := by
+        dsimp only [k]
+        by_cases hjl : jstar.val < q
+        · left; rw [ite_eq_left hjl]; exact ⟨hjl, rfl⟩
+        · right; rw [ite_eq_right hjl]; exact ⟨by have := jstar.isLt; omega, by dsimp only; omega⟩
+      rw [List.mem_flatMap]; refine ⟨qf, List.mem_finRange qf, ?_⟩
+      let ef : Fin q := ⟨xstar - p, by omega⟩
+      rw [List.mem_flatMap]; refine ⟨ef, List.mem_finRange ef, ?_⟩
+      rw [List.mem_filterMap]; refine ⟨dropTwoUnord_s79 jstar.val k.val w, allStates_complete _ _, ?_⟩
+      have hpe : p + ef.val = xstar := by dsimp only [ef]; omega
+      have hs2_0' : (sumUpTo_s79 q (fun i => i * (if i = jstar.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) +
+          (if q = jstar.val then bstar else (u ⟨q, by omega⟩).val / m)) % q = 0 := by
+        have hbq : bf q = (u ⟨q, by omega⟩).val / m := by dsimp only [bf]; rw [dite_eq_left (by omega)]
+        rwa [← hbq]
+      have hrec := reconstructWk_eq_some_s79 hq hp u jstar k hjk qfp bstar rstar hk_spec hs1_0 hs2_0' hrmod_0
+      dsimp only at hrec ⊢
+      rw [hpe, hxstar_div, hxstar_mod, hrec]
+      have hwj : w jstar = qfp := setDisc_self_s79 u jstar qfp
+      have hput := putTwoUnord_dropTwoUnord_s79 jstar k hjk w
+      rw [hwj] at hput
+      exact congrArg some hput
+
+/-! #### Track 1 Headlines -/
+
+/-- **General Prime `q`-ary Hamming–Latin Dominating Set on `H_p^{q+1}` (`∀ q ≥ 3 prime, p ≥ 2q`)**:
+    Achieves asymptotic density `(1/q) * p^q + O_q(p^{q-1})` for EVERY prime `q ≥ 3`! -/
+theorem hanoi_prime_hamming_latin_dom {q p : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p (q + 1)),
+      IsDomList (HanoiAdj (p := p) (n := q + 1)) L ∧
+      L.length ≤ q ^ (q - 1) * ((p + q - 1) / q) ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1) :=
+  ⟨primeHammingDom_s79 p q hq hp, primeHammingDom_isDom_s79 hq hprime hp, primeHammingDom_length_le_s79 p q hq hp⟩
+
+/-- **Universal Prime `q`-ary Prefix-Lifted Domination Upper Bound on `H_p^n` (`∀ q ≥ 3 prime, n ≥ q + 1, p ≥ 2q`)** -/
+theorem hanoi_prime_dom_lift_upper {q n p : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q)
+    (hn : q + 1 ≤ n) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p n),
+      IsDomList (HanoiAdj (p := p) (n := n)) L ∧
+      L.length ≤ (q ^ (q - 1) * ((p + q - 1) / q) ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1)) * p ^ (n - (q + 1)) := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = q + 1 + k := ⟨n - (q + 1), by omega⟩
+  obtain ⟨L0, hdom0, hlen0⟩ := hanoi_prime_hamming_latin_dom hq hprime hp
+  obtain ⟨L, hdom, hlen⟩ := hanoi_dom_lift_prefix (p := p) (n0 := q + 1) (k := k) (by omega) hdom0
+  refine ⟨L, hdom, ?_⟩
+  rw [hlen, Nat.add_sub_cancel_left]
+  exact Nat.mul_le_mul_right (p ^ k) hlen0
+
+/-- **Division-Free Asymptotic `(1/q) * p^{n-1} + O_q(p^{n-2})` Domination Upper Bound (`∀ q ≥ 3 prime, n ≥ q + 1, p ≥ 2q`)** -/
+theorem hanoi_prime_dom_asymp_one_over_q {q n p : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q)
+    (hn : q + 1 ≤ n) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p n),
+      IsDomList (HanoiAdj (p := p) (n := n)) L ∧
+      q * L.length ≤ ((p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1)) * p ^ (n - (q + 1)) := by
+  obtain ⟨L, hdom, hlen⟩ := hanoi_prime_dom_lift_upper hq hprime hn hp
+  refine ⟨L, hdom, ?_⟩
+  let m := (p + q - 1) / q
+  have hqm : q * m ≤ p + q - 1 := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    omega
+  have hpow : q ^ q * m ^ q ≤ (p + q - 1) ^ q := by
+    rw [← Nat.mul_pow]
+    exact Nat.pow_le_pow_left hqm q
+  have hqpow : q * q ^ (q - 1) = q ^ q := by
+    rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+  have h1 : q * (q ^ (q - 1) * m ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1)) ≤
+      (p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1) := by
+    rw [Nat.mul_add, ← Nat.mul_assoc, hqpow]
+    have h2 : q * (3 * (q + 1) ^ 3 * p ^ (q - 1)) = 3 * q * (q + 1) ^ 3 * p ^ (q - 1) := by
+      simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+    rw [h2]; omega
+  calc q * L.length
+      ≤ q * ((q ^ (q - 1) * m ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1)) * p ^ (n - (q + 1))) :=
+        Nat.mul_le_mul_left q hlen
+    _ = (q * (q ^ (q - 1) * m ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1))) * p ^ (n - (q + 1)) :=
+        (Nat.mul_assoc ..).symm
+    _ ≤ ((p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1)) * p ^ (n - (q + 1)) :=
+        Nat.mul_le_mul_right _ h1
+
+private theorem isPrimeNat_5_s79 : IsPrimeNat 5 := by
+  refine ⟨by decide, fun d hd1 hd2 => ?_⟩
+  have h : d = 2 ∨ d = 3 ∨ d = 4 := by omega
+  rcases h with rfl | rfl | rfl <;> decide
+
+/-- **Concrete `H_p^6` Factor-of-5 Domination Upper Bound (`∀ p ≥ 10`)**:
+    `γ(H_p^6) ≤ 625 * ⌈p/5⌉^5 + 648 * p^4 = (1/5) * p^5 + O(p^4)`! -/
+theorem hanoi_H6_dom_one_fifth_upper {p : Nat} (hp : 10 ≤ p) :
+    ∃ L : List (State p 6),
+      IsDomList (HanoiAdj (p := p) (n := 6)) L ∧
+      L.length ≤ 625 * ((p + 4) / 5) ^ 5 + 648 * p ^ 4 := by
+  obtain ⟨L, hdom, hlen⟩ := hanoi_prime_hamming_latin_dom (q := 5) (p := p) (by decide) isPrimeNat_5_s79 (by omega)
+  refine ⟨L, hdom, ?_⟩
+  simpa using hlen
+
+/-!
+### Track 2 (`v37.0.0`): Erdős's Pure-Lean Bertrand's Postulate, Universal `(2/n) * p^{n-1}` Domination Bound,
+and Historic Universal All-`n` Exact Dominator Chromatic Theorem `χ_d(H_p^n) = γ(H_p^n) + p`
+- `bertrand_postulate`: `∀ m ≥ 1, ∃ q, IsPrimeNat q ∧ m < q ∧ q ≤ 2 * m` (Erdős 1932 in pure core Lean 4).
+- `hanoi_dom_universal_two_over_n`: `∀ n ≥ 4, p ≥ 2n, γ(H_p^n) ≤ (2/n) * ((p+n)^{n-1} + 3 n^4 p^{n-2})`.
+- `dominator_chromatic_hanoi_all_n_exact_ge_poly`: **FOR EVERY `n ≥ 3` AND EVERY `p ≥ 4 * n^6 + 1`, exact `χ_d(H_p^n) = γ(H_p^n) + p`!**
+- `dominator_chromatic_hanoi_n6_exact_ge_6172`: sharp infinite-family corollary `χ_d(H_p^6) = γ(H_p^6) + p` (`∀ p ≥ 6172`).
+-/
+
+/-! #### Part A: Pure Core Primality, Binomials, Primorial, and `p`-adic Valuation -/
+
+private theorem strong_ind_s79 {P : Nat → Prop} (h : ∀ n, (∀ m < n, P m) → P n) : ∀ n, P n := by
+  have hgen : ∀ k m, m ≤ k → P m := by
+    intro k
+    induction k with
+    | zero => intro m hm; exact h m (fun r hr => by omega)
+    | succ k' ihk =>
+        intro m hm
+        by_cases hle : m ≤ k'
+        · exact ihk m hle
+        · exact h m (fun r hr => ihk r (by omega))
+  intro n; exact hgen n n (Nat.le_refl n)
+
+private def isPrimeB_s79 (q : Nat) : Bool :=
+  decide (2 ≤ q) && (List.range q).all (fun d => decide (d < 2) || decide (q % d != 0))
+
+private theorem isPrimeB_iff_s79 (q : Nat) : isPrimeB_s79 q = true ↔ IsPrimeNat q := by
+  unfold isPrimeB_s79 IsPrimeNat
+  rw [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+  constructor
+  · rintro ⟨hq2, hall⟩
+    refine ⟨hq2, fun d hd1 hd2 => ?_⟩
+    have h1 := hall d (List.mem_range.mpr hd2)
+    rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq] at h1
+    rcases h1 with hlt | hne
+    · omega
+    · intro h0; rw [h0] at hne; simp at hne
+  · rintro ⟨hq2, hall⟩
+    refine ⟨hq2, fun d hd => ?_⟩
+    have hdlt : d < q := List.mem_range.mp hd
+    rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq]
+    by_cases h2 : d < 2
+    · exact Or.inl h2
+    · right
+      have hne := hall d (by omega) hdlt
+      exact bne_iff_ne.mpr hne
+
+private theorem prime_dvd_mul_s79 {p a b : Nat} (hp : IsPrimeNat p) (hdvd : p ∣ a * b) :
+    p ∣ a ∨ p ∣ b := by
+  by_cases ha : p ∣ a
+  · exact Or.inl ha
+  · right
+    have hcop : Nat.Coprime p a := by
+      unfold Nat.Coprime
+      have hd1 : Nat.gcd p a ∣ p := Nat.gcd_dvd_left p a
+      have hd2 : Nat.gcd p a ∣ a := Nat.gcd_dvd_right p a
+      have hle : Nat.gcd p a ≤ p := Nat.le_of_dvd (by have := hp.1; omega) hd1
+      have hpos : 0 < Nat.gcd p a := Nat.gcd_pos_of_pos_left a (by have := hp.1; omega)
+      by_cases h1 : Nat.gcd p a = 1
+      · exact h1
+      · by_cases hpeq : Nat.gcd p a = p
+        · rw [hpeq] at hd2; exact absurd hd2 ha
+        · exact absurd (Nat.mod_eq_zero_of_dvd hd1) (hp.2 _ (by omega) (by omega))
+    exact hcop.dvd_of_dvd_mul_left hdvd
+
+private theorem prime_dvd_pow_s79 {p a : Nat} (hp : IsPrimeNat p) :
+    ∀ k : Nat, p ∣ a ^ k → p ∣ a
+  | 0, h => by
+      have : p ≤ 1 := Nat.le_of_dvd (by decide) h
+      have := hp.1; omega
+  | k + 1, h => by
+      rw [Nat.pow_succ] at h
+      rcases prime_dvd_mul_s79 hp h with h1 | h2
+      · exact prime_dvd_pow_s79 hp k h1
+      · exact h2
+
+private theorem exists_prime_dvd_s79 : ∀ n : Nat, 2 ≤ n → ∃ p : Nat, IsPrimeNat p ∧ p ∣ n :=
+  strong_ind_s79 fun n ih hn => by
+    by_cases hp : IsPrimeNat n
+    · exact ⟨n, hp, Nat.dvd_refl n⟩
+    · unfold IsPrimeNat at hp
+      have hex : ∃ d : Nat, 2 ≤ d ∧ d < n ∧ n % d = 0 := by
+        apply Classical.byContradiction
+        intro hno
+        exact hp ⟨hn, fun d hd1 hd2 h0 => hno ⟨d, hd1, hd2, h0⟩⟩
+      obtain ⟨d, hd1, hd2, h0⟩ := hex
+      obtain ⟨p, hpp, hpd⟩ := ih d hd2 hd1
+      exact ⟨p, hpp, Nat.dvd_trans hpd (Nat.dvd_of_mod_eq_zero h0)⟩
+
+private def fact_s79 : Nat → Nat
+  | 0 => 1
+  | n + 1 => (n + 1) * fact_s79 n
+
+private theorem fact_succ_s79 (n : Nat) : fact_s79 (n + 1) = (n + 1) * fact_s79 n := rfl
+
+private theorem fact_pos_s79 : ∀ n : Nat, 0 < fact_s79 n
+  | 0 => Nat.zero_lt_one
+  | n + 1 => Nat.mul_pos (Nat.succ_pos n) (fact_pos_s79 n)
+
+private def choose_s79 : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _ + 1 => 0
+  | n + 1, k + 1 => choose_s79 n k + choose_s79 n (k + 1)
+
+private theorem choose_succ_succ_s79 (n k : Nat) :
+    choose_s79 (n + 1) (k + 1) = choose_s79 n k + choose_s79 n (k + 1) := rfl
+
+private theorem choose_self_s79 : ∀ n : Nat, choose_s79 n n = 1
+  | 0 => rfl
+  | n + 1 => by
+      unfold choose_s79
+      have hgt : ∀ a b : Nat, a < b → choose_s79 a b = 0 := by
+        intro a
+        induction a with
+        | zero => intro b hb; cases b with | zero => omega | succ b' => rfl
+        | succ a' iha =>
+            intro b hb
+            cases b with
+            | zero => omega
+            | succ b' => unfold choose_s79; rw [iha b' (by omega), iha (b' + 1) (by omega)]
+      rw [choose_self_s79 n, hgt n (n + 1) (by omega)]
+
+private theorem choose_eq_zero_of_lt_s79 : ∀ n k : Nat, n < k → choose_s79 n k = 0
+  | 0, k, h => by cases k with | zero => omega | succ k' => rfl
+  | n + 1, k, h => by
+      cases k with
+      | zero => omega
+      | succ k' =>
+          unfold choose_s79
+          rw [choose_eq_zero_of_lt_s79 n k' (by omega), choose_eq_zero_of_lt_s79 n (k' + 1) (by omega)]
+
+private theorem choose_mul_fact_s79 : ∀ n k : Nat, k ≤ n →
+    choose_s79 n k * fact_s79 k * fact_s79 (n - k) = fact_s79 n
+  | 0, 0, _ => rfl
+  | 0, _ + 1, h => by omega
+  | n + 1, 0, _ => by simp [choose_s79, fact_s79]
+  | n + 1, k + 1, h => by
+      by_cases hkn : k + 1 = n + 1
+      · have hke : k = n := by omega
+        subst hke
+        rw [choose_self_s79, Nat.sub_self]; simp [fact_s79]
+      · have hkn' : k + 1 ≤ n := by omega
+        have h1 := choose_mul_fact_s79 n k (by omega)
+        have h2 := choose_mul_fact_s79 n (k + 1) hkn'
+        have hsub1 : n + 1 - (k + 1) = n - k := by omega
+        have hsub2 : n - k = (n - (k + 1)) + 1 := by omega
+        rw [hsub1, choose_succ_succ_s79, Nat.add_mul, Nat.add_mul]
+        have t1 : choose_s79 n k * fact_s79 (k + 1) * fact_s79 (n - k) = (k + 1) * fact_s79 n := by
+          rw [fact_succ_s79 k]
+          calc choose_s79 n k * ((k + 1) * fact_s79 k) * fact_s79 (n - k)
+              = (k + 1) * (choose_s79 n k * fact_s79 k * fact_s79 (n - k)) := by
+                simp only [Nat.mul_assoc, Nat.mul_left_comm]
+            _ = (k + 1) * fact_s79 n := by rw [h1]
+        have t2 : choose_s79 n (k + 1) * fact_s79 (k + 1) * fact_s79 (n - k) = (n - k) * fact_s79 n := by
+          have hf : fact_s79 (n - k) = (n - k) * fact_s79 (n - (k + 1)) := by
+            rw [hsub2]; rfl
+          rw [hf]
+          calc choose_s79 n (k + 1) * fact_s79 (k + 1) * ((n - k) * fact_s79 (n - (k + 1)))
+              = (n - k) * (choose_s79 n (k + 1) * fact_s79 (k + 1) * fact_s79 (n - (k + 1))) := by
+                simp only [Nat.mul_assoc, Nat.mul_left_comm]
+            _ = (n - k) * fact_s79 n := by rw [h2]
+        rw [t1, t2, ← Nat.add_mul, show k + 1 + (n - k) = n + 1 by omega]
+        rfl
+
+private theorem choose_pos_s79 {n k : Nat} (h : k ≤ n) : 0 < choose_s79 n k := by
+  have h1 := choose_mul_fact_s79 n k h
+  have hf := fact_pos_s79 n
+  cases hc : choose_s79 n k with
+  | zero => rw [hc] at h1; simp at h1; omega
+  | succ _ => exact Nat.succ_pos _
+
+private theorem choose_symm_s79 {n k : Nat} (h : k ≤ n) : choose_s79 n (n - k) = choose_s79 n k := by
+  have h1 := choose_mul_fact_s79 n k h
+  have h2 := choose_mul_fact_s79 n (n - k) (by omega)
+  rw [show n - (n - k) = k by omega] at h2
+  have h3 : choose_s79 n (n - k) * (fact_s79 k * fact_s79 (n - k)) =
+            choose_s79 n k * (fact_s79 k * fact_s79 (n - k)) := by
+    calc choose_s79 n (n - k) * (fact_s79 k * fact_s79 (n - k))
+        = choose_s79 n (n - k) * fact_s79 (n - k) * fact_s79 k := by simp only [Nat.mul_left_comm, Nat.mul_comm]
+      _ = fact_s79 n := h2
+      _ = choose_s79 n k * fact_s79 k * fact_s79 (n - k) := h1.symm
+      _ = choose_s79 n k * (fact_s79 k * fact_s79 (n - k)) := Nat.mul_assoc ..
+  have hpos : 0 < fact_s79 k * fact_s79 (n - k) := Nat.mul_pos (fact_pos_s79 k) (fact_pos_s79 (n - k))
+  exact Nat.eq_of_mul_eq_mul_right hpos h3
+
+private def sumNat_s79 : Nat → (Nat → Nat) → Nat
+  | 0, _ => 0
+  | k + 1, f => sumNat_s79 k f + f k
+
+private theorem sumNat_succ_s79 (k : Nat) (f : Nat → Nat) :
+    sumNat_s79 (k + 1) f = sumNat_s79 k f + f k := rfl
+
+private theorem sum_choose_eq_two_pow_s79 : ∀ n : Nat, sumNat_s79 (n + 1) (choose_s79 n) = 2 ^ n
+  | 0 => rfl
+  | n + 1 => by
+      have hsplit : ∀ m : Nat, sumNat_s79 (m + 1) (choose_s79 (n + 1)) =
+          sumNat_s79 m (choose_s79 n) + sumNat_s79 (m + 1) (choose_s79 n) := by
+        intro m
+        induction m with
+        | zero => simp [sumNat_s79, choose_s79]
+        | succ m' ihm =>
+            rw [sumNat_succ_s79 (m' + 1), ihm, sumNat_succ_s79 (m' + 1),
+                sumNat_succ_s79 m', choose_succ_succ_s79 n m']
+            omega
+      rw [hsplit (n + 1)]
+      have htop : sumNat_s79 (n + 2) (choose_s79 n) = sumNat_s79 (n + 1) (choose_s79 n) := by
+        rw [sumNat_succ_s79 (n + 1), choose_eq_zero_of_lt_s79 n (n + 1) (by omega), Nat.add_zero]
+      rw [htop, sum_choose_eq_two_pow_s79 n, Nat.pow_succ]; omega
+
+private theorem choose_le_sum_s79 {n k : Nat} (h : k ≤ n) :
+    choose_s79 n k ≤ sumNat_s79 (n + 1) (choose_s79 n) := by
+  have hgen : ∀ m : Nat, k < m → choose_s79 n k ≤ sumNat_s79 m (choose_s79 n) := by
+    intro m
+    induction m with
+    | zero => intro hm; omega
+    | succ m' ihm =>
+        intro hm
+        unfold sumNat_s79
+        by_cases hkm : k = m'
+        · subst hkm; omega
+        · have := ihm (by omega); omega
+  exact hgen (n + 1) (by omega)
+
+private theorem central_odd_choose_le_four_pow_s79 (k : Nat) :
+    choose_s79 (2 * k + 1) k ≤ 4 ^ k := by
+  have hsum := sum_choose_eq_two_pow_s79 (2 * k + 1)
+  have hsym : choose_s79 (2 * k + 1) (k + 1) = choose_s79 (2 * k + 1) k := by
+    have := choose_symm_s79 (n := 2 * k + 1) (k := k) (by omega)
+    rwa [show 2 * k + 1 - k = k + 1 by omega] at this
+  have hpair : ∀ m : Nat, k + 1 < m →
+      choose_s79 (2 * k + 1) k + choose_s79 (2 * k + 1) (k + 1) ≤ sumNat_s79 m (choose_s79 (2 * k + 1)) := by
+    intro m
+    induction m with
+    | zero => intro hm; omega
+    | succ m' ihm =>
+        intro hm
+        unfold sumNat_s79
+        by_cases hm' : k + 1 = m'
+        · subst hm'
+          have hle := choose_le_sum_s79 (n := 2 * k + 1) (k := k) (by omega)
+          have h1 : choose_s79 (2 * k + 1) k ≤ sumNat_s79 (k + 1) (choose_s79 (2 * k + 1)) := by
+            unfold sumNat_s79; omega
+          omega
+        · have := ihm (by omega); omega
+  have hle := hpair (2 * k + 2) (by omega)
+  rw [hsym, hsum] at hle
+  have h2pow : 2 ^ (2 * k + 1) = 2 * 4 ^ k := by
+    rw [Nat.pow_succ, Nat.pow_mul, show 2 ^ 2 = 4 by decide, Nat.mul_comm]
+  rw [h2pow] at hle; omega
+
+private theorem choose_mono_left_s79 {n k : Nat} (hk : k + 1 ≤ n) (hle : 2 * k + 1 ≤ n) :
+    choose_s79 n k ≤ choose_s79 n (k + 1) := by
+  have h1 := choose_mul_fact_s79 n k (by omega)
+  have h2 := choose_mul_fact_s79 n (k + 1) hk
+  have hsub : n - k = (n - (k + 1)) + 1 := by omega
+  have heq : (k + 1) * choose_s79 n (k + 1) = (n - k) * choose_s79 n k := by
+    have hmul : (k + 1) * choose_s79 n (k + 1) * (fact_s79 k * fact_s79 (n - (k + 1))) =
+                (n - k) * choose_s79 n k * (fact_s79 k * fact_s79 (n - (k + 1))) := by
+      have hf1 : fact_s79 (k + 1) = (k + 1) * fact_s79 k := rfl
+      have hf2 : fact_s79 (n - k) = (n - k) * fact_s79 (n - (k + 1)) := by
+        rw [hsub]; rfl
+      calc (k + 1) * choose_s79 n (k + 1) * (fact_s79 k * fact_s79 (n - (k + 1)))
+          = choose_s79 n (k + 1) * ((k + 1) * fact_s79 k) * fact_s79 (n - (k + 1)) := by
+            simp only [Nat.mul_assoc, Nat.mul_left_comm]
+        _ = fact_s79 n := by rw [← hf1, h2]
+        _ = choose_s79 n k * fact_s79 k * fact_s79 (n - k) := h1.symm
+        _ = (n - k) * choose_s79 n k * (fact_s79 k * fact_s79 (n - (k + 1))) := by
+            rw [hf2]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+    exact Nat.eq_of_mul_eq_mul_right (Nat.mul_pos (fact_pos_s79 k) (fact_pos_s79 (n - (k + 1)))) hmul
+  have hle2 : (k + 1) * choose_s79 n k ≤ (k + 1) * choose_s79 n (k + 1) := by
+    rw [heq]; exact Nat.mul_le_mul_right _ (by omega)
+  exact Nat.le_of_mul_le_mul_left hle2 (Nat.succ_pos k)
+
+private theorem choose_le_central_s79 (m : Nat) : ∀ k ≤ 2 * m, choose_s79 (2 * m) k ≤ choose_s79 (2 * m) m := by
+  have hleft : ∀ j ≤ m, choose_s79 (2 * m) j ≤ choose_s79 (2 * m) m := by
+    intro j hj
+    have hstep : ∀ d : Nat, ∀ a : Nat, a + d = m → choose_s79 (2 * m) a ≤ choose_s79 (2 * m) m := by
+      intro d
+      induction d with
+      | zero => intro a ha; rw [show a = m by omega]; exact Nat.le_refl _
+      | succ d' ihd =>
+          intro a ha
+          exact Nat.le_trans (choose_mono_left_s79 (by omega) (by omega)) (ihd (a + 1) (by omega))
+    exact hstep (m - j) j (by omega)
+  intro k hk
+  by_cases hkm : k ≤ m
+  · exact hleft k hkm
+  · rw [← choose_symm_s79 hk]
+    exact hleft (2 * m - k) (by omega)
+
+private theorem four_pow_le_succ_central_s79 (m : Nat) :
+    4 ^ m ≤ (2 * m + 1) * choose_s79 (2 * m) m := by
+  have hsum := sum_choose_eq_two_pow_s79 (2 * m)
+  have h4 : 4 ^ m = 2 ^ (2 * m) := by rw [Nat.pow_mul]
+  rw [h4, ← hsum]
+  have hgen : ∀ k ≤ 2 * m + 1, sumNat_s79 k (choose_s79 (2 * m)) ≤ k * choose_s79 (2 * m) m := by
+    intro k
+    induction k with
+    | zero => intro _; simp [sumNat_s79]
+    | succ k' ihk =>
+        intro hk
+        rw [sumNat_succ_s79]
+        have h1 := ihk (by omega)
+        have h2 := choose_le_central_s79 m k' (by omega)
+        rw [Nat.add_mul, Nat.one_mul]; omega
+  exact hgen (2 * m + 1) (Nat.le_refl _)
+
+/-! #### Part B: Primorial Bound `primorial(n) ≤ 4^(n-1)` -/
+
+private def prodRange_s79 (lo : Nat) : Nat → (Nat → Nat) → Nat
+  | 0, _ => 1
+  | len + 1, f => prodRange_s79 lo len f * f (lo + len)
+
+private theorem prodRange_succ_s79 (lo len : Nat) (f : Nat → Nat) :
+    prodRange_s79 lo (len + 1) f = prodRange_s79 lo len f * f (lo + len) := rfl
+
+private theorem prodRange_pos_s79 (lo : Nat) : ∀ (len : Nat) (f : Nat → Nat),
+    (∀ i < len, 0 < f (lo + i)) → 0 < prodRange_s79 lo len f
+  | 0, _, _ => Nat.zero_lt_one
+  | len + 1, f, hf => Nat.mul_pos (prodRange_pos_s79 lo len f (fun i hi => hf i (by omega))) (hf len (by omega))
+
+private theorem prodRange_le_s79 (lo : Nat) : ∀ (len : Nat) (f g : Nat → Nat),
+    (∀ i < len, f (lo + i) ≤ g (lo + i)) → prodRange_s79 lo len f ≤ prodRange_s79 lo len g
+  | 0, _, _, _ => Nat.le_refl 1
+  | len + 1, f, g, hfg =>
+      Nat.mul_le_mul (prodRange_le_s79 lo len f g (fun i hi => hfg i (by omega))) (hfg len (by omega))
+
+private theorem prodRange_split_s79 (lo a : Nat) : ∀ (b : Nat) (f : Nat → Nat),
+    prodRange_s79 lo (a + b) f = prodRange_s79 lo a f * prodRange_s79 (lo + a) b f
+  | 0, f => by simp [prodRange_s79]
+  | b + 1, f => by
+      rw [show a + (b + 1) = (a + b) + 1 by omega, prodRange_succ_s79, prodRange_succ_s79,
+          prodRange_split_s79 lo a b f, Nat.mul_assoc, show lo + (a + b) = lo + a + b by omega]
+
+private def primorial_s79 (n : Nat) : Nat :=
+  prodRange_s79 0 (n + 1) (fun p => if isPrimeB_s79 p then p else 1)
+
+private theorem prime_dvd_fact_iff_s79 {p : Nat} (hp : IsPrimeNat p) :
+    ∀ n : Nat, p ∣ fact_s79 n ↔ p ≤ n
+  | 0 => by
+      constructor
+      · intro h; have := Nat.le_of_dvd Nat.zero_lt_one h; have := hp.1; omega
+      · intro h; have := hp.1; omega
+  | n + 1 => by
+      rw [fact_succ_s79]
+      constructor
+      · intro h
+        rcases prime_dvd_mul_s79 hp h with h1 | h2
+        · exact Nat.le_of_dvd (Nat.succ_pos n) h1
+        · have := (prime_dvd_fact_iff_s79 hp n).mp h2; omega
+      · intro h
+        by_cases heq : p = n + 1
+        · rw [heq]; exact Nat.dvd_mul_right (n + 1) (fact_s79 n)
+        · exact Nat.dvd_mul_left_of_dvd ((prime_dvd_fact_iff_s79 hp n).mpr (by omega)) (n + 1)
+
+private theorem prod_primes_dvd_s79 {M : Nat} : ∀ (lo len : Nat),
+    (∀ i < len, IsPrimeNat (lo + i) → (lo + i) ∣ M) →
+    prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1) ∣ M
+  | _, 0, _ => Nat.one_dvd M
+  | lo, len + 1, h => by
+      rw [prodRange_succ_s79]
+      have ih := prod_primes_dvd_s79 lo len (fun i hi hp => h i (by omega) hp)
+      by_cases hpb : isPrimeB_s79 (lo + len) = true
+      · rw [ite_eq_left hpb]
+        have hp : IsPrimeNat (lo + len) := (isPrimeB_iff_s79 _).mp hpb
+        have hd : (lo + len) ∣ M := h len (by omega) hp
+        -- Show prodRange lo len is coprime to (lo + len) since every factor is < lo + len
+        have hcop : Nat.Coprime (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1)) := by
+          have hnot : ¬ (lo + len) ∣ prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1) := by
+            have hgen : ∀ l ≤ len, ¬ (lo + len) ∣ prodRange_s79 lo l (fun p => if isPrimeB_s79 p then p else 1) := by
+              intro l
+              induction l with
+              | zero =>
+                  intro _ h1; have := Nat.le_of_dvd Nat.zero_lt_one h1; have := hp.1; omega
+              | succ l' ihl =>
+                  intro hl h1
+                  rw [prodRange_succ_s79] at h1
+                  rcases prime_dvd_mul_s79 hp h1 with hL | hR
+                  · exact ihl (by omega) hL
+                  · by_cases hpb' : isPrimeB_s79 (lo + l') = true
+                    · rw [ite_eq_left hpb'] at hR
+                      have hp' := (isPrimeB_iff_s79 _).mp hpb'
+                      have := Nat.le_of_dvd (by have := hp'.1; omega) hR
+                      omega
+                    · rw [ite_eq_right hpb'] at hR
+                      have := Nat.le_of_dvd Nat.zero_lt_one hR; have := hp.1; omega
+            exact hgen len (Nat.le_refl _)
+          unfold Nat.Coprime
+          have hd1 := Nat.gcd_dvd_left (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1))
+          have hd2 := Nat.gcd_dvd_right (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1))
+          have hpos : 0 < Nat.gcd (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1)) := by
+            cases hg : Nat.gcd (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1)) with
+            | zero =>
+                rw [hg] at hd1; rcases hd1 with ⟨k, hk⟩; simp at hk; have := hp.1; omega
+            | succ _ => exact Nat.succ_pos _
+          have hle := Nat.le_of_dvd (by have := hp.1; omega) hd1
+          by_cases h1 : Nat.gcd (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1)) = 1
+          · exact h1
+          · by_cases heq : Nat.gcd (lo + len) (prodRange_s79 lo len (fun p => if isPrimeB_s79 p then p else 1)) = lo + len
+            · rw [heq] at hd2; exact absurd hd2 hnot
+            · exact absurd (Nat.mod_eq_zero_of_dvd hd1) (hp.2 _ (by omega) (by omega))
+        rcases ih with ⟨a, ha⟩
+        rw [ha] at hd
+        have hd2 := hcop.dvd_of_dvd_mul_left hd
+        rcases hd2 with ⟨b, hb⟩
+        refine ⟨b, ?_⟩
+        rw [ha, hb, Nat.mul_assoc]
+      · rw [ite_eq_right hpb, Nat.mul_one]; exact ih
+
+private theorem primorial_le_four_pow_s79 : ∀ n : Nat, 1 ≤ n → primorial_s79 n ≤ 4 ^ (n - 1) :=
+  strong_ind_s79 fun n ih hn => by
+      by_cases hle2 : n ≤ 2
+      · have h12 : n = 1 ∨ n = 2 := by omega
+        rcases h12 with rfl | rfl <;> decide
+      · by_cases heven : n % 2 = 0
+        · have hnotp : isPrimeB_s79 n = false := by
+            cases hc : isPrimeB_s79 n
+            · rfl
+            · have hp := (isPrimeB_iff_s79 n).mp hc
+              exact absurd heven (hp.2 2 (by decide) (by omega))
+          have hprim : primorial_s79 n = primorial_s79 (n - 1) := by
+            unfold primorial_s79
+            have hrew : n + 1 = (n - 1 + 1) + 1 := by omega
+            rw [hrew, prodRange_succ_s79]
+            rw [show 0 + (n - 1 + 1) = n by omega, hnotp]
+            simp
+          rw [hprim]
+          exact Nat.le_trans (ih (n - 1) (by omega) (by omega)) (Nat.pow_le_pow_right (by decide) (by omega))
+        · let k := n / 2
+          have hk1 : 1 ≤ k := by dsimp only [k]; omega
+          have hn_eq : n = 2 * k + 1 := by dsimp only [k]; omega
+          have hsplit : primorial_s79 n = primorial_s79 (k + 1) *
+              prodRange_s79 (k + 2) k (fun p => if isPrimeB_s79 p then p else 1) := by
+            unfold primorial_s79
+            have h1 := prodRange_split_s79 0 (k + 2) k (fun p => if isPrimeB_s79 p then p else 1)
+            rw [show k + 2 + k = n + 1 by omega, show 0 + (k + 2) = k + 2 by omega] at h1
+            exact h1
+          have hmid_dvd : prodRange_s79 (k + 2) k (fun p => if isPrimeB_s79 p then p else 1) ∣ choose_s79 (2 * k + 1) k := by
+            apply prod_primes_dvd_s79
+            intro i hi hp
+            have hmul := choose_mul_fact_s79 (2 * k + 1) k (by omega)
+            have hsub : 2 * k + 1 - k = k + 1 := by omega
+            rw [hsub] at hmul
+            have hd_top : (k + 2 + i) ∣ fact_s79 (2 * k + 1) := (prime_dvd_fact_iff_s79 hp _).mpr (by omega)
+            rw [← hmul] at hd_top
+            rcases prime_dvd_mul_s79 hp hd_top with hL | hR
+            · rcases prime_dvd_mul_s79 hp hL with hC | hFk
+              · exact hC
+              · have := (prime_dvd_fact_iff_s79 hp k).mp hFk; omega
+            · have := (prime_dvd_fact_iff_s79 hp (k + 1)).mp hR; omega
+          have hmid_le : prodRange_s79 (k + 2) k (fun p => if isPrimeB_s79 p then p else 1) ≤ 4 ^ k :=
+            Nat.le_trans (Nat.le_of_dvd (choose_pos_s79 (by omega)) hmid_dvd) (central_odd_choose_le_four_pow_s79 k)
+          have hih := ih (k + 1) (by omega) (by omega)
+          rw [show k + 1 - 1 = k by omega] at hih
+          rw [hsplit]
+          calc primorial_s79 (k + 1) * prodRange_s79 (k + 2) k (fun p => if isPrimeB_s79 p then p else 1)
+              ≤ 4 ^ k * 4 ^ k := Nat.mul_le_mul hih hmid_le
+            _ = 4 ^ (k + k) := (Nat.pow_add 4 k k).symm
+            _ = 4 ^ (n - 1) := by congr 1; omega
+
+/-! #### Part C: Prime Valuation `vp_s79`, Legendre's Formula, and Factorization of `choose (2m) m` -/
+
+private def vpAux_s79 (p : Nat) : Nat → Nat → Nat
+  | 0, _ => 0
+  | fuel + 1, k => if 2 ≤ p ∧ 0 < k ∧ k % p = 0 then 1 + vpAux_s79 p fuel (k / p) else 0
+
+private def vp_s79 (p k : Nat) : Nat := vpAux_s79 p k k
+
+private theorem vpAux_eq_of_ge_s79 (p : Nat) : ∀ (f1 f2 k : Nat), k ≤ f1 → k ≤ f2 →
+    vpAux_s79 p f1 k = vpAux_s79 p f2 k
+  | 0, f2, k, h1, _ => by
+      have hk0 : k = 0 := by omega
+      subst hk0; cases f2 <;> simp [vpAux_s79]
+  | f1 + 1, 0, k, _, h2 => by
+      have hk0 : k = 0 := by omega
+      subst hk0; simp [vpAux_s79]
+  | f1 + 1, f2 + 1, k, h1, h2 => by
+      unfold vpAux_s79
+      by_cases hc : 2 ≤ p ∧ 0 < k ∧ k % p = 0
+      · rw [ite_eq_left hc, ite_eq_left hc]
+        have hlt : k / p < k := Nat.div_lt_self hc.2.1 hc.1
+        congr 1; exact vpAux_eq_of_ge_s79 p f1 f2 (k / p) (by omega) (by omega)
+      · rw [ite_eq_right hc, ite_eq_right hc]
+
+private theorem vp_eq_zero_of_not_dvd_s79 {p k : Nat} (h : ¬ p ∣ k) : vp_s79 p k = 0 := by
+  unfold vp_s79
+  cases k with
+  | zero => exact absurd (Nat.dvd_zero p) h
+  | succ k' =>
+      unfold vpAux_s79
+      have hnc : ¬ (2 ≤ p ∧ 0 < k' + 1 ∧ (k' + 1) % p = 0) := fun hc => h (Nat.dvd_of_mod_eq_zero hc.2.2)
+      rw [ite_eq_right hnc]
+
+private theorem vp_mul_self_s79 {p k : Nat} (hp : 2 ≤ p) (hk : 0 < k) :
+    vp_s79 p (p * k) = 1 + vp_s79 p k := by
+  have hL : vp_s79 p (p * k) = vpAux_s79 p (p * k) (p * k) := rfl
+  have hR : vp_s79 p k = vpAux_s79 p k k := rfl
+  rw [hL, hR]
+  have hpos : 0 < p * k := Nat.mul_pos (by omega) hk
+  cases hpk : p * k with
+  | zero => omega
+  | succ n =>
+      have hstep : vpAux_s79 p (n + 1) (n + 1) =
+          if 2 ≤ p ∧ 0 < n + 1 ∧ (n + 1) % p = 0 then 1 + vpAux_s79 p n ((n + 1) / p) else 0 := rfl
+      rw [hstep]
+      have hc : 2 ≤ p ∧ 0 < n + 1 ∧ (n + 1) % p = 0 := by
+        rw [← hpk]; exact ⟨hp, hpos, Nat.mul_mod_right p k⟩
+      rw [ite_eq_left hc, ← hpk, Nat.mul_div_cancel_left k (by omega : 0 < p)]
+      congr 1
+      have hkn : k ≤ n := by
+        have : 2 * k ≤ p * k := Nat.mul_le_mul_right k hp
+        omega
+      exact vpAux_eq_of_ge_s79 p n k k hkn (Nat.le_refl k)
+
+private theorem vp_pow_dvd_s79 {p : Nat} (hp : 2 ≤ p) : ∀ (k : Nat), 0 < k → p ^ vp_s79 p k ∣ k :=
+  strong_ind_s79 fun k ih hk => by
+      by_cases hd : p ∣ k
+      · rcases hd with ⟨q, rfl⟩
+        have hq : 0 < q := by cases q with | zero => simp at hk | succ _ => exact Nat.succ_pos _
+        have hqlt : q < p * q := by
+          have : 2 * q ≤ p * q := Nat.mul_le_mul_right q hp
+          omega
+        rw [vp_mul_self_s79 hp hq, Nat.add_comm, Nat.pow_succ, Nat.mul_comm]
+        exact Nat.mul_dvd_mul_left p (ih q hqlt hq)
+      · rw [vp_eq_zero_of_not_dvd_s79 hd, Nat.pow_zero]; exact Nat.one_dvd k
+
+private theorem vp_not_dvd_succ_s79 {p : Nat} (hp : 2 ≤ p) : ∀ (k : Nat), 0 < k → ¬ p ^ (vp_s79 p k + 1) ∣ k :=
+  strong_ind_s79 fun k ih hk => by
+      by_cases hd : p ∣ k
+      · rcases hd with ⟨q, rfl⟩
+        have hq : 0 < q := by cases q with | zero => simp at hk | succ _ => exact Nat.succ_pos _
+        have hqlt : q < p * q := by
+          have : 2 * q ≤ p * q := Nat.mul_le_mul_right q hp
+          omega
+        rw [vp_mul_self_s79 hp hq, show 1 + vp_s79 p q + 1 = (vp_s79 p q + 1) + 1 by omega, Nat.pow_succ, Nat.mul_comm]
+        intro hdiv
+        exact ih q hqlt hq (Nat.dvd_of_mul_dvd_mul_left (by omega : 0 < p) hdiv)
+      · rw [vp_eq_zero_of_not_dvd_s79 hd, Nat.zero_add, Nat.pow_one]; exact hd
+
+private theorem vp_mul_s79 {p : Nat} (hp : IsPrimeNat p) : ∀ (a b : Nat), 0 < a → 0 < b →
+    vp_s79 p (a * b) = vp_s79 p a + vp_s79 p b :=
+  strong_ind_s79 fun a ih b ha hb => by
+      by_cases hda : p ∣ a
+      · rcases hda with ⟨q, rfl⟩
+        have hq : 0 < q := by cases q with | zero => simp at ha | succ _ => exact Nat.succ_pos _
+        have hqlt : q < p * q := by
+          have : 2 * q ≤ p * q := Nat.mul_le_mul_right q hp.1
+          omega
+        rw [Nat.mul_assoc, vp_mul_self_s79 hp.1 (Nat.mul_pos hq hb), vp_mul_self_s79 hp.1 hq, ih q hqlt b hq hb]
+        omega
+      · rw [vp_eq_zero_of_not_dvd_s79 hda, Nat.zero_add]
+        revert b
+        exact strong_ind_s79 fun b ihb hb => by
+            by_cases hdb : p ∣ b
+            · rcases hdb with ⟨r, rfl⟩
+              have hr : 0 < r := by cases r with | zero => simp at hb | succ _ => exact Nat.succ_pos _
+              have hrlt : r < p * r := by
+                have : 2 * r ≤ p * r := Nat.mul_le_mul_right r hp.1
+                omega
+              rw [Nat.mul_left_comm, vp_mul_self_s79 hp.1 (Nat.mul_pos ha hr), vp_mul_self_s79 hp.1 hr, ihb r hrlt hr]
+            · have hnd : ¬ p ∣ a * b := fun h => by
+                rcases prime_dvd_mul_s79 hp h with h1 | h2
+                · exact hda h1
+                · exact hdb h2
+              rw [vp_eq_zero_of_not_dvd_s79 hnd, vp_eq_zero_of_not_dvd_s79 hdb]
+
+private theorem vp_pow_eq_s79 {p : Nat} (hp : IsPrimeNat p) : ∀ k : Nat, vp_s79 p (p ^ k) = k
+  | 0 => vp_eq_zero_of_not_dvd_s79 (fun h => by rw [Nat.pow_zero] at h; have := Nat.le_of_dvd Nat.zero_lt_one h; have := hp.1; omega)
+  | k + 1 => by
+      rw [Nat.pow_succ, Nat.mul_comm, vp_mul_self_s79 hp.1 (Nat.pow_pos (by have := hp.1; omega)), vp_pow_eq_s79 hp k]
+      omega
+
+private theorem prod_prime_pow_vp_s79 : ∀ k : Nat, 1 ≤ k →
+    k = prodRange_s79 0 (k + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p k else 1) :=
+  strong_ind_s79 fun k ih hk => by
+      by_cases hk1 : k = 1
+      · subst hk1; decide
+      · obtain ⟨q, hq, hqk⟩ := exists_prime_dvd_s79 k (by omega)
+        have hqle : q ≤ k := Nat.le_of_dvd (by omega) hqk
+        let e := vp_s79 q k
+        have hqe_dvd : q ^ e ∣ k := vp_pow_dvd_s79 hq.1 k (by omega)
+        rcases hqe_dvd with ⟨r, hr_eq⟩
+        have hr_pos : 0 < r := by cases r with | zero => simp at hr_eq; omega | succ _ => exact Nat.succ_pos _
+        have he_pos : 1 ≤ e := by
+          rcases hqk with ⟨t, ht⟩
+          have htpos : 0 < t := by cases t with | zero => simp at ht; omega | succ _ => exact Nat.succ_pos _
+          dsimp only [e]; rw [ht, vp_mul_self_s79 hq.1 htpos]; omega
+        have hr_lt : r < k := by
+          have h2 : 2 ≤ q ^ e := by
+            calc 2 ≤ q := hq.1
+              _ = q ^ 1 := (Nat.pow_one q).symm
+              _ ≤ q ^ e := Nat.pow_le_pow_right (by have := hq.1; omega) he_pos
+          have : 2 * r ≤ q ^ e * r := Nat.mul_le_mul_right r h2
+          omega
+        have hnot_qr : ¬ q ∣ r := by
+          intro hqr
+          rcases hqr with ⟨t, rfl⟩
+          have h1 : q ^ (e + 1) ∣ k := ⟨t, by rw [hr_eq, Nat.pow_succ, Nat.mul_assoc]⟩
+          exact vp_not_dvd_succ_s79 hq.1 k (by omega) h1
+        have hih := ih r hr_lt hr_pos
+        -- Extend r's product from (r+1) to (k+1) since no prime > r divides r
+        have hpad : prodRange_s79 0 (k + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1) =
+            prodRange_s79 0 (r + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1) := by
+          have hsp := prodRange_split_s79 0 (r + 1) (k - r) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1)
+          rw [show r + 1 + (k - r) = k + 1 by omega, Nat.zero_add] at hsp
+          rw [hsp]
+          have hones : ∀ len : Nat, prodRange_s79 (r + 1) len (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1) = 1 := by
+            intro len
+            induction len with
+            | zero => rfl
+            | succ len' ihl =>
+                rw [prodRange_succ_s79, ihl, Nat.one_mul]
+                by_cases hpb : isPrimeB_s79 (r + 1 + len') = true
+                · rw [ite_eq_left hpb]
+                  have hnd : ¬ (r + 1 + len') ∣ r := fun hd => by have := Nat.le_of_dvd hr_pos hd; omega
+                  rw [vp_eq_zero_of_not_dvd_s79 hnd, Nat.pow_zero]
+                · rw [ite_eq_right hpb]
+          rw [hones (k - r), Nat.mul_one]
+        -- Now relate prod(k) = q^e * prod(r)
+        have hmul_prod : ∀ m : Nat, q < m →
+            prodRange_s79 0 m (fun p => if isPrimeB_s79 p then p ^ vp_s79 p k else 1) =
+            q ^ e * prodRange_s79 0 m (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1) := by
+          intro m
+          induction m with
+          | zero => intro h; omega
+          | succ m' ihm =>
+              intro hm
+              rw [prodRange_succ_s79, prodRange_succ_s79, Nat.zero_add]
+              by_cases hqm : m' = q
+              · rw [hqm]
+                have hpb : isPrimeB_s79 q = true := (isPrimeB_iff_s79 q).mpr hq
+                rw [ite_eq_left hpb, ite_eq_left hpb, vp_eq_zero_of_not_dvd_s79 hnot_qr, Nat.pow_zero, Nat.mul_one]
+                have hlo : prodRange_s79 0 q (fun p => if isPrimeB_s79 p then p ^ vp_s79 p k else 1) =
+                    prodRange_s79 0 q (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1) := by
+                  have hcon : ∀ l ≤ q, prodRange_s79 0 l (fun p => if isPrimeB_s79 p then p ^ vp_s79 p k else 1) =
+                      prodRange_s79 0 l (fun p => if isPrimeB_s79 p then p ^ vp_s79 p r else 1) := by
+                    intro l
+                    induction l with
+                    | zero => intro _; rfl
+                    | succ l' ihl =>
+                        intro hl
+                        rw [prodRange_succ_s79, prodRange_succ_s79, ihl (by omega), Nat.zero_add]
+                        by_cases hpl : isPrimeB_s79 l' = true
+                        · rw [ite_eq_left hpl, ite_eq_left hpl]
+                          have hpl' := (isPrimeB_iff_s79 l').mp hpl
+                          rw [hr_eq, vp_mul_s79 hpl' (q ^ e) r (Nat.pow_pos (by have := hq.1; omega)) hr_pos]
+                          have hv0 : vp_s79 l' (q ^ e) = 0 := vp_eq_zero_of_not_dvd_s79 (fun hd => by
+                            have hdq := prime_dvd_pow_s79 hpl' e hd
+                            have := Nat.le_of_dvd (by have := hq.1; omega) hdq
+                            exact hq.2 l' hpl'.1 (by omega) (Nat.mod_eq_zero_of_dvd hdq))
+                          rw [hv0, Nat.zero_add]
+                        · rw [ite_eq_right hpl, ite_eq_right hpl]
+                  exact hcon q (Nat.le_refl _)
+                rw [hlo, Nat.mul_comm]
+              · have hlt : q < m' := by omega
+                rw [ihm hlt, Nat.mul_assoc]
+                congr 1; congr 1
+                by_cases hpm : isPrimeB_s79 m' = true
+                · rw [ite_eq_left hpm, ite_eq_left hpm]
+                  have hpm' := (isPrimeB_iff_s79 m').mp hpm
+                  rw [hr_eq, vp_mul_s79 hpm' (q ^ e) r (Nat.pow_pos (by have := hq.1; omega)) hr_pos]
+                  have hv0 : vp_s79 m' (q ^ e) = 0 := vp_eq_zero_of_not_dvd_s79 (fun hd => by
+                    have hdq := prime_dvd_pow_s79 hpm' e hd
+                    have := Nat.le_of_dvd (by have := hq.1; omega) hdq; omega)
+                  rw [hv0, Nat.zero_add]
+                · rw [ite_eq_right hpm, ite_eq_right hpm]
+        rw [hmul_prod (k + 1) (by omega), hpad, ← hih, hr_eq]
+
+/-! #### Legendre's Formula & Exact Prime-Power Bounds on `choose (2m) m` -/
+
+private theorem vp_succ_eq_count_s79 {p : Nat} (hp : IsPrimeNat p) (n : Nat) :
+    ∀ k : Nat, n + 1 < p ^ k →
+      vp_s79 p (n + 1) = sumNat_s79 k (fun j => (n + 1) / p ^ (j + 1) - n / p ^ (j + 1)) := by
+  intro k hk
+  have hterm : ∀ j : Nat, (n + 1) / p ^ (j + 1) - n / p ^ (j + 1) =
+      if p ^ (j + 1) ∣ (n + 1) then 1 else 0 := by
+    intro j
+    have hpos : 0 < p ^ (j + 1) := Nat.pow_pos (by have := hp.1; omega)
+    by_cases hd : p ^ (j + 1) ∣ (n + 1)
+    · rw [ite_eq_left hd]
+      rcases hd with ⟨c, hc⟩
+      have hcpos : 1 ≤ c := by cases c with | zero => simp at hc | succ _ => omega
+      have h1 : (n + 1) / p ^ (j + 1) = c := by rw [hc, Nat.mul_div_cancel_left c hpos]
+      have h2 : n / p ^ (j + 1) = c - 1 := by
+        have hlt : n < c * p ^ (j + 1) := by rw [Nat.mul_comm, ← hc]; omega
+        have hge : (c - 1) * p ^ (j + 1) ≤ n := by
+          have : (c - 1) * p ^ (j + 1) + 1 * p ^ (j + 1) = c * p ^ (j + 1) := by
+            rw [← Nat.add_mul, show c - 1 + 1 = c by omega]
+          rw [Nat.one_mul, Nat.mul_comm c _] at this; omega
+        have h1' : c - 1 ≤ n / p ^ (j + 1) := (Nat.le_div_iff_mul_le hpos).mpr hge
+        have h2' : n / p ^ (j + 1) < c := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hlt)
+        omega
+      omega
+    · rw [ite_eq_right hd]
+      have hmod : (n + 1) % p ^ (j + 1) ≠ 0 := fun h0 => hd (Nat.dvd_of_mod_eq_zero h0)
+      have h1 := Nat.div_add_mod n (p ^ (j + 1))
+      have h2 := Nat.div_add_mod (n + 1) (p ^ (j + 1))
+      have hlt1 := Nat.mod_lt n hpos
+      have hlt2 := Nat.mod_lt (n + 1) hpos
+      have hge : n / p ^ (j + 1) ≤ (n + 1) / p ^ (j + 1) := Nat.div_le_div_right (by omega)
+      have hle : (n + 1) / p ^ (j + 1) ≤ n / p ^ (j + 1) := by
+        apply Classical.byContradiction; intro hgt
+        have hstep : p ^ (j + 1) * (n / p ^ (j + 1) + 1) ≤ p ^ (j + 1) * ((n + 1) / p ^ (j + 1)) :=
+          Nat.mul_le_mul_left _ (by omega)
+        rw [Nat.mul_add, Nat.mul_one] at hstep
+        omega
+      omega
+  have hv_lt : vp_s79 p (n + 1) < k := by
+    have hle : p ^ vp_s79 p (n + 1) ≤ n + 1 := Nat.le_of_dvd (Nat.succ_pos n) (vp_pow_dvd_s79 hp.1 (n + 1) (Nat.succ_pos n))
+    apply Classical.byContradiction; intro hge
+    have : p ^ k ≤ p ^ vp_s79 p (n + 1) := Nat.pow_le_pow_right (by have := hp.1; omega) (by omega)
+    omega
+  have hsum_eq : ∀ l : Nat, sumNat_s79 l (fun j => (n + 1) / p ^ (j + 1) - n / p ^ (j + 1)) = min l (vp_s79 p (n + 1)) := by
+    intro l
+    induction l with
+    | zero => simp [sumNat_s79]
+    | succ l' ihl =>
+        rw [sumNat_succ_s79]
+        rw [ihl, hterm l']
+        by_cases hlt : l' < vp_s79 p (n + 1)
+        · have hd : p ^ (l' + 1) ∣ (n + 1) :=
+            Nat.dvd_trans (Nat.pow_dvd_pow p (by omega)) (vp_pow_dvd_s79 hp.1 (n + 1) (Nat.succ_pos n))
+          rw [ite_eq_left hd]; omega
+        · have hnd : ¬ p ^ (l' + 1) ∣ (n + 1) := fun hd =>
+            vp_not_dvd_succ_s79 hp.1 (n + 1) (Nat.succ_pos n)
+              (Nat.dvd_trans (Nat.pow_dvd_pow p (by omega)) hd)
+          rw [ite_eq_right hnd]; omega
+  rw [hsum_eq k]; omega
+
+private theorem vp_fact_eq_sum_s79 {p : Nat} (hp : IsPrimeNat p) :
+    ∀ (n k : Nat), n < p ^ k → vp_s79 p (fact_s79 n) = sumNat_s79 k (fun j => n / p ^ (j + 1))
+  | 0, k, _ => by
+      have h0 : vp_s79 p 1 = 0 := vp_eq_zero_of_not_dvd_s79 (fun h => by have := Nat.le_of_dvd Nat.zero_lt_one h; have := hp.1; omega)
+      have hzero : ∀ l : Nat, sumNat_s79 l (fun j => 0 / p ^ (j + 1)) = 0 := by
+        intro l; induction l with
+        | zero => rfl
+        | succ l' ihl => rw [sumNat_succ_s79, ihl, Nat.zero_div]
+      unfold fact_s79; rw [h0, hzero k]
+  | n + 1, k, hlt => by
+      rw [fact_succ_s79, vp_mul_s79 hp (n + 1) (fact_s79 n) (Nat.succ_pos n) (fact_pos_s79 n),
+          vp_fact_eq_sum_s79 hp n k (by omega), vp_succ_eq_count_s79 hp n k hlt]
+      have hadd : ∀ l : Nat,
+          sumNat_s79 l (fun j => (n + 1) / p ^ (j + 1) - n / p ^ (j + 1)) +
+          sumNat_s79 l (fun j => n / p ^ (j + 1)) =
+          sumNat_s79 l (fun j => (n + 1) / p ^ (j + 1)) := by
+        intro l
+        induction l with
+        | zero => rfl
+        | succ l' ihl =>
+            rw [sumNat_succ_s79, sumNat_succ_s79, sumNat_succ_s79]
+            have hle : n / p ^ (l' + 1) ≤ (n + 1) / p ^ (l' + 1) := Nat.div_le_div_right (by omega)
+            omega
+      exact hadd k
+
+private theorem vp_central_choose_bounds_s79 {p m : Nat} (hp : IsPrimeNat p) (hm : 1 ≤ m) :
+    p ^ vp_s79 p (choose_s79 (2 * m) m) ≤ 2 * m ∧
+    (2 * m < p * p → vp_s79 p (choose_s79 (2 * m) m) ≤ 1) ∧
+    (3 ≤ m → p ≤ m → 2 * m < 3 * p → vp_s79 p (choose_s79 (2 * m) m) = 0) := by
+  have hmul := choose_mul_fact_s79 (2 * m) m (by omega)
+  rw [show 2 * m - m = m by omega] at hmul
+  have hvp_eq : vp_s79 p (choose_s79 (2 * m) m) + 2 * vp_s79 p (fact_s79 m) = vp_s79 p (fact_s79 (2 * m)) := by
+    have h1 := congrArg (vp_s79 p) hmul
+    rw [vp_mul_s79 hp _ _ (Nat.mul_pos (choose_pos_s79 (by omega)) (fact_pos_s79 m)) (fact_pos_s79 m),
+        vp_mul_s79 hp _ _ (choose_pos_s79 (by omega)) (fact_pos_s79 m)] at h1
+    omega
+  have hpow_gt : ∀ x : Nat, x < p ^ (x + 1) := by
+    intro x
+    induction x with
+    | zero => simp; have := hp.1; omega
+    | succ x' ihx =>
+        rw [Nat.pow_succ]
+        have : 2 * p ^ (x' + 1) ≤ p ^ (x' + 1) * p := by rw [Nat.mul_comm 2]; exact Nat.mul_le_mul_left _ hp.1
+        omega
+  let K := 2 * m + 1
+  have hK1 : 2 * m < p ^ K := hpow_gt (2 * m)
+  have hK2 : m < p ^ K := by omega
+  rw [vp_fact_eq_sum_s79 hp (2 * m) K hK1, vp_fact_eq_sum_s79 hp m K hK2] at hvp_eq
+  have hterm_le1 : ∀ j : Nat, 2 * (m / p ^ (j + 1)) ≤ (2 * m) / p ^ (j + 1) ∧
+      (2 * m) / p ^ (j + 1) ≤ 2 * (m / p ^ (j + 1)) + 1 := by
+    intro j
+    have hpos : 0 < p ^ (j + 1) := Nat.pow_pos (by have := hp.1; omega)
+    have h1 := Nat.div_add_mod m (p ^ (j + 1))
+    have h2 := Nat.div_add_mod (2 * m) (p ^ (j + 1))
+    have hm1 := Nat.mod_lt m hpos
+    have hm2 := Nat.mod_lt (2 * m) hpos
+    have h1' : 2 * (p ^ (j + 1) * (m / p ^ (j + 1))) + 2 * (m % p ^ (j + 1)) = 2 * m := by omega
+    constructor
+    · apply (Nat.le_div_iff_mul_le hpos).mpr
+      rw [Nat.mul_assoc, Nat.mul_comm (m / p ^ (j + 1)) (p ^ (j + 1))]
+      omega
+    · apply Classical.byContradiction; intro hgt
+      have hstep : p ^ (j + 1) * (2 * (m / p ^ (j + 1)) + 2) ≤ p ^ (j + 1) * ((2 * m) / p ^ (j + 1)) :=
+        Nat.mul_le_mul_left _ (by omega)
+      have hleft : p ^ (j + 1) * (2 * (m / p ^ (j + 1)) + 2) = 2 * (p ^ (j + 1) * (m / p ^ (j + 1))) + 2 * p ^ (j + 1) := by
+        rw [Nat.mul_add, Nat.mul_left_comm, Nat.mul_comm (p ^ (j + 1)) 2]
+      have hle2 : p ^ (j + 1) * ((2 * m) / p ^ (j + 1)) ≤ 2 * m := Nat.mul_div_le (2 * m) (p ^ (j + 1))
+      rw [hleft] at hstep
+      omega
+  have hsum_diff : ∀ l : Nat,
+      sumNat_s79 l (fun j => (2 * m) / p ^ (j + 1) - 2 * (m / p ^ (j + 1))) +
+      2 * sumNat_s79 l (fun j => m / p ^ (j + 1)) =
+      sumNat_s79 l (fun j => (2 * m) / p ^ (j + 1)) := by
+    intro l
+    induction l with
+    | zero => simp [sumNat_s79]
+    | succ l' ihl =>
+        rw [sumNat_succ_s79, sumNat_succ_s79, sumNat_succ_s79]
+        have := (hterm_le1 l').1
+        omega
+  have hvp_sum : vp_s79 p (choose_s79 (2 * m) m) =
+      sumNat_s79 K (fun j => (2 * m) / p ^ (j + 1) - 2 * (m / p ^ (j + 1))) := by
+    have := hsum_diff K; omega
+  have hbound_gen : ∀ r : Nat, 2 * m < p ^ (r + 1) →
+      sumNat_s79 K (fun j => (2 * m) / p ^ (j + 1) - 2 * (m / p ^ (j + 1))) ≤ r := by
+    intro r hr
+    have hgen : ∀ l : Nat, sumNat_s79 l (fun j => (2 * m) / p ^ (j + 1) - 2 * (m / p ^ (j + 1))) ≤ min l r := by
+      intro l
+      induction l with
+      | zero => simp [sumNat_s79]
+      | succ l' ihl =>
+          rw [sumNat_succ_s79]
+          by_cases hlt : l' < r
+          · have := (hterm_le1 l').2; omega
+          · have hbig : 2 * m < p ^ (l' + 1) :=
+              Nat.lt_of_lt_of_le hr (Nat.pow_le_pow_right (by have := hp.1; omega) (by omega))
+            have h0 : (2 * m) / p ^ (l' + 1) = 0 := Nat.div_eq_of_lt hbig
+            rw [h0]; simp; omega
+    have := hgen K; omega
+  refine ⟨?_, ?_, ?_⟩
+  · cases hv : vp_s79 p (choose_s79 (2 * m) m) with
+    | zero => rw [Nat.pow_zero]; omega
+    | succ r =>
+        apply Classical.byContradiction; intro hgt
+        have hlt : 2 * m < p ^ (r + 1) := by omega
+        have := hbound_gen r hlt
+        omega
+  · intro hsq
+    rw [hvp_sum]
+    apply hbound_gen 1
+    rw [Nat.pow_two]; exact hsq
+  · intro hm3 hpm h3p
+    rw [hvp_sum]
+    have h0 : ∀ l : Nat, sumNat_s79 l (fun j => (2 * m) / p ^ (j + 1) - 2 * (m / p ^ (j + 1))) = 0 := by
+      intro l
+      induction l with
+      | zero => rfl
+      | succ l' ihl =>
+          rw [sumNat_succ_s79, ihl, Nat.zero_add]
+          cases l' with
+          | zero =>
+              rw [Nat.pow_one]
+              have hd1 : m / p = 1 := by
+                have hge : 1 ≤ m / p := (Nat.le_div_iff_mul_le (by have := hp.1; omega)).mpr (by omega)
+                have hlt : m / p < 2 := Nat.div_lt_of_lt_mul (by omega)
+                omega
+              have hd2 : (2 * m) / p = 2 := by
+                have hge : 2 ≤ (2 * m) / p := (Nat.le_div_iff_mul_le (by have := hp.1; omega)).mpr (by omega)
+                have hlt : (2 * m) / p < 3 := Nat.div_lt_of_lt_mul (by omega)
+                omega
+              rw [hd1, hd2]
+          | succ l'' =>
+              have hbig : 2 * m < p ^ (l'' + 2) := by
+                have hp3 : 3 ≤ p := by omega
+                have hp2 : 3 * p ≤ p * p := by
+                  rw [Nat.mul_comm 3 p]; exact Nat.mul_le_mul_left p hp3
+                have hpow : p * p ≤ p ^ (l'' + 2) := by
+                  rw [← Nat.pow_two]; exact Nat.pow_le_pow_right (by have := hp.1; omega) (by omega)
+                omega
+              rw [Nat.div_eq_of_lt hbig]; simp
+    exact h0 K
+
+/-! #### Part D: Erdős's Bertrand's Postulate (`bertrand_postulate`) -/
+
+private theorem two_pow_div7_ge_succ_s79 : ∀ s : Nat, 42 ≤ s → s + 1 ≤ 2 ^ (s / 7) :=
+  strong_ind_s79 fun s ih hs => by
+      by_cases h49 : s < 49
+      · have hd : s / 7 = 6 := by omega
+        rw [hd]; omega
+      · have h1 := ih (s - 7) (by omega) (by omega)
+        have hdiv : s / 7 = (s - 7) / 7 + 1 := by omega
+        rw [hdiv, Nat.pow_succ]
+        omega
+
+private theorem bertrand_large_s79 {m : Nat} (hm : 882 ≤ m) :
+    ∃ q : Nat, IsPrimeNat q ∧ m < q ∧ q ≤ 2 * m := by
+  apply Classical.byContradiction
+  intro hno
+  let C := choose_s79 (2 * m) m
+  have hCpos : 1 ≤ C := choose_pos_s79 (by omega)
+  have hC_prod := prod_prime_pow_vp_s79 C hCpos
+  have hC_trunc : C = prodRange_s79 0 (2 * m + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) := by
+    have hCle : 2 * m ≤ C := by
+      have h2 := choose_le_central_s79 m 1 (by omega)
+      have hch1 : choose_s79 (2 * m) 1 = 2 * m := by
+        have hgen : ∀ n : Nat, choose_s79 n 1 = n := by
+          intro n; induction n with
+          | zero => rfl
+          | succ n' ihn => rw [choose_succ_succ_s79, ihn]; simp [choose_s79]; omega
+        exact hgen (2 * m)
+      rw [hch1] at h2; exact h2
+    have hsp := prodRange_split_s79 0 (2 * m + 1) (C - 2 * m) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1)
+    rw [show 2 * m + 1 + (C - 2 * m) = C + 1 by omega, Nat.zero_add] at hsp
+    have hones : ∀ len : Nat, prodRange_s79 (2 * m + 1) len (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) = 1 := by
+      intro len
+      induction len with
+      | zero => rfl
+      | succ len' ihl =>
+          rw [prodRange_succ_s79, ihl, Nat.one_mul]
+          by_cases hpb : isPrimeB_s79 (2 * m + 1 + len') = true
+          · rw [ite_eq_left hpb]
+            have hp := (isPrimeB_iff_s79 _).mp hpb
+            have hnd : ¬ (2 * m + 1 + len') ∣ C := by
+              intro hd
+              have hmul := choose_mul_fact_s79 (2 * m) m (by omega)
+              have hdf : (2 * m + 1 + len') ∣ fact_s79 (2 * m) := by
+                rw [← hmul]; exact Nat.dvd_mul_right_of_dvd (Nat.dvd_mul_right_of_dvd hd _) _
+              have := (prime_dvd_fact_iff_s79 hp (2 * m)).mp hdf
+              omega
+            rw [vp_eq_zero_of_not_dvd_s79 hnd, Nat.pow_zero]
+          · rw [ite_eq_right hpb]
+    calc C = prodRange_s79 0 (C + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) := hC_prod
+      _ = prodRange_s79 0 (2 * m + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) *
+          prodRange_s79 (2 * m + 1) (C - 2 * m) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) := hsp
+      _ = prodRange_s79 0 (2 * m + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) := by
+          rw [hones (C - 2 * m), Nat.mul_one]
+  let s := Nat.sqrt (2 * m)
+  have hs_le : s * s ≤ 2 * m := Nat.sqrt_le (2 * m)
+  have hs_gt : 2 * m < (s + 1) * (s + 1) := Nat.lt_succ_sqrt (2 * m)
+  have hs42 : 42 ≤ s := by
+    apply Classical.byContradiction; intro hlt
+    have : (s + 1) * (s + 1) ≤ 42 * 42 := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  have hs_le_2m3 : s + 1 ≤ 2 * m / 3 + 1 := by
+    have : 42 * s ≤ s * s := Nat.mul_le_mul_right s hs42
+    omega
+  have hsp1 := prodRange_split_s79 0 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1)
+  have hsp2 := prodRange_split_s79 0 (2 * m / 3 + 1) (2 * m - 2 * m / 3) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1)
+  rw [show 2 * m / 3 + 1 + (2 * m - 2 * m / 3) = 2 * m + 1 by omega, Nat.zero_add] at hsp2
+  rw [show s + 1 + (2 * m / 3 - s) = 2 * m / 3 + 1 by omega, Nat.zero_add] at hsp1
+  have htop1 : ∀ len : Nat, 2 * m / 3 + 1 + len ≤ 2 * m + 1 →
+      prodRange_s79 (2 * m / 3 + 1) len (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) = 1 := by
+    intro len
+    induction len with
+    | zero => intro _; rfl
+    | succ len' ihl =>
+        intro hl
+        rw [prodRange_succ_s79, ihl (by omega), Nat.one_mul]
+        let p := 2 * m / 3 + 1 + len'
+        change (if isPrimeB_s79 p = true then p ^ vp_s79 p C else 1) = 1
+        by_cases hpb : isPrimeB_s79 p = true
+        · rw [ite_eq_left hpb]
+          have hp := (isPrimeB_iff_s79 p).mp hpb
+          by_cases hpm : p ≤ m
+          · have h0 := (vp_central_choose_bounds_s79 hp (by omega)).2.2 (by omega) hpm (by dsimp only [p]; omega)
+            rw [h0, Nat.pow_zero]
+          · exact absurd ⟨p, hp, by omega, by dsimp only [p]; omega⟩ hno
+        · rw [ite_eq_right hpb]
+  have hmid_le : prodRange_s79 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) ≤
+      primorial_s79 (2 * m / 3) := by
+    have h1 : prodRange_s79 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) ≤
+        prodRange_s79 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p else 1) := by
+      apply prodRange_le_s79
+      intro i _
+      by_cases hpb : isPrimeB_s79 (s + 1 + i) = true
+      · rw [ite_eq_left hpb, ite_eq_left hpb]
+        have hp := (isPrimeB_iff_s79 _).mp hpb
+        have hsq : 2 * m < (s + 1 + i) * (s + 1 + i) :=
+          Nat.lt_of_lt_of_le hs_gt (Nat.mul_le_mul (by omega) (by omega))
+        have hv1 := (vp_central_choose_bounds_s79 hp (by omega)).2.1 hsq
+        cases hv : vp_s79 (s + 1 + i) C with
+        | zero => rw [Nat.pow_zero]; have := hp.1; omega
+        | succ v' =>
+            rw [hv] at hv1
+            have hv0 : v' = 0 := by omega
+            subst hv0; rw [Nat.pow_one]; exact Nat.le_refl _
+      · rw [ite_eq_right hpb, ite_eq_right hpb]; exact Nat.le_refl 1
+    have h2 : prodRange_s79 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p else 1) ≤
+        primorial_s79 (2 * m / 3) := by
+      unfold primorial_s79
+      have hsp := prodRange_split_s79 0 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p else 1)
+      rw [show s + 1 + (2 * m / 3 - s) = 2 * m / 3 + 1 by omega, Nat.zero_add] at hsp
+      rw [hsp]
+      have hpos : 1 ≤ prodRange_s79 0 (s + 1) (fun p => if isPrimeB_s79 p then p else 1) := by
+        apply prodRange_pos_s79; intro i _
+        by_cases hpb : isPrimeB_s79 (0 + i) = true
+        · rw [ite_eq_left hpb]; have := ((isPrimeB_iff_s79 _).mp hpb).1; omega
+        · rw [ite_eq_right hpb]; decide
+      calc prodRange_s79 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p else 1)
+          = 1 * prodRange_s79 (s + 1) (2 * m / 3 - s) (fun p => if isPrimeB_s79 p then p else 1) := (Nat.one_mul _).symm
+        _ ≤ _ := Nat.mul_le_mul_right _ hpos
+    exact Nat.le_trans h1 h2
+  -- Low range [0 .. s] has each factor ≤ 2m, and 0, 1 give 1, so ≤ (2m)^s
+  have hlo_le : prodRange_s79 0 (s + 1) (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) ≤ (2 * m) ^ s := by
+    have hsp := prodRange_split_s79 0 1 s (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1)
+    rw [show 1 + s = s + 1 by omega, Nat.zero_add] at hsp
+    rw [hsp]
+    have h0 : prodRange_s79 0 1 (fun p => if isPrimeB_s79 p then p ^ vp_s79 p C else 1) = 1 := by
+      rw [prodRange_succ_s79]
+      change 1 * (if isPrimeB_s79 0 = true then 0 ^ vp_s79 0 C else 1) = 1
+      rw [show isPrimeB_s79 0 = false by decide]; simp
+    rw [h0, Nat.one_mul]
+    have hconst : ∀ len : Nat, prodRange_s79 1 len (fun _ => 2 * m) = (2 * m) ^ len := by
+      intro len; induction len with
+      | zero => rfl
+      | succ len' ihl => unfold prodRange_s79; rw [ihl, Nat.pow_succ]
+    rw [← hconst s]
+    apply prodRange_le_s79
+    intro i _
+    by_cases hpb : isPrimeB_s79 (1 + i) = true
+    · rw [ite_eq_left hpb]
+      exact (vp_central_choose_bounds_s79 ((isPrimeB_iff_s79 _).mp hpb) (by omega)).1
+    · rw [ite_eq_right hpb]; omega
+  -- Combine: 4^m ≤ (2m + 1) * C ≤ 2 * (2m) * (2m)^s * 4^(2m/3)
+  have hC_ub : C ≤ (2 * m) ^ s * 4 ^ (2 * m / 3) := by
+    rw [hC_trunc, hsp2, htop1 (2 * m - 2 * m / 3) (by omega), Nat.mul_one, hsp1]
+    have hpr := primorial_le_four_pow_s79 (2 * m / 3) (by omega)
+    have hpr2 : primorial_s79 (2 * m / 3) ≤ 4 ^ (2 * m / 3) :=
+      Nat.le_trans hpr (Nat.pow_le_pow_right (by decide) (by omega))
+    exact Nat.mul_le_mul hlo_le (Nat.le_trans hmid_le hpr2)
+  have h4_le : 4 ^ m ≤ 2 * (2 * m) ^ (s + 1) * 4 ^ (2 * m / 3) := by
+    have h1 := four_pow_le_succ_central_s79 m
+    have h2 : 2 * m + 1 ≤ 2 * (2 * m) := by omega
+    calc 4 ^ m ≤ (2 * m + 1) * C := h1
+      _ ≤ (2 * (2 * m)) * ((2 * m) ^ s * 4 ^ (2 * m / 3)) := Nat.mul_le_mul h2 hC_ub
+      _ = 2 * ((2 * m) ^ s * (2 * m)) * 4 ^ (2 * m / 3) := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+      _ = 2 * (2 * m) ^ (s + 1) * 4 ^ (2 * m / 3) := by rw [← Nat.pow_succ]
+  -- Cancel 4^(2m/3): 4^(m - 2m/3) ≤ 2 * (2m)^(s + 1)
+  have hrem_le : 4 ^ (m - 2 * m / 3) ≤ 2 * (2 * m) ^ (s + 1) := by
+    have hmul : 4 ^ (m - 2 * m / 3) * 4 ^ (2 * m / 3) ≤ (2 * (2 * m) ^ (s + 1)) * 4 ^ (2 * m / 3) := by
+      rw [← Nat.pow_add, show m - 2 * m / 3 + 2 * m / 3 = m by omega]; exact h4_le
+    exact Nat.le_of_mul_le_mul_right hmul (Nat.pow_pos (by decide))
+  -- Cube both sides: 4^(3*(m - 2m/3)) ≤ 8 * (2m)^(3*(s + 1))
+  -- Note 3*(m - 2m/3) ≥ m, so 4^m ≤ 8 * (2m)^(3*(s+1)) < 8 * (s+1)^(6*(s+1))
+  have hcube : 4 ^ m ≤ 8 * (s + 1) ^ (6 * (s + 1)) := by
+    have h1 : (4 ^ (m - 2 * m / 3)) ^ 3 ≤ (2 * (2 * m) ^ (s + 1)) ^ 3 := Nat.pow_le_pow_left hrem_le 3
+    rw [← Nat.pow_mul, Nat.mul_pow, ← Nat.pow_mul] at h1
+    have hm3 : m ≤ (m - 2 * m / 3) * 3 := by omega
+    have h2 : 4 ^ m ≤ 4 ^ ((m - 2 * m / 3) * 3) := Nat.pow_le_pow_right (by decide) hm3
+    have h3 : (2 * m) ^ ((s + 1) * 3) ≤ ((s + 1) ^ 2) ^ ((s + 1) * 3) := by
+      apply Nat.pow_le_pow_left; rw [Nat.pow_two]; omega
+    rw [← Nat.pow_mul, show 2 * ((s + 1) * 3) = 6 * (s + 1) by omega] at h3
+    calc 4 ^ m ≤ 2 ^ 3 * (2 * m) ^ ((s + 1) * 3) := Nat.le_trans h2 h1
+      _ ≤ 8 * (s + 1) ^ (6 * (s + 1)) := Nat.mul_le_mul_left 8 h3
+  -- Pure power-of-2 contradiction using s + 1 ≤ 2^(s/7)!
+  have hs7 := two_pow_div7_ge_succ_s79 s hs42
+  have hrhs_pow2 : 8 * (s + 1) ^ (6 * (s + 1)) ≤ 2 ^ (3 + (s / 7) * (6 * (s + 1))) := by
+    have h1 : (s + 1) ^ (6 * (s + 1)) ≤ (2 ^ (s / 7)) ^ (6 * (s + 1)) := Nat.pow_le_pow_left hs7 _
+    rw [← Nat.pow_mul] at h1
+    rw [Nat.pow_add]; exact Nat.mul_le_mul_left 8 h1
+  have hlhs_pow2 : 2 ^ (s * s) ≤ 4 ^ m := by
+    have h2m : s * s ≤ 2 * m := hs_le
+    rw [show 4 ^ m = 2 ^ (2 * m) by rw [Nat.pow_mul]]
+    exact Nat.pow_le_pow_right (by decide) h2m
+  have hexp_lt : 3 + (s / 7) * (6 * (s + 1)) < s * s := by
+    have h1 : 7 * (s / 7) ≤ s := by omega
+    have h2 : 7 * ((s / 7) * (6 * (s + 1))) ≤ s * (6 * (s + 1)) := by
+      rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ h1
+    have h3 : s * (6 * (s + 1)) = 6 * (s * s) + 6 * s := by
+      rw [Nat.mul_add, Nat.mul_one, Nat.mul_add, Nat.mul_left_comm, Nat.mul_comm s 6]
+    have h4 : 6 * s + 21 < s * s := by
+      have : 42 * s ≤ s * s := Nat.mul_le_mul_right s hs42
+      omega
+    omega
+  have hstrict : 2 ^ (3 + (s / 7) * (6 * (s + 1))) < 2 ^ (s * s) :=
+    Nat.pow_lt_pow_right (by decide) hexp_lt
+  have htot := Nat.le_trans hlhs_pow2 (Nat.le_trans hcube hrhs_pow2)
+  omega
+
+private def isPrimeBound_s79 (q s : Nat) : Bool :=
+  decide (2 ≤ q ∧ q < (s + 1) * (s + 1)) && (List.range (s + 1)).all (fun d => decide (d < 2 ∨ q % d ≠ 0))
+
+private theorem isPrimeBound_sound_s79 {q s : Nat} (h : isPrimeBound_s79 q s = true) : IsPrimeNat q := by
+  unfold isPrimeBound_s79 at h
+  rw [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+  refine ⟨h.1.1, fun d hd2 hdlt hmod => ?_⟩
+  by_cases hle : d ≤ s
+  · have hmem : d ∈ List.range (s + 1) := List.mem_range.mpr (by omega)
+    have hd_ok := decide_eq_true_eq.mp (h.2 d hmem)
+    omega
+  · have hmul : q = d * (q / d) := by
+      have := Nat.div_add_mod q d; rw [hmod, Nat.add_zero] at this; exact this.symm
+    have hq_div_le : q / d ≤ s := by
+      have hgt : s + 1 ≤ d := by omega
+      have hlt_sq : q < (s + 1) * (s + 1) := h.1.2
+      apply Classical.byContradiction; intro hgt2
+      have h1 : (s + 1) * (s + 1) ≤ d * (q / d) := Nat.mul_le_mul hgt (by omega)
+      omega
+    have hq_div_ge2 : 2 ≤ q / d := by
+      cases hqd : q / d with
+      | zero => rw [hqd, Nat.mul_zero] at hmul; omega
+      | succ k =>
+          cases k with
+          | zero => rw [hqd, Nat.mul_one] at hmul; omega
+          | succ _ => omega
+    have hq_div_mod : q % (q / d) = 0 :=
+      Nat.mod_eq_zero_of_dvd ⟨d, by rw [Nat.mul_comm]; exact hmul⟩
+    have hmem : q / d ∈ List.range (s + 1) := List.mem_range.mpr (by omega)
+    have hqd_ok := decide_eq_true_eq.mp (h.2 (q / d) hmem)
+    omega
+
+private theorem ladder_primes_s79 :
+    IsPrimeNat 2 ∧ IsPrimeNat 3 ∧ IsPrimeNat 5 ∧ IsPrimeNat 7 ∧
+    IsPrimeNat 13 ∧ IsPrimeNat 23 ∧ IsPrimeNat 43 ∧ IsPrimeNat 83 ∧
+    IsPrimeNat 163 ∧ IsPrimeNat 317 ∧ IsPrimeNat 631 ∧ IsPrimeNat 1259 := by
+  refine ⟨isPrimeBound_sound_s79 (s := 1) (by decide), isPrimeBound_sound_s79 (s := 1) (by decide),
+          isPrimeBound_sound_s79 (s := 2) (by decide), isPrimeBound_sound_s79 (s := 2) (by decide),
+          isPrimeBound_sound_s79 (s := 3) (by decide), isPrimeBound_sound_s79 (s := 4) (by decide),
+          isPrimeBound_sound_s79 (s := 6) (by decide), isPrimeBound_sound_s79 (s := 9) (by decide),
+          isPrimeBound_sound_s79 (s := 12) (by decide), isPrimeBound_sound_s79 (s := 17) (by decide),
+          isPrimeBound_sound_s79 (s := 25) (by decide), isPrimeBound_sound_s79 (s := 35) (by decide)⟩
+
+/-- **Bertrand's Postulate (Erdős 1932, Pure Core Lean 4)**:
+    For EVERY `m ≥ 1`, there exists a prime `q` with `m < q ≤ 2 * m`. -/
+theorem bertrand_postulate (m : Nat) (hm : 1 ≤ m) :
+    ∃ q : Nat, IsPrimeNat q ∧ m < q ∧ q ≤ 2 * m := by
+  by_cases hbig : 882 ≤ m
+  · exact bertrand_large_s79 hbig
+  · obtain ⟨p2, p3, p5, p7, p13, p23, p43, p83, p163, p317, p631, p1259⟩ := ladder_primes_s79
+    by_cases h1 : m < 2
+    · exact ⟨2, p2, by omega, by omega⟩
+    · by_cases h2 : m < 3
+      · exact ⟨3, p3, by omega, by omega⟩
+      · by_cases h3 : m < 5
+        · exact ⟨5, p5, by omega, by omega⟩
+        · by_cases h4 : m < 7
+          · exact ⟨7, p7, by omega, by omega⟩
+          · by_cases h5 : m < 13
+            · exact ⟨13, p13, by omega, by omega⟩
+            · by_cases h6 : m < 23
+              · exact ⟨23, p23, by omega, by omega⟩
+              · by_cases h7 : m < 43
+                · exact ⟨43, p43, by omega, by omega⟩
+                · by_cases h8 : m < 83
+                  · exact ⟨83, p83, by omega, by omega⟩
+                  · by_cases h9 : m < 163
+                    · exact ⟨163, p163, by omega, by omega⟩
+                    · by_cases h10 : m < 317
+                      · exact ⟨317, p317, by omega, by omega⟩
+                      · by_cases h11 : m < 631
+                        · exact ⟨631, p631, by omega, by omega⟩
+                        · exact ⟨1259, p1259, by omega, by omega⟩
+
+private theorem exists_prime_in_half_range_s79 {n : Nat} (hn : 4 ≤ n) :
+    ∃ q : Nat, 3 ≤ q ∧ IsPrimeNat q ∧ q + 1 ≤ n ∧ n ≤ 2 * q - 1 := by
+  by_cases h45 : n ≤ 5
+  · exact ⟨3, by decide, ladder_primes_s79.2.1, by omega, by omega⟩
+  · obtain ⟨q, hqp, hlo, hhi⟩ := bertrand_postulate (n / 2) (by omega)
+    have hq_ne_even : n % 2 = 0 → q ≠ n := fun hev heq => by
+      subst heq
+      exact hqp.2 2 (by decide) (by omega) hev
+    have hq_lt_n : q < n := by
+      by_cases hev : n % 2 = 0
+      · have : q ≤ n := by omega
+        have := hq_ne_even hev
+        omega
+      · omega
+    exact ⟨q, by omega, hqp, by omega, by omega⟩
+
+/-! #### Part E: Universal `(2/n)` Domination & Historic All-`n` `χ_d(H_p^n) = γ(H_p^n) + p` -/
+
+/-- **Universal Factor-of-2 Domination Upper Bound on `H_p^n` (`∀ n ≥ 4, p ≥ 2n`)**:
+    Matches the universal sphere-packing lower bound `(1/n) * p^{n-1}` to within a constant factor of `2`
+    for EVERY `n ≥ 4`! -/
+theorem hanoi_dom_universal_two_over_n {n p : Nat} (hn : 4 ≤ n) (hp : 2 * n ≤ p) :
+    ∃ L : List (State p n),
+      IsDomList (HanoiAdj (p := p) (n := n)) L ∧
+      n * L.length ≤ 2 * ((p + n) ^ (n - 1) + 3 * n ^ 4 * p ^ (n - 2)) := by
+  obtain ⟨q, hq3, hqp, hqlo, hqhi⟩ := exists_prime_in_half_range_s79 hn
+  obtain ⟨L, hdom, hlen⟩ := hanoi_prime_dom_asymp_one_over_q (p := p) hq3 hqp hqlo (by omega)
+  refine ⟨L, hdom, ?_⟩
+  have h1 : (p + q - 1) ^ q * p ^ (n - (q + 1)) ≤ (p + n) ^ (n - 1) := by
+    calc (p + q - 1) ^ q * p ^ (n - (q + 1))
+        ≤ (p + n) ^ q * (p + n) ^ (n - (q + 1)) :=
+          Nat.mul_le_mul (Nat.pow_le_pow_left (by omega) q) (Nat.pow_le_pow_left (by omega) _)
+      _ = (p + n) ^ (q + (n - (q + 1))) := (Nat.pow_add ..).symm
+      _ = (p + n) ^ (n - 1) := by congr 1; omega
+  have h2 : 3 * q * (q + 1) ^ 3 * p ^ (q - 1) * p ^ (n - (q + 1)) ≤ 3 * n ^ 4 * p ^ (n - 2) := by
+    rw [Nat.mul_assoc (3 * q * (q + 1) ^ 3), ← Nat.pow_add, show q - 1 + (n - (q + 1)) = n - 2 by omega]
+    apply Nat.mul_le_mul_right
+    have hq4 : q * (q + 1) ^ 3 ≤ n ^ 4 := by
+      calc q * (q + 1) ^ 3 ≤ n * n ^ 3 := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) 3)
+        _ = n ^ 4 := by rw [Nat.mul_comm, ← Nat.pow_succ]
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 3 hq4
+  have hq_ub : q * L.length ≤ (p + n) ^ (n - 1) + 3 * n ^ 4 * p ^ (n - 2) := by
+    rw [Nat.add_mul] at hlen
+    exact Nat.le_trans hlen (Nat.add_le_add h1 h2)
+  calc n * L.length ≤ (2 * q) * L.length := Nat.mul_le_mul_right _ (by omega)
+    _ = 2 * (q * L.length) := Nat.mul_assoc ..
+    _ ≤ 2 * ((p + n) ^ (n - 1) + 3 * n ^ 4 * p ^ (n - 2)) := Nat.mul_le_mul_left 2 hq_ub
+
+private theorem pow_add_le_s79 {p q : Nat} (hp : 2 * q ^ 2 ≤ p) :
+    ∀ k ≤ q, (p + q) ^ k ≤ p ^ k + 2 * k * q * p ^ (k - 1)
+  | 0, _ => by simp
+  | k + 1, hk => by
+      have ih := pow_add_le_s79 hp k (by omega)
+      rw [Nat.pow_succ, Nat.pow_succ]
+      cases k with
+      | zero => simp; omega
+      | succ k' =>
+          have hmul : (p + q) ^ (k' + 1) * (p + q) ≤
+              (p ^ (k' + 1) + 2 * (k' + 1) * q * p ^ k') * (p + q) :=
+            Nat.mul_le_mul_right (p + q) ih
+          have hexp : (p ^ (k' + 1) + 2 * (k' + 1) * q * p ^ k') * (p + q) =
+              p ^ (k' + 1) * p + (2 * (k' + 1) + 1) * q * p ^ (k' + 1) + 2 * (k' + 1) * q * q * p ^ k' := by
+            rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]
+            have t1 : 2 * (k' + 1) * q * p ^ k' * p = (2 * (k' + 1)) * q * p ^ (k' + 1) := by
+              rw [Nat.mul_assoc (2 * (k' + 1) * q), ← Nat.pow_succ]
+            have t2 : p ^ (k' + 1) * q = 1 * q * p ^ (k' + 1) := by rw [Nat.one_mul, Nat.mul_comm]
+            have t3 : 2 * (k' + 1) * q * p ^ k' * q = 2 * (k' + 1) * q * q * p ^ k' := by
+              rw [Nat.mul_right_comm (2 * (k' + 1) * q) (p ^ k') q]
+            rw [t1, t3]
+            have t4 : (2 * (k' + 1) + 1) * q * p ^ (k' + 1) =
+                (2 * (k' + 1)) * q * p ^ (k' + 1) + p ^ (k' + 1) * q := by
+              rw [Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.mul_comm q (p ^ (k' + 1))]
+            omega
+          have htail : 2 * (k' + 1) * q * q * p ^ k' ≤ q * p ^ (k' + 1) := by
+            have h1 : 2 * (k' + 1) * q ≤ p := by
+              have hq2 : q ^ 2 = q * q := Nat.pow_two q
+              have : 2 * (k' + 1) * q ≤ 2 * q * q := Nat.mul_le_mul_right q (Nat.mul_le_mul_left 2 (by omega))
+              rw [hq2, ← Nat.mul_assoc] at hp; omega
+            calc 2 * (k' + 1) * q * q * p ^ k'
+                = (2 * (k' + 1) * q) * (q * p ^ k') := by simp only [Nat.mul_assoc]
+              _ ≤ p * (q * p ^ k') := Nat.mul_le_mul_right _ h1
+              _ = q * (p ^ k' * p) := by simp only [Nat.mul_left_comm, Nat.mul_comm]
+              _ = q * p ^ (k' + 1) := by rw [← Nat.pow_succ]
+          have hgoal : (2 * (k' + 1) + 1) * q * p ^ (k' + 1) + q * p ^ (k' + 1) =
+              2 * (k' + 1 + 1) * q * p ^ (k' + 1) := by
+            rw [← Nat.add_mul]; congr 1
+            rw [show 2 * (k' + 1 + 1) = (2 * (k' + 1) + 1) + 1 by omega,
+                Nat.add_mul (2 * (k' + 1) + 1) 1 q, Nat.one_mul]
+          rw [hexp] at hmul
+          rw [show k' + 1 + 1 - 1 = k' + 1 by omega]
+          omega
+
+/-- **HISTORIC 2-PARAMETER LANDMARK THEOREM (`v37.0.0`)**:
+    For **EVERY `n ≥ 3`** and **EVERY `p ≥ 4 * n^6 + 1`** (explicit degree-6 polynomial cutoff),
+    exact **`χ_d(H_p^n) = γ(H_p^n) + p`**! -/
+theorem dominator_chromatic_hanoi_all_n_exact_ge_poly {n p : Nat} (hn : 3 ≤ n) (hp : 4 * n ^ 6 + 1 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p n), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := n)) L) ∧
+       (∀ L : List (State p n), IsDomList (HanoiAdj (p := p) (n := n)) L → γ ≤ L.length)) ∧
+      (∃ c : State p n → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := n)) (γ + p) c) ∧
+      (∀ k (c : State p n → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := n)) k c → γ + p ≤ k) := by
+  by_cases hn3 : n = 3
+  · subst hn3
+    exact dominator_chromatic_hanoi_n3_exact_ge_3 (by omega)
+  · have hn4 : 4 ≤ n := by omega
+    obtain ⟨q, hq3, hqp, hqlo, hqhi⟩ := exists_prime_in_half_range_s79 hn4
+    have hnq_gap : n ^ 2 + 1 ≤ (2 * n - 1) * q := by
+      have h2q : n + 1 ≤ 2 * q := by omega
+      have h1 : (2 * n - 1) * (n + 1) ≤ (2 * n - 1) * (2 * q) := Nat.mul_le_mul_left _ h2q
+      have h2 : (2 * n - 1) * (n + 1) = 2 * n ^ 2 + n - 1 := by
+        rw [Nat.pow_two, Nat.mul_add, Nat.mul_one]
+        have h3 : (2 * n - 1) * n + n = 2 * n * n := by
+          rw [show (2 * n - 1) * n + n = (2 * n - 1) * n + 1 * n by rw [Nat.one_mul],
+              ← Nat.add_mul, show 2 * n - 1 + 1 = 2 * n by omega]
+        have h4 : 2 * n * n = 2 * (n * n) := Nat.mul_assoc 2 n n
+        omega
+      have h3 : (2 * n - 1) * (2 * q) = 2 * ((2 * n - 1) * q) := by
+        rw [← Nat.mul_assoc, Nat.mul_comm (2 * n - 1) 2, Nat.mul_assoc]
+      omega
+    have hn_le_p : n + 1 ≤ p := by
+      have h1 : n ≤ n ^ 6 := Nat.le_self_pow (by decide) n
+      omega
+    have h2q2_le_p : 2 * q ^ 2 ≤ p := by
+      have h1 : q ^ 2 ≤ n ^ 6 := by
+        calc q ^ 2 ≤ n ^ 2 := Nat.pow_le_pow_left (by omega) 2
+          _ ≤ n ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
+      omega
+    have h2q_le_p : 2 * q ≤ p := by
+      have hq_le_q2 : q ≤ q ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self q
+      omega
+    obtain ⟨L, hdom, hqL⟩ := hanoi_prime_dom_asymp_one_over_q (p := p) hq3 hqp hqlo h2q_le_p
+    apply dominator_chromatic_hanoi_all_pn_exact_of_ub (B := L.length) hn hn_le_p ⟨L, hdom, Nat.le_refl _⟩
+    -- Prove (n * (hanoiMaxDeg p n + 1) - 1) * L.length < (n - 1) * p^n + hanoiMaxDeg p n * p^(n-1)
+    have hmaxD : hanoiMaxDeg p n = n * p - n * (n + 1) / 2 := by
+      unfold hanoiMaxDeg; dsimp only
+      have hmin : min n (p - 1) = n := by omega
+      rw [hmin]
+    have htri_le : n * (n + 1) / 2 ≤ n ^ 2 := by
+      have h1 : n * (n + 1) ≤ 2 * n ^ 2 := by
+        rw [Nat.pow_two, Nat.mul_add, Nat.mul_one]
+        have : n ≤ n * n := Nat.le_mul_self n
+        omega
+      omega
+    have hcoeff_le : n * (hanoiMaxDeg p n + 1) - 1 ≤ n ^ 2 * p := by
+      rw [hmaxD, Nat.pow_two]
+      have h1 : n * (n + 1) / 2 ≥ 1 := by
+        have : 2 ≤ n * (n + 1) := by have : 4 * 5 ≤ n * (n + 1) := Nat.mul_le_mul hn4 (by omega); omega
+        omega
+      have hnp : n * (n + 1) / 2 ≤ n * p := by
+        have : n * (n + 1) ≤ n * p := Nat.mul_le_mul_left n hn_le_p
+        omega
+      have h2 : n * p - n * (n + 1) / 2 + 1 ≤ n * p := by omega
+      calc n * (n * p - n * (n + 1) / 2 + 1) - 1
+          ≤ n * (n * p) := Nat.le_trans (Nat.sub_le _ 1) (Nat.mul_le_mul_left n h2)
+        _ = n * n * p := (Nat.mul_assoc n n p).symm
+    -- Bound q * L.length ≤ p^(n-1) + (2*q^2 + 3*q*(q+1)^3) * p^(n-2)
+    have hpow_q : (p + q - 1) ^ q ≤ p ^ q + 2 * q ^ 2 * p ^ (q - 1) := by
+      have h1 : (p + q - 1) ^ q ≤ (p + q) ^ q := Nat.pow_le_pow_left (by omega) q
+      have h2 := pow_add_le_s79 h2q2_le_p q (Nat.le_refl q)
+      rw [show 2 * q * q = 2 * q ^ 2 by rw [Nat.pow_two, Nat.mul_assoc]] at h2
+      exact Nat.le_trans h1 h2
+    have hqL_ub : q * L.length ≤ p ^ (n - 1) + (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 2) := by
+      have h1 : (p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1) ≤
+          p ^ q + (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (q - 1) := by
+        rw [Nat.add_mul]; omega
+      have h2 := Nat.le_trans hqL (Nat.mul_le_mul_right (p ^ (n - (q + 1))) h1)
+      rw [Nat.add_mul, ← Nat.pow_add, Nat.mul_assoc, ← Nat.pow_add,
+          show q + (n - (q + 1)) = n - 1 by omega, show q - 1 + (n - (q + 1)) = n - 2 by omega] at h2
+      exact h2
+    -- Multiply desired strict inequality by q > 0
+    have hLHS_q : q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length) ≤
+        n ^ 2 * p ^ n + n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 1) := by
+      have hp1 : p * p ^ (n - 1) = p ^ n := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+      have hp2 : p * p ^ (n - 2) = p ^ (n - 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+      calc q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length)
+          = (n * (hanoiMaxDeg p n + 1) - 1) * (q * L.length) := by rw [Nat.mul_left_comm]
+        _ ≤ (n ^ 2 * p) * (p ^ (n - 1) + (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 2)) :=
+            Nat.mul_le_mul hcoeff_le hqL_ub
+        _ = n ^ 2 * (p * p ^ (n - 1)) + n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * (p * p ^ (n - 2)) := by
+            rw [Nat.mul_add]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+        _ = n ^ 2 * p ^ n + n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 1) := by rw [hp1, hp2]
+    have hRHS_lb : (2 * n - 1) * p ^ n ≤ (n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1) + n ^ 2 * p ^ (n - 1) := by
+      rw [hmaxD]
+      have hp1 : p * p ^ (n - 1) = p ^ n := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+      have hsub : n * p - n * (n + 1) / 2 + n ^ 2 ≥ n * p := by omega
+      have h1 : (n * p - n * (n + 1) / 2) * p ^ (n - 1) + n ^ 2 * p ^ (n - 1) ≥ n * p ^ n := by
+        rw [← Nat.add_mul]
+        calc n * p ^ n = (n * p) * p ^ (n - 1) := by rw [Nat.mul_assoc, hp1]
+          _ ≤ (n * p - n * (n + 1) / 2 + n ^ 2) * p ^ (n - 1) := Nat.mul_le_mul_right _ hsub
+      have h2 : (n - 1) * p ^ n + n * p ^ n = (2 * n - 1) * p ^ n := by
+        rw [← Nat.add_mul]; congr 1; omega
+      omega
+    have hRHS_q : (n ^ 2 + 1) * p ^ n ≤
+        q * ((n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1)) + q * n ^ 2 * p ^ (n - 1) := by
+      have h1 := Nat.mul_le_mul_left q hRHS_lb
+      rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm q (2 * n - 1)] at h1
+      have h2 : (n ^ 2 + 1) * p ^ n ≤ (2 * n - 1) * q * p ^ n := Nat.mul_le_mul_right _ hnq_gap
+      rw [← Nat.mul_assoc q (n ^ 2)] at h1
+      exact Nat.le_trans h2 h1
+    have hcoeff_small : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) + q * n ^ 2 < p := by
+      have hinner : 2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q ≤ 4 * n ^ 4 := by
+        have hq3' : (q + 1) ^ 3 ≤ n ^ 3 := Nat.pow_le_pow_left (by omega) 3
+        have h1 : 3 * q * (q + 1) ^ 3 ≤ 3 * n ^ 4 := by
+          calc 3 * q * (q + 1) ^ 3 = 3 * (q * (q + 1) ^ 3) := Nat.mul_assoc ..
+            _ ≤ 3 * (n * n ^ 3) := Nat.mul_le_mul_left 3 (Nat.mul_le_mul (by omega) hq3')
+            _ = 3 * n ^ 4 := by rw [Nat.mul_comm n (n ^ 3), ← Nat.pow_succ]
+        have h2 : 2 * q ^ 2 + q ≤ n ^ 4 := by
+          have hq2 : q ^ 2 ≤ n ^ 2 := Nat.pow_le_pow_left (by omega) 2
+          have hn2 : 3 * n ^ 2 ≤ n ^ 4 := by
+            have : 16 * n ^ 2 ≤ n ^ 2 * n ^ 2 := Nat.mul_le_mul_right _ (by rw [Nat.pow_two]; exact Nat.mul_le_mul hn4 hn4)
+            rw [← Nat.pow_add] at this
+            change 16 * n ^ 2 ≤ n ^ 4 at this
+            omega
+          have hq_le_n2 : q ≤ n ^ 2 := Nat.le_trans (by omega : q ≤ n) (by rw [Nat.pow_two]; exact Nat.le_mul_self n)
+          omega
+        omega
+      have htot : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) + q * n ^ 2 ≤ 4 * n ^ 6 := by
+        have hfac : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) + q * n ^ 2 =
+            n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q) := by
+          rw [Nat.mul_comm q (n ^ 2), ← Nat.mul_add]
+        rw [hfac]
+        calc n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q)
+            ≤ n ^ 2 * (4 * n ^ 4) := Nat.mul_le_mul_left _ hinner
+          _ = 4 * (n ^ 2 * n ^ 4) := by rw [Nat.mul_left_comm]
+          _ = 4 * n ^ 6 := by rw [← Nat.pow_add]
+      omega
+    have hstrict_q : q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length) <
+        q * ((n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1)) := by
+      have hpow_pos : 0 < p ^ (n - 1) := Nat.pow_pos (by omega)
+      have hp1 : p * p ^ (n - 1) = p ^ n := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+      have hgap : (n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) + q * n ^ 2) * p ^ (n - 1) < p ^ n := by
+        rw [← hp1]; exact Nat.mul_lt_mul_of_pos_right hcoeff_small hpow_pos
+      rw [Nat.add_mul] at hgap
+      rw [Nat.add_mul, Nat.one_mul] at hRHS_q
+      omega
+    exact Nat.lt_of_mul_lt_mul_left hstrict_q
+
+/-! #### Part F: Sharp Concrete `n = 6` Infinite-Family Corollary (`∀ p ≥ 6172`) -/
+
+private theorem hanoiMaxDeg_n6_s79 {p : Nat} (hp : 7 ≤ p) : hanoiMaxDeg p 6 = 6 * p - 21 := by
+  unfold hanoiMaxDeg; dsimp only
+  have hmin : min 6 (p - 1) = 6 := by omega
+  rw [hmin]
+
+private theorem n6_ineq_small_s79 : ∀ i : Fin 15,
+    let p := 6172 + i.val
+    (6 * (6 * p - 20) - 1) * (625 * ((p + 4) / 5) ^ 5 + 648 * p ^ 4) <
+      5 * p ^ 6 + (6 * p - 21) * p ^ 5 := by decide
+
+private theorem n6_ineq_ge_6172_s79 {p : Nat} (hp : 6172 ≤ p) :
+    (6 * (6 * p - 20) - 1) * (625 * ((p + 4) / 5) ^ 5 + 648 * p ^ 4) <
+      5 * p ^ 6 + (6 * p - 21) * p ^ 5 := by
+  by_cases hlt : p < 6187
+  · have h := n6_ineq_small_s79 ⟨p - 6172, by omega⟩
+    dsimp only at h
+    have heq : 6172 + (p - 6172) = p := by omega
+    rwa [heq] at h
+  · have hp6187 : 6187 ≤ p := by omega
+    let m := (p + 4) / 5
+    have h5m : 5 * m ≤ p + 4 := by dsimp only [m]; omega
+    have hpow5 : 3125 * m ^ 5 ≤ (p + 4) ^ 5 := by
+      have h1 : (5 * m) ^ 5 ≤ (p + 4) ^ 5 := Nat.pow_le_pow_left h5m 5
+      rw [Nat.mul_pow] at h1
+      exact h1
+    have hp4_5 : (p + 4) ^ 5 ≤ p ^ 5 + 22 * p ^ 4 := by
+      have h2 : (p + 4) ^ 2 = p ^ 2 + 8 * p + 16 := by
+        rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add, ← Nat.pow_two, Nat.mul_comm p 4]; omega
+      have h3 : (p + 4) ^ 3 ≤ p ^ 3 + 13 * p ^ 2 := by
+        have hp3 : p ^ 3 = p ^ 2 * p := Nat.pow_succ p 2
+        have hp2 : p ^ 2 = p * p := Nat.pow_two p
+        rw [Nat.pow_succ, h2, Nat.add_mul, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_add,
+            ← hp3, Nat.mul_comm (p ^ 2) 4, Nat.mul_assoc 8 p p, ← hp2]
+        have hsmall : 48 * p + 64 ≤ p ^ 2 := by
+          rw [hp2]; have : 6187 * p ≤ p * p := Nat.mul_le_mul_right p hp6187; omega
+        omega
+      have h4 : (p + 4) ^ 4 ≤ p ^ 4 + 17 * p ^ 3 + 52 * p ^ 2 := by
+        have hp4 : p ^ 4 = p ^ 3 * p := Nat.pow_succ p 3
+        have hp3 : p ^ 3 = p ^ 2 * p := Nat.pow_succ p 2
+        calc (p + 4) ^ 4 = (p + 4) ^ 3 * (p + 4) := Nat.pow_succ _ 3
+          _ ≤ (p ^ 3 + 13 * p ^ 2) * (p + 4) := Nat.mul_le_mul_right _ h3
+          _ = p ^ 4 + 17 * p ^ 3 + 52 * p ^ 2 := by
+              rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, ← hp4, Nat.mul_comm (p ^ 3) 4,
+                  Nat.mul_assoc 13 (p ^ 2) p, ← hp3]; omega
+      have hp5 : p ^ 5 = p ^ 4 * p := Nat.pow_succ p 4
+      have hp4 : p ^ 4 = p ^ 3 * p := Nat.pow_succ p 3
+      have hp3 : p ^ 3 = p ^ 2 * p := Nat.pow_succ p 2
+      have hsmall : 120 * p ^ 3 + 208 * p ^ 2 ≤ p ^ 4 := by
+        have h1 : 208 * p ^ 2 ≤ p ^ 3 := by rw [hp3, Nat.mul_comm (p ^ 2) p]; exact Nat.mul_le_mul_right (p ^ 2) (by omega)
+        have h2 : 121 * p ^ 3 ≤ p ^ 4 := by rw [hp4, Nat.mul_comm (p ^ 3) p]; exact Nat.mul_le_mul_right (p ^ 3) (by omega)
+        omega
+      have hexp5 : (p ^ 4 + 17 * p ^ 3 + 52 * p ^ 2) * (p + 4) =
+          p ^ 5 + 21 * p ^ 4 + 120 * p ^ 3 + 208 * p ^ 2 := by
+        rw [Nat.add_mul, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_add,
+            ← hp5, Nat.mul_comm (p ^ 4) 4, Nat.mul_assoc 17 (p ^ 3) p, ← hp4,
+            Nat.mul_assoc 52 (p ^ 2) p, ← hp3]; omega
+      have h5' : (p + 4) ^ 5 ≤ p ^ 5 + 21 * p ^ 4 + 120 * p ^ 3 + 208 * p ^ 2 := by
+        calc (p + 4) ^ 5 = (p + 4) ^ 4 * (p + 4) := Nat.pow_succ _ 4
+          _ ≤ (p ^ 4 + 17 * p ^ 3 + 52 * p ^ 2) * (p + 4) := Nat.mul_le_mul_right _ h4
+          _ = p ^ 5 + 21 * p ^ 4 + 120 * p ^ 3 + 208 * p ^ 2 := hexp5
+      omega
+    have hB5 : 5 * (625 * m ^ 5 + 648 * p ^ 4) ≤ p ^ 5 + 3262 * p ^ 4 := by omega
+    have hLHS5 : 5 * ((6 * (6 * p - 20) - 1) * (625 * m ^ 5 + 648 * p ^ 4)) ≤
+        (36 * p) * (p ^ 5 + 3262 * p ^ 4) := by
+      have h36 : 6 * (6 * p - 20) - 1 ≤ 36 * p := by omega
+      rw [Nat.mul_left_comm]
+      exact Nat.mul_le_mul h36 hB5
+    have hp6 : p ^ 6 = p * p ^ 5 := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hp5 : p ^ 5 = p * p ^ 4 := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hRHS5 : 5 * (5 * p ^ 6 + (6 * p - 21) * p ^ 5) = (55 * p - 105) * p ^ 5 := by
+      rw [hp6, show 5 * (p * p ^ 5) = (5 * p) * p ^ 5 from (Nat.mul_assoc ..).symm,
+          ← Nat.add_mul, ← Nat.mul_assoc]
+      congr 1; omega
+    have hLHS_exp : (36 * p) * (p ^ 5 + 3262 * p ^ 4) = (36 * p + 117432) * p ^ 5 := by
+      have ht : 36 * p * (3262 * p ^ 4) = 117432 * p ^ 5 := by
+        calc 36 * p * (3262 * p ^ 4) = (36 * 3262) * (p * p ^ 4) := by simp only [Nat.mul_assoc, Nat.mul_left_comm]
+          _ = 117432 * p ^ 5 := by rw [← hp5]
+      rw [Nat.mul_add, ht, ← Nat.add_mul]
+    have hstrict : (36 * p + 117432) * p ^ 5 < (55 * p - 105) * p ^ 5 :=
+      Nat.mul_lt_mul_of_pos_right (by omega) (Nat.pow_pos (by omega))
+    change (6 * (6 * p - 20) - 1) * (625 * m ^ 5 + 648 * p ^ 4) < _
+    omega
+
+/-- **FIRST Sharp Unconditional Infinite-Family Exact Dominator Chromatic Theorem for `n = 6` (`v37.0.0`)**:
+    For ALL `p ≥ 6172`, exact `χ_d(H_p^6) = γ(H_p^6) + p`! -/
+theorem dominator_chromatic_hanoi_n6_exact_ge_6172 {p : Nat} (hp : 6172 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p 6), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := 6)) L) ∧
+       (∀ L : List (State p 6), IsDomList (HanoiAdj (p := p) (n := 6)) L → γ ≤ L.length)) ∧
+      (∃ c : State p 6 → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := 6)) (γ + p) c) ∧
+      (∀ k (c : State p 6 → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := 6)) k c → γ + p ≤ k) := by
+  apply dominator_chromatic_hanoi_all_pn_exact_of_ub (by decide) (by omega)
+    (hanoi_H6_dom_one_fifth_upper (by omega))
+  rw [hanoiMaxDeg_n6_s79 (by omega)]
+  have h1 : 6 * p - 21 + 1 = 6 * p - 20 := by omega
+  rw [h1]
+  exact n6_ineq_ge_6172_s79 hp
+
+/-!
+### Track 3 (`v37.0.0`): Full Super-Diagonal Band Radius `rad(H_p^{p+k}) ≤ ⌊3p/2⌋ + 4k + 3`,
+Growing `Ω(p)` Diameter–Radius Gap, & Complete Self-Centeredness Classification Across `n ≤ 2p - 3` (`p ≥ 6`)
+- `hanoi_superdiag_band_radius_le`: For ALL `p ≥ 6` and ALL `1 ≤ k ≤ p - 3`, `rad(H_p^{p+k}) ≤ ⌊3p/2⌋ + 4k + 3`.
+- `hanoi_superdiag_band_not_self_centered`: For ALL `p ≥ 6` and ALL `1 ≤ k ≤ p - 3`, `H_p^{p+k}` is NOT self-centered.
+- `hanoi_superdiag_band_diam_rad_gap`: For ALL `p ≥ 6` and ALL `1 ≤ k ≤ p - 3`, `diam - rad ≥ ⌈p/2⌉ - 2 → ∞`.
+- `hanoi_self_centered_band_iff`: Complete self-centeredness iff across `n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2p - 3) ∨ p ≤ 3 ∨ n ≤ 3`.
+-/
+
+private def splitState_s79b {p k : Nat} (lo : State p p) (hi : State p k) : State p (p + k) :=
+  fun i => if h : i.val < p then lo ⟨i.val, h⟩ else hi ⟨i.val - p, by have := i.isLt; omega⟩
+
+private theorem splitState_lt_s79b {p k : Nat} (lo : State p p) (hi : State p k) (i : Fin (p + k)) (h : i.val < p) :
+    splitState_s79b lo hi i = lo ⟨i.val, h⟩ := by
+  unfold splitState_s79b; rw [dite_eq_left h]
+
+private theorem splitState_ge_s79b {p k : Nat} (lo : State p p) (hi : State p k) (i : Fin (p + k)) (h : ¬ i.val < p) :
+    splitState_s79b lo hi i = hi ⟨i.val - p, by have := i.isLt; omega⟩ := by
+  unfold splitState_s79b; rw [dite_eq_right h]
+
+private theorem hanoiAdj_split_lo_s79b {p k : Nat} {lo1 lo2 : State p p} (hi : State p k)
+    (h : HanoiAdj lo1 lo2) : HanoiAdj (splitState_s79b lo1 hi) (splitState_s79b lo2 hi) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨d.val, by omega⟩, ?_, ?_, ?_⟩
+  · rw [splitState_lt_s79b lo1 hi _ d.isLt, splitState_lt_s79b lo2 hi _ d.isLt]; exact hne
+  · intro i hi_ne
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s79b lo1 hi i hlt, splitState_lt_s79b lo2 hi i hlt]
+      exact hsame ⟨i.val, hlt⟩ (fun e => hi_ne (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+    · rw [splitState_ge_s79b lo1 hi i hlt, splitState_ge_s79b lo2 hi i hlt]
+  · intro j hj
+    have hjp : j.val < p := Nat.lt_trans hj d.isLt
+    rw [splitState_lt_s79b lo1 hi j hjp, splitState_lt_s79b lo1 hi _ d.isLt, splitState_lt_s79b lo2 hi _ d.isLt]
+    exact htop ⟨j.val, hjp⟩ hj
+
+private theorem walk_split_lo_s79b {p k : Nat} (hi : State p k) :
+    ∀ {lo1 lo2 : State p p} {L : Nat},
+      Walk (HanoiAdj (p := p) (n := p)) lo1 lo2 L →
+      Walk (HanoiAdj (p := p) (n := p + k)) (splitState_s79b lo1 hi) (splitState_s79b lo2 hi) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_lo_s79b hi h) (walk_split_lo_s79b hi hw)
+
+private theorem hanoiAdj_split_hi_s79b {p k m : Nat} (lo : State p p) (emb : Fin m → Fin p)
+    (hinj : ∀ x y : Fin m, emb x = emb y → x = y)
+    (havoid : ∀ i : Fin p, ∀ x : Fin m, lo i ≠ emb x)
+    {s1 s2 : State m k} (h : HanoiAdj s1 s2) :
+    HanoiAdj (splitState_s79b lo (fun j => emb (s1 j))) (splitState_s79b lo (fun j => emb (s2 j))) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨p + d.val, by omega⟩, ?_, ?_, ?_⟩
+  · have hge : ¬ (⟨p + d.val, by omega⟩ : Fin (p + k)).val < p := by dsimp only; omega
+    rw [splitState_ge_s79b _ _ ⟨p + d.val, by omega⟩ hge, splitState_ge_s79b _ _ ⟨p + d.val, by omega⟩ hge]
+    have hfin : (⟨p + d.val - p, by omega⟩ : Fin k) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]
+    exact fun e => hne (hinj _ _ e)
+  · intro i hi_ne
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s79b _ _ i hlt, splitState_lt_s79b _ _ i hlt]
+    · rw [splitState_ge_s79b _ _ i hlt, splitState_ge_s79b _ _ i hlt]
+      have hne' : (⟨i.val - p, by have := i.isLt; omega⟩ : Fin k) ≠ d := fun e =>
+        hi_ne (Fin.ext (by have := congrArg Fin.val e; dsimp only at this ⊢; omega))
+      exact congrArg emb (hsame _ hne')
+  · intro j hj
+    have hge : ¬ (⟨p + d.val, by omega⟩ : Fin (p + k)).val < p := by dsimp only; omega
+    rw [splitState_ge_s79b _ _ ⟨p + d.val, by omega⟩ hge, splitState_ge_s79b _ _ ⟨p + d.val, by omega⟩ hge]
+    have hfin : (⟨p + d.val - p, by omega⟩ : Fin k) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]
+    by_cases hlt : j.val < p
+    · rw [splitState_lt_s79b _ _ j hlt]
+      exact ⟨havoid ⟨j.val, hlt⟩ (s1 d), havoid ⟨j.val, hlt⟩ (s2 d)⟩
+    · rw [splitState_ge_s79b _ _ j hlt]
+      have hlt' : (⟨j.val - p, by have := j.isLt; omega⟩ : Fin k).val < d.val := by dsimp only at hj ⊢; omega
+      have ht := htop ⟨j.val - p, by have := j.isLt; omega⟩ hlt'
+      exact ⟨fun e => ht.1 (hinj _ _ e), fun e => ht.2 (hinj _ _ e)⟩
+
+private theorem walk_split_hi_s79b {p k m : Nat} (lo : State p p) (emb : Fin m → Fin p)
+    (hinj : ∀ x y : Fin m, emb x = emb y → x = y)
+    (havoid : ∀ i : Fin p, ∀ x : Fin m, lo i ≠ emb x) :
+    ∀ {s1 s2 : State m k} {L : Nat},
+      Walk (HanoiAdj (p := m) (n := k)) s1 s2 L →
+      Walk (HanoiAdj (p := p) (n := p + k))
+        (splitState_s79b lo (fun j => emb (s1 j)))
+        (splitState_s79b lo (fun j => emb (s2 j))) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_hi_s79b lo emb hinj havoid h) (walk_split_hi_s79b lo emb hinj havoid hw)
+
+private def insertDesc_s79b {p : Nat} (x : Fin p) : List (Fin p) → List (Fin p)
+  | [] => [x]
+  | y :: ys => if y.val < x.val then x :: y :: ys else y :: insertDesc_s79b x ys
+
+private def sortDesc_s79b {p : Nat} : List (Fin p) → List (Fin p)
+  | [] => []
+  | x :: xs => insertDesc_s79b x (sortDesc_s79b xs)
+
+private theorem insertDesc_len_s79b {p : Nat} (x : Fin p) (L : List (Fin p)) :
+    (insertDesc_s79b x L).length = L.length + 1 := by
+  induction L with
+  | nil => rfl
+  | cons y ys ih =>
+      unfold insertDesc_s79b
+      by_cases h : y.val < x.val
+      · rw [ite_eq_left h]; rfl
+      · rw [ite_eq_right h, List.length_cons, ih]; rfl
+
+private theorem sortDesc_len_s79b {p : Nat} (L : List (Fin p)) :
+    (sortDesc_s79b L).length = L.length := by
+  induction L with
+  | nil => rfl
+  | cons x xs ih => unfold sortDesc_s79b; rw [insertDesc_len_s79b, ih]; rfl
+
+private theorem mem_insertDesc_s79b {p : Nat} (x z : Fin p) (L : List (Fin p)) :
+    z ∈ insertDesc_s79b x L ↔ z = x ∨ z ∈ L := by
+  induction L with
+  | nil => simp [insertDesc_s79b]
+  | cons y ys ih =>
+      unfold insertDesc_s79b
+      by_cases h : y.val < x.val
+      · rw [ite_eq_left h]; simp
+      · rw [ite_eq_right h, List.mem_cons, ih, List.mem_cons]
+        exact ⟨fun h1 => by rcases h1 with h1 | h1 | h1; exact Or.inr (Or.inl h1); exact Or.inl h1; exact Or.inr (Or.inr h1),
+               fun h1 => by rcases h1 with h1 | h1 | h1; exact Or.inr (Or.inl h1); exact Or.inl h1; exact Or.inr (Or.inr h1)⟩
+
+private theorem mem_sortDesc_s79b {p : Nat} (z : Fin p) (L : List (Fin p)) :
+    z ∈ sortDesc_s79b L ↔ z ∈ L := by
+  induction L with
+  | nil => simp [sortDesc_s79b]
+  | cons x xs ih => unfold sortDesc_s79b; rw [mem_insertDesc_s79b, ih, List.mem_cons]
+
+private def isDesc_s79b {p : Nat} : List (Fin p) → Prop
+  | [] => True
+  | x :: xs => (∀ y ∈ xs, y.val < x.val) ∧ isDesc_s79b xs
+
+private theorem insertDesc_isDesc_s79b {p : Nat} (x : Fin p) (L : List (Fin p))
+    (hnd : x ∉ L) (hd : isDesc_s79b L) : isDesc_s79b (insertDesc_s79b x L) := by
+  induction L with
+  | nil => unfold insertDesc_s79b isDesc_s79b; exact ⟨(fun _ h => nomatch h), trivial⟩
+  | cons y ys ih =>
+      unfold insertDesc_s79b
+      have hne : x ≠ y := fun e => hnd (by rw [e]; exact List.mem_cons_self ..)
+      have hxys : x ∉ ys := fun h => hnd (List.mem_cons_of_mem y h)
+      by_cases h : y.val < x.val
+      · rw [ite_eq_left h]
+        refine ⟨fun z hz => ?_, hd⟩
+        rcases List.mem_cons.mp hz with rfl | hzys
+        · exact h
+        · exact Nat.lt_trans (hd.1 z hzys) h
+      · rw [ite_eq_right h]
+        have hxy : x.val < y.val := by
+          have : x.val ≠ y.val := fun e => hne (Fin.ext e)
+          omega
+        refine ⟨fun z hz => ?_, ih hxys hd.2⟩
+        rcases (mem_insertDesc_s79b x z ys).mp hz with rfl | hzys
+        · exact hxy
+        · exact hd.1 z hzys
+
+private theorem sortDesc_isDesc_s79b {p : Nat} (L : List (Fin p)) (hnd : L.Nodup) :
+    isDesc_s79b (sortDesc_s79b L) := by
+  induction L with
+  | nil => trivial
+  | cons x xs ih =>
+      have h1 := List.nodup_cons.mp hnd
+      unfold sortDesc_s79b
+      exact insertDesc_isDesc_s79b x (sortDesc_s79b xs)
+        (fun h => h1.1 ((mem_sortDesc_s79b x xs).mp h)) (ih h1.2)
+
+private theorem isDesc_nodup_s79b {p : Nat} (L : List (Fin p)) (hd : isDesc_s79b L) : L.Nodup := by
+  induction L with
+  | nil => exact List.nodup_nil
+  | cons x xs ih =>
+      exact List.nodup_cons.mpr ⟨fun h => Nat.lt_irrefl x.val (hd.1 x h), ih hd.2⟩
+
+private def setDiscP_s79b {p : Nat} (u : State p p) (d q : Fin p) : State p p :=
+  fun i => if i = d then q else u i
+
+private theorem stack_desc_s79b {p : Nat} (e1 : Fin p) :
+    ∀ (L : List (Fin p)) (u : State p p),
+      isDesc_s79b L →
+      e1 ∉ L →
+      (∀ x ∈ L, u x = x) →
+      (∀ j : Fin p, ∀ x ∈ L, j.val < x.val → u j ≠ x ∧ u j ≠ e1) →
+      Walk (HanoiAdj (p := p) (n := p)) u (fun i => if L.contains i then e1 else u i) L.length
+  | [], u, _, _, _, _ => by
+      have heq : (fun i : Fin p => if ([] : List (Fin p)).contains i then e1 else u i) = u := by
+        funext i; rfl
+      rw [heq]; exact Walk.nil _
+  | x :: xs, u, hd, he1, hat, hfree => by
+      let u1 : State p p := setDiscP_s79b u x e1
+      have hxe1 : x ≠ e1 := fun e => he1 (by rw [e]; exact List.mem_cons_self ..)
+      have hux : u x = x := hat x (List.mem_cons_self ..)
+      have hadj : HanoiAdj u u1 := by
+        refine ⟨x, ?_, ?_, ?_⟩
+        · dsimp only [u1, setDiscP_s79b]; rw [ite_eq_left rfl, hux]; exact hxe1
+        · intro i hi; dsimp only [u1, setDiscP_s79b]; rw [ite_eq_right hi]
+        · intro j hj
+          dsimp only [u1, setDiscP_s79b]; rw [ite_eq_left rfl, hux]
+          exact hfree j x (List.mem_cons_self ..) hj
+      have hat1 : ∀ y ∈ xs, u1 y = y := fun y hy => by
+        have hyx : y ≠ x := fun e => Nat.lt_irrefl x.val (e ▸ hd.1 y hy)
+        dsimp only [u1, setDiscP_s79b]; rw [ite_eq_right hyx]
+        exact hat y (List.mem_cons_of_mem x hy)
+      have hfree1 : ∀ j : Fin p, ∀ y ∈ xs, j.val < y.val → u1 j ≠ y ∧ u1 j ≠ e1 := fun j y hy hjy => by
+        have hjx : j ≠ x := fun e => by
+          have := hd.1 y hy; have := congrArg Fin.val e; omega
+        dsimp only [u1, setDiscP_s79b]; rw [ite_eq_right hjx]
+        exact hfree j y (List.mem_cons_of_mem x hy) hjy
+      have hw := stack_desc_s79b e1 xs u1 hd.2 (fun h => he1 (List.mem_cons_of_mem x h)) hat1 hfree1
+      have hend : (fun i => if xs.contains i then e1 else u1 i) =
+                  (fun i => if (x :: xs).contains i then e1 else u i) := by
+        funext i
+        dsimp only [u1, setDiscP_s79b]
+        by_cases hix : i = x
+        · subst hix
+          have hmem : (i :: xs).contains i = true := by simp
+          rw [ite_eq_left hmem, ite_eq_left rfl]
+          split <;> rfl
+        · have hcon : (x :: xs).contains i = xs.contains i := by
+            apply Bool.eq_iff_iff.mpr
+            simp [hix]
+          rw [hcon, ite_eq_right hix]
+      rw [hend] at hw
+      exact Walk.cons hadj hw
+
+private def dedupList_s79b {α : Type} [DecidableEq α] : List α → List α
+  | [] => []
+  | x :: xs => if x ∈ dedupList_s79b xs then dedupList_s79b xs else x :: dedupList_s79b xs
+
+private theorem mem_dedupList_s79b {α : Type} [DecidableEq α] (a : α) (L : List α) :
+    a ∈ dedupList_s79b L ↔ a ∈ L := by
+  induction L with
+  | nil => simp [dedupList_s79b]
+  | cons x xs ih =>
+      unfold dedupList_s79b
+      by_cases h : x ∈ dedupList_s79b xs
+      · rw [ite_eq_left h, ih, List.mem_cons]
+        constructor
+        · intro ha; exact Or.inr ha
+        · rintro (rfl | ha); exact ih.mp h; exact ha
+      · rw [ite_eq_right h, List.mem_cons, ih, List.mem_cons]
+
+private theorem nodup_dedupList_s79b {α : Type} [DecidableEq α] (L : List α) :
+    (dedupList_s79b L).Nodup := by
+  induction L with
+  | nil => exact List.nodup_nil
+  | cons x xs ih =>
+      unfold dedupList_s79b
+      by_cases h : x ∈ dedupList_s79b xs
+      · rw [ite_eq_left h]; exact ih
+      · rw [ite_eq_right h]; exact List.nodup_cons.mpr ⟨h, ih⟩
+
+private theorem length_dedupList_le_s79b {α : Type} [DecidableEq α] (L : List α) :
+    (dedupList_s79b L).length ≤ L.length := by
+  induction L with
+  | nil => simp [dedupList_s79b]
+  | cons x xs ih =>
+      unfold dedupList_s79b
+      by_cases h : x ∈ dedupList_s79b xs
+      · rw [ite_eq_left h, List.length_cons]; omega
+      · rw [ite_eq_right h, List.length_cons, List.length_cons]; omega
+
+private theorem contains_eq_true_iff_mem_s79b {p : Nat} (S : List (Fin p)) (x : Fin p) :
+    S.contains x = true ↔ x ∈ S := by simp
+
+private theorem exists_two_not_mem_s79b {p : Nat} (S : List (Fin p)) (hS : S.length + 2 ≤ p) :
+    ∃ e1 e2 : Fin p, e1 ∉ S ∧ e2 ∉ S ∧ e1.val < e2.val := by
+  let rest := (List.finRange p).filter (fun x => !S.contains x)
+  have hnd : rest.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hsub : ∀ x ∈ List.finRange p, x ∈ S ++ rest := fun x hx => by
+    by_cases h : x ∈ S
+    · exact List.mem_append_left _ h
+    · have hnc : S.contains x = false := by
+        cases hc : S.contains x
+        · rfl
+        · exact absurd ((contains_eq_true_iff_mem_s79b S x).mp hc) h
+      exact List.mem_append_right _ (List.mem_filter.mpr ⟨hx, by rw [hnc]; rfl⟩)
+  have hle := nodup_length_le_of_subset (List.finRange p) (S ++ rest) (List.nodup_finRange p) hsub
+  rw [List.length_finRange, List.length_append] at hle
+  cases hr : rest with
+  | nil => rw [hr] at hle; simp at hle; omega
+  | cons a r1 =>
+      cases hr1 : r1 with
+      | nil => rw [hr, hr1] at hle; simp at hle; omega
+      | cons b r2 =>
+          rw [hr, hr1] at hnd
+          have hab : a ≠ b := fun e => (List.nodup_cons.mp hnd).1 (by simp [e])
+          have ha_in : a ∈ rest := by rw [hr]; exact List.mem_cons_self ..
+          have hb_in : b ∈ rest := by rw [hr, hr1]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+          have ha_not : a ∉ S := fun h => by
+            have := (List.mem_filter.mp ha_in).2
+            simp at this; exact this h
+          have hb_not : b ∉ S := fun h => by
+            have := (List.mem_filter.mp hb_in).2
+            simp at this; exact this h
+          by_cases hlt : a.val < b.val
+          · exact ⟨a, b, ha_not, hb_not, hlt⟩
+          · have hgt : b.val < a.val := by
+              have : a.val ≠ b.val := fun e => hab (Fin.ext e)
+              omega
+            exact ⟨b, a, hb_not, ha_not, hgt⟩
+
+/-- Pad any nodup list `S` of length `≤ target` (with `target + 2 ≤ p`) to exact length `target`
+    while preserving nodup and membership. -/
+private theorem pad_nodup_to_exact_s79b {p : Nat} :
+    ∀ (gap : Nat) (S : List (Fin p)),
+      S.Nodup → S.length + gap + 2 ≤ p →
+      ∃ S' : List (Fin p), S'.Nodup ∧ S'.length = S.length + gap ∧ ∀ x ∈ S, x ∈ S'
+  | 0, S, hnd, _ => ⟨S, hnd, rfl, fun _ hx => hx⟩
+  | gap + 1, S, hnd, hle => by
+      obtain ⟨x0, _, hx0, _, _⟩ := exists_two_not_mem_s79b S (by omega)
+      obtain ⟨S', hnd', hlen', hsub'⟩ := pad_nodup_to_exact_s79b gap (x0 :: S)
+        (List.nodup_cons.mpr ⟨hx0, hnd⟩) (by simp only [List.length_cons]; omega)
+      refine ⟨S', hnd', by simp only [List.length_cons] at hlen'; omega,
+        fun x hx => hsub' x (List.mem_cons_of_mem x0 hx)⟩
+
+/-! #### Track 3 Headlines -/
+
+/-- **Full Super-Diagonal Band Radius Bound (`∀ p ≥ 6, ∀ 1 ≤ k ≤ p - 3`)**:
+    Using the stacked-top rainbow center `u0 = (0, 1, ..., p-1 | 0, 0, ..., 0)`,
+    `rad(H_p^{p+k}) ≤ ⌊3p/2⌋ + 4k + 3` across the ENTIRE band `p + 1 ≤ n ≤ 2p - 3`! -/
+theorem hanoi_superdiag_band_radius_le {p k : Nat} (hp : 6 ≤ p) (hk : 1 ≤ k) (hband : k + 3 ≤ p) :
+    ∃ u : State p (p + k), ∀ v : State p (p + k),
+      ∃ d, HasDist (HanoiAdj (p := p) (n := p + k)) u v d ∧ d ≤ 3 * p / 2 + 4 * k + 3 := by
+  let lo0 : State p p := fun i => i
+  let p0 : Fin p := ⟨0, by omega⟩
+  let hi0 : State p k := fun _ => p0
+  let u0 : State p (p + k) := splitState_s79b lo0 hi0
+  refine ⟨u0, fun v => ?_⟩
+  let vLo : State p p := fun i => v ⟨i.val, by omega⟩
+  let vHi : State p k := fun j => v ⟨p + j.val, by omega⟩
+  have hv_eq : v = splitState_s79b vLo vHi := by
+    funext i
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s79b vLo vHi i hlt]
+    · rw [splitState_ge_s79b vLo vHi i hlt]
+      dsimp only [vHi]
+      have : (⟨p + (i.val - p), by omega⟩ : Fin (p + k)) = i := Fin.ext (by dsimp only; omega)
+      rw [this]
+  -- Build peg subset rawS = dedup(0 :: range(vHi)) of size ≤ k + 1, then pad to exact size k + 1
+  let rawS : List (Fin p) := dedupList_s79b (p0 :: (List.finRange k).map vHi)
+  have hraw_nd : rawS.Nodup := nodup_dedupList_s79b _
+  have hraw_le : rawS.length ≤ k + 1 := by
+    have h1 := length_dedupList_le_s79b (p0 :: (List.finRange k).map vHi)
+    simp only [List.length_cons, List.length_map, List.length_finRange] at h1
+    dsimp only [rawS]; omega
+  obtain ⟨S0, hS0_nd, hS0_len, hS0_sub⟩ := pad_nodup_to_exact_s79b (k + 1 - rawS.length) rawS hraw_nd (by omega)
+  have hS0_eq : S0.length = k + 1 := by omega
+  have hS0_hi0 : ∀ j : Fin k, hi0 j ∈ S0 := fun _ =>
+    hS0_sub p0 ((mem_dedupList_s79b p0 _).mpr (List.mem_cons_self ..))
+  have hS0_vHi : ∀ j : Fin k, vHi j ∈ S0 := fun j =>
+    hS0_sub (vHi j) ((mem_dedupList_s79b _ _).mpr (List.mem_cons_of_mem p0 (List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)))
+  let S := sortDesc_s79b S0
+  have hS_desc : isDesc_s79b S := sortDesc_isDesc_s79b S0 hS0_nd
+  have hS_nd : S.Nodup := isDesc_nodup_s79b S hS_desc
+  have hS_len : S.length = k + 1 := by rw [sortDesc_len_s79b, hS0_eq]
+  have hS_hi0 : ∀ j : Fin k, hi0 j ∈ S := fun j => (mem_sortDesc_s79b _ S0).mpr (hS0_hi0 j)
+  have hS_vHi : ∀ j : Fin k, vHi j ∈ S := fun j => (mem_sortDesc_s79b _ S0).mpr (hS0_vHi j)
+  -- Pick two distinct pegs e1 < e2 outside S (always exist since S.length + 2 = k + 3 ≤ p!)
+  obtain ⟨e1, e2, he1_not, he2_not, he12⟩ := exists_two_not_mem_s79b S (by omega)
+  have he12_ne : e1 ≠ e2 := fun e => by have := congrArg Fin.val e; omega
+  -- Phase 1+2 (k + 2 moves): park disc e1 on e2, then stack small discs of S onto e1
+  let lo1 : State p p := setDiscP_s79b lo0 e1 e2
+  have hlo01 : HanoiAdj lo0 lo1 := by
+    refine ⟨e1, ?_, ?_, ?_⟩
+    · dsimp only [lo1, setDiscP_s79b, lo0]; rw [ite_eq_left rfl]; exact he12_ne
+    · intro i hi; dsimp only [lo1, setDiscP_s79b]; rw [ite_eq_right hi]
+    · intro j hj
+      dsimp only [lo1, setDiscP_s79b, lo0]; rw [ite_eq_left rfl]
+      exact ⟨fun e => by have := congrArg Fin.val e; omega, fun e => by have := congrArg Fin.val e; omega⟩
+  let loPacked : State p p := fun i => if S.contains i then e1 else lo1 i
+  have hpack_lo : Walk (HanoiAdj (p := p) (n := p)) lo1 loPacked S.length := by
+    apply stack_desc_s79b e1 S lo1 hS_desc he1_not
+    · intro x hx
+      have hxe1 : x ≠ e1 := fun e => he1_not (e ▸ hx)
+      dsimp only [lo1, setDiscP_s79b, lo0]; rw [ite_eq_right hxe1]
+    · intro j x hx hjx
+      by_cases hje1 : j = e1
+      · subst hje1
+        dsimp only [lo1, setDiscP_s79b]; rw [ite_eq_left rfl]
+        exact ⟨fun e => he2_not (e ▸ hx), he12_ne.symm⟩
+      · dsimp only [lo1, setDiscP_s79b, lo0]; rw [ite_eq_right hje1]
+        exact ⟨fun e => by have := congrArg Fin.val e; omega, hje1⟩
+  have hlo0_packed : Walk (HanoiAdj (p := p) (n := p)) lo0 loPacked (S.length + 1) :=
+    Walk.cons hlo01 hpack_lo
+  have havoid_S : ∀ i : Fin p, ∀ x ∈ S, loPacked i ≠ x := fun i x hx => by
+    dsimp only [loPacked]
+    by_cases hic : S.contains i = true
+    · rw [ite_eq_left hic]; exact fun e => he1_not (e ▸ hx)
+    · have hcf : S.contains i = false := Bool.eq_false_iff.mpr hic
+      rw [ite_eq_right (by rw [hcf]; decide)]
+      have hi_not : i ∉ S := fun h => by
+        have := (contains_eq_true_iff_mem_s79b S i).mpr h; rw [this] at hcf; cases hcf
+      by_cases hie1 : i = e1
+      · subst hie1; dsimp only [lo1, setDiscP_s79b]; rw [ite_eq_left rfl]
+        exact fun e => he2_not (e ▸ hx)
+      · dsimp only [lo1, setDiscP_s79b, lo0]; rw [ite_eq_right hie1]
+        exact fun e => hi_not (e ▸ hx)
+  -- Phase 3 (≤ 2k - 1 moves): route top k discs inside H_{k+1}^k on S
+  let m := S.length
+  let emb : Fin m → Fin p := fun idx => S[idx.val]'idx.isLt
+  have hemb_inj : ∀ a b : Fin m, emb a = emb b → a = b := fun a b h => by
+    apply Fin.ext
+    apply Classical.byContradiction
+    intro hne
+    have hdup := List.pairwise_iff_getElem.mp hS_nd
+    by_cases hlt : a.val < b.val
+    · exact hdup a.val b.val a.isLt b.isLt hlt h
+    · exact hdup b.val a.val b.isLt a.isLt (by omega) h.symm
+  have hemb_surj : ∀ x ∈ S, ∃ idx : Fin m, emb idx = x := fun x hx => by
+    obtain ⟨idx, hlt, heq⟩ := List.getElem_of_mem hx
+    exact ⟨⟨idx, hlt⟩, heq⟩
+  let sStart : State m k := fun j => Classical.choose (hemb_surj (hi0 j) (hS_hi0 j))
+  let sEnd : State m k := fun j => Classical.choose (hemb_surj (vHi j) (hS_vHi j))
+  have hsStart_eq : (fun j => emb (sStart j)) = hi0 := funext fun j => Classical.choose_spec (hemb_surj (hi0 j) (hS_hi0 j))
+  have hsEnd_eq : (fun j => emb (sEnd j)) = vHi := funext fun j => Classical.choose_spec (hemb_surj (vHi j) (hS_vHi j))
+  obtain ⟨L3, hL3_le, hw3_m⟩ := hanoi_walk_le_of_lt_p k m hk (by omega) sStart sEnd
+  have hw3 : Walk (HanoiAdj (p := p) (n := p + k))
+      (splitState_s79b loPacked hi0) (splitState_s79b loPacked vHi) L3 := by
+    have h := walk_split_hi_s79b loPacked emb hemb_inj (fun i idx => havoid_S i (emb idx) (List.getElem_mem idx.isLt)) hw3_m
+    rwa [hsStart_eq, hsEnd_eq] at h
+  -- Phase 4 (k + 2 moves): unpack S back to lo0 with top discs frozen at vHi
+  have hw4 : Walk (HanoiAdj (p := p) (n := p + k))
+      (splitState_s79b loPacked vHi) (splitState_s79b lo0 vHi) (S.length + 1) :=
+    walk_symm_s71r (fun _ _ h => hanoiAdj_symm h) (walk_split_lo_s79b vHi hlo0_packed)
+  -- Phase 5 (≤ 3p/2 moves): route lo0 to vLo via v35.0.0 rainbow routing
+  obtain ⟨L5, hL5_le, hw5_p⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 hp (u := lo0) (fun _ _ h => h) vLo
+  have hw5 : Walk (HanoiAdj (p := p) (n := p + k))
+      (splitState_s79b lo0 vHi) (splitState_s79b vLo vHi) L5 :=
+    walk_split_lo_s79b vHi hw5_p
+  have hw12 : Walk (HanoiAdj (p := p) (n := p + k)) u0 (splitState_s79b loPacked hi0) (S.length + 1) :=
+    walk_split_lo_s79b hi0 hlo0_packed
+  have hwall := Walk.trans (Walk.trans (Walk.trans hw12 hw3) hw4) hw5
+  rw [← hv_eq] at hwall
+  obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk _ hwall
+  exact ⟨d, hd, by omega⟩
+
+/-- **Growing `Ω(p)` Diameter–Radius Gap Across the Full Super-Diagonal Band (`∀ p ≥ 6, 1 ≤ k ≤ p - 3`)**:
+    `diam(H_p^{p+k}) - rad(H_p^{p+k}) ≥ ⌈p/2⌉ - 2` (grows linearly `→ ∞` as `p → ∞`)! -/
+theorem hanoi_superdiag_band_diam_rad_gap {p k : Nat} (hp : 6 ≤ p) (hk : 1 ≤ k) (hband : k + 3 ≤ p) :
+    ∃ u : State p (p + k), ∀ v : State p (p + k),
+      ∃ duv, HasDist (HanoiAdj (p := p) (n := p + k)) u v duv ∧
+        ∀ a b : Fin p, a ≠ b → ∀ dab,
+          HasDist (HanoiAdj (p := p) (n := p + k)) (extState a) (extState b) dab →
+          duv + ((p + 1) / 2 - 2) ≤ dab := by
+  obtain ⟨u, hu⟩ := hanoi_superdiag_band_radius_le hp hk hband
+  have hquad_le : p + k ≤ p * (p - 1) / 2 := by
+    have h2 : 2 * (p + k) ≤ p * (p - 1) := by
+      have h5 : 5 * p ≤ p * (p - 1) := by
+        rw [Nat.mul_comm 5 p]; exact Nat.mul_le_mul_left p (by omega)
+      omega
+    omega
+  refine ⟨u, fun v => ?_⟩
+  obtain ⟨duv, hduv, hduv_le⟩ := hu v
+  refine ⟨duv, hduv, fun a b hab dab hdab => ?_⟩
+  have hdist := hanoi_ext_dist_exact_quadratic (p := p) (n := p + k) (by omega) (by omega) hquad_le a b hab
+  have heq := HasDist.unique hdist hdab
+  omega
+
+/-- **Full Super-Diagonal Band Non-Self-Centeredness (`∀ p ≥ 6, 1 ≤ k ≤ p - 3`)**:
+    Every `H_p^{p+k}` in the entire band `p + 1 ≤ n ≤ 2p - 3` (`p ≥ 6`) satisfies `rad < diam`! -/
+theorem hanoi_superdiag_band_not_self_centered {p k : Nat} (hp : 6 ≤ p) (hk : 1 ≤ k) (hband : k + 3 ≤ p) :
+    ¬ ∃ r, IsSelfCentered (HanoiAdj (p := p) (n := p + k)) r := by
+  rintro ⟨r, hr⟩
+  obtain ⟨u, hu⟩ := hanoi_superdiag_band_diam_rad_gap hp hk hband
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun e => by have := congrArg Fin.val e; dsimp only [a, b] at this; omega
+  obtain ⟨dab, hdab, hdab_le⟩ := (hr (extState a)).1 (extState b)
+  obtain ⟨v, hv⟩ := (hr u).2
+  obtain ⟨duv, hduv, hgap⟩ := hu v
+  have hr_eq : duv = r := HasDist.unique hduv hv
+  have hle := hgap a b hab dab hdab
+  omega
+
+/-- **Extended Complete Self-Centeredness Classification Across the Full `n ≤ 2p - 3` Band (`p ≥ 6`)**:
+    Across ALL `n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2p - 3) ∨ p ≤ 3 ∨ n ≤ 3`,
+    `H_p^n` is self-centered iff `p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)`. -/
+theorem hanoi_self_centered_band_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n)
+    (hdom : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ p ≤ 3 ∨ n ≤ 3) :
+    (∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r) ↔
+      (p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)) := by
+  by_cases hbase : n ≤ p + 1 ∨ p ≤ 3 ∨ n ≤ 3
+  · exact hanoi_self_centered_le_p_succ_iff hp hn hbase
+  · have hb : 6 ≤ p ∧ n ≤ 2 * p - 3 := by
+      rcases hdom with h | h | h | h
+      · exact absurd (Or.inl h) hbase
+      · exact h
+      · exact absurd (Or.inr (Or.inl h)) hbase
+      · exact absurd (Or.inr (Or.inr h)) hbase
+    have hgt : p < n := by omega
+    obtain ⟨k, rfl⟩ : ∃ k, n = p + k := ⟨n - p, by omega⟩
+    constructor
+    · intro h; exact absurd h (hanoi_superdiag_band_not_self_centered hb.1 (by omega) (by omega))
+    · intro h; omega
+
 end HanoiSierpinski
