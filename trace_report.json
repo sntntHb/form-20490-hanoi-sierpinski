@@ -81,6 +81,24 @@
     "hanoi_n4_radius_center_all_p_s70": true,
     "hanoi_lt_p_radius_and_sc_le_p_s71": true,
     "sierpinski_total_paired_dom_all_pn_s71": true,
+    "total_chromatic_hanoi_4_4_s72": true,
+    "hanoi_5_5_radius_exact_s72": true,
+    "sierpinski_two_dom_all_pn_s72": true,
+    "hanoi_n2_dom_suite_all_p_s73": true,
+    "sierpinski_italian_dom_all_pn_s73": true,
+    "sierpinski_droman_and_hanoi_diag_perm_s73": true,
+    "sierpinski_droman_complete_s74": true,
+    "frame_stewart_bousch5_s74": true,
+    "hanoi_n2_dom_hierarchy_s74": true,
+    "general_frame_stewart_bousch_s75": true,
+    "total_roman_complete_s75": true,
+    "total_droman_complete_s75": true,
+    "sier_hanoi3_dist_wiener_s76": true,
+    "sier_hanoi3_ecc_center_s76": true,
+    "sier_hanoi_edge_restrained_dom_s76": true,
+    "hanoi_diagonal_radius_complete_s77": true,
+    "hanoi_superdiag_radius_theory_s77": true,
+    "hanoi_4_5_radius_exact_s77": true,
     "proof_static_audit": true
   },
   "details": {
@@ -889,6 +907,60 @@
     "s71_total_paired_dom": {
       "even_p_paired_dom_S22_S23_S24_S42": true,
       "odd_p_paired_dom_S31_S32_S33_S52": true
+    },
+    "s72_total_h44": {
+      "h44_total7_0_conflicts_720_edges": true
+    },
+    "s72_rad_h55": {
+      "h55_rad8_rain_ecc8_all_ge8": true
+    },
+    "s72_two_dom": {
+      "sier_two_dom_exact_witnesses_p2_to_5_n1_to_4": true
+    },
+    "s73_hanoi_n2_dom": {
+      "hanoi_n2_dom_suite_p2_to_6": true
+    },
+    "s73_italian_dom": {
+      "sier_italian_dom_exact_witnesses": true
+    },
+    "s73_droman_diag_perm": {
+      "droman_and_hanoi_diag_perm_s73": true
+    },
+    "s74_droman_complete": {
+      "sier_hanoi3_droman_complete_s74": true
+    },
+    "s74_frame_stewart_bousch5": {
+      "frame_stewart_bousch5_s74": true
+    },
+    "s74_hanoi_n2_dom_hierarchy": {
+      "hanoi_n2_dom_hierarchy_s74": true
+    },
+    "s75_general_fs_bousch": {
+      "general_frame_stewart_bousch_s75": true
+    },
+    "s75_total_roman_complete": {
+      "total_roman_complete_s75": true
+    },
+    "s75_total_droman_complete": {
+      "total_droman_complete_s75": true
+    },
+    "s76_dist_wiener": {
+      "sier_hanoi3_dist_wiener_s76": true
+    },
+    "s76_ecc_center": {
+      "sier_hanoi3_ecc_center_s76": true
+    },
+    "s76_edge_rdom": {
+      "sier_hanoi_edge_restrained_dom_s76": true
+    },
+    "s77_diag_rad": {
+      "hanoi_diagonal_radius_complete_s77": true
+    },
+    "s77_superdiag_rad": {
+      "hanoi_superdiag_radius_theory_s77": true
+    },
+    "s77_h45_rad": {
+      "hanoi_4_5_radius_exact_s77": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
