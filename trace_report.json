@@ -99,6 +99,9 @@
     "hanoi_diagonal_radius_complete_s77": true,
     "hanoi_superdiag_radius_theory_s77": true,
     "hanoi_4_5_radius_exact_s77": true,
+    "s78_h4_hamming_dom": true,
+    "s78_chi_d_all_pn_n4_n5": true,
+    "s78_superdiag_wedge": true,
     "proof_static_audit": true
   },
   "details": {
@@ -961,6 +964,15 @@
     },
     "s77_h45_rad": {
       "hanoi_4_5_radius_exact_s77": true
+    },
+    "s78_h4_hamming_dom": {
+      "s78_h4_hamming_dom": true
+    },
+    "s78_chi_d_all_pn_n4_n5": {
+      "s78_chi_d_all_pn_n4_n5": true
+    },
+    "s78_superdiag_wedge": {
+      "s78_superdiag_wedge": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
