@@ -123,6 +123,8 @@
     "s87_korf_ecc_and_linear_diam_3p": true,
     "s88_poly_metric_dim": true,
     "s88_stride_quadratic_simplicial_diam": true,
+    "s89_nagura_6_5_and_chi_d_48n2": true,
+    "s89_general_p_quartic_fs_engine": true,
     "proof_static_audit": true
   },
   "details": {
@@ -1057,6 +1059,12 @@
     },
     "s88_stride_quadratic_simplicial_diam": {
       "s88_stride_quadratic_simplicial_diam": true
+    },
+    "s89_nagura_6_5_and_chi_d_48n2": {
+      "s89_nagura_6_5_and_chi_d_48n2": true
+    },
+    "s89_general_p_quartic_fs_engine": {
+      "s89_general_p_quartic_fs_engine": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

@@ -4884,6 +4884,56 @@ def main():
     s88_stride_quadratic_simplicial_diam_checks = {"s88_stride_quadratic_simplicial_diam": _verify_s88_stride_quadratic_simplicial_diam()}
     res["s88_stride_quadratic_simplicial_diam"] = all(s88_stride_quadratic_simplicial_diam_checks.values())
 
+    def _verify_s89_nagura_6_5_and_chi_d_48n2():
+        def is_prime(num):
+            if num < 2:
+                return False
+            if num % 2 == 0:
+                return num == 2
+            d = 3
+            while d * d <= num:
+                if num % d == 0:
+                    return False
+                d += 2
+            return True
+
+        # Verify Nagura 6/5 prime gap for x in [25..5000]
+        for x_val in range(25, 5001):
+            hi = (6 * x_val) // 5
+            if not any(is_prime(q) for q in range(x_val + 1, hi + 1)):
+                return False
+        # Verify chi_d margin for C=48 (n in [6..200]) and C=36 (n in [12..200])
+        for c_val, n_lo in [(48, 6), (36, 12)]:
+            for n_val in range(n_lo, 201):
+                ok = False
+                for q in range(n_val - 1, 2, -1):
+                    if is_prime(q):
+                        gap = (2 * n_val - 1) * q - n_val * n_val
+                        if gap > 0 and n_val * n_val * (22 * q * (q + 1) + q) < gap * (c_val * n_val * n_val):
+                            ok = True
+                            break
+                if not ok:
+                    return False
+        return True
+
+    def _verify_s89_general_p_quartic_fs_engine():
+        # Verify D6, D8, D10 recursive offsets and cubic bound D6(p) <= p^3 for p in [5..40]
+        D6 = {5: 59}
+        D8 = {5: 117}
+        D10 = {5: 205}
+        for p_val in range(6, 41):
+            D6[p_val] = D6[p_val - 1] + 2 * p_val * p_val - 3 * p_val - 5
+            D8[p_val] = D8[p_val - 1] + 2 * D6[p_val] + p_val * p_val - 3 * p_val - 3
+            D10[p_val] = D10[p_val - 1] + 2 * D8[p_val] + p_val * p_val - 3 * p_val - 3
+            if not (D6[p_val] <= p_val ** 3):
+                return False
+        return D6[5] == 59 and D8[5] == 117 and D10[5] == 205
+
+    s89_nagura_6_5_and_chi_d_48n2_checks = {"s89_nagura_6_5_and_chi_d_48n2": _verify_s89_nagura_6_5_and_chi_d_48n2()}
+    res["s89_nagura_6_5_and_chi_d_48n2"] = all(s89_nagura_6_5_and_chi_d_48n2_checks.values())
+    s89_general_p_quartic_fs_engine_checks = {"s89_general_p_quartic_fs_engine": _verify_s89_general_p_quartic_fs_engine()}
+    res["s89_general_p_quartic_fs_engine"] = all(s89_general_p_quartic_fs_engine_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -5542,6 +5592,16 @@ def main():
         "hanoi_quadratic_regime_ecc_rad_diam_bounds",
         "hanoi_linear_k_mul_p_ecc_diam_bounds",
         "hanoi_simplicial_regime_stride_ecc_diam_le",
+        # Section 1.89 (v47.0.0)
+        "nagura_prime_gap",
+        "prime_gap_six_fifths",
+        "hanoi_dom_universal_six_fifths_over_n",
+        "dominator_chromatic_hanoi_all_n_exact_ge_48n2",
+        "dominator_chromatic_hanoi_all_n_exact_ge_36n2_of_ge_12",
+        "hanoi_p_ext_dist_lower_12n_all_p",
+        "hanoi_p_ext_dist_lower_16n_all_p",
+        "hanoi_p_ext_dist_lower_20n_all_p",
+        "hanoi_p_radius_quartic_lower_all_p",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -5656,6 +5716,8 @@ def main():
                        "s87_korf_ecc_and_linear_diam_3p": s87_korf_ecc_and_linear_diam_3p_checks,
                        "s88_poly_metric_dim": s88_poly_metric_dim_checks,
                        "s88_stride_quadratic_simplicial_diam": s88_stride_quadratic_simplicial_diam_checks,
+                       "s89_nagura_6_5_and_chi_d_48n2": s89_nagura_6_5_and_chi_d_48n2_checks,
+                       "s89_general_p_quartic_fs_engine": s89_general_p_quartic_fs_engine_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

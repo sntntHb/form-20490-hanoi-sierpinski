@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Polynomial Universal Metric Dimension dim(H_p^n)<=n(2n+1)(p-1) & Universal (p-2)-Stride Quadratic/Simplicial Diameter Engine (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Pure-Core-Lean Nagura 6/5 Prime-Gap Theorem, 6/(5n) Universal Domination, Slashed 48n^2/36n^2 Exact chi_d, & Universal All-p Quartic FS Engine (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "46.0.0"
+version: "47.0.0"
 date-released: "2026-12-22"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25527113"
