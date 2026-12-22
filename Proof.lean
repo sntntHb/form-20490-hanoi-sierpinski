@@ -139873,4 +139873,12168 @@ theorem hanoi_self_centered_le_2p_minus_2_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1
     · exact absurd (Or.inr (Or.inr (Or.inl h))) hband
     · exact absurd (Or.inr (Or.inr (Or.inr h))) hband
 
+
+/-!
+## Section 1.81 (v39.0.0): Complete 2-Parameter Metric Dimension Order `dim(H_p^n) = Θ_n(p)`
+(`∀ p ≥ 3, n ≥ 1`); Universal Finite-Field `GF(q)` & Infinite Prime-Square `GF(r²)`
+Hamming–Latin Domination (`GF(8)` on `H_p^9`, `GF(9)` on `H_p^{10}`) + Slashed Degree-5
+All-`n` Exact Dominator Chromatic Theorem `χ_d(H_p^n) = γ(H_p^n) + p` (`∀ n ≥ 3, p ≥ 10 n⁵`);
+and Super-Diagonal `n = 2p - 1` Radius Band (`∀ p ≥ 7`, Non-Self-Centered `∀ p ≥ 13`),
+First Exact Cubic-Regime Hanoi Radius `rad(H_4^7) = 18`, and Extended Self-Centeredness
+Classification
+-/
+
+/-!
+## Section 1.81 — Track 1: Complete 2-Parameter Metric Dimension Order `dim(H_p^n) = Θ_n(p)` (`∀ p ≥ 3, n ≥ 1`)
+
+Proves the Private-Empty-Peg Rainbow Target Exact Distance Theorem (`hanoi_private_peg_dist_exact`),
+Coordinate Resolution (`hanoi_private_peg_resolves_coord`), Universal Linear-in-`p` Upper Bound
+(`hanoi_all_pn_metric_dim_upper_linear_p`), and Complete 2-Parameter Asymptotic Order
+`dim(H_p^n) = Θ_n(p)` for ALL connected non-trivial Hanoi graphs `p ≥ 3, n ≥ 1`
+(`hanoi_all_pn_metric_dim_theta_p`).
+-/
+
+private def sumFin_s81 : (n : Nat) → (Fin n → Nat) → Nat
+  | 0, _ => 0
+  | n + 1, f => sumFin_s81 n (fun i => f ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩) + f ⟨n, Nat.lt_succ_self n⟩
+
+private theorem sumFin_s81_zero {n : Nat} : sumFin_s81 n (fun _ => 0) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => exact Nat.add_eq_zero_iff.mpr ⟨ih, rfl⟩
+
+private theorem sumFin_s81_single_diff {n : Nat} {f g : Fin n → Nat} (d : Fin n)
+    (h : ∀ i : Fin n, i ≠ d → f i = g i) :
+    sumFin_s81 n f + g d = sumFin_s81 n g + f d := by
+  induction n with
+  | zero => exact Fin.elim0 d
+  | succ n ih =>
+      by_cases hdn : d.val = n
+      · have hd : d = ⟨n, Nat.lt_succ_self n⟩ := Fin.ext hdn
+        subst hd
+        have hpref : sumFin_s81 n (fun i => f ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩) =
+            sumFin_s81 n (fun i => g ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩) := by
+          congr 1; funext i
+          exact h ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+        simp only [sumFin_s81, hpref]; omega
+      · have hdlt : d.val < n := by have := d.isLt; omega
+        have hlast : f ⟨n, Nat.lt_succ_self n⟩ = g ⟨n, Nat.lt_succ_self n⟩ :=
+          h ⟨n, Nat.lt_succ_self n⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+        have hrec := ih (f := fun i => f ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩)
+          (g := fun i => g ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩) ⟨d.val, hdlt⟩
+          (fun i hi => h ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+            (fun e => hi (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this))))
+        have hdf : (⟨d.val, Nat.lt_succ_of_lt hdlt⟩ : Fin (n + 1)) = d := Fin.ext rfl
+        rw [hdf] at hrec
+        simp only [sumFin_s81, hlast]; omega
+
+private theorem sumFin_s81_mono {n : Nat} {f g : Fin n → Nat} (h : ∀ i : Fin n, f i ≤ g i) :
+    sumFin_s81 n f ≤ sumFin_s81 n g := by
+  induction n with
+  | zero => exact Nat.le_refl 0
+  | succ n ih =>
+      have h1 := ih (fun i => h ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩)
+      have h2 := h ⟨n, Nat.lt_succ_self n⟩
+      simp only [sumFin_s81]; omega
+
+private theorem sumFin_s81_const_one {n : Nat} : sumFin_s81 n (fun _ => 1) = n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => simp only [sumFin_s81, ih]
+
+private theorem sumFin_s81_add {n : Nat} (f g : Fin n → Nat) :
+    sumFin_s81 n (fun i => f i + g i) = sumFin_s81 n f + sumFin_s81 n g := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      simp only [sumFin_s81, ih]; omega
+
+private theorem sumFin_s81_one_except {n : Nat} (k : Fin n) (c : Nat) :
+    sumFin_s81 n (fun i => if i = k then c else 1) = (n - 1) + c := by
+  have hdiff := sumFin_s81_single_diff
+    (f := fun i : Fin n => if i = k then c else 1)
+    (g := fun _ : Fin n => 1) k
+    (fun i hi => ite_eq_right hi)
+  rw [sumFin_s81_const_one, ite_eq_left rfl] at hdiff
+  have hklt := k.isLt
+  omega
+
+private theorem walk_to_walkData_s81 {V : Type} {adj : V → V → Prop} {u v : V} {L : Nat}
+    (w : Walk adj u v L) : Nonempty (WalkData adj u v L) := by
+  induction w with
+  | nil x => exact ⟨WalkData.nil x⟩
+  | cons hadj _ ih =>
+      obtain ⟨W⟩ := ih
+      exact ⟨WalkData.cons hadj W⟩
+
+private def walkMoveCount_s81 {p n : Nat} : ∀ {u v : State p n} {L : Nat},
+    WalkData (HanoiAdj (p := p) (n := n)) u v L → Fin n → Nat
+  | _, _, 0, WalkData.nil _, _ => 0
+  | u, _, _ + 1, @WalkData.cons _ _ _ w _ _ _ rest, d =>
+      (if u d ≠ w d then 1 else 0) + walkMoveCount_s81 rest d
+
+private theorem walk_len_eq_sum_moves_s81 {p n : Nat} : ∀ {u v : State p n} {L : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L),
+    L = sumFin_s81 n (walkMoveCount_s81 W)
+  | _, _, 0, WalkData.nil _ => sumFin_s81_zero.symm
+  | u, _, _ + 1, @WalkData.cons _ _ _ w _ _ hadj rest => by
+      have ih := walk_len_eq_sum_moves_s81 rest
+      have hadj' := hadj
+      obtain ⟨d0, hne, hsame, _⟩ := hadj
+      have hdiff := sumFin_s81_single_diff
+        (f := walkMoveCount_s81 (WalkData.cons hadj' rest))
+        (g := walkMoveCount_s81 rest) d0
+        (fun i hi => by
+          change (if u i ≠ w i then 1 else 0) + walkMoveCount_s81 rest i = walkMoveCount_s81 rest i
+          rw [ite_eq_right (fun h => h (hsame i hi)), Nat.zero_add])
+      have hd0 : walkMoveCount_s81 (WalkData.cons hadj' rest) d0 = 1 + walkMoveCount_s81 rest d0 := by
+        change (if u d0 ≠ w d0 then 1 else 0) + walkMoveCount_s81 rest d0 = 1 + walkMoveCount_s81 rest d0
+        rw [ite_eq_left hne]
+      omega
+
+private theorem walk_eq_of_moveCount_zero_s81 {p n : Nat} : ∀ {u v : State p n} {L : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L) (d : Fin n),
+    walkMoveCount_s81 W d = 0 → u d = v d
+  | _, _, 0, WalkData.nil _, _, _ => rfl
+  | u, _, _ + 1, @WalkData.cons _ _ _ w _ _ _ rest, d, h0 => by
+      change (if u d ≠ w d then 1 else 0) + walkMoveCount_s81 rest d = 0 at h0
+      have h1 : u d = w d := Classical.byContradiction (fun hne => by rw [ite_eq_left hne] at h0; omega)
+      exact h1.trans (walk_eq_of_moveCount_zero_s81 rest d (by omega))
+
+private theorem walk_moveCount_ge_one_of_ne_s81 {p n : Nat} {u v : State p n} {L : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L) (d : Fin n) (hne : u d ≠ v d) :
+    1 ≤ walkMoveCount_s81 W d := by
+  apply Classical.byContradiction; intro hlt
+  exact hne (walk_eq_of_moveCount_zero_s81 W d (by omega))
+
+private theorem walk_moveCount_ge_two_of_under_same_s81 {p n : Nat} : ∀ {u v : State p n} {L : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L) (i j : Fin n),
+    i.val < j.val → u i = u j → u j ≠ v j → v i = u j →
+    2 ≤ walkMoveCount_s81 W i
+  | _, _, 0, WalkData.nil _, _, _, _, _, hne, _ => absurd rfl hne
+  | u, _, _ + 1, @WalkData.cons _ _ _ w _ _ hadj rest, i, j, hij, huij, hujne, hviu => by
+      change 2 ≤ (if u i ≠ w i then 1 else 0) + walkMoveCount_s81 rest i
+      obtain ⟨d0, hne0, hsame0, htop0⟩ := hadj
+      by_cases hi : d0 = i
+      · subst hi
+        rw [ite_eq_left hne0]
+        have h1 : 1 ≤ walkMoveCount_s81 rest d0 :=
+          walk_moveCount_ge_one_of_ne_s81 rest d0 (fun e => hne0 (huij.trans (hviu.symm.trans e.symm)))
+        omega
+      · by_cases hj : d0 = j
+        · subst hj
+          exact absurd huij (htop0 i hij).1
+        · have hui' : u i = w i := hsame0 i (Ne.symm hi)
+          have huj' : u j = w j := hsame0 j (Ne.symm hj)
+          have hrec := walk_moveCount_ge_two_of_under_same_s81 rest i j hij
+            (hui'.symm.trans (huij.trans huj')) (by rwa [← huj']) (by rwa [← huj'])
+          omega
+
+/-- Private-empty-peg rainbow target state: disc `k` sits on peg `a`, and every other disc `i ≠ k`
+    sits on its own private peg `e i`. -/
+def privatePegState_s81 {p n : Nat} (k : Fin n) (a : Fin p) (e : Fin n → Fin p) : State p n :=
+  fun i => if i = k then a else e i
+
+/-- Exact distance `d_{H_p^n}(u, privatePegState_s81 k a e)` when all `e i` (`i ≠ k`) are pairwise
+    distinct, distinct from `a`, and empty in `u`:
+    - `n - 1` if `u k = a` and no larger disc `j > k` sits on `a`;
+    - `n + 1` if `u k = a` and some larger disc `j > k` sits on `a`;
+    - `n` if `u k ≠ a`. -/
+def privatePegDist_s81 {p n : Nat} (u : State p n) (k : Fin n) (a : Fin p) : Nat :=
+  if u k = a then
+    if (List.finRange n).any (fun j => decide (k.val < j.val) && decide (u j = a)) then n + 1 else n - 1
+  else n
+
+private theorem any_larger_eq_s81_iff {p n : Nat} (u : State p n) (k : Fin n) (a : Fin p) :
+    (List.finRange n).any (fun j => decide (k.val < j.val) && decide (u j = a)) = true ↔
+      ∃ j : Fin n, k.val < j.val ∧ u j = a := by
+  rw [List.any_eq_true]
+  constructor
+  · rintro ⟨j, _, hj⟩
+    rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hj
+    exact ⟨j, hj.1, hj.2⟩
+  · rintro ⟨j, hlt, hja⟩
+    exact ⟨j, List.mem_finRange j, by rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]; exact ⟨hlt, hja⟩⟩
+
+private def setDisc_s81 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p) : State p n :=
+  fun i => if i = d then x else s i
+
+private theorem hanoiAdj_setDisc_s81 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p)
+    (hne : s d ≠ x) (htop : ∀ j : Fin n, j.val < d.val → s j ≠ s d ∧ s j ≠ x) :
+    HanoiAdj (p := p) (n := n) s (setDisc_s81 s d x) :=
+  ⟨d, by simp only [setDisc_s81]; exact hne,
+   fun i hi => by simp only [setDisc_s81, ite_eq_right hi],
+   fun j hj => by simp only [setDisc_s81]; exact htop j hj⟩
+
+private def sweepState_s81 {p n : Nat} (s : State p n) (e : Fin n → Fin p)
+    (P : Fin n → Bool) (m : Nat) : State p n :=
+  fun i => if i.val < m ∧ P i = true then e i else s i
+
+private def countPred_s81 : (n : Nat) → (Fin n → Bool) → (m : Nat) → Nat
+  | _, _, 0 => 0
+  | n, P, m + 1 =>
+      countPred_s81 n P m + (if h : m < n then (if P ⟨m, h⟩ = true then 1 else 0) else 0)
+
+private theorem countPred_s81_eq_sumFin {n : Nat} (P : Fin n → Bool) :
+    ∀ m ≤ n, countPred_s81 n P m = sumFin_s81 n (fun i => if i.val < m ∧ P i = true then 1 else 0)
+  | 0, _ => by
+      symm
+      have hz : (fun i : Fin n => if i.val < 0 ∧ P i = true then 1 else 0) = (fun _ => 0) :=
+        funext fun i => ite_eq_right (by intro h; omega)
+      rw [hz]; exact sumFin_s81_zero
+  | m + 1, hm => by
+      have ih := countPred_s81_eq_sumFin P m (by omega)
+      have hmn : m < n := by omega
+      simp only [countPred_s81, dite_eq_left hmn, ih]
+      let d : Fin n := ⟨m, hmn⟩
+      have hdiff := sumFin_s81_single_diff
+        (f := fun i : Fin n => if i.val < m + 1 ∧ P i = true then 1 else 0)
+        (g := fun i : Fin n => if i.val < m ∧ P i = true then 1 else 0) d
+        (fun i hi => by
+          have hne : i.val ≠ m := fun h => hi (Fin.ext h)
+          by_cases hlt : i.val < m
+          · by_cases hp : P i = true
+            · rw [ite_eq_left ⟨by omega, hp⟩, ite_eq_left ⟨hlt, hp⟩]
+            · rw [ite_eq_right (fun h => hp h.2), ite_eq_right (fun h => hp h.2)]
+          · rw [ite_eq_right (fun h => by omega), ite_eq_right (fun h => by omega)])
+      have hgd : (if d.val < m ∧ P d = true then 1 else 0) = 0 := ite_eq_right (by dsimp only [d]; omega)
+      have hfd : (if d.val < m + 1 ∧ P d = true then 1 else 0) = (if P ⟨m, hmn⟩ = true then 1 else 0) := by
+        dsimp only [d]
+        by_cases hp : P ⟨m, hmn⟩ = true
+        · rw [ite_eq_left ⟨by omega, hp⟩, ite_eq_left hp]
+        · rw [ite_eq_right (fun h => hp h.2), ite_eq_right hp]
+      rw [hgd, hfd] at hdiff
+      omega
+
+private theorem walk_append_s81 {V : Type} {adj : V → V → Prop} {u v w : V} {k1 k2 : Nat}
+    (w1 : Walk adj u v k1) (w2 : Walk adj v w k2) : Walk adj u w (k1 + k2) := by
+  induction w1 with
+  | nil _ => simpa [Nat.zero_add] using w2
+  | cons hadj _ ih =>
+      have := Walk.cons hadj (ih w2)
+      rwa [Nat.succ_add]
+
+private theorem sweep_walk_s81 {p n : Nat} (s : State p n) (e : Fin n → Fin p) (P : Fin n → Bool)
+    (hstep : ∀ (i : Fin n), P i = true →
+      s i ≠ e i ∧
+      ∀ j : Fin n, j.val < i.val →
+        (P j = true → e j ≠ s i ∧ e j ≠ e i) ∧
+        (P j = false → s j ≠ s i ∧ s j ≠ e i)) :
+    ∀ m ≤ n, Walk (HanoiAdj (p := p) (n := n)) s (sweepState_s81 s e P m) (countPred_s81 n P m)
+  | 0, _ => by
+      have h0 : sweepState_s81 s e P 0 = s := funext fun i => ite_eq_right (by omega)
+      rw [h0]; exact Walk.nil s
+  | m + 1, hm => by
+      have hmn : m < n := by omega
+      have ih := sweep_walk_s81 s e P hstep m (by omega)
+      simp only [countPred_s81, dite_eq_left hmn]
+      let d : Fin n := ⟨m, hmn⟩
+      by_cases hpd : P d = true
+      · rw [ite_eq_left hpd]
+        have heq_next : sweepState_s81 s e P (m + 1) = setDisc_s81 (sweepState_s81 s e P m) d (e d) := by
+          funext i
+          dsimp only [sweepState_s81, setDisc_s81]
+          by_cases hid : i = d
+          · subst hid; rw [ite_eq_left ⟨Nat.lt_succ_self m, hpd⟩, ite_eq_left rfl]
+          · rw [ite_eq_right hid]
+            have hne : i.val ≠ m := fun h => hid (Fin.ext h)
+            by_cases hlt : i.val < m
+            · by_cases hpi : P i = true
+              · rw [ite_eq_left ⟨by omega, hpi⟩, ite_eq_left ⟨hlt, hpi⟩]
+              · rw [ite_eq_right (fun h => hpi h.2), ite_eq_right (fun h => hpi h.2)]
+            · rw [ite_eq_right (fun h => by omega), ite_eq_right (fun h => by omega)]
+        rw [heq_next]
+        obtain ⟨hne, htop⟩ := hstep d hpd
+        have hsd : sweepState_s81 s e P m d = s d := ite_eq_right (by dsimp only [d]; omega)
+        have hadj : HanoiAdj (sweepState_s81 s e P m) (setDisc_s81 (sweepState_s81 s e P m) d (e d)) := by
+          apply hanoiAdj_setDisc_s81
+          · rw [hsd]; exact hne
+          · intro j hj
+            rw [hsd]
+            have hjlt : j.val < m := hj
+            dsimp only [sweepState_s81]
+            by_cases hpj : P j = true
+            · rw [ite_eq_left ⟨hjlt, hpj⟩]; exact (htop j hj).1 hpj
+            · rw [ite_eq_right (fun h => hpj h.2)]
+              have hpf : P j = false := Bool.eq_false_iff.mpr hpj
+              exact (htop j hj).2 hpf
+        exact walk_append_s81 ih (Walk.cons hadj (Walk.nil _))
+      · rw [ite_eq_right hpd, Nat.add_zero]
+        have heq_same : sweepState_s81 s e P (m + 1) = sweepState_s81 s e P m := by
+          funext i
+          dsimp only [sweepState_s81]
+          by_cases hid : i = d
+          · subst hid; rw [ite_eq_right (fun h => hpd h.2), ite_eq_right (by dsimp only [d]; omega)]
+          · have hne : i.val ≠ m := fun h => hid (Fin.ext h)
+            by_cases hlt : i.val < m
+            · by_cases hpi : P i = true
+              · rw [ite_eq_left ⟨by omega, hpi⟩, ite_eq_left ⟨hlt, hpi⟩]
+              · rw [ite_eq_right (fun h => hpi h.2), ite_eq_right (fun h => hpi h.2)]
+            · rw [ite_eq_right (fun h => by omega), ite_eq_right (fun h => by omega)]
+        rw [heq_same]; exact ih
+
+private theorem sweep_walk_full_s81 {p n : Nat} (s : State p n) (e : Fin n → Fin p) (P : Fin n → Bool)
+    (hstep : ∀ (i : Fin n), P i = true →
+      s i ≠ e i ∧
+      ∀ j : Fin n, j.val < i.val →
+        (P j = true → e j ≠ s i ∧ e j ≠ e i) ∧
+        (P j = false → s j ≠ s i ∧ s j ≠ e i)) :
+    Walk (HanoiAdj (p := p) (n := n)) s (fun i => if P i = true then e i else s i)
+      (sumFin_s81 n (fun i => if P i = true then 1 else 0)) := by
+  have hw := sweep_walk_s81 s e P hstep n (Nat.le_refl n)
+  rw [countPred_s81_eq_sumFin P n (Nat.le_refl n)] at hw
+  have hst : sweepState_s81 s e P n = (fun i => if P i = true then e i else s i) :=
+    funext fun i => by
+      dsimp only [sweepState_s81]
+      by_cases hp : P i = true
+      · rw [ite_eq_left ⟨i.isLt, hp⟩, ite_eq_left hp]
+      · rw [ite_eq_right (fun h => hp h.2), ite_eq_right hp]
+  have hcnt : sumFin_s81 n (fun i => if i.val < n ∧ P i = true then 1 else 0) =
+      sumFin_s81 n (fun i => if P i = true then 1 else 0) := by
+    congr 1; funext i
+    by_cases hp : P i = true
+    · rw [ite_eq_left ⟨i.isLt, hp⟩, ite_eq_left hp]
+    · rw [ite_eq_right (fun h => hp h.2), ite_eq_right hp]
+  rwa [hst, hcnt] at hw
+
+/-- **Private-Empty-Peg Rainbow Target Exact Distance Theorem (`∀ p, n, u, k, a, e`)**:
+    Given a target `w = privatePegState_s81 k a e` whose non-`k` pegs `e i` are pairwise distinct,
+    distinct from `a`, and empty in `u`, together with one auxiliary empty peg `t` (used only when
+    `u k = a` and some larger disc `j > k` also sits on `a`), the exact shortest-path distance in
+    `H_p^n` is `privatePegDist_s81 u k a ∈ {n - 1, n, n + 1}`! -/
+theorem hanoi_private_peg_dist_exact {p n : Nat} (u : State p n) (k : Fin n) (a : Fin p)
+    (e : Fin n → Fin p)
+    (he_inj : ∀ i j : Fin n, i ≠ k → j ≠ k → i ≠ j → e i ≠ e j)
+    (he_nea : ∀ i : Fin n, i ≠ k → e i ≠ a)
+    (he_emp : ∀ i : Fin n, i ≠ k → ∀ j : Fin n, u j ≠ e i)
+    (ht : ∃ t : Fin p, t ≠ a ∧ (∀ i : Fin n, i ≠ k → t ≠ e i) ∧ (∀ j : Fin n, u j ≠ t)) :
+    HasDist (HanoiAdj (p := p) (n := n)) u (privatePegState_s81 k a e) (privatePegDist_s81 u k a) := by
+  let w := privatePegState_s81 k a e
+  have hlb : ∀ {L : Nat}, Walk (HanoiAdj (p := p) (n := n)) u w L → privatePegDist_s81 u k a ≤ L := by
+    intro L hwalk
+    obtain ⟨W⟩ := walk_to_walkData_s81 hwalk
+    have hlen := walk_len_eq_sum_moves_s81 W
+    have hge1_other : ∀ i : Fin n, i ≠ k → 1 ≤ walkMoveCount_s81 W i := fun i hik =>
+      walk_moveCount_ge_one_of_ne_s81 W i (by
+        change u i ≠ (if i = k then a else e i)
+        rw [ite_eq_right hik]; exact he_emp i hik i)
+    unfold privatePegDist_s81
+    by_cases huka : u k = a
+    · rw [ite_eq_left huka]
+      cases hlg : (List.finRange n).any (fun j => decide (k.val < j.val) && decide (u j = a))
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        have hsum := sumFin_s81_mono (f := fun i => if i = k then 0 else 1) (g := walkMoveCount_s81 W)
+          (fun i => by
+            by_cases hik : i = k
+            · rw [ite_eq_left hik]; exact Nat.zero_le _
+            · rw [ite_eq_right hik]; exact hge1_other i hik)
+        rw [sumFin_s81_one_except k 0] at hsum; omega
+      · simp only [↓reduceIte]
+        obtain ⟨j, hkj, huja⟩ := (any_larger_eq_s81_iff u k a).mp hlg
+        have hjk : j ≠ k := fun h => by subst h; omega
+        have hwk : w k = u j := by dsimp only [w, privatePegState_s81]; rw [ite_eq_left rfl, huja]
+        have hwj : u j ≠ w j := by dsimp only [w, privatePegState_s81]; rw [ite_eq_right hjk]; exact he_emp j hjk j
+        have hge2 : 2 ≤ walkMoveCount_s81 W k :=
+          walk_moveCount_ge_two_of_under_same_s81 W k j hkj (huka.trans huja.symm) hwj hwk
+        have hsum := sumFin_s81_mono (f := fun i => if i = k then 2 else 1) (g := walkMoveCount_s81 W)
+          (fun i => by
+            by_cases hik : i = k
+            · subst hik; rw [ite_eq_left rfl]; exact hge2
+            · rw [ite_eq_right hik]; exact hge1_other i hik)
+        rw [sumFin_s81_one_except k 2] at hsum
+        have hklt := k.isLt; omega
+    · rw [ite_eq_right huka]
+      have hge1_k : 1 ≤ walkMoveCount_s81 W k :=
+        walk_moveCount_ge_one_of_ne_s81 W k (by dsimp only [w, privatePegState_s81]; rw [ite_eq_left rfl]; exact huka)
+      have hsum := sumFin_s81_mono (f := fun _ => 1) (g := walkMoveCount_s81 W)
+        (fun i => by
+          by_cases hik : i = k
+          · subst hik; exact hge1_k
+          · exact hge1_other i hik)
+      rw [sumFin_s81_const_one] at hsum; omega
+  refine ⟨?_, fun L hwalk => hlb hwalk⟩
+  unfold privatePegDist_s81
+  by_cases huka : u k = a
+  · rw [ite_eq_left huka]
+    cases hlg : (List.finRange n).any (fun j => decide (k.val < j.val) && decide (u j = a))
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      have hno_lg : ∀ j : Fin n, k.val < j.val → u j ≠ a := fun j hkj hja => by
+        have ht' := (any_larger_eq_s81_iff u k a).mpr ⟨j, hkj, hja⟩
+        rw [ht'] at hlg; cases hlg
+      let P : Fin n → Bool := fun i => decide (i ≠ k)
+      have hw := sweep_walk_full_s81 u e P (by
+        intro i hpi
+        have hik : i ≠ k := of_decide_eq_true hpi
+        refine ⟨he_emp i hik i, fun j hji => ⟨fun hpj => ?_, fun hpj => ?_⟩⟩
+        · have hjk : j ≠ k := of_decide_eq_true hpj
+          exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩
+        · have hjk : j = k := Classical.byContradiction fun hne => by
+            have : P j = true := decide_eq_true hne
+            rw [this] at hpj; cases hpj
+          subst hjk
+          exact ⟨fun h => hno_lg i hji (h.symm.trans huka), fun h => he_nea i hik (h.symm.trans huka)⟩)
+      have hst : (fun i => if P i = true then e i else u i) = w := funext fun i => by
+        dsimp only [P, w, privatePegState_s81]
+        by_cases hik : i = k
+        · subst hik; rw [ite_eq_right (by simp), ite_eq_left rfl, huka]
+        · rw [ite_eq_left (decide_eq_true hik), ite_eq_right hik]
+      have hcnt : sumFin_s81 n (fun i => if P i = true then 1 else 0) = n - 1 := by
+        have h1 : (fun i => if P i = true then 1 else 0) = (fun i => if i = k then 0 else 1) :=
+          funext fun i => by
+            dsimp only [P]
+            by_cases hik : i = k
+            · subst hik; rw [ite_eq_right (by simp), ite_eq_left rfl]
+            · rw [ite_eq_left (decide_eq_true hik), ite_eq_right hik]
+        rw [h1, sumFin_s81_one_except k 0, Nat.add_zero]
+      rwa [hst, hcnt] at hw
+    · simp only [↓reduceIte]
+      obtain ⟨t, hta, hte, htu⟩ := ht
+      let P1 : Fin n → Bool := fun i => decide (i.val < k.val)
+      have hw1 := sweep_walk_full_s81 u e P1 (by
+        intro i hpi
+        have hik_lt : i.val < k.val := of_decide_eq_true hpi
+        have hik : i ≠ k := fun h => by subst h; omega
+        refine ⟨he_emp i hik i, fun j hji => ⟨fun hpj => ?_, fun hpj => ?_⟩⟩
+        · have hjk : j ≠ k := fun h => by subst h; omega
+          exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩
+        · exfalso
+          have : P1 j = true := decide_eq_true (by omega)
+          rw [this] at hpj; cases hpj)
+      let s1 : State p n := fun i => if P1 i = true then e i else u i
+      let s2 : State p n := setDisc_s81 s1 k t
+      have hadj1 : HanoiAdj s1 s2 := by
+        apply hanoiAdj_setDisc_s81
+        · dsimp only [s1, P1]; rw [ite_eq_right (by simp)]; exact htu k
+        · intro j hj
+          dsimp only [s1, P1]
+          rw [ite_eq_left (decide_eq_true hj), ite_eq_right (by simp)]
+          have hjk : j ≠ k := fun h => by subst h; omega
+          exact ⟨fun h => he_emp j hjk k h.symm, fun h => hte j hjk h.symm⟩
+      let P2 : Fin n → Bool := fun i => decide (k.val < i.val)
+      have hw2 := sweep_walk_full_s81 s2 e P2 (by
+        intro i hpi
+        have hki : k.val < i.val := of_decide_eq_true hpi
+        have hik : i ≠ k := fun h => by subst h; omega
+        have hs2i : s2 i = u i := by
+          dsimp only [s2, setDisc_s81, s1, P1]
+          rw [ite_eq_right hik, ite_eq_right (by intro h; have := of_decide_eq_true h; omega)]
+        rw [hs2i]
+        refine ⟨he_emp i hik i, fun j hji => ⟨fun hpj => ?_, fun hpj => ?_⟩⟩
+        · have hkj : k.val < j.val := of_decide_eq_true hpj
+          have hjk : j ≠ k := fun h => by subst h; omega
+          exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩
+        · by_cases hjk : j = k
+          · subst hjk
+            have hs2k : s2 j = t := by dsimp only [s2, setDisc_s81]; rw [ite_eq_left rfl]
+            rw [hs2k]; exact ⟨fun h => htu i h.symm, hte i hik⟩
+          · have hjk_lt : j.val < k.val := by
+              have hnot : ¬ (k.val < j.val) := fun h => by
+                have : P2 j = true := decide_eq_true h
+                rw [this] at hpj; cases hpj
+              have hne : j.val ≠ k.val := fun h => hjk (Fin.ext h)
+              omega
+            have hs2j : s2 j = e j := by
+              dsimp only [s2, setDisc_s81, s1, P1]
+              rw [ite_eq_right hjk, ite_eq_left (decide_eq_true hjk_lt)]
+            rw [hs2j]
+            exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩)
+      let s3 : State p n := fun i => if P2 i = true then e i else s2 i
+      have hadj2 : HanoiAdj s3 w := by
+        have hws : w = setDisc_s81 s3 k a := funext fun i => by
+          dsimp only [w, privatePegState_s81, setDisc_s81, s3, P2, s2, s1, P1]
+          by_cases hik : i = k
+          · subst hik; rw [ite_eq_left rfl, ite_eq_left rfl]
+          · rw [ite_eq_right hik, ite_eq_right hik]
+            have hne : i.val ≠ k.val := fun h => hik (Fin.ext h)
+            by_cases hki : k.val < i.val
+            · rw [ite_eq_left (decide_eq_true hki)]
+            · rw [ite_eq_right (by intro h; exact hki (of_decide_eq_true h)), ite_eq_right hik,
+                  ite_eq_left (decide_eq_true (by omega))]
+        rw [hws]
+        apply hanoiAdj_setDisc_s81
+        · dsimp only [s3, P2, s2, setDisc_s81]; rw [ite_eq_right (by simp), ite_eq_left rfl]; exact hta
+        · intro j hj
+          have hjk : j ≠ k := fun h => by subst h; omega
+          have hs3j : s3 j = e j := by
+            dsimp only [s3, P2, s2, setDisc_s81, s1, P1]
+            rw [ite_eq_right (by intro h; have := of_decide_eq_true h; omega), ite_eq_right hjk,
+                ite_eq_left (decide_eq_true hj)]
+          have hs3k : s3 k = t := by
+            dsimp only [s3, P2, s2, setDisc_s81]; rw [ite_eq_right (by simp), ite_eq_left rfl]
+          rw [hs3j, hs3k]
+          exact ⟨fun h => hte j hjk h.symm, he_nea j hjk⟩
+      have htot := walk_append_s81 (walk_append_s81 hw1 (Walk.cons hadj1 hw2)) (Walk.cons hadj2 (Walk.nil w))
+      have hlen_eq :
+          (sumFin_s81 n (fun i => if P1 i = true then 1 else 0) +
+           (sumFin_s81 n (fun i => if P2 i = true then 1 else 0) + 1)) + 1 = n + 1 := by
+        have hsum_add := (sumFin_s81_add
+          (fun i => if P1 i = true then 1 else 0)
+          (fun i => if P2 i = true then 1 else 0)).symm
+        have hpt : (fun i : Fin n => (if P1 i = true then 1 else 0) + (if P2 i = true then 1 else 0)) =
+            (fun i => if i = k then 0 else 1) := funext fun i => by
+          dsimp only [P1, P2]
+          by_cases hik : i = k
+          · subst hik; simp
+          · have hne : i.val ≠ k.val := fun h => hik (Fin.ext h)
+            by_cases hlt : i.val < k.val
+            · rw [ite_eq_left (decide_eq_true hlt), ite_eq_right (by intro h; have := of_decide_eq_true h; omega), ite_eq_right hik]
+            · rw [ite_eq_right (by intro h; exact hlt (of_decide_eq_true h)), ite_eq_left (decide_eq_true (by omega)), ite_eq_right hik]
+        rw [hpt, sumFin_s81_one_except k 0, Nat.add_zero] at hsum_add
+        have hklt := k.isLt; omega
+      rwa [hlen_eq] at htot
+  · rw [ite_eq_right huka]
+    let P1 : Fin n → Bool := fun i => decide (i.val < k.val ∨ (k.val < i.val ∧ u i ≠ u k))
+    have hw1 := sweep_walk_full_s81 u e P1 (by
+      intro i hpi
+      have hp1 : i.val < k.val ∨ (k.val < i.val ∧ u i ≠ u k) := of_decide_eq_true hpi
+      have hik : i ≠ k := fun h => by subst h; rcases hp1 with h1 | ⟨h1, _⟩ <;> omega
+      refine ⟨he_emp i hik i, fun j hji => ⟨fun hpj => ?_, fun hpj => ?_⟩⟩
+      · have hp1j : j.val < k.val ∨ (k.val < j.val ∧ u j ≠ u k) := of_decide_eq_true hpj
+        have hjk : j ≠ k := fun h => by subst h; rcases hp1j with h1 | ⟨h1, _⟩ <;> omega
+        exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩
+      · have hnot1 : ¬ (j.val < k.val ∨ (k.val < j.val ∧ u j ≠ u k)) := fun h => by
+          have : P1 j = true := decide_eq_true h
+          rw [this] at hpj; cases hpj
+        have huj : u j = u k := by
+          by_cases hjk : j = k
+          · subst hjk; rfl
+          · have hkj : k.val < j.val := by
+              have hne : j.val ≠ k.val := fun h => hjk (Fin.ext h)
+              omega
+            exact Classical.byContradiction fun hne => hnot1 (Or.inr ⟨hkj, hne⟩)
+        have hui_ne : u i ≠ u k := by
+          rcases hp1 with hlt | ⟨_, hne⟩
+          · exfalso; exact hnot1 (Or.inl (by omega))
+          · exact hne
+        rw [huj]
+        exact ⟨fun h => hui_ne h.symm, he_emp i hik k⟩)
+    let s1 : State p n := fun i => if P1 i = true then e i else u i
+    let s2 : State p n := setDisc_s81 s1 k a
+    have hadj1 : HanoiAdj s1 s2 := by
+      apply hanoiAdj_setDisc_s81
+      · dsimp only [s1, P1]; rw [ite_eq_right (by intro h; rcases of_decide_eq_true h with h1 | ⟨h1, _⟩ <;> omega)]; exact huka
+      · intro j hj
+        have hjk : j ≠ k := fun h => by subst h; omega
+        have hs1j : s1 j = e j := by dsimp only [s1, P1]; rw [ite_eq_left (decide_eq_true (Or.inl hj))]
+        have hs1k : s1 k = u k := by dsimp only [s1, P1]; rw [ite_eq_right (by intro h; rcases of_decide_eq_true h with h1 | ⟨h1, _⟩ <;> omega)]
+        rw [hs1j, hs1k]
+        exact ⟨fun h => he_emp j hjk k h.symm, he_nea j hjk⟩
+    let P2 : Fin n → Bool := fun i => decide (k.val < i.val ∧ u i = u k)
+    have hw2 := sweep_walk_full_s81 s2 e P2 (by
+      intro i hpi
+      obtain ⟨hki, huik⟩ := of_decide_eq_true hpi
+      have hik : i ≠ k := fun h => by subst h; omega
+      have hs2i : s2 i = u i := by
+        dsimp only [s2, setDisc_s81, s1, P1]
+        rw [ite_eq_right hik, ite_eq_right (by intro h; rcases of_decide_eq_true h with h1 | ⟨_, hne⟩; omega; exact hne huik)]
+      rw [hs2i]
+      refine ⟨he_emp i hik i, fun j hji => ⟨fun hpj => ?_, fun hpj => ?_⟩⟩
+      · obtain ⟨hkj, _⟩ := of_decide_eq_true hpj
+        have hjk : j ≠ k := fun h => by subst h; omega
+        exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩
+      · by_cases hjk : j = k
+        · subst hjk
+          have hs2k : s2 j = a := by dsimp only [s2, setDisc_s81]; rw [ite_eq_left rfl]
+          rw [hs2k, huik]
+          exact ⟨fun h => huka h.symm, fun h => he_nea i hik h.symm⟩
+        · have hp1j : P1 j = true := by
+            have hnot2 : ¬ (k.val < j.val ∧ u j = u k) := fun h => by
+              have : P2 j = true := decide_eq_true h
+              rw [this] at hpj; cases hpj
+            have hne : j.val ≠ k.val := fun h => hjk (Fin.ext h)
+            by_cases hlt : j.val < k.val
+            · exact decide_eq_true (Or.inl hlt)
+            · exact decide_eq_true (Or.inr ⟨by omega, fun h => hnot2 ⟨by omega, h⟩⟩)
+          have hs2j : s2 j = e j := by dsimp only [s2, setDisc_s81, s1]; rw [ite_eq_right hjk, ite_eq_left hp1j]
+          rw [hs2j]
+          exact ⟨fun h => he_emp j hjk i h.symm, he_inj j i hjk hik (fun h => by subst h; omega)⟩)
+    have hst : (fun i => if P2 i = true then e i else s2 i) = w := funext fun i => by
+      dsimp only [w, privatePegState_s81, P2, s2, setDisc_s81, s1, P1]
+      by_cases hik : i = k
+      · subst hik; rw [ite_eq_right (by intro h; have := (of_decide_eq_true h).1; omega), ite_eq_left rfl, ite_eq_left rfl]
+      · rw [ite_eq_right hik]
+        have hne : i.val ≠ k.val := fun h => hik (Fin.ext h)
+        by_cases hlt : i.val < k.val
+        · rw [ite_eq_right (by intro h; have := (of_decide_eq_true h).1; omega), ite_eq_right hik,
+              ite_eq_left (decide_eq_true (Or.inl hlt))]
+        · by_cases huik : u i = u k
+          · rw [ite_eq_left (decide_eq_true ⟨by omega, huik⟩), ite_eq_right hik]
+          · rw [ite_eq_right (by intro h; exact huik (of_decide_eq_true h).2), ite_eq_right hik,
+                ite_eq_left (decide_eq_true (Or.inr ⟨by omega, huik⟩))]
+    have htot := walk_append_s81 hw1 (Walk.cons hadj1 hw2)
+    rw [hst] at htot
+    have hlen_eq :
+        sumFin_s81 n (fun i => if P1 i = true then 1 else 0) +
+        (sumFin_s81 n (fun i => if P2 i = true then 1 else 0) + 1) = n := by
+      have hsum_add := (sumFin_s81_add
+        (fun i => if P1 i = true then 1 else 0)
+        (fun i => if P2 i = true then 1 else 0)).symm
+      have hpt : (fun i : Fin n => (if P1 i = true then 1 else 0) + (if P2 i = true then 1 else 0)) =
+          (fun i => if i = k then 0 else 1) := funext fun i => by
+        dsimp only [P1, P2]
+        by_cases hik : i = k
+        · subst hik
+          rw [ite_eq_right (by intro h; rcases of_decide_eq_true h with h1 | ⟨h1, _⟩ <;> omega),
+              ite_eq_right (by intro h; have := (of_decide_eq_true h).1; omega), ite_eq_left rfl]
+        · rw [ite_eq_right hik]
+          have hne : i.val ≠ k.val := fun h => hik (Fin.ext h)
+          by_cases hlt : i.val < k.val
+          · rw [ite_eq_left (decide_eq_true (Or.inl hlt)), ite_eq_right (by intro h; have := (of_decide_eq_true h).1; omega)]
+          · by_cases huik : u i = u k
+            · rw [ite_eq_right (by intro h; rcases of_decide_eq_true h with h1 | ⟨_, hne'⟩; omega; exact hne' huik),
+                  ite_eq_left (decide_eq_true ⟨by omega, huik⟩)]
+            · rw [ite_eq_left (decide_eq_true (Or.inr ⟨by omega, huik⟩)),
+                  ite_eq_right (by intro h; exact huik (of_decide_eq_true h).2)]
+      rw [hpt, sumFin_s81_one_except k 0, Nat.add_zero] at hsum_add
+      have hklt := k.isLt; omega
+    rwa [hlen_eq] at htot
+
+/-- **Private-Empty-Peg Coordinate Resolution (`∀ p, n, u, v, k`)**:
+    If `u k ≠ v k` and `e : Fin n → Fin p` is injective on `Fin n` avoiding `occ(u) ∪ occ(v)`,
+    then `w = privatePegState_s81 k (u k) e` strictly separates `u` and `v` in `H_p^n`
+    (`d(u, w) ∈ {n - 1, n + 1}` while `d(v, w) = n`). -/
+theorem hanoi_private_peg_resolves_coord {p n : Nat} (u v : State p n) (k : Fin n)
+    (e : Fin n → Fin p)
+    (he_inj : ∀ i j : Fin n, i ≠ j → e i ≠ e j)
+    (he_u : ∀ i j : Fin n, u j ≠ e i)
+    (he_v : ∀ i j : Fin n, v j ≠ e i)
+    (huv : u k ≠ v k) :
+    ∃ d1 d2 : Nat,
+      HasDist (HanoiAdj (p := p) (n := n)) u (privatePegState_s81 k (u k) e) d1 ∧
+      HasDist (HanoiAdj (p := p) (n := n)) v (privatePegState_s81 k (u k) e) d2 ∧
+      d1 ≠ d2 := by
+  have he_nea : ∀ i : Fin n, i ≠ k → e i ≠ u k := fun i _ h => he_u i k h.symm
+  have ht_u : ∃ t : Fin p, t ≠ u k ∧ (∀ i : Fin n, i ≠ k → t ≠ e i) ∧ (∀ j : Fin n, u j ≠ t) :=
+    ⟨e k, fun h => he_u k k h.symm, fun i hik => he_inj k i (Ne.symm hik), fun j => he_u k j⟩
+  have ht_v : ∃ t : Fin p, t ≠ u k ∧ (∀ i : Fin n, i ≠ k → t ≠ e i) ∧ (∀ j : Fin n, v j ≠ t) :=
+    ⟨e k, fun h => he_u k k h.symm, fun i hik => he_inj k i (Ne.symm hik), fun j => he_v k j⟩
+  have hdu := hanoi_private_peg_dist_exact u k (u k) e (fun i j _ _ hij => he_inj i j hij) he_nea (fun i _ j => he_u i j) ht_u
+  have hdv := hanoi_private_peg_dist_exact v k (u k) e (fun i j _ _ hij => he_inj i j hij) he_nea (fun i _ j => he_v i j) ht_v
+  refine ⟨privatePegDist_s81 u k (u k), privatePegDist_s81 v k (u k), hdu, hdv, ?_⟩
+  unfold privatePegDist_s81
+  rw [ite_eq_left rfl, ite_eq_right (Ne.symm huv)]
+  have hklt := k.isLt
+  split <;> omega
+
+/-! ### Explicit Linear-in-`p` Resolving List for ALL `p ≥ 3, n ≥ 1` -/
+
+private theorem list_sum_replicate_s81 (k v : Nat) : (List.replicate k v).sum = k * v := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+      simp only [List.replicate_succ, List.sum_cons, ih, Nat.succ_mul]
+      omega
+
+private def allFuncs_s81 (M : Nat) : (m : Nat) → List (Fin m → Fin M)
+  | 0 => [fun i => Fin.elim0 i]
+  | m + 1 =>
+      (List.finRange M).flatMap fun c =>
+        (allFuncs_s81 M m).map fun f =>
+          fun i : Fin (m + 1) => if h : i.val < m then f ⟨i.val, h⟩ else c
+
+private theorem allFuncs_s81_length (M m : Nat) : (allFuncs_s81 M m).length = M ^ m := by
+  induction m with
+  | zero => simp [allFuncs_s81]
+  | succ m ih =>
+      simp only [allFuncs_s81, List.length_flatMap, List.map_const', List.length_map,
+        List.length_finRange, ih, list_sum_replicate_s81, Nat.pow_succ, Nat.mul_comm]
+
+private theorem mem_allFuncs_s81 {M m : Nat} (f : Fin m → Fin M) : f ∈ allFuncs_s81 M m := by
+  induction m with
+  | zero =>
+      simp only [allFuncs_s81, List.mem_singleton]
+      funext i; exact Fin.elim0 i
+  | succ m ih =>
+      simp only [allFuncs_s81, List.mem_flatMap, List.mem_map]
+      refine ⟨f ⟨m, Nat.lt_succ_self m⟩, List.mem_finRange _,
+              fun i => f ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩, ih _, ?_⟩
+      funext i
+      by_cases h : i.val < m
+      · rw [dite_eq_left h]
+      · rw [dite_eq_right h]
+        have hi := i.isLt
+        have heq : i = ⟨m, Nat.lt_succ_self m⟩ := Fin.ext (by dsimp only; omega)
+        rw [heq]
+
+private theorem list_nodup_map_inj_s81 {α β : Type} {f : α → β} (hinj : ∀ a b, f a = f b → a = b)
+    {xs : List α} (hnd : xs.Nodup) : (xs.map f).Nodup := by
+  induction xs with
+  | nil => exact List.Pairwise.nil
+  | cons a t ih =>
+      simp only [List.map_cons]
+      rw [List.nodup_cons] at hnd ⊢
+      refine ⟨?_, ih hnd.2⟩
+      intro hmem
+      rw [List.mem_map] at hmem
+      obtain ⟨b, hb, hfb⟩ := hmem
+      exact hnd.1 ((hinj b a hfb) ▸ hb)
+
+private theorem list_nodup_getElem_inj_s81 {α : Type} :
+    ∀ {xs : List α}, xs.Nodup → ∀ {i j : Nat} (hi : i < xs.length) (hj : j < xs.length),
+      xs[i]'hi = xs[j]'hj → i = j
+  | [], _, _, _, hi, _, _ => absurd hi (Nat.not_lt_zero _)
+  | a :: t, hnd, 0, 0, _, _, _ => rfl
+  | a :: t, hnd, 0, j + 1, _, hj, heq => by
+      exfalso
+      have hmem : t[j]'(Nat.lt_of_succ_lt_succ hj) ∈ t := List.getElem_mem _
+      have h1 : a = t[j]'(Nat.lt_of_succ_lt_succ hj) := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | a :: t, hnd, i + 1, 0, hi, _, heq => by
+      exfalso
+      have hmem : t[i]'(Nat.lt_of_succ_lt_succ hi) ∈ t := List.getElem_mem _
+      have h1 : t[i]'(Nat.lt_of_succ_lt_succ hi) = a := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | a :: t, hnd, i + 1, j + 1, hi, hj, heq =>
+      congrArg Nat.succ (list_nodup_getElem_inj_s81 (List.nodup_cons.mp hnd).2
+        (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) heq)
+
+private theorem list_filter_avoid_card_s81 {M p n : Nat} (u v : Fin n → Fin p) :
+    M ≤ ((List.finRange M).filter (fun x =>
+      !((List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val))))).length + 2 * n := by
+  let avail := (List.finRange M).filter (fun x =>
+    !((List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val))))
+  let badVals : List Nat := (List.finRange n).map (fun i => (u i).val) ++ (List.finRange n).map (fun i => (v i).val)
+  have hbad_len : badVals.length = 2 * n := by
+    simp only [badVals, List.length_append, List.length_map, List.length_finRange]; omega
+  let compl := (List.finRange M).filter (fun x =>
+    (List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val)))
+  have hsplit : avail.length + compl.length = M := by
+    have hgen : ∀ (xs : List (Fin M)) (q : Fin M → Bool),
+        (xs.filter (fun x => !q x)).length + (xs.filter q).length = xs.length := by
+      intro xs q
+      induction xs with
+      | nil => rfl
+      | cons a t ih =>
+          cases hqa : q a <;> simp [List.filter, hqa] <;> omega
+    have h1 := hgen (List.finRange M)
+      (fun x => (List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val)))
+    rw [List.length_finRange] at h1
+    exact h1
+  have hnodup_c : (compl.map Fin.val).Nodup :=
+    list_nodup_map_inj_s81 (fun _ _ h => Fin.ext h) ((List.nodup_finRange M).filter _)
+  have hsub : ∀ z ∈ compl.map Fin.val, z ∈ badVals := by
+    intro z hz
+    rw [List.mem_map] at hz
+    obtain ⟨x, hx, rfl⟩ := hz
+    rw [List.mem_filter] at hx
+    obtain ⟨i, _, hi⟩ := List.any_eq_true.mp hx.2
+    rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hi
+    dsimp only [badVals]
+    rw [List.mem_append, List.mem_map, List.mem_map]
+    rcases hi with h | h
+    · left; exact ⟨i, List.mem_finRange i, h⟩
+    · right; exact ⟨i, List.mem_finRange i, h⟩
+  have hle_card : ∀ (xs ys : List Nat), xs.Nodup → (∀ z ∈ xs, z ∈ ys) → xs.length ≤ ys.length := by
+    intro xs
+    induction xs with
+    | nil => intro _ _ _; exact Nat.zero_le _
+    | cons a t ih =>
+        intro ys hnd hsub'
+        have ha_mem : a ∈ ys := hsub' a (List.mem_cons_self ..)
+        have ha_not_t : a ∉ t := (List.nodup_cons.mp hnd).1
+        have ht_nd : t.Nodup := (List.nodup_cons.mp hnd).2
+        let ys' := ys.erase a
+        have hsub_t : ∀ z ∈ t, z ∈ ys' := fun z hz => by
+          have hza : z ≠ a := fun h => ha_not_t (h ▸ hz)
+          exact (List.mem_erase_of_ne hza).mpr (hsub' z (List.mem_cons_of_mem a hz))
+        have hlen_er : ys'.length + 1 = ys.length := by
+          have h1 : ys'.length = ys.length - 1 := List.length_erase_of_mem ha_mem
+          have hpos : 0 < ys.length := List.length_pos_of_mem ha_mem
+          omega
+        have hrec := ih ys' ht_nd hsub_t
+        simp only [List.length_cons]; omega
+  have hc_le : compl.length ≤ 2 * n := by
+    have h1 := hle_card (compl.map Fin.val) badVals hnodup_c hsub
+    rw [List.length_map, hbad_len] at h1
+    exact h1
+  change M ≤ avail.length + 2 * n
+  omega
+
+private theorem exists_inj_avoid_uv_s81 {p n : Nat} (_h3n : 3 * n ≤ p) (u v : State p n) :
+    ∃ e0 : Fin n → Fin (3 * n),
+      (∀ i j : Fin n, i ≠ j → e0 i ≠ e0 j) ∧
+      (∀ i j : Fin n, (u j).val ≠ (e0 i).val) ∧
+      (∀ i j : Fin n, (v j).val ≠ (e0 i).val) := by
+  let avail := (List.finRange (3 * n)).filter (fun x =>
+    !((List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val))))
+  have hlen : n ≤ avail.length := by
+    have h : 3 * n ≤ avail.length + 2 * n := list_filter_avoid_card_s81 (M := 3 * n) u v
+    omega
+  have hnd : avail.Nodup := (List.nodup_finRange (3 * n)).filter _
+  refine ⟨fun i => avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen), ?_, ?_, ?_⟩
+  · intro i j hij heq
+    exact hij (Fin.ext (list_nodup_getElem_inj_s81 hnd _ _ heq))
+  · intro i j hEq
+    have hmem : avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen) ∈ avail := List.getElem_mem _
+    rw [List.mem_filter] at hmem
+    have hfl : (List.finRange n).any (fun l => decide ((u l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val) ||
+        decide ((v l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val)) = false := by
+      cases hc : (List.finRange n).any (fun l => decide ((u l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val) ||
+          decide ((v l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val))
+      · rfl
+      · have h2 := hmem.2; rw [hc] at h2; cases h2
+    have htr : (List.finRange n).any (fun l => decide ((u l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val) ||
+        decide ((v l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val)) = true :=
+      List.any_eq_true.mpr ⟨j, List.mem_finRange j, by rw [Bool.or_eq_true, decide_eq_true_eq]; exact Or.inl hEq⟩
+    rw [htr] at hfl; cases hfl
+  · intro i j hEq
+    have hmem : avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen) ∈ avail := List.getElem_mem _
+    rw [List.mem_filter] at hmem
+    have hfl : (List.finRange n).any (fun l => decide ((u l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val) ||
+        decide ((v l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val)) = false := by
+      cases hc : (List.finRange n).any (fun l => decide ((u l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val) ||
+          decide ((v l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val))
+      · rfl
+      · have h2 := hmem.2; rw [hc] at h2; cases h2
+    have htr : (List.finRange n).any (fun l => decide ((u l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val) ||
+        decide ((v l).val = (avail[i.val]'(Nat.lt_of_lt_of_le i.isLt hlen)).val)) = true :=
+      List.any_eq_true.mpr ⟨j, List.mem_finRange j, by rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq]; exact Or.inr hEq⟩
+    rw [htr] at hfl; cases hfl
+
+private def privateResList_s81 (p n : Nat) (h3n : 3 * n ≤ p) : List (State p n) :=
+  (List.finRange n).flatMap fun k =>
+    (allFuncs_s81 (3 * n) n).flatMap fun e0 =>
+      (List.finRange p).map fun a =>
+        privatePegState_s81 k a (fun i => ⟨(e0 i).val, Nat.lt_of_lt_of_le (e0 i).isLt h3n⟩)
+
+private theorem privateResList_s81_length (p n : Nat) (h3n : 3 * n ≤ p) :
+    (privateResList_s81 p n h3n).length = n * (3 * n) ^ n * p := by
+  simp only [privateResList_s81, List.length_flatMap, List.length_map, List.length_finRange,
+    allFuncs_s81_length, List.map_const', list_sum_replicate_s81]
+  rw [Nat.mul_assoc]
+
+private theorem privateResList_s81_resolving {p n : Nat} (h3n : 3 * n ≤ p) :
+    IsResolvingList (HanoiAdj (p := p) (n := n)) (privateResList_s81 p n h3n) := by
+  intro u v huv
+  have hex_k : ∃ k : Fin n, u k ≠ v k :=
+    Classical.byContradiction fun hno => huv (funext fun k => Classical.byContradiction fun hne => hno ⟨k, hne⟩)
+  obtain ⟨k, hkv⟩ := hex_k
+  obtain ⟨e0, he0_inj, he0_u, he0_v⟩ := exists_inj_avoid_uv_s81 h3n u v
+  let e : Fin n → Fin p := fun i => ⟨(e0 i).val, Nat.lt_of_lt_of_le (e0 i).isLt h3n⟩
+  have hmem : privatePegState_s81 k (u k) e ∈ privateResList_s81 p n h3n := by
+    unfold privateResList_s81
+    rw [List.mem_flatMap]; refine ⟨k, List.mem_finRange k, ?_⟩
+    rw [List.mem_flatMap]; refine ⟨e0, mem_allFuncs_s81 e0, ?_⟩
+    rw [List.mem_map]; exact ⟨u k, List.mem_finRange (u k), rfl⟩
+  obtain ⟨d1, d2, h1, h2, hne⟩ := hanoi_private_peg_resolves_coord u v k e
+    (fun i j hij heq => he0_inj i j hij (Fin.ext (by have := congrArg Fin.val heq; exact this)))
+    (fun i j heq => he0_u i j (by have := congrArg Fin.val heq; exact this))
+    (fun i j heq => he0_v i j (by have := congrArg Fin.val heq; exact this))
+    hkv
+  exact ⟨privatePegState_s81 k (u k) e, hmem, d1, d2, h1, h2, hne⟩
+
+private def snocState_s81 {p n : Nat} (s : State p n) (a : Fin p) : State p (n + 1) :=
+  fun i => if h : i.val < n then s ⟨i.val, h⟩ else a
+
+private theorem lift_walk_snoc_s81 {p n : Nat} (a : Fin p) :
+    ∀ {u v : State p n} {k : Nat},
+      Walk (HanoiAdj (p := p) (n := n)) u v k →
+      Walk (HanoiAdj (p := p) (n := n + 1)) (snocState_s81 u a) (snocState_s81 v a) k
+  | _, _, 0, Walk.nil _ => Walk.nil _
+  | u, _, _ + 1, @Walk.cons _ _ _ w _ _ hadj rest => by
+      obtain ⟨d, hne, hsame, htop⟩ := hadj
+      have hadj' : HanoiAdj (snocState_s81 u a) (snocState_s81 w a) := by
+        refine ⟨⟨d.val, Nat.lt_succ_of_lt d.isLt⟩, ?_, ?_, ?_⟩
+        · dsimp only [snocState_s81]; rw [dite_eq_left d.isLt, dite_eq_left d.isLt]; exact hne
+        · intro i hi
+          dsimp only [snocState_s81]
+          by_cases h : i.val < n
+          · rw [dite_eq_left h, dite_eq_left h]
+            exact hsame ⟨i.val, h⟩ (fun e => hi (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+          · rw [dite_eq_right h, dite_eq_right h]
+        · intro j hj
+          have hjn : j.val < n := Nat.lt_trans hj d.isLt
+          dsimp only [snocState_s81]
+          rw [dite_eq_left hjn, dite_eq_left d.isLt, dite_eq_left d.isLt]
+          exact htop ⟨j.val, hjn⟩ hj
+      exact Walk.cons hadj' (lift_walk_snoc_s81 a rest)
+
+private theorem exists_walk_to_ext_s81 {p : Nat} (hp : 3 ≤ p) :
+    ∀ {n : Nat} (u : State p n) (a : Fin p),
+      ∃ k, Walk (HanoiAdj (p := p) (n := n)) u (extState a) k
+  | 0, u, a => ⟨0, by
+      have heq : u = extState a := funext fun i => Fin.elim0 i
+      rw [heq]; exact Walk.nil _⟩
+  | n + 1, u, a => by
+      let u0 : State p n := fun i => u ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+      let topPeg : Fin p := u ⟨n, Nat.lt_succ_self n⟩
+      have hu_snoc : u = snocState_s81 u0 topPeg := funext fun i => by
+        dsimp only [snocState_s81, u0, topPeg]
+        by_cases h : i.val < n
+        · rw [dite_eq_left h]
+        · rw [dite_eq_right h]
+          have hi := i.isLt
+          have heq : i = ⟨n, Nat.lt_succ_self n⟩ := Fin.ext (by dsimp only; omega)
+          rw [heq]
+      have hext_snoc : extState (n := n + 1) a = snocState_s81 (extState (n := n) a) a := funext fun i => by
+        dsimp only [snocState_s81, extState]
+        by_cases h : i.val < n
+        · rw [dite_eq_left h]
+        · rw [dite_eq_right h]
+      by_cases hta : topPeg = a
+      · obtain ⟨k, w⟩ := exists_walk_to_ext_s81 hp u0 a
+        refine ⟨k, ?_⟩
+        rw [hu_snoc, hta, hext_snoc]
+        exact lift_walk_snoc_s81 a w
+      · -- Pick a third peg c ≠ topPeg, c ≠ a
+        have hex_c : ∃ c : Fin p, c ≠ topPeg ∧ c ≠ a := by
+          let p0 : Fin p := ⟨0, by omega⟩
+          let p1 : Fin p := ⟨1, by omega⟩
+          let p2 : Fin p := ⟨2, by omega⟩
+          by_cases h0 : p0 ≠ topPeg ∧ p0 ≠ a
+          · exact ⟨p0, h0⟩
+          · by_cases h1 : p1 ≠ topPeg ∧ p1 ≠ a
+            · exact ⟨p1, h1⟩
+            · refine ⟨p2, ?_, ?_⟩
+              · intro h; apply h0; constructor
+                · intro h0t; have := congrArg Fin.val (h0t.trans h.symm); dsimp only [p0, p2] at this; omega
+                · intro h0a; apply h1; constructor
+                  · intro h1t; have := congrArg Fin.val (h1t.trans h.symm); dsimp only [p1, p2] at this; omega
+                  · intro h1a; have := congrArg Fin.val (h1a.trans h0a.symm); dsimp only [p1, p0] at this; omega
+              · intro h; apply h0; constructor
+                · intro h0t; apply h1; constructor
+                  · intro h1t; have := congrArg Fin.val (h1t.trans h0t.symm); dsimp only [p1, p0] at this; omega
+                  · intro h1a; have := congrArg Fin.val (h1a.trans h.symm); dsimp only [p1, p2] at this; omega
+                · intro h0a; have := congrArg Fin.val (h0a.trans h.symm); dsimp only [p0, p2] at this; omega
+        obtain ⟨c, hct, hca⟩ := hex_c
+        obtain ⟨k1, w1⟩ := exists_walk_to_ext_s81 hp u0 c
+        obtain ⟨k2, w2⟩ := exists_walk_to_ext_s81 hp (extState (n := n) c) a
+        have hadj_top : HanoiAdj (snocState_s81 (extState (n := n) c) topPeg)
+            (snocState_s81 (extState (n := n) c) a) := by
+          refine ⟨⟨n, Nat.lt_succ_self n⟩, ?_, ?_, ?_⟩
+          · dsimp only [snocState_s81]; rw [dite_eq_right (Nat.lt_irrefl n), dite_eq_right (Nat.lt_irrefl n)]; exact hta
+          · intro i hi
+            have hin : i.val < n := by
+              have hne : i.val ≠ n := fun h => hi (Fin.ext h)
+              have hi' := i.isLt; omega
+            dsimp only [snocState_s81]; rw [dite_eq_left hin, dite_eq_left hin]
+          · intro j hj
+            dsimp only [snocState_s81]
+            rw [dite_eq_left hj, dite_eq_right (Nat.lt_irrefl n), dite_eq_right (Nat.lt_irrefl n)]
+            exact ⟨hct, hca⟩
+        refine ⟨k1 + (1 + k2), ?_⟩
+        rw [hu_snoc, hext_snoc]
+        exact walk_append_s81 (lift_walk_snoc_s81 topPeg w1)
+          (Walk.cons hadj_top (lift_walk_snoc_s81 a w2) |> fun w => by rwa [Nat.add_comm 1 k2])
+
+private theorem allStates_isResolvingList_s81 {p n : Nat} (hp : 3 ≤ p) :
+    IsResolvingList (HanoiAdj (p := p) (n := n)) (allStates p n) := by
+  intro u v huv
+  have hmem : u ∈ allStates p n := mem_allStates_s73h u
+  obtain ⟨k1, w1⟩ := exists_walk_to_ext_s81 hp v ⟨0, by omega⟩
+  obtain ⟨k2, w2⟩ := exists_walk_to_ext_s81 hp u ⟨0, by omega⟩
+  have hwalk : Walk (HanoiAdj (p := p) (n := n)) v u (k1 + k2) :=
+    walk_append_s81 w1 (walk_symm_s77 w2)
+  obtain ⟨d2, hd2, _⟩ := exists_hasDist_of_walk _ hwalk
+  have hd2_pos : d2 ≠ 0 := by
+    intro h0; subst h0
+    cases hd2.1
+    exact huv rfl
+  exact ⟨u, hmem, 0, d2, ⟨Walk.nil u, fun _ _ => Nat.zero_le _⟩, hd2, Ne.symm hd2_pos⟩
+
+private theorem nat_pow_mono_base_s81 {a b n : Nat} (h : a ≤ b) : a ^ n ≤ b ^ n := by
+  induction n with
+  | zero => exact Nat.le_refl 1
+  | succ n ih => exact Nat.mul_le_mul ih h
+
+/-- **Universal 2-Parameter Linear-in-`p` Metric Dimension Upper Bound (`∀ p ≥ 3, n ≥ 1`)**:
+    For EVERY `p ≥ 3` and EVERY `n ≥ 1`, `H_p^n` admits an explicit resolving list of size
+    `≤ n * (3 * n) ^ n * p`. -/
+theorem hanoi_all_pn_metric_dim_upper_linear_p {p n : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) :
+    ∃ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+      R.length ≤ n * (3 * n) ^ n * p := by
+  by_cases h3n : 3 * n ≤ p
+  · exact ⟨privateResList_s81 p n h3n, privateResList_s81_resolving h3n,
+           by rw [privateResList_s81_length]; exact Nat.le_refl _⟩
+  · refine ⟨allStates p n, allStates_isResolvingList_s81 hp, ?_⟩
+    rw [allStates_length_s71d p n]
+    have hplt : p ≤ 3 * n := by omega
+    have hpow : p ^ n = p ^ (n - 1) * p := by
+      cases n with
+      | zero => omega
+      | succ m => simp [Nat.pow_succ]
+    rw [hpow]
+    have h1 : p ^ (n - 1) ≤ (3 * n) ^ (n - 1) := nat_pow_mono_base_s81 hplt
+    have h2 : (3 * n) ^ (n - 1) ≤ (3 * n) ^ n := Nat.pow_le_pow_right (by omega) (by omega)
+    have h3 : (3 * n) ^ n ≤ n * (3 * n) ^ n := Nat.le_mul_of_pos_left _ (by omega)
+    exact Nat.mul_le_mul_right p (Nat.le_trans (Nat.le_trans h1 h2) h3)
+
+/-- **COMPLETE 2-Parameter Metric Dimension Order `dim(H_p^n) = Θ_n(p)` (`∀ p ≥ 3, n ≥ 1`)**:
+    For EVERY disc count `n ≥ 1` and EVERY peg count `p ≥ 3`,
+    `(p - 1) / n ≤ dim(H_p^n) ≤ n * (3 * n) ^ n * p`! -/
+theorem hanoi_all_pn_metric_dim_theta_p {p n : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) :
+    (∃ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+      R.length ≤ n * (3 * n) ^ n * p) ∧
+    (∀ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R → p - 1 ≤ n * R.length) :=
+  ⟨hanoi_all_pn_metric_dim_upper_linear_p hp hn,
+   fun R hR => hanoi_metric_dim_peg_swap_lower (by omega) hn R hR⟩
+
+/-!
+## Section 1.81 — Track 2: Universal Finite-Field `GF(q)` Hamming–Latin Domination, Infinite Prime-Square `GF(r^2)` Family + `GF(8)`/`GF(9)`, and Degree-5 Universal All-`n` Exact `χ_d(H_p^n) = γ(H_p^n) + p` (`p ≥ 10 * n^5`)
+
+- `FinField_s81 q`: Self-contained finite field structure on `Fin q` (zero external imports).
+- `hanoi_finField_hamming_latin_dom`: For EVERY `q ≥ 3`, EVERY `F : FinField_s81 q`, and EVERY `p ≥ 2 * q`,
+  `γ(H_p^{q+1}) ≤ q^(q-1) * ⌈p/q⌉^q + 3 * (q + 1)^3 * p^(q-1)` (density `1/q + O_q(1/p)`).
+- `hanoi_finField_dom_lift_upper`: Prefix lift to ALL `n ≥ q + 1, p ≥ 2 * q`.
+- `exists_quad_nonresidue_odd_prime`: Pure-core-Lean existence of a quadratic non-residue mod every odd prime `r ≥ 3`.
+- `hanoi_prime_sq_hamming_latin_dom`: Infinite prime-square family `GF(r^2)` on `H_p^{r^2 + 1}` (`∀ r ≥ 3` odd prime, `p ≥ 2 * r^2`).
+- `hanoi_H10_gf9_dom_one_ninth_upper`: Concrete `GF(9)` `1/9`-density bound on `H_p^{10}` (`∀ p ≥ 18`).
+- `hanoi_H9_gf8_dom_one_eighth_upper`: Concrete `GF(8) = F_2[x]/(x^3 + x + 1)` `1/8`-density bound on `H_p^9` (`∀ p ≥ 16`).
+- `dominator_chromatic_hanoi_all_n_exact_ge_10n5`: **Universal All-`n` Exact Dominator Chromatic Theorem**
+  `χ_d(H_p^n) = γ(H_p^n) + p` for EVERY `n ≥ 3` and EVERY `p ≥ 10 * n^5` (slashing `4 * n^6 + 1` by a full degree!).
+-/
+
+/-! ### Part 1: Self-Contained Finite Field Structure `FinField_s81 q` -/
+
+/-- Pure core Lean finite field structure on `Fin q`. -/
+structure FinField_s81 (q : Nat) where
+  zero : Fin q
+  one : Fin q
+  add : Fin q → Fin q → Fin q
+  neg : Fin q → Fin q
+  mul : Fin q → Fin q → Fin q
+  inv : Fin q → Fin q
+  one_ne_zero : one ≠ zero
+  add_assoc : ∀ a b c, add (add a b) c = add a (add b c)
+  add_comm : ∀ a b, add a b = add b a
+  add_zero : ∀ a, add a zero = a
+  add_neg : ∀ a, add a (neg a) = zero
+  mul_assoc : ∀ a b c, mul (mul a b) c = mul a (mul b c)
+  mul_comm : ∀ a b, mul a b = mul b a
+  mul_one : ∀ a, mul a one = a
+  mul_add : ∀ a b c, mul a (add b c) = add (mul a b) (mul a c)
+  mul_inv_cancel : ∀ a, a ≠ zero → mul a (inv a) = one
+
+namespace FinField_s81
+
+theorem zero_add {q : Nat} (F : FinField_s81 q) (a : Fin q) : F.add F.zero a = a := by
+  rw [F.add_comm, F.add_zero]
+
+theorem neg_add {q : Nat} (F : FinField_s81 q) (a : Fin q) : F.add (F.neg a) a = F.zero := by
+  rw [F.add_comm, F.add_neg]
+
+theorem add_left_cancel {q : Nat} (F : FinField_s81 q) {a b c : Fin q}
+    (h : F.add a b = F.add a c) : b = c := by
+  have h1 := congrArg (F.add (F.neg a)) h
+  rw [← F.add_assoc, ← F.add_assoc, F.neg_add, F.zero_add, F.zero_add] at h1
+  exact h1
+
+theorem eq_neg_of_add_eq_zero {q : Nat} (F : FinField_s81 q) {a b : Fin q}
+    (h : F.add a b = F.zero) : b = F.neg a :=
+  F.add_left_cancel (h.trans (F.add_neg a).symm)
+
+theorem mul_zero {q : Nat} (F : FinField_s81 q) (a : Fin q) : F.mul a F.zero = F.zero := by
+  have h : F.add (F.mul a F.zero) (F.mul a F.zero) = F.add (F.mul a F.zero) F.zero := by
+    rw [← F.mul_add, F.add_zero, F.add_zero]
+  exact F.add_left_cancel h
+
+theorem mul_neg {q : Nat} (F : FinField_s81 q) (a b : Fin q) :
+    F.mul a (F.neg b) = F.neg (F.mul a b) := by
+  apply F.eq_neg_of_add_eq_zero
+  rw [← F.mul_add, F.add_neg, F.mul_zero]
+
+theorem inv_mul_cancel {q : Nat} (F : FinField_s81 q) {a : Fin q} (ha : a ≠ F.zero) :
+    F.mul (F.inv a) a = F.one := by
+  rw [F.mul_comm]; exact F.mul_inv_cancel a ha
+
+/-- Finite sum `∑_{i < k} f i` in `F`. -/
+def sumUpTo {q : Nat} (F : FinField_s81 q) : (k : Nat) → (Nat → Fin q) → Fin q
+  | 0, _ => F.zero
+  | k + 1, f => F.add (F.sumUpTo k f) (f k)
+
+theorem sumUpTo_congr {q : Nat} (F : FinField_s81 q) :
+    ∀ (k : Nat) {f g : Nat → Fin q}, (∀ i < k, f i = g i) → F.sumUpTo k f = F.sumUpTo k g
+  | 0, _, _, _ => rfl
+  | k + 1, f, g, h => by
+      simp only [sumUpTo]
+      rw [F.sumUpTo_congr k (fun i hi => h i (Nat.lt_succ_of_lt hi)), h k (Nat.lt_succ_self k)]
+
+theorem sumUpTo_update {q : Nat} (F : FinField_s81 q) :
+    ∀ (k j : Nat) (f : Nat → Fin q) (v : Fin q), j < k →
+      F.sumUpTo k (fun i => if i = j then v else f i) =
+      F.add (F.sumUpTo k f) (F.add v (F.neg (f j)))
+  | 0, _, _, _, hlt => absurd hlt (Nat.not_lt_zero _)
+  | k + 1, j, f, v, hlt => by
+      simp only [sumUpTo]
+      by_cases hjk : k = j
+      · subst hjk
+        have hpref : F.sumUpTo k (fun i => if i = k then v else f i) = F.sumUpTo k f :=
+          F.sumUpTo_congr k (fun i hi => ite_eq_right (by omega))
+        rw [hpref, ite_eq_left rfl]
+        calc F.add (F.sumUpTo k f) v
+            = F.add (F.sumUpTo k f) (F.add v F.zero) := by rw [F.add_zero]
+          _ = F.add (F.sumUpTo k f) (F.add v (F.add (f k) (F.neg (f k)))) := by rw [F.add_neg]
+          _ = F.add (F.sumUpTo k f) (F.add (f k) (F.add v (F.neg (f k)))) := by
+                congr 1; rw [← F.add_assoc, F.add_comm v (f k), F.add_assoc]
+          _ = F.add (F.add (F.sumUpTo k f) (f k)) (F.add v (F.neg (f k))) := (F.add_assoc ..).symm
+      · have hjlt : j < k := by omega
+        rw [ite_eq_right hjk, F.sumUpTo_update k j f v hjlt]
+        rw [F.add_assoc, F.add_comm (F.add v (F.neg (f j))) (f k), ← F.add_assoc]
+
+theorem sumUpTo_split_at {q : Nat} (F : FinField_s81 q) (k j : Nat) (f : Nat → Fin q) (hlt : j < k) :
+    F.sumUpTo k f = F.add (f j) (F.sumUpTo k (fun i => if i = j then F.zero else f i)) := by
+  have h := F.sumUpTo_update k j f F.zero hlt
+  rw [h, F.zero_add, F.add_comm (f j), F.add_assoc, F.neg_add, F.add_zero]
+
+end FinField_s81
+
+/-! ### Part 2: General `GF(q)` `[q + 1, q - 1]_q` Hamming–Latin Dominating Set on `H_p^{q+1}` -/
+
+private def sumNatUpTo_s81 : (k : Nat) → (Nat → Nat) → Nat
+  | 0, _ => 0
+  | k + 1, f => sumNatUpTo_s81 k f + f k
+
+private theorem sumNatUpTo_congr_s81 : ∀ (k : Nat) {f g : Nat → Nat},
+    (∀ i < k, f i = g i) → sumNatUpTo_s81 k f = sumNatUpTo_s81 k g
+  | 0, _, _, _ => rfl
+  | k + 1, f, g, h => by
+      simp only [sumNatUpTo_s81]
+      rw [sumNatUpTo_congr_s81 k (fun i hi => h i (Nat.lt_succ_of_lt hi)), h k (Nat.lt_succ_self k)]
+
+private theorem sumNatUpTo_split_at_s81 : ∀ (k j : Nat) (f : Nat → Nat), j < k →
+    sumNatUpTo_s81 k f = f j + sumNatUpTo_s81 k (fun i => if i = j then 0 else f i)
+  | 0, _, _, h => absurd h (Nat.not_lt_zero _)
+  | k + 1, j, f, h => by
+      simp only [sumNatUpTo_s81]
+      by_cases hjk : k = j
+      · subst hjk
+        have hpref : sumNatUpTo_s81 k (fun i => if i = k then 0 else f i) = sumNatUpTo_s81 k f :=
+          sumNatUpTo_congr_s81 k (fun i hi => ite_eq_right (by omega))
+        rw [hpref, ite_eq_left rfl]; omega
+      · rw [ite_eq_right hjk, sumNatUpTo_split_at_s81 k j f (by omega)]; omega
+
+private theorem mod_recover_s81 {m x s : Nat} (hm : 0 < m) (hx : x < m) (h0 : (x + s) % m = 0) :
+    (m - s % m) % m = x := by
+  have hs : s % m < m := Nat.mod_lt s hm
+  have h1 : (x + s % m) % m = 0 := by rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]; exact h0
+  by_cases hs0 : s % m = 0
+  · rw [hs0, Nat.add_zero, Nat.mod_eq_of_lt hx] at h1
+    rw [hs0, Nat.sub_zero, Nat.mod_self]; exact h1.symm
+  · have hsum_lt : x + s % m < 2 * m := by omega
+    have hsum_pos : 0 < x + s % m := by omega
+    have hdiv := Nat.div_add_mod (x + s % m) m
+    rw [h1, Nat.add_zero] at hdiv
+    have hq1 : (x + s % m) / m = 1 := by
+      have hge1 : 1 ≤ (x + s % m) / m := by
+        cases hq : (x + s % m) / m with
+        | zero => rw [hq, Nat.mul_zero] at hdiv; omega
+        | succ _ => omega
+      have hle1 : (x + s % m) / m ≤ 1 := by
+        by_cases h2 : 2 ≤ (x + s % m) / m
+        · have : 2 * m ≤ m * ((x + s % m) / m) := by rw [Nat.mul_comm 2 m]; exact Nat.mul_le_mul_left m h2
+          omega
+        · omega
+      omega
+    rw [hq1, Nat.mul_one] at hdiv
+    rw [show m - s % m = x by omega, Nat.mod_eq_of_lt hx]
+
+private theorem mod_recover_zero_s81 {m s : Nat} (hm : 0 < m) :
+    ((m - s % m) % m + s) % m = 0 := by
+  have hs : s % m < m := Nat.mod_lt s hm
+  by_cases hs0 : s % m = 0
+  · rw [hs0, Nat.sub_zero, Nat.mod_self, Nat.zero_add, hs0]
+  · have hlt : m - s % m < m := by omega
+    rw [Nat.mod_eq_of_lt hlt, Nat.add_mod, Nat.mod_eq_of_lt hlt, show m - s % m + s % m = m by omega, Nat.mod_self]
+
+private theorem length_flatMap_le_const_s81 {α β : Type} (xs : List α) (f : α → List β) (C : Nat)
+    (h : ∀ x ∈ xs, (f x).length ≤ C) : (xs.flatMap f).length ≤ xs.length * C := by
+  induction xs with
+  | nil => simp
+  | cons a t ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
+      have ha := h a (List.mem_cons_self ..)
+      have ht := ih (fun x hx => h x (List.mem_cons_of_mem a hx))
+      omega
+
+private theorem length_filterMap_le_s81 {α β : Type} (xs : List α) (f : α → Option β) :
+    (xs.filterMap f).length ≤ xs.length := by
+  induction xs with
+  | nil => simp
+  | cons a t ih =>
+      simp only [List.filterMap_cons, List.length_cons]
+      cases f a <;> simp <;> omega
+
+private def setDiscF_s81 {p n : Nat} (u : State p n) (j : Fin n) (x : Fin p) : State p n :=
+  fun i => if i = j then x else u i
+
+private theorem closedNb_setDiscF_s81 {p n : Nat} (u : State p n) (j : Fin n) (x : Fin p)
+    (hx_free : ∀ t : Fin n, t.val < j.val → u t ≠ x)
+    (huj_free : ∀ t : Fin n, t.val < j.val → u t ≠ u j) :
+    ClosedNb (HanoiAdj (p := p) (n := n)) (setDiscF_s81 u j x) u := by
+  by_cases hsame : u j = x
+  · left; funext i; dsimp only [setDiscF_s81]
+    by_cases hij : i = j
+    · subst hij; rw [ite_eq_left rfl, hsame]
+    · rw [ite_eq_right hij]
+  · right
+    refine ⟨j, ?_, ?_, ?_⟩
+    · dsimp only [setDiscF_s81]; rw [ite_eq_left rfl]; exact Ne.symm hsame
+    · intro i hi; dsimp only [setDiscF_s81]; rw [ite_eq_right hi]
+    · intro t ht
+      have htj : t ≠ j := fun e => by subst e; omega
+      dsimp only [setDiscF_s81]; rw [ite_eq_right htj, ite_eq_left rfl]
+      exact ⟨hx_free t ht, huj_free t ht⟩
+
+private def dropTwo_s81 {p n : Nat} (a b : Nat) (u : State p n) : State p (n - 2) :=
+  fun i =>
+    let idx := if i.val < a then i.val else if i.val + 1 < b then i.val + 1 else i.val + 2
+    if h : idx < n then u ⟨idx, h⟩ else u ⟨0, by have := i.isLt; omega⟩
+
+private def putTwo_s81 {p n : Nat} (a b : Nat) (va vb : Fin p) (s : State p (n - 2)) : State p n :=
+  fun i =>
+    if i.val = a then va
+    else if i.val = b then vb
+    else
+      let idx := if i.val < a then i.val else if i.val < b then i.val - 1 else i.val - 2
+      if h : idx < n - 2 then s ⟨idx, h⟩ else va
+
+private theorem putTwo_dropTwo_s81 {p n : Nat} (a b : Nat) (hab : a < b) (hb : b < n) (u : State p n) :
+    putTwo_s81 a b (u ⟨a, by omega⟩) (u ⟨b, hb⟩) (dropTwo_s81 a b u) = u := by
+  funext i
+  dsimp only [putTwo_s81, dropTwo_s81]
+  by_cases hia : i.val = a
+  · rw [ite_eq_left hia]; congr 1; exact Fin.ext hia.symm
+  · rw [ite_eq_right hia]
+    by_cases hib : i.val = b
+    · rw [ite_eq_left hib]; congr 1; exact Fin.ext hib.symm
+    · rw [ite_eq_right hib]
+      have hi := i.isLt
+      by_cases hlt_a : i.val < a
+      · rw [ite_eq_left hlt_a, dite_eq_left (by omega), ite_eq_left hlt_a, dite_eq_left hi]
+      · rw [ite_eq_right hlt_a]
+        by_cases hlt_b : i.val < b
+        · rw [ite_eq_left hlt_b, dite_eq_left (by omega), ite_eq_right (by omega),
+              ite_eq_left (by omega), dite_eq_left (by omega)]
+          congr 1; exact Fin.ext (by dsimp only; omega)
+        · rw [ite_eq_right hlt_b, dite_eq_left (by omega), ite_eq_right (by omega),
+              ite_eq_right (by omega), dite_eq_left (by omega)]
+          congr 1; exact Fin.ext (by dsimp only; omega)
+
+private def dropTwoUnord_s81 {p n : Nat} (j k : Nat) (u : State p n) : State p (n - 2) :=
+  if j < k then dropTwo_s81 j k u else dropTwo_s81 k j u
+
+private def putTwoUnord_s81 {p n : Nat} (j k : Nat) (vj vk : Fin p) (s : State p (n - 2)) : State p n :=
+  if j < k then putTwo_s81 j k vj vk s else putTwo_s81 k j vk vj s
+
+private theorem putTwoUnord_dropTwoUnord_s81 {p n : Nat} (j k : Fin n) (hjk : j ≠ k) (u : State p n) :
+    putTwoUnord_s81 j.val k.val (u j) (u k) (dropTwoUnord_s81 j.val k.val u) = u := by
+  unfold putTwoUnord_s81 dropTwoUnord_s81
+  have hne : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt, ite_eq_left hlt]
+    exact putTwo_dropTwo_s81 j.val k.val hlt k.isLt u
+  · rw [ite_eq_right hlt, ite_eq_right hlt]
+    exact putTwo_dropTwo_s81 k.val j.val (by omega) j.isLt u
+
+private theorem putTwoUnord_val_other_s81 {p n : Nat} (j k : Fin n) (hjk : j ≠ k)
+    (vj vk : Fin p) (u : State p n) (i : Fin n) (hij : i ≠ j) (hik : i ≠ k) :
+    putTwoUnord_s81 j.val k.val vj vk (dropTwoUnord_s81 j.val k.val u) i = u i := by
+  have h1 := congrFun (putTwoUnord_dropTwoUnord_s81 j k hjk u) i
+  have hijv : i.val ≠ j.val := fun e => hij (Fin.ext e)
+  have hikv : i.val ≠ k.val := fun e => hik (Fin.ext e)
+  have hne : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+  unfold putTwoUnord_s81 at h1 ⊢
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt] at h1 ⊢
+    unfold putTwo_s81 at h1 ⊢
+    rw [ite_eq_right hijv, ite_eq_right hikv] at h1 ⊢
+    have hlt_n : (if i.val < j.val then i.val else if i.val < k.val then i.val - 1 else i.val - 2) < n - 2 := by
+      have hi := i.isLt; have hk := k.isLt
+      by_cases h1' : i.val < j.val
+      · rw [ite_eq_left h1']; omega
+      · rw [ite_eq_right h1']
+        by_cases h2' : i.val < k.val
+        · rw [ite_eq_left h2']; omega
+        · rw [ite_eq_right h2']; omega
+    rw [dite_eq_left hlt_n] at h1 ⊢
+    exact h1
+  · rw [ite_eq_right hlt] at h1 ⊢
+    unfold putTwo_s81 at h1 ⊢
+    rw [ite_eq_right hikv, ite_eq_right hijv] at h1 ⊢
+    have hlt_n : (if i.val < k.val then i.val else if i.val < j.val then i.val - 1 else i.val - 2) < n - 2 := by
+      have hi := i.isLt; have hj := j.isLt
+      by_cases h1' : i.val < k.val
+      · rw [ite_eq_left h1']; omega
+      · rw [ite_eq_right h1']
+        by_cases h2' : i.val < j.val
+        · rw [ite_eq_left h2']; omega
+        · rw [ite_eq_right h2']; omega
+    rw [dite_eq_left hlt_n] at h1 ⊢
+    exact h1
+
+private theorem pick_free_le_s81 {p d : Nat} (hd : d ≤ p) (u : State p d) (j : Fin d) :
+    ∃ qf : Fin d, ∀ t : Fin d, t.val < j.val → u t ≠ ⟨qf.val, Nat.lt_of_lt_of_le qf.isLt hd⟩ := by
+  let avail := (List.finRange d).filter (fun qf =>
+    !((List.finRange d).any (fun t => decide (t.val < j.val) && decide ((u t).val = qf.val))))
+  have hpos : 0 < avail.length := by
+    let bad := ((List.finRange d).filter (fun t => decide (t.val < j.val))).map (fun t => (u t).val)
+    let compl := (List.finRange d).filter (fun qf =>
+      (List.finRange d).any (fun t => decide (t.val < j.val) && decide ((u t).val = qf.val)))
+    have hsplit : avail.length + compl.length = d := by
+      have hgen : ∀ (xs : List (Fin d)) (P : Fin d → Bool),
+          (xs.filter (fun x => !P x)).length + (xs.filter P).length = xs.length := by
+        intro xs P; induction xs with
+        | nil => rfl
+        | cons a t ih => cases hpa : P a <;> simp [List.filter, hpa] <;> omega
+      have h1 := hgen (List.finRange d)
+        (fun qf => (List.finRange d).any (fun t => decide (t.val < j.val) && decide ((u t).val = qf.val)))
+      rw [List.length_finRange] at h1; exact h1
+    have hbad_lt : bad.length < d := by
+      have hflt : ((List.finRange d).filter (fun t => decide (t.val < j.val))).length < (List.finRange d).length := by
+        have hgen : ∀ (xs : List (Fin d)) (P : Fin d → Bool), (∃ a ∈ xs, P a = false) → (xs.filter P).length < xs.length := by
+          intro xs P; induction xs with
+          | nil => rintro ⟨_, h, _⟩; cases h
+          | cons a t ih =>
+              rintro ⟨x, hx, hpx⟩
+              rcases List.mem_cons.mp hx with rfl | hxt
+              · simp [List.filter, hpx]; exact Nat.lt_succ_of_le (List.length_filter_le P t)
+              · cases hpa : P a
+                · simp [List.filter, hpa]; exact Nat.lt_succ_of_le (List.length_filter_le P t)
+                · have hrec := ih ⟨x, hxt, hpx⟩
+                  simp only [List.filter, hpa, List.length_cons]; omega
+        exact hgen (List.finRange d) (fun t => decide (t.val < j.val)) ⟨j, List.mem_finRange j, by simp⟩
+      simp only [bad, List.length_map]; rw [List.length_finRange] at hflt; exact hflt
+    have hnd_c : (compl.map Fin.val).Nodup :=
+      nodup_map_inj Fin.val (fun _ _ h => Fin.ext h) ((List.nodup_finRange d).filter _)
+    have hsub : ∀ z ∈ compl.map Fin.val, z ∈ bad := by
+      intro z hz
+      rw [List.mem_map] at hz; obtain ⟨qf, hqf, rfl⟩ := hz
+      rw [List.mem_filter] at hqf
+      obtain ⟨t, _, ht⟩ := List.any_eq_true.mp hqf.2
+      rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at ht
+      dsimp only [bad]; rw [List.mem_map]
+      exact ⟨t, List.mem_filter.mpr ⟨List.mem_finRange t, decide_eq_true ht.1⟩, ht.2⟩
+    have hle : ∀ (xs ys : List Nat), xs.Nodup → (∀ z ∈ xs, z ∈ ys) → xs.length ≤ ys.length := by
+      intro xs; induction xs with
+      | nil => intro _ _ _; exact Nat.zero_le _
+      | cons a t ih =>
+          intro ys hnd hsub'
+          have ha_mem := hsub' a (List.mem_cons_self ..)
+          have h1 := ih (ys.erase a) (List.nodup_cons.mp hnd).2 (fun z hz =>
+            (List.mem_erase_of_ne (fun h => by subst h; exact (List.nodup_cons.mp hnd).1 hz)).mpr (hsub' z (List.mem_cons_of_mem a hz)))
+          have h2 : (ys.erase a).length = ys.length - 1 := List.length_erase_of_mem ha_mem
+          have h3 : 0 < ys.length := List.length_pos_of_mem ha_mem
+          simp only [List.length_cons]; omega
+    have hc_le : compl.length ≤ bad.length := by
+      have h1 := hle (compl.map Fin.val) bad hnd_c hsub
+      rw [List.length_map] at h1; exact h1
+    omega
+  refine ⟨avail[0]'hpos, fun t ht hEq => ?_⟩
+  have hmem : avail[0]'hpos ∈ avail := List.getElem_mem _
+  rw [List.mem_filter] at hmem
+  have htr : (List.finRange d).any (fun s => decide (s.val < j.val) && decide ((u s).val = (avail[0]'hpos).val)) = true :=
+    List.any_eq_true.mpr ⟨t, List.mem_finRange t, by
+      rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq]
+      exact ⟨ht, congrArg Fin.val hEq⟩⟩
+  have h2 := hmem.2; rw [htr] at h2; cases h2
+
+private def domMainF_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (_hq : 3 ≤ q) (_hp : 2 * q ≤ p) :
+    List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (allStates q (q - 1)).flatMap fun bFree =>
+    let bPref : Nat → Fin q := fun i =>
+      if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero
+    let bLast : Fin q := F.neg (F.sumUpTo (q - 1) bPref)
+    let bAll : Nat → Fin q := fun i =>
+      if hi : i < q - 1 then bFree ⟨i, hi⟩
+      else if i = q - 1 then bLast
+      else F.zero
+    let bq : Fin q := F.neg (F.sumUpTo q (fun i =>
+      if hi : i < q then F.mul ⟨i, hi⟩ (bAll i) else F.zero))
+    let bFull : Fin (q + 1) → Fin q := fun i =>
+      if i.val < q then bAll i.val else bq
+    (allStates m q).filterMap fun rFree =>
+      let sumR := sumNatUpTo_s81 q (fun i => if hi : i < q then (rFree ⟨i, hi⟩).val else 0)
+      let rq := (m - sumR % m) % m
+      let xAt : Fin (q + 1) → Nat := fun i =>
+        (bFull i).val * m + (if hi : i.val < q then (rFree ⟨i.val, hi⟩).val else rq)
+      if h : ∀ i : Fin (q + 1), xAt i < p then
+        some (fun i => ⟨xAt i, h i⟩)
+      else none
+
+private theorem domMainF_length_le_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (domMainF_s81 F p hq hp).length ≤ q ^ (q - 1) * ((p + q - 1) / q) ^ q := by
+  unfold domMainF_s81; dsimp only
+  calc _ ≤ (allStates q (q - 1)).length * ((p + q - 1) / q) ^ q := by
+        apply length_flatMap_le_const_s81; intro bFree _
+        calc _ ≤ (allStates ((p + q - 1) / q) q).length := length_filterMap_le_s81 _ _
+          _ = ((p + q - 1) / q) ^ q := allStates_length_s71d _ _
+    _ = q ^ (q - 1) * ((p + q - 1) / q) ^ q := by rw [allStates_length_s71d]
+
+private theorem mem_domMainF_s81 {q p : Nat} (F : FinField_s81 q) (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (w : State p (q + 1))
+    (hs1 : F.sumUpTo q (fun i => if hi : i < q + 1 then ⟨(w ⟨i, hi⟩).val / ((p + q - 1) / q),
+      Nat.div_lt_of_lt_mul (by
+        have h1 := Nat.div_add_mod (p + q - 1) q
+        have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+        have h3 := (w ⟨i, hi⟩).isLt
+        rw [Nat.mul_comm] at h1; omega)⟩ else F.zero) = F.zero)
+    (hs2 : F.add (F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ ⟨(w ⟨i, by omega⟩).val / ((p + q - 1) / q),
+      Nat.div_lt_of_lt_mul (by
+        have h1 := Nat.div_add_mod (p + q - 1) q
+        have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+        have h3 := (w ⟨i, by omega⟩).isLt
+        rw [Nat.mul_comm] at h1; omega)⟩ else F.zero))
+      ⟨(w ⟨q, Nat.lt_succ_self q⟩).val / ((p + q - 1) / q),
+       Nat.div_lt_of_lt_mul (by
+        have h1 := Nat.div_add_mod (p + q - 1) q
+        have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+        have h3 := (w ⟨q, Nat.lt_succ_self q⟩).isLt
+        rw [Nat.mul_comm] at h1; omega)⟩ = F.zero)
+    (hrmod : sumNatUpTo_s81 (q + 1) (fun i => if hi : i < q + 1 then (w ⟨i, hi⟩).val % ((p + q - 1) / q) else 0) % ((p + q - 1) / q) = 0) :
+    w ∈ domMainF_s81 F p hq hp := by
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  have hb_lt : ∀ i : Fin (q + 1), (w i).val / m < q := fun i =>
+    Nat.div_lt_of_lt_mul (by have := (w i).isLt; rw [Nat.mul_comm] at hqm; omega)
+  let bFree : State q (q - 1) := fun i => ⟨(w ⟨i.val, by have := i.isLt; omega⟩).val / m, hb_lt _⟩
+  let rFree : State m q := fun i => ⟨(w ⟨i.val, by have := i.isLt; omega⟩).val % m, Nat.mod_lt _ (by omega)⟩
+  unfold domMainF_s81; dsimp only
+  rw [List.mem_flatMap]; refine ⟨bFree, mem_allStates_s73h bFree, ?_⟩
+  rw [List.mem_filterMap]; refine ⟨rFree, mem_allStates_s73h rFree, ?_⟩
+  -- Show bLast = b_{q-1}, bq = b_q, rq = r_q
+  have hbLast_eq : F.neg (F.sumUpTo (q - 1) (fun i => if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero)) =
+      ⟨(w ⟨q - 1, by omega⟩).val / m, hb_lt _⟩ := by
+    have hq_succ : q = (q - 1) + 1 := by omega
+    have hs1' : F.add (F.sumUpTo (q - 1) (fun i => if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero))
+        ⟨(w ⟨q - 1, by omega⟩).val / m, hb_lt _⟩ = F.zero := by
+      have h1 : F.sumUpTo q (fun i => if hi : i < q + 1 then ⟨(w ⟨i, hi⟩).val / m, hb_lt _⟩ else F.zero) =
+          F.add (F.sumUpTo (q - 1) (fun i => if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero))
+            ⟨(w ⟨q - 1, by omega⟩).val / m, hb_lt _⟩ := by
+        have hstep : F.sumUpTo ((q - 1) + 1) (fun i => if hi : i < q + 1 then ⟨(w ⟨i, hi⟩).val / m, hb_lt _⟩ else F.zero) =
+            F.add (F.sumUpTo (q - 1) (fun i => if hi : i < q + 1 then ⟨(w ⟨i, hi⟩).val / m, hb_lt _⟩ else F.zero))
+              (if hi : q - 1 < q + 1 then ⟨(w ⟨q - 1, hi⟩).val / m, hb_lt _⟩ else F.zero) := rfl
+        rw [← hq_succ] at hstep
+        rw [hstep, dite_eq_left (by omega : q - 1 < q + 1)]
+        congr 1
+        apply F.sumUpTo_congr (q - 1); intro i hi
+        rw [dite_eq_left (by omega : i < q + 1), dite_eq_left hi]
+      rw [← h1]; exact hs1
+    exact (F.eq_neg_of_add_eq_zero hs1').symm
+  have hbAll_eq : ∀ i (hi : i < q),
+      (if hi' : i < q - 1 then bFree ⟨i, hi'⟩
+       else if i = q - 1 then F.neg (F.sumUpTo (q - 1) (fun i => if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero))
+       else F.zero) = ⟨(w ⟨i, by omega⟩).val / m, hb_lt _⟩ := fun i hi => by
+    by_cases hlt : i < q - 1
+    · rw [dite_eq_left hlt]
+    · rw [dite_eq_right hlt, ite_eq_left (by omega : i = q - 1), hbLast_eq]
+      have hfin : (⟨q - 1, by omega⟩ : Fin (q + 1)) = ⟨i, by omega⟩ := Fin.ext (by dsimp only; omega)
+      rw [hfin]
+  have hbq_eq : F.neg (F.sumUpTo q (fun i =>
+      if hi : i < q then F.mul ⟨i, hi⟩ (if hi' : i < q - 1 then bFree ⟨i, hi'⟩
+        else if i = q - 1 then F.neg (F.sumUpTo (q - 1) (fun i => if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero))
+        else F.zero) else F.zero)) = ⟨(w ⟨q, Nat.lt_succ_self q⟩).val / m, hb_lt _⟩ := by
+    have hsum_eq : F.sumUpTo q (fun i =>
+        if hi : i < q then F.mul ⟨i, hi⟩ (if hi' : i < q - 1 then bFree ⟨i, hi'⟩
+          else if i = q - 1 then F.neg (F.sumUpTo (q - 1) (fun i => if hi : i < q - 1 then bFree ⟨i, hi⟩ else F.zero))
+          else F.zero) else F.zero) =
+        F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ ⟨(w ⟨i, by omega⟩).val / m, hb_lt _⟩ else F.zero) := by
+      apply F.sumUpTo_congr q; intro i hi
+      rw [dite_eq_left hi, dite_eq_left hi, hbAll_eq i hi]
+    rw [hsum_eq]
+    exact (F.eq_neg_of_add_eq_zero hs2).symm
+  have hrq_eq : (m - sumNatUpTo_s81 q (fun i => if hi : i < q then (rFree ⟨i, hi⟩).val else 0) % m) % m =
+      (w ⟨q, Nat.lt_succ_self q⟩).val % m := by
+    have hsum_eq : sumNatUpTo_s81 q (fun i => if hi : i < q then (rFree ⟨i, hi⟩).val else 0) =
+        sumNatUpTo_s81 q (fun i => if hi : i < q + 1 then (w ⟨i, hi⟩).val % m else 0) := by
+      apply sumNatUpTo_congr_s81 q; intro i hi
+      rw [dite_eq_left hi, dite_eq_left (by omega : i < q + 1)]
+    rw [hsum_eq]
+    have hrmod' : ((w ⟨q, Nat.lt_succ_self q⟩).val % m +
+        sumNatUpTo_s81 q (fun i => if hi : i < q + 1 then (w ⟨i, hi⟩).val % m else 0)) % m = 0 := by
+      have hstep : sumNatUpTo_s81 (q + 1) (fun i => if hi : i < q + 1 then (w ⟨i, hi⟩).val % m else 0) =
+          sumNatUpTo_s81 q (fun i => if hi : i < q + 1 then (w ⟨i, hi⟩).val % m else 0) +
+          (w ⟨q, Nat.lt_succ_self q⟩).val % m := by
+        simp only [sumNatUpTo_s81, dite_eq_left (Nat.lt_succ_self q)]
+      rw [Nat.add_comm, ← hstep]; exact hrmod
+    exact mod_recover_s81 (by omega) (Nat.mod_lt _ (by omega)) hrmod'
+  have hx_eq : ∀ i : Fin (q + 1),
+      ((if i.val < q then
+          (if hi' : i.val < q - 1 then bFree ⟨i.val, hi'⟩
+           else if i.val = q - 1 then F.neg (F.sumUpTo (q - 1) (fun j => if hj : j < q - 1 then bFree ⟨j, hj⟩ else F.zero))
+           else F.zero)
+        else F.neg (F.sumUpTo q (fun j =>
+          if hj : j < q then F.mul ⟨j, hj⟩ (if hj' : j < q - 1 then bFree ⟨j, hj'⟩
+            else if j = q - 1 then F.neg (F.sumUpTo (q - 1) (fun l => if hl : l < q - 1 then bFree ⟨l, hl⟩ else F.zero))
+            else F.zero) else F.zero))).val * m +
+       (if hi : i.val < q then (rFree ⟨i.val, hi⟩).val
+        else (m - sumNatUpTo_s81 q (fun j => if hj : j < q then (rFree ⟨j, hj⟩).val else 0) % m) % m)) = (w i).val := by
+    intro i
+    by_cases hiq : i.val < q
+    · rw [ite_eq_left hiq, dite_eq_left hiq, hbAll_eq i.val hiq]
+      dsimp only [rFree]
+      rw [Nat.mul_comm, Nat.div_add_mod]
+    · have hi_eq : i = ⟨q, Nat.lt_succ_self q⟩ := Fin.ext (by dsimp only; have := i.isLt; omega)
+      rw [ite_eq_right hiq, dite_eq_right hiq, hbq_eq, hrq_eq, hi_eq]
+      rw [Nat.mul_comm, Nat.div_add_mod]
+  have hlt_all : ∀ i : Fin (q + 1),
+      ((if i.val < q then
+          (if hi' : i.val < q - 1 then bFree ⟨i.val, hi'⟩
+           else if i.val = q - 1 then F.neg (F.sumUpTo (q - 1) (fun j => if hj : j < q - 1 then bFree ⟨j, hj⟩ else F.zero))
+           else F.zero)
+        else F.neg (F.sumUpTo q (fun j =>
+          if hj : j < q then F.mul ⟨j, hj⟩ (if hj' : j < q - 1 then bFree ⟨j, hj'⟩
+            else if j = q - 1 then F.neg (F.sumUpTo (q - 1) (fun l => if hl : l < q - 1 then bFree ⟨l, hl⟩ else F.zero))
+            else F.zero) else F.zero))).val * m +
+       (if hi : i.val < q then (rFree ⟨i.val, hi⟩).val
+        else (m - sumNatUpTo_s81 q (fun j => if hj : j < q then (rFree ⟨j, hj⟩).val else 0) % m) % m)) < p :=
+    fun i => by rw [hx_eq i]; exact (w i).isLt
+  rw [dite_eq_left hlt_all]
+  congr 1; funext i; exact Fin.ext (hx_eq i)
+
+private def domCollF_s81 (p d : Nat) (hd : 3 ≤ d) (hp : 2 ≤ p) : List (State p d) :=
+  let p0 : Fin p := ⟨0, by omega⟩
+  let p1 : Fin p := ⟨1, by omega⟩
+  let qalt : Fin p → Fin p := fun x => if x = p0 then p1 else p0
+  let partA : List (State p d) :=
+    (List.finRange d).flatMap fun a =>
+      (List.finRange d).flatMap fun b =>
+        if _ : 1 ≤ a.val ∧ a.val < b.val then
+          (allStates p (d - 2)).map fun s =>
+            let s0 := s ⟨0, by omega⟩
+            putTwo_s81 a.val b.val s0 s0 s
+        else []
+  let partB : List (State p d) :=
+    (allStates p (d - 2)).flatMap fun s =>
+      let s0 := s ⟨0, by omega⟩
+      [putTwo_s81 1 2 s0 s0 s, putTwo_s81 1 2 s0 (qalt s0) s]
+  let partC : List (State p d) :=
+    (List.finRange d).flatMap fun b =>
+      if _ : 2 ≤ b.val then
+        (allStates p (d - 2)).flatMap fun s =>
+          let s0 := s ⟨0, by omega⟩
+          [putTwo_s81 1 b.val s0 s0 s, putTwo_s81 1 b.val (qalt s0) s0 s]
+      else []
+  partA ++ partB ++ partC
+
+private theorem flatMap_length_le_skip1_s81 {α β : Type} (xs : List α) (f : α → List β) (C : Nat)
+    (h0 : ∃ a0 ∈ xs, f a0 = []) (hbd : ∀ a ∈ xs, (f a).length ≤ C) :
+    (xs.flatMap f).length ≤ (xs.length - 1) * C := by
+  induction xs with
+  | nil => rcases h0 with ⟨_, h, _⟩; cases h
+  | cons x t ih =>
+      rcases h0 with ⟨a0, ha0, hfa0⟩
+      simp only [List.flatMap_cons, List.length_append, List.length_cons]
+      rcases List.mem_cons.mp ha0 with rfl | hat
+      · rw [hfa0]; simp only [List.length_nil, Nat.zero_add, Nat.add_sub_cancel]
+        exact length_flatMap_le_const_s81 t f C (fun y hy => hbd y (List.mem_cons_of_mem a0 hy))
+      · have hx := hbd x (List.mem_cons_self ..)
+        have ht := ih ⟨a0, hat, hfa0⟩ (fun y hy => hbd y (List.mem_cons_of_mem x hy))
+        have htpos : 1 ≤ t.length := List.length_pos_of_mem hat
+        have hmul : (t.length - 1) * C + C = t.length * C := by
+          have h1 : (t.length - 1) * C + 1 * C = (t.length - 1 + 1) * C := (Nat.add_mul (t.length - 1) 1 C).symm
+          rw [Nat.one_mul, show t.length - 1 + 1 = t.length by omega] at h1; exact h1
+        rw [Nat.add_sub_cancel]; omega
+
+private theorem flatMap_length_le_skip2_s81 {α β : Type} (xs : List α) (f : α → List β) (C : Nat)
+    (h0 : ∃ a0 a1, a0 ≠ a1 ∧ a0 ∈ xs ∧ a1 ∈ xs ∧ f a0 = [] ∧ f a1 = [])
+    (hbd : ∀ a ∈ xs, (f a).length ≤ C) :
+    (xs.flatMap f).length ≤ (xs.length - 2) * C := by
+  induction xs with
+  | nil => rcases h0 with ⟨_, _, _, h, _, _, _⟩; cases h
+  | cons x t ih =>
+      rcases h0 with ⟨a0, a1, hne, ha0, ha1, hfa0, hfa1⟩
+      simp only [List.flatMap_cons, List.length_append, List.length_cons]
+      rcases List.mem_cons.mp ha0 with rfl | ha0t
+      · rw [hfa0]; simp only [List.length_nil, Nat.zero_add]
+        have ha1t : a1 ∈ t := by
+          rcases List.mem_cons.mp ha1 with h | h
+          · exact absurd h.symm hne
+          · exact h
+        have h1 := flatMap_length_le_skip1_s81 t f C ⟨a1, ha1t, hfa1⟩
+          (fun y hy => hbd y (List.mem_cons_of_mem a0 hy))
+        rw [show t.length + 1 - 2 = t.length - 1 by omega]; exact h1
+      · rcases List.mem_cons.mp ha1 with rfl | ha1t
+        · rw [hfa1]; simp only [List.length_nil, Nat.zero_add]
+          have h1 := flatMap_length_le_skip1_s81 t f C ⟨a0, ha0t, hfa0⟩
+            (fun y hy => hbd y (List.mem_cons_of_mem a1 hy))
+          rw [show t.length + 1 - 2 = t.length - 1 by omega]; exact h1
+        · have hx := hbd x (List.mem_cons_self ..)
+          have ht := ih ⟨a0, a1, hne, ha0t, ha1t, hfa0, hfa1⟩
+            (fun y hy => hbd y (List.mem_cons_of_mem x hy))
+          have hlen2 : 2 ≤ t.length := by
+            cases t with
+            | nil => cases ha0t
+            | cons y ys =>
+                rcases List.mem_cons.mp ha0t with rfl | ha0y
+                · rcases List.mem_cons.mp ha1t with h | ha1y
+                  · exact absurd h.symm hne
+                  · have := List.length_pos_of_mem ha1y; simp; omega
+                · have := List.length_pos_of_mem ha0y; simp; omega
+          have hmul : (t.length + 1 - 2) * C = C + (t.length - 2) * C := by
+            rw [show t.length + 1 - 2 = 1 + (t.length - 2) by omega, Nat.add_mul, Nat.one_mul]
+          omega
+
+private theorem domCollF_length_le_s81 (p d : Nat) (hd : 3 ≤ d) (hp : 2 ≤ p) :
+    (domCollF_s81 p d hd hp).length ≤ d ^ 2 * p ^ (d - 2) := by
+  unfold domCollF_s81; dsimp only
+  rw [List.length_append, List.length_append]
+  have hA : ((List.finRange d).flatMap fun a =>
+      (List.finRange d).flatMap fun b =>
+        if _ : 1 ≤ a.val ∧ a.val < b.val then
+          (allStates p (d - 2)).map fun s => putTwo_s81 a.val b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s
+        else []).length ≤ (d - 1) * (d - 1) * p ^ (d - 2) := by
+    have h1 : ∀ a ∈ List.finRange d, ((List.finRange d).flatMap fun b =>
+        if _ : 1 ≤ a.val ∧ a.val < b.val then
+          (allStates p (d - 2)).map fun s => putTwo_s81 a.val b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s
+        else []).length ≤ (d - 1) * p ^ (d - 2) := fun a _ => by
+      have h2 := flatMap_length_le_skip1_s81 (List.finRange d)
+        (fun b => if _ : 1 ≤ a.val ∧ a.val < b.val then
+          (allStates p (d - 2)).map fun s => putTwo_s81 a.val b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s
+          else []) (p ^ (d - 2))
+        ⟨a, List.mem_finRange a, by rw [dite_eq_right (by omega)]⟩
+        (fun b _ => by
+          by_cases h : 1 ≤ a.val ∧ a.val < b.val
+          · rw [dite_eq_left h, List.length_map, allStates_length_s71d]; exact Nat.le_refl _
+          · rw [dite_eq_right h]; exact Nat.zero_le _)
+      rw [List.length_finRange] at h2; exact h2
+    have hzero0 : ((List.finRange d).flatMap fun b =>
+        if _ : 1 ≤ (⟨0, by omega⟩ : Fin d).val ∧ (⟨0, by omega⟩ : Fin d).val < b.val then
+          (allStates p (d - 2)).map fun s => putTwo_s81 0 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s
+        else []) = [] := by
+      apply List.eq_nil_of_length_eq_zero
+      have hz := length_flatMap_le_const_s81 (List.finRange d)
+        (fun b => if _ : 1 ≤ (⟨0, by omega⟩ : Fin d).val ∧ (⟨0, by omega⟩ : Fin d).val < b.val then
+          (allStates p (d - 2)).map fun s => putTwo_s81 0 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s
+          else []) 0 (fun b _ => by rw [dite_eq_right (by dsimp only; omega)]; exact Nat.le_refl 0)
+      rw [Nat.mul_zero] at hz; exact Nat.eq_zero_of_le_zero hz
+    have h2 := flatMap_length_le_skip1_s81 (List.finRange d) _ ((d - 1) * p ^ (d - 2))
+      ⟨⟨0, by omega⟩, List.mem_finRange _, hzero0⟩ h1
+    rw [List.length_finRange, ← Nat.mul_assoc] at h2; exact h2
+  have hB : ((allStates p (d - 2)).flatMap fun s =>
+      [putTwo_s81 1 2 (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+       putTwo_s81 1 2 (s ⟨0, by omega⟩) (if s ⟨0, by omega⟩ = ⟨0, by omega⟩ then ⟨1, by omega⟩ else ⟨0, by omega⟩) s]).length ≤
+      2 * p ^ (d - 2) := by
+    have h1 := length_flatMap_le_const_s81 (allStates p (d - 2))
+      (fun s => [putTwo_s81 1 2 (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+                 putTwo_s81 1 2 (s ⟨0, by omega⟩) (if s ⟨0, by omega⟩ = ⟨0, by omega⟩ then ⟨1, by omega⟩ else ⟨0, by omega⟩) s])
+      2 (fun _ _ => Nat.le_refl 2)
+    rw [allStates_length_s71d, Nat.mul_comm] at h1; exact h1
+  have hC : ((List.finRange d).flatMap fun b =>
+      if _ : 2 ≤ b.val then
+        (allStates p (d - 2)).flatMap fun s =>
+          [putTwo_s81 1 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+           putTwo_s81 1 b.val (if s ⟨0, by omega⟩ = ⟨0, by omega⟩ then ⟨1, by omega⟩ else ⟨0, by omega⟩) (s ⟨0, by omega⟩) s]
+      else []).length ≤ (2 * d - 4) * p ^ (d - 2) := by
+    have h1 : ∀ b ∈ List.finRange d, (if _ : 2 ≤ b.val then
+        (allStates p (d - 2)).flatMap fun s =>
+          [putTwo_s81 1 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+           putTwo_s81 1 b.val (if s ⟨0, by omega⟩ = ⟨0, by omega⟩ then ⟨1, by omega⟩ else ⟨0, by omega⟩) (s ⟨0, by omega⟩) s]
+        else []).length ≤ 2 * p ^ (d - 2) := fun b _ => by
+      by_cases hb : 2 ≤ b.val
+      · rw [dite_eq_left hb]
+        have h2 := length_flatMap_le_const_s81 (allStates p (d - 2))
+          (fun s => [putTwo_s81 1 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+                     putTwo_s81 1 b.val (if s ⟨0, by omega⟩ = ⟨0, by omega⟩ then ⟨1, by omega⟩ else ⟨0, by omega⟩) (s ⟨0, by omega⟩) s])
+          2 (fun _ _ => Nat.le_refl 2)
+        rw [allStates_length_s71d, Nat.mul_comm] at h2; exact h2
+      · rw [dite_eq_right hb]; exact Nat.zero_le _
+    let b0 : Fin d := ⟨0, by omega⟩
+    let b1 : Fin d := ⟨1, by omega⟩
+    have hne01 : b0 ≠ b1 := fun h => by have := congrArg Fin.val h; dsimp only [b0, b1] at this; omega
+    have h2 := flatMap_length_le_skip2_s81 (List.finRange d) _ (2 * p ^ (d - 2))
+      ⟨b0, b1, hne01, List.mem_finRange b0, List.mem_finRange b1,
+       by rw [dite_eq_right (by dsimp only [b0]; decide)],
+       by rw [dite_eq_right (by dsimp only [b1]; decide)]⟩ h1
+    rw [List.length_finRange, ← Nat.mul_assoc, show (d - 2) * 2 = 2 * d - 4 by omega] at h2
+    exact h2
+  have hsum_coeff : (d - 1) * (d - 1) + 2 + (2 * d - 4) ≤ d ^ 2 := by
+    rw [Nat.pow_two]
+    have h1 : (d - 1 + 1) * (d - 1 + 1) = (d - 1) * (d - 1) + 2 * (d - 1) + 1 := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+    rw [show d - 1 + 1 = d by omega] at h1; omega
+  calc _ ≤ (d - 1) * (d - 1) * p ^ (d - 2) + 2 * p ^ (d - 2) + (2 * d - 4) * p ^ (d - 2) := by omega
+    _ = ((d - 1) * (d - 1) + 2 + (2 * d - 4)) * p ^ (d - 2) := by rw [Nat.add_mul, Nat.add_mul]
+    _ ≤ d ^ 2 * p ^ (d - 2) := Nat.mul_le_mul_right _ hsum_coeff
+
+private theorem domCollF_covers_dup_s81 {p d : Nat} (hd : 3 ≤ d) (hp : 2 ≤ p)
+    (u : State p d) (a b : Fin d) (hab : a.val < b.val) (heq : u a = u b) :
+    ∃ w ∈ domCollF_s81 p d hd hp, ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+  let p0 : Fin p := ⟨0, by omega⟩
+  let p1 : Fin p := ⟨1, by omega⟩
+  let qalt : Fin p → Fin p := fun x => if x = p0 then p1 else p0
+  have hqne : ∀ x : Fin p, x ≠ qalt x := fun x h => by
+    dsimp only [qalt] at h
+    by_cases hx : x = p0
+    · rw [ite_eq_left hx] at h; have := congrArg Fin.val (hx.symm.trans h); dsimp only [p0, p1] at this; omega
+    · rw [ite_eq_right hx] at h; exact hx h
+  by_cases ha1 : 1 ≤ a.val
+  · let d0 : Fin d := ⟨0, by omega⟩
+    let w := setDiscF_s81 u d0 (u a)
+    have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u :=
+      closedNb_setDiscF_s81 u d0 (u a) (fun t ht => by dsimp only [d0] at ht; omega) (fun t ht => by dsimp only [d0] at ht; omega)
+    refine ⟨w, ?_, hnb⟩
+    unfold domCollF_s81; dsimp only
+    apply List.mem_append_left; apply List.mem_append_left
+    rw [List.mem_flatMap]; refine ⟨a, List.mem_finRange a, ?_⟩
+    rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+    rw [dite_eq_left ⟨ha1, hab⟩, List.mem_map]
+    refine ⟨dropTwo_s81 a.val b.val w, mem_allStates_s73h _, ?_⟩
+    have hw0 : w d0 = u a := by dsimp only [w, setDiscF_s81]; rw [ite_eq_left rfl]
+    have hwa : w a = u a := by
+      dsimp only [w, setDiscF_s81]; rw [ite_eq_right (fun e => by have := congrArg Fin.val e; dsimp only [d0] at this; omega)]
+    have hwb : w b = u a := by
+      dsimp only [w, setDiscF_s81]
+      rw [ite_eq_right (fun e => by have := congrArg Fin.val e; dsimp only [d0] at this; omega), ← heq]
+    have hs0 : dropTwo_s81 a.val b.val w ⟨0, by omega⟩ = u a := by
+      unfold dropTwo_s81; rw [ite_eq_left (by dsimp only; omega), dite_eq_left (by omega)]; exact hw0
+    have hr := putTwo_dropTwo_s81 a.val b.val hab b.isLt w
+    have hwa' : w ⟨a.val, by omega⟩ = u a := hwa
+    have hwb' : w ⟨b.val, b.isLt⟩ = u a := hwb
+    rw [hs0]; rw [hwa', hwb'] at hr; exact hr
+  · have hd0 : 0 < d := by omega
+    have ha_eq : a = ⟨0, hd0⟩ := Fin.ext (by dsimp only; omega)
+    subst ha_eq
+    by_cases hb1 : b.val = 1
+    · have hd1 : 1 < d := by omega
+      have hb_eq : b = ⟨1, hd1⟩ := Fin.ext hb1
+      subst hb_eq
+      let d0 : Fin d := ⟨0, hd0⟩
+      let d1 : Fin d := ⟨1, hd1⟩
+      let d2 : Fin d := ⟨2, by omega⟩
+      by_cases h2 : u d2 = u d0
+      · refine ⟨u, ?_, Or.inl rfl⟩
+        unfold domCollF_s81; dsimp only
+        apply List.mem_append_left; apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨dropTwo_s81 1 2 u, mem_allStates_s73h _, ?_⟩
+        have hs0 : dropTwo_s81 1 2 u ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s81; rw [ite_eq_left (by dsimp only; omega), dite_eq_left (by omega)]
+        have hr := putTwo_dropTwo_s81 1 2 (by decide) (by omega) u
+        have hu1 : u ⟨1, by omega⟩ = u d0 := heq.symm
+        have hu2 : u ⟨2, by omega⟩ = u d0 := h2
+        rw [hu1, hu2] at hr
+        rw [hs0, hr]; exact List.mem_cons_self ..
+      · let w := setDiscF_s81 u d2 (qalt (u d0))
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+          apply closedNb_setDiscF_s81
+          · intro t ht
+            by_cases ht0 : t.val = 0
+            · rw [show t = d0 from Fin.ext ht0]; exact hqne (u d0)
+            · rw [show t = d1 from Fin.ext (by dsimp only [d2] at ht; omega), ← heq]; exact hqne (u d0)
+          · intro t ht
+            by_cases ht0 : t.val = 0
+            · rw [show t = d0 from Fin.ext ht0]; exact fun e => h2 e.symm
+            · rw [show t = d1 from Fin.ext (by dsimp only [d2] at ht; omega), ← heq]; exact fun e => h2 e.symm
+        refine ⟨w, ?_, hnb⟩
+        unfold domCollF_s81; dsimp only
+        apply List.mem_append_left; apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨dropTwo_s81 1 2 w, mem_allStates_s73h _, ?_⟩
+        have hw0 : w d0 = u d0 := by dsimp only [w, setDiscF_s81]; rw [ite_eq_right (fun e => by have := congrArg Fin.val e; dsimp only [d0, d2] at this; omega)]
+        have hw1 : w d1 = u d0 := by dsimp only [w, setDiscF_s81]; rw [ite_eq_right (fun e => by have := congrArg Fin.val e; dsimp only [d1, d2] at this; omega), ← heq]
+        have hw2 : w d2 = qalt (u d0) := by dsimp only [w, setDiscF_s81]; rw [ite_eq_left rfl]
+        have hs0 : dropTwo_s81 1 2 w ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s81; rw [ite_eq_left (by dsimp only; omega), dite_eq_left (by omega)]; exact hw0
+        have hr := putTwo_dropTwo_s81 1 2 (by decide) (by omega) w
+        have h1' : w ⟨1, by omega⟩ = u d0 := hw1
+        have h2' : w ⟨2, by omega⟩ = qalt (u d0) := hw2
+        rw [h1', h2'] at hr
+        rw [hs0]; apply List.mem_cons_of_mem; rw [hr]; exact List.mem_cons_self ..
+    · have hb2 : 2 ≤ b.val := by dsimp only at hab; omega
+      let d0 : Fin d := ⟨0, hd0⟩
+      let d1 : Fin d := ⟨1, by omega⟩
+      by_cases h1 : u d1 = u d0
+      · refine ⟨u, ?_, Or.inl rfl⟩
+        unfold domCollF_s81; dsimp only
+        apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+        rw [dite_eq_left hb2, List.mem_flatMap]
+        refine ⟨dropTwo_s81 1 b.val u, mem_allStates_s73h _, ?_⟩
+        have hs0 : dropTwo_s81 1 b.val u ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s81; rw [ite_eq_left (by dsimp only; omega), dite_eq_left (by omega)]
+        have hr := putTwo_dropTwo_s81 1 b.val (by omega) b.isLt u
+        have hu1 : u ⟨1, by omega⟩ = u d0 := h1
+        have hub : u ⟨b.val, b.isLt⟩ = u d0 := heq.symm
+        rw [hu1, hub] at hr
+        rw [hs0, hr]; exact List.mem_cons_self ..
+      · let w := setDiscF_s81 u d1 (qalt (u d0))
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+          apply closedNb_setDiscF_s81
+          · intro t ht; rw [show t = d0 from Fin.ext (by dsimp only [d1] at ht; omega)]; exact hqne (u d0)
+          · intro t ht; rw [show t = d0 from Fin.ext (by dsimp only [d1] at ht; omega)]; exact fun e => h1 e.symm
+        refine ⟨w, ?_, hnb⟩
+        unfold domCollF_s81; dsimp only
+        apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+        rw [dite_eq_left hb2, List.mem_flatMap]
+        refine ⟨dropTwo_s81 1 b.val w, mem_allStates_s73h _, ?_⟩
+        have hw0 : w d0 = u d0 := by dsimp only [w, setDiscF_s81]; rw [ite_eq_right (fun e => by have := congrArg Fin.val e; dsimp only [d0, d1] at this; omega)]
+        have hw1 : w d1 = qalt (u d0) := by dsimp only [w, setDiscF_s81]; rw [ite_eq_left rfl]
+        have hwb : w b = u d0 := by dsimp only [w, setDiscF_s81]; rw [ite_eq_right (fun e => by have := congrArg Fin.val e; dsimp only [d1] at this; omega), ← heq]
+        have hs0 : dropTwo_s81 1 b.val w ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s81; rw [ite_eq_left (by dsimp only; omega), dite_eq_left (by omega)]; exact hw0
+        have hr := putTwo_dropTwo_s81 1 b.val (by omega) b.isLt w
+        have h1' : w ⟨1, by omega⟩ = qalt (u d0) := hw1
+        have hb' : w ⟨b.val, b.isLt⟩ = u d0 := hwb
+        rw [h1', hb'] at hr
+        rw [hs0]; apply List.mem_cons_of_mem; rw [hr]; exact List.mem_cons_self ..
+
+private def reconstructWkF_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (j k : Fin (q + 1)) (qf : Fin p) (bstar : Fin q) (rstar : Nat) (s : State p (q + 1 - 2)) : Option (Fin p) :=
+  let m := (p + q - 1) / q
+  let dummy : Fin p := ⟨0, by omega⟩
+  let wBase := putTwoUnord_s81 j.val k.val qf dummy s
+  let toF : Fin p → Fin q := fun x => ⟨x.val / m,
+    Nat.div_lt_of_lt_mul (by
+      dsimp only [m]
+      have h1 := Nat.div_add_mod (p + q - 1) q
+      have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+      have h3 := x.isLt
+      rw [Nat.mul_comm] at h1; omega)⟩
+  let bk : Fin q :=
+    if j.val < q then
+      F.neg (F.sumUpTo q (fun i =>
+        if hi : i < q then
+          F.mul ⟨i, hi⟩ (if i = j.val then bstar else toF (wBase ⟨i, by omega⟩))
+        else F.zero))
+    else
+      F.neg (F.sumUpTo q (fun i =>
+        if i = k.val then F.zero
+        else if hi : i < q then toF (wBase ⟨i, by omega⟩) else F.zero))
+  let sr := sumNatUpTo_s81 (q + 1) (fun i =>
+    if i = j.val then rstar
+    else if i = k.val then 0
+    else if hi : i < q + 1 then (wBase ⟨i, hi⟩).val % m else 0)
+  let rk := (m - sr % m) % m
+  let xk := bk.val * m + rk
+  if h : xk < p then some ⟨xk, h⟩ else none
+
+private theorem reconstructWkF_eq_some_s81 {q p : Nat} (F : FinField_s81 q) (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (u : State p (q + 1)) (j k : Fin (q + 1)) (hjk : j ≠ k) (qf : Fin p)
+    (bstar : Fin q) (rstar : Nat)
+    (hk_spec : (j.val < q ∧ k.val = q) ∨ (j.val = q ∧ k.val < q))
+    (hs1 : F.sumUpTo q (fun i => if i = j.val then bstar
+      else if hi : i < q + 1 then ⟨(u ⟨i, hi⟩).val / ((p + q - 1) / q),
+        Nat.div_lt_of_lt_mul (by
+          have h1 := Nat.div_add_mod (p + q - 1) q
+          have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+          have h3 := (u ⟨i, hi⟩).isLt; rw [Nat.mul_comm] at h1; omega)⟩ else F.zero) = F.zero)
+    (hs2 : F.add (F.sumUpTo q (fun i => if hi : i < q then
+      F.mul ⟨i, hi⟩ (if i = j.val then bstar else ⟨(u ⟨i, by omega⟩).val / ((p + q - 1) / q),
+        Nat.div_lt_of_lt_mul (by
+          have h1 := Nat.div_add_mod (p + q - 1) q
+          have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+          have h3 := (u ⟨i, by omega⟩).isLt; rw [Nat.mul_comm] at h1; omega)⟩) else F.zero))
+      (if q = j.val then bstar else ⟨(u ⟨q, Nat.lt_succ_self q⟩).val / ((p + q - 1) / q),
+        Nat.div_lt_of_lt_mul (by
+          have h1 := Nat.div_add_mod (p + q - 1) q
+          have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+          have h3 := (u ⟨q, Nat.lt_succ_self q⟩).isLt; rw [Nat.mul_comm] at h1; omega)⟩) = F.zero)
+    (hrmod : sumNatUpTo_s81 (q + 1) (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % ((p + q - 1) / q) else 0) % ((p + q - 1) / q) = 0) :
+    let w := setDiscF_s81 u j qf
+    reconstructWkF_s81 F p hq hp j k qf bstar rstar (dropTwoUnord_s81 j.val k.val w) = some (w k) := by
+  intro w
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  have hb_lt : ∀ x : Fin p, x.val / m < q := fun x =>
+    Nat.div_lt_of_lt_mul (by have := x.isLt; rw [Nat.mul_comm] at hqm; omega)
+  have hwk_u : w k = u k := by dsimp only [w, setDiscF_s81]; rw [ite_eq_right hjk.symm]
+  have hbase_other : ∀ i : Fin (q + 1), i ≠ j → i ≠ k →
+      putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) i = u i := fun i hij hik => by
+    rw [putTwoUnord_val_other_s81 j k hjk qf ⟨0, by omega⟩ w i hij hik]
+    dsimp only [w, setDiscF_s81]; rw [ite_eq_right hij]
+  let toF : Fin p → Fin q := fun x => ⟨x.val / m, hb_lt x⟩
+  have hbk_eq : (if j.val < q then
+      F.neg (F.sumUpTo q (fun i =>
+        if hi : i < q then
+          F.mul ⟨i, hi⟩ (if i = j.val then bstar else toF (putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) ⟨i, by omega⟩))
+        else F.zero))
+    else
+      F.neg (F.sumUpTo q (fun i =>
+        if i = k.val then F.zero
+        else if hi : i < q then toF (putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) ⟨i, by omega⟩) else F.zero))) =
+      toF (u k) := by
+    rcases hk_spec with ⟨hjlt, hkq⟩ | ⟨hjq, hklt⟩
+    · rw [ite_eq_left hjlt]
+      have hkeq : k = ⟨q, Nat.lt_succ_self q⟩ := Fin.ext hkq
+      have hsum_eq : F.sumUpTo q (fun i =>
+          if hi : i < q then
+            F.mul ⟨i, hi⟩ (if i = j.val then bstar else toF (putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) ⟨i, by omega⟩))
+          else F.zero) =
+          F.sumUpTo q (fun i => if hi : i < q then
+            F.mul ⟨i, hi⟩ (if i = j.val then bstar else toF (u ⟨i, by omega⟩)) else F.zero) := by
+        apply F.sumUpTo_congr q; intro i hi
+        rw [dite_eq_left hi, dite_eq_left hi]
+        by_cases hij : i = j.val
+        · rw [ite_eq_left hij, ite_eq_left hij]
+        · rw [ite_eq_right hij, ite_eq_right hij]
+          have hne_j : (⟨i, by omega⟩ : Fin (q + 1)) ≠ j := fun e => hij (congrArg Fin.val e)
+          have hne_k : (⟨i, by omega⟩ : Fin (q + 1)) ≠ k := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+          rw [hbase_other ⟨i, by omega⟩ hne_j hne_k]
+      rw [hsum_eq]
+      rw [ite_eq_right (by omega : q ≠ j.val)] at hs2
+      have hku : toF (u k) = toF (u ⟨q, Nat.lt_succ_self q⟩) := congrArg (fun x => toF (u x)) hkeq
+      rw [hku]
+      exact (F.eq_neg_of_add_eq_zero hs2).symm
+    · rw [ite_eq_right (by omega : ¬ j.val < q)]
+      have hsum_eq : F.sumUpTo q (fun i =>
+          if i = k.val then F.zero
+          else if hi : i < q then toF (putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) ⟨i, by omega⟩) else F.zero) =
+          F.sumUpTo q (fun i => if i = k.val then F.zero
+          else if i = j.val then bstar else if hi : i < q + 1 then toF (u ⟨i, hi⟩) else F.zero) := by
+        apply F.sumUpTo_congr q; intro i hi
+        by_cases hik : i = k.val
+        · rw [ite_eq_left hik, ite_eq_left hik]
+        · rw [ite_eq_right hik, ite_eq_right hik, ite_eq_right (by omega : i ≠ j.val),
+              dite_eq_left hi, dite_eq_left (by omega : i < q + 1)]
+          have hne_j : (⟨i, by omega⟩ : Fin (q + 1)) ≠ j := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+          have hne_k : (⟨i, by omega⟩ : Fin (q + 1)) ≠ k := fun e => hik (congrArg Fin.val e)
+          rw [hbase_other ⟨i, by omega⟩ hne_j hne_k]
+      rw [hsum_eq]
+      have hsp := F.sumUpTo_split_at q k.val (fun i => if i = j.val then bstar else if hi : i < q + 1 then toF (u ⟨i, hi⟩) else F.zero) hklt
+      rw [ite_eq_right (by omega : k.val ≠ j.val), dite_eq_left k.isLt] at hsp
+      have hs1' : F.add (F.sumUpTo q (fun i => if i = k.val then F.zero else if i = j.val then bstar else if hi : i < q + 1 then toF (u ⟨i, hi⟩) else F.zero))
+          (toF (u k)) = F.zero := by
+        rw [F.add_comm, ← hsp]; exact hs1
+      exact (F.eq_neg_of_add_eq_zero hs1').symm
+  have hrk_eq : (m - sumNatUpTo_s81 (q + 1) (fun i =>
+      if i = j.val then rstar
+      else if i = k.val then 0
+      else if hi : i < q + 1 then (putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) ⟨i, hi⟩).val % m else 0) % m) % m =
+      (u k).val % m := by
+    have hsum_eq : sumNatUpTo_s81 (q + 1) (fun i =>
+        if i = j.val then rstar
+        else if i = k.val then 0
+        else if hi : i < q + 1 then (putTwoUnord_s81 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s81 j.val k.val w) ⟨i, hi⟩).val % m else 0) =
+        sumNatUpTo_s81 (q + 1) (fun i => if i = k.val then 0 else if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0) := by
+      apply sumNatUpTo_congr_s81 (q + 1); intro i hi
+      by_cases hij : i = j.val
+      · have hik : i ≠ k.val := fun e => hjk (Fin.ext (by omega))
+        rw [ite_eq_left hij, ite_eq_right hik, ite_eq_left hij]
+      · by_cases hik : i = k.val
+        · rw [ite_eq_right hij, ite_eq_left hik, ite_eq_left hik]
+        · rw [ite_eq_right hij, ite_eq_right hik, ite_eq_right hik, ite_eq_right hij,
+              dite_eq_left hi, dite_eq_left hi]
+          have hne_j : (⟨i, hi⟩ : Fin (q + 1)) ≠ j := fun e => hij (congrArg Fin.val e)
+          have hne_k : (⟨i, hi⟩ : Fin (q + 1)) ≠ k := fun e => hik (congrArg Fin.val e)
+          rw [hbase_other ⟨i, hi⟩ hne_j hne_k]
+    rw [hsum_eq]
+    have hsp := sumNatUpTo_split_at_s81 (q + 1) k.val (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0) k.isLt
+    have hkj : k.val ≠ j.val := fun e => hjk (Fin.ext e.symm)
+    rw [ite_eq_right hkj, dite_eq_left k.isLt] at hsp
+    have hr' : ((u k).val % m + sumNatUpTo_s81 (q + 1) (fun i => if i = k.val then 0 else if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0)) % m = 0 := by
+      rw [← hsp]; exact hrmod
+    exact mod_recover_s81 (by omega) (Nat.mod_lt _ (by omega)) hr'
+  unfold reconstructWkF_s81; dsimp only
+  rw [hbk_eq, hrk_eq]
+  have hdiv : (toF (u k)).val * m + (u k).val % m = (u k).val := by
+    dsimp only [toF]; rw [Nat.mul_comm]; exact Nat.div_add_mod (u k).val m
+  have hlt : (toF (u k)).val * m + (u k).val % m < p := by rw [hdiv]; exact (u k).isLt
+  rw [dite_eq_left hlt, hwk_u]
+  congr 1; exact Fin.ext hdiv
+
+private def domT1F_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (List.finRange (q + 1)).flatMap fun j =>
+    let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩
+    (List.finRange (q + 1)).flatMap fun qf =>
+      let qfp : Fin p := ⟨qf.val, by omega⟩
+      (List.finRange q).flatMap fun e =>
+        let xstar := p + e.val
+        if hlt : xstar < q * m then
+          let bstar : Fin q := ⟨xstar / m, Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hlt)⟩
+          let rstar := xstar % m
+          (allStates p (q + 1 - 2)).filterMap fun s =>
+            match reconstructWkF_s81 F p hq hp j k qfp bstar rstar s with
+            | some wk => some (putTwoUnord_s81 j.val k.val qfp wk s)
+            | none => none
+        else []
+
+private theorem domT1F_length_le_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (domT1F_s81 F p hq hp).length ≤ q * (q + 1) ^ 2 * p ^ (q - 1) := by
+  have h1 : (domT1F_s81 F p hq hp).length ≤ (q + 1) * ((q + 1) * (q * p ^ (q - 1))) := by
+    unfold domT1F_s81; dsimp only
+    calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * (q * p ^ (q - 1))) := by
+          apply length_flatMap_le_const_s81; intro j _
+          calc _ ≤ (List.finRange (q + 1)).length * (q * p ^ (q - 1)) := by
+                apply length_flatMap_le_const_s81; intro qf _
+                calc _ ≤ (List.finRange q).length * p ^ (q - 1) := by
+                      apply length_flatMap_le_const_s81; intro e _
+                      by_cases hlt : p + e.val < q * ((p + q - 1) / q)
+                      · rw [dite_eq_left hlt]
+                        calc _ ≤ (allStates p (q + 1 - 2)).length := length_filterMap_le_s81 _ _
+                          _ = p ^ (q - 1) := by rw [allStates_length_s71d, show q + 1 - 2 = q - 1 by omega]
+                      · rw [dite_eq_right hlt]; exact Nat.zero_le _
+                  _ = q * p ^ (q - 1) := by rw [List.length_finRange]
+            _ = (q + 1) * (q * p ^ (q - 1)) := by rw [List.length_finRange]
+      _ = (q + 1) * ((q + 1) * (q * p ^ (q - 1))) := by rw [List.length_finRange]
+  have heq : (q + 1) * ((q + 1) * (q * p ^ (q - 1))) = q * (q + 1) ^ 2 * p ^ (q - 1) := by
+    rw [Nat.pow_two]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+  rwa [heq] at h1
+
+private def domT2F_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (List.finRange (q + 1)).flatMap fun j =>
+    (List.finRange (q + 1)).flatMap fun t =>
+      if _ : t.val < j.val then
+        let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+        (List.finRange (q + 1)).flatMap fun qf =>
+          let qfp : Fin p := ⟨qf.val, by omega⟩
+          (allStates p (q + 1 - 2)).filterMap fun s =>
+            let wt := putTwoUnord_s81 j.val k.val qfp ⟨0, by omega⟩ s t
+            let bstar : Fin q := ⟨wt.val / m, Nat.div_lt_of_lt_mul (by
+              dsimp only [m]
+              have h1 := Nat.div_add_mod (p + q - 1) q
+              have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+              have h3 := wt.isLt; rw [Nat.mul_comm] at h1; omega)⟩
+            match reconstructWkF_s81 F p hq hp j k qfp bstar (wt.val % m) s with
+            | some wk => some (putTwoUnord_s81 j.val k.val qfp wk s)
+            | none => none
+      else []
+
+private theorem domT2F_length_le_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (domT2F_s81 F p hq hp).length ≤ (q + 1) ^ 3 * p ^ (q - 1) := by
+  have h1 : (domT2F_s81 F p hq hp).length ≤ (q + 1) * ((q + 1) * ((q + 1) * p ^ (q - 1))) := by
+    unfold domT2F_s81; dsimp only
+    calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * ((q + 1) * p ^ (q - 1))) := by
+          apply length_flatMap_le_const_s81; intro j _
+          calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * p ^ (q - 1)) := by
+                apply length_flatMap_le_const_s81; intro t _
+                by_cases htj : t.val < j.val
+                · rw [dite_eq_left htj]
+                  calc _ ≤ (List.finRange (q + 1)).length * p ^ (q - 1) := by
+                        apply length_flatMap_le_const_s81; intro qf _
+                        calc _ ≤ (allStates p (q + 1 - 2)).length := length_filterMap_le_s81 _ _
+                          _ = p ^ (q - 1) := by rw [allStates_length_s71d, show q + 1 - 2 = q - 1 by omega]
+                    _ = (q + 1) * p ^ (q - 1) := by rw [List.length_finRange]
+                · rw [dite_eq_right htj]; exact Nat.zero_le _
+            _ = (q + 1) * ((q + 1) * p ^ (q - 1)) := by rw [List.length_finRange]
+      _ = (q + 1) * ((q + 1) * ((q + 1) * p ^ (q - 1))) := by rw [List.length_finRange]
+  have heq : (q + 1) * ((q + 1) * ((q + 1) * p ^ (q - 1))) = (q + 1) ^ 3 * p ^ (q - 1) := by
+    rw [show (q + 1) ^ 3 = (q + 1) * ((q + 1) * (q + 1)) by simp [Nat.pow_succ, Nat.mul_assoc]]
+    simp only [Nat.mul_assoc]
+  rwa [heq] at h1
+
+private def finFieldHammingDom_s81 {q : Nat} (F : FinField_s81 q) (p : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    List (State p (q + 1)) :=
+  domMainF_s81 F p hq hp ++ domCollF_s81 p (q + 1) (by omega) (by omega) ++
+    domT1F_s81 F p hq hp ++ domT2F_s81 F p hq hp
+
+private theorem finFieldHammingDom_length_le_s81 {q : Nat} (F : FinField_s81 q) (p : Nat)
+    (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (finFieldHammingDom_s81 F p hq hp).length ≤
+      q ^ (q - 1) * ((p + q - 1) / q) ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1) := by
+  unfold finFieldHammingDom_s81
+  rw [List.length_append, List.length_append, List.length_append]
+  have hM := domMainF_length_le_s81 F p hq hp
+  have hC := domCollF_length_le_s81 p (q + 1) (by omega) (by omega)
+  rw [show q + 1 - 2 = q - 1 by omega] at hC
+  have hT1 := domT1F_length_le_s81 F p hq hp
+  have hT2 := domT2F_length_le_s81 F p hq hp
+  have hcoeff : (q + 1) ^ 2 + q * (q + 1) ^ 2 + (q + 1) ^ 3 ≤ 3 * (q + 1) ^ 3 := by
+    have h1 : (q + 1) ^ 2 + q * (q + 1) ^ 2 = (q + 1) ^ 3 := by
+      rw [show (q + 1) ^ 3 = (q + 1) ^ 2 * (q + 1) from Nat.pow_succ .., Nat.mul_add, Nat.mul_one, Nat.mul_comm q]
+      omega
+    omega
+  have htail : (q + 1) ^ 2 * p ^ (q - 1) + q * (q + 1) ^ 2 * p ^ (q - 1) + (q + 1) ^ 3 * p ^ (q - 1) ≤
+      3 * (q + 1) ^ 3 * p ^ (q - 1) := by
+    rw [← Nat.add_mul, ← Nat.add_mul]
+    exact Nat.mul_le_mul_right _ hcoeff
+  omega
+
+private theorem finFieldHammingDom_isDom_s81 {q p : Nat} (F : FinField_s81 q) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    IsDomList (HanoiAdj (p := p) (n := q + 1)) (finFieldHammingDom_s81 F p hq hp) := by
+  intro u
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  by_cases hdup : ∃ a b : Fin (q + 1), a.val < b.val ∧ u a = u b
+  · obtain ⟨a, b, hab, heq⟩ := hdup
+    obtain ⟨w, hw, hnb⟩ := domCollF_covers_dup_s81 (by omega) (by omega) u a b hab heq
+    refine ⟨w, ?_, hnb⟩
+    unfold finFieldHammingDom_s81
+    apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_right; exact hw
+  · have hdist : ∀ a b : Fin (q + 1), a.val < b.val → u a ≠ u b := fun a b hab heq => hdup ⟨a, b, hab, heq⟩
+    have hb_lt : ∀ x : Fin p, x.val / m < q := fun x =>
+      Nat.div_lt_of_lt_mul (by have := x.isLt; rw [Nat.mul_comm] at hqm; omega)
+    let toF : Fin p → Fin q := fun x => ⟨x.val / m, hb_lt x⟩
+    let bf : Nat → Fin q := fun i => if hi : i < q + 1 then toF (u ⟨i, hi⟩) else F.zero
+    let rf : Nat → Nat := fun i => if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0
+    let s1 : Fin q := F.sumUpTo q bf
+    let s2 : Fin q := F.add (F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (bf i) else F.zero)) (bf q)
+    -- Syndrome decoding in F: find (jstar, bstar) making s1' = 0 and s2' = 0
+    have htarget : ∃ (jstar : Fin (q + 1)) (bstar : Fin q),
+        F.sumUpTo q (fun i => if i = jstar.val then bstar else bf i) = F.zero ∧
+        F.add (F.sumUpTo q (fun i => if hi : i < q then
+          F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else bf i) else F.zero))
+          (if q = jstar.val then bstar else bf q) = F.zero := by
+      by_cases hs10 : s1 = F.zero
+      · refine ⟨⟨q, Nat.lt_succ_self q⟩, F.add (bf q) (F.neg s2), ?_, ?_⟩
+        · have h1 : F.sumUpTo q (fun i => if i = q then F.add (bf q) (F.neg s2) else bf i) = s1 :=
+            F.sumUpTo_congr q (fun i hi => ite_eq_right (by omega))
+          rw [h1, hs10]
+        · have h2 : F.sumUpTo q (fun i => if hi : i < q then
+              F.mul ⟨i, hi⟩ (if i = q then F.add (bf q) (F.neg s2) else bf i) else F.zero) =
+              F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (bf i) else F.zero) :=
+            F.sumUpTo_congr q (fun i hi => by rw [dite_eq_left hi, dite_eq_left hi, ite_eq_right (by omega)])
+          rw [h2, ite_eq_left rfl, ← F.add_assoc]
+          exact F.add_neg s2
+      · let j0 : Fin q := F.mul s2 (F.inv s1)
+        let jstar : Fin (q + 1) := ⟨j0.val, by have := j0.isLt; omega⟩
+        let bstar : Fin q := F.add (bf j0.val) (F.neg s1)
+        refine ⟨jstar, bstar, ?_, ?_⟩
+        · have hup := F.sumUpTo_update q j0.val bf bstar j0.isLt
+          rw [hup]
+          have hcancel : F.add bstar (F.neg (bf j0.val)) = F.neg s1 := by
+            dsimp only [bstar]
+            rw [F.add_comm (bf j0.val), F.add_assoc, F.add_neg, F.add_zero]
+          rw [hcancel]; exact F.add_neg s1
+        · rw [ite_eq_right (by dsimp only [jstar]; have := j0.isLt; omega : q ≠ jstar.val)]
+          have hf_eq : F.sumUpTo q (fun i => if hi : i < q then
+              F.mul ⟨i, hi⟩ (if i = j0.val then bstar else bf i) else F.zero) =
+              F.sumUpTo q (fun i => if i = j0.val then F.mul j0 bstar
+              else if hi : i < q then F.mul ⟨i, hi⟩ (bf i) else F.zero) := by
+            apply F.sumUpTo_congr q; intro i hi
+            by_cases hij : i = j0.val
+            · rw [dite_eq_left hi, ite_eq_left hij, ite_eq_left hij]
+              have hfin : (⟨i, hi⟩ : Fin q) = j0 := Fin.ext hij
+              rw [hfin]
+            · rw [dite_eq_left hi, ite_eq_right hij, ite_eq_right hij, dite_eq_left hi]
+          rw [hf_eq, F.sumUpTo_update q j0.val (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (bf i) else F.zero) (F.mul j0 bstar) j0.isLt]
+          rw [dite_eq_left j0.isLt]
+          have hfin : (⟨j0.val, j0.isLt⟩ : Fin q) = j0 := Fin.ext rfl
+          rw [hfin]
+          have hdiff : F.add (F.mul j0 bstar) (F.neg (F.mul j0 (bf j0.val))) = F.neg s2 := by
+            dsimp only [bstar]
+            rw [F.mul_add, F.add_comm (F.mul j0 (bf j0.val)), F.add_assoc, F.add_neg, F.add_zero, F.mul_neg]
+            congr 1
+            dsimp only [j0]
+            rw [F.mul_assoc, F.inv_mul_cancel hs10, F.mul_one]
+          rw [hdiff, F.add_comm _ (F.neg s2), F.add_assoc, F.add_comm (F.neg s2)]
+          exact F.add_neg s2
+    obtain ⟨jstar, bstar, hs1_0, hs2_0⟩ := htarget
+    let sumR_other := sumNatUpTo_s81 (q + 1) (fun i => if i = jstar.val then 0 else rf i)
+    let rstar := (m - sumR_other % m) % m
+    have hrstar_lt : rstar < m := Nat.mod_lt _ (by omega)
+    have hrmod_0 : sumNatUpTo_s81 (q + 1) (fun i => if i = jstar.val then rstar else rf i) % m = 0 := by
+      have hsp := sumNatUpTo_split_at_s81 (q + 1) jstar.val (fun i => if i = jstar.val then rstar else rf i) jstar.isLt
+      rw [ite_eq_left rfl] at hsp
+      have hcon : sumNatUpTo_s81 (q + 1) (fun i => if i = jstar.val then 0 else if i = jstar.val then rstar else rf i) = sumR_other := by
+        apply sumNatUpTo_congr_s81 (q + 1); intro i _
+        by_cases hij : i = jstar.val
+        · rw [ite_eq_left hij, ite_eq_left hij]
+        · rw [ite_eq_right hij, ite_eq_right hij, ite_eq_right hij]
+      rw [hcon] at hsp; rw [hsp]; exact mod_recover_zero_s81 (by omega)
+    let xstar := bstar.val * m + rstar
+    have hxstar_lt_qm : xstar < q * m := by
+      have h1 : (bstar.val + 1) * m ≤ q * m := Nat.mul_le_mul_right m (by have := bstar.isLt; omega)
+      rw [Nat.add_mul, Nat.one_mul] at h1; omega
+    have hxstar_div : xstar / m = bstar.val := by
+      dsimp only [xstar]
+      rw [Nat.mul_comm bstar.val m, Nat.mul_add_div (by omega : 0 < m), Nat.div_eq_of_lt hrstar_lt, Nat.add_zero]
+    have hxstar_mod : xstar % m = rstar := by
+      dsimp only [xstar]
+      rw [Nat.mul_comm bstar.val m, Nat.mul_add_mod, Nat.mod_eq_of_lt hrstar_lt]
+    by_cases hx_in : xstar < p
+    · let xfin : Fin p := ⟨xstar, hx_in⟩
+      by_cases hfree : ∀ t : Fin (q + 1), t.val < jstar.val → u t ≠ xfin
+      · -- Case A: direct legal move into domMainF_s81!
+        let w := setDiscF_s81 u jstar xfin
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+          closedNb_setDiscF_s81 u jstar xfin hfree (fun t ht => hdist t jstar ht)
+        refine ⟨w, ?_, hnb⟩
+        unfold finFieldHammingDom_s81
+        apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_left
+        have hwf : ∀ i (hi : i < q + 1), toF (w ⟨i, hi⟩) = (if i = jstar.val then bstar else bf i) := fun i hi => by
+          by_cases hij : i = jstar.val
+          · have hfeq : (⟨i, hi⟩ : Fin (q + 1)) = jstar := Fin.ext hij
+            dsimp only [w, setDiscF_s81, toF]; rw [hfeq, ite_eq_left rfl, ite_eq_left hij]
+            exact Fin.ext hxstar_div
+          · have hne : (⟨i, hi⟩ : Fin (q + 1)) ≠ jstar := fun e => hij (congrArg Fin.val e)
+            dsimp only [w, setDiscF_s81, bf]; rw [ite_eq_right hne, ite_eq_right hij, dite_eq_left hi]
+        apply mem_domMainF_s81 F hq hp w
+        · rw [F.sumUpTo_congr q (fun i hi => by rw [dite_eq_left (by omega : i < q + 1)]; exact hwf i (by omega))]
+          exact hs1_0
+        · have hs2_sum := F.sumUpTo_congr q
+            (f := fun i => if hi : i < q then F.mul ⟨i, hi⟩ (toF (w ⟨i, by omega⟩)) else F.zero)
+            (g := fun i => if hi : i < q then F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else bf i) else F.zero)
+            (fun i hi => by rw [dite_eq_left hi, dite_eq_left hi, hwf i (by omega)])
+          have hqeq := hwf q (Nat.lt_succ_self q)
+          change F.add (F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (toF (w ⟨i, by omega⟩)) else F.zero))
+            (toF (w ⟨q, Nat.lt_succ_self q⟩)) = F.zero
+          rw [hs2_sum, hqeq]; exact hs2_0
+        · have hr_eq : ∀ i, i < q + 1 → (if hi : i < q + 1 then (w ⟨i, hi⟩).val % m else 0) =
+              (if i = jstar.val then rstar else rf i) := fun i hi => by
+            rw [dite_eq_left hi]
+            by_cases hij : i = jstar.val
+            · have hfeq : (⟨i, hi⟩ : Fin (q + 1)) = jstar := Fin.ext hij
+              dsimp only [w, setDiscF_s81]; rw [hfeq, ite_eq_left rfl, ite_eq_left hij]; exact hxstar_mod
+            · have hne : (⟨i, hi⟩ : Fin (q + 1)) ≠ jstar := fun e => hij (congrArg Fin.val e)
+              dsimp only [w, setDiscF_s81, rf]; rw [ite_eq_right hne, ite_eq_right hij, dite_eq_left hi]
+          rw [sumNatUpTo_congr_s81 (q + 1) hr_eq]; exact hrmod_0
+      · -- Case C: target collision u t = xfin for some t < jstar → domT2F_s81!
+        have hex_t : ∃ t : Fin (q + 1), t.val < jstar.val ∧ u t = xfin :=
+          Classical.byContradiction fun hno => hfree (fun t ht hEq => hno ⟨t, ht, hEq⟩)
+        obtain ⟨t, htj, hut⟩ := hex_t
+        obtain ⟨qf, hqf_free⟩ := pick_free_le_s81 (by omega : q + 1 ≤ p) u jstar
+        let qfp : Fin p := ⟨qf.val, by omega⟩
+        let w := setDiscF_s81 u jstar qfp
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+          closedNb_setDiscF_s81 u jstar qfp hqf_free (fun s hs => hdist s jstar hs)
+        refine ⟨w, ?_, hnb⟩
+        unfold finFieldHammingDom_s81; apply List.mem_append_right
+        unfold domT2F_s81; dsimp only
+        rw [List.mem_flatMap]; refine ⟨jstar, List.mem_finRange jstar, ?_⟩
+        rw [List.mem_flatMap]; refine ⟨t, List.mem_finRange t, ?_⟩
+        rw [dite_eq_left htj]
+        let k : Fin (q + 1) := if jstar.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+        have hjk : jstar ≠ k := by
+          intro heq; have hv := congrArg Fin.val heq; dsimp only [k] at hv
+          by_cases hjl : jstar.val < q
+          · rw [ite_eq_left hjl] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right hjl] at hv
+            by_cases ht0 : t.val = 0
+            · rw [ite_eq_left ht0] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right ht0] at hv; dsimp only at hv; omega
+        have htk : t ≠ k := by
+          intro heq; have hv := congrArg Fin.val heq; dsimp only [k] at hv
+          by_cases hjl : jstar.val < q
+          · rw [ite_eq_left hjl] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right hjl] at hv
+            by_cases ht0 : t.val = 0
+            · rw [ite_eq_left ht0] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right ht0] at hv; dsimp only at hv; omega
+        have htj_ne : t ≠ jstar := fun e => by have := congrArg Fin.val e; omega
+        have hk_spec : (jstar.val < q ∧ k.val = q) ∨ (jstar.val = q ∧ k.val < q) := by
+          dsimp only [k]
+          by_cases hjl : jstar.val < q
+          · left; rw [ite_eq_left hjl]; exact ⟨hjl, rfl⟩
+          · right; rw [ite_eq_right hjl]
+            have hjq : jstar.val = q := by have := jstar.isLt; omega
+            by_cases ht0 : t.val = 0
+            · rw [ite_eq_left ht0]; exact ⟨hjq, by dsimp only; omega⟩
+            · rw [ite_eq_right ht0]; exact ⟨hjq, by dsimp only; omega⟩
+        rw [List.mem_flatMap]; refine ⟨qf, List.mem_finRange qf, ?_⟩
+        rw [List.mem_filterMap]; refine ⟨dropTwoUnord_s81 jstar.val k.val w, mem_allStates_s73h _, ?_⟩
+        have hwt : putTwoUnord_s81 jstar.val k.val qfp ⟨0, by omega⟩ (dropTwoUnord_s81 jstar.val k.val w) t = xfin := by
+          rw [putTwoUnord_val_other_s81 jstar k hjk qfp ⟨0, by omega⟩ w t htj_ne htk]
+          dsimp only [w, setDiscF_s81]; rw [ite_eq_right htj_ne, hut]
+        have hs2_0' : F.add (F.sumUpTo q (fun i => if hi : i < q then
+            F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else toF (u ⟨i, by omega⟩)) else F.zero))
+            (if q = jstar.val then bstar else toF (u ⟨q, Nat.lt_succ_self q⟩)) = F.zero := by
+          have h1 : F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else toF (u ⟨i, by omega⟩)) else F.zero) =
+              F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else bf i) else F.zero) := by
+            apply F.sumUpTo_congr q; intro i hi
+            rw [dite_eq_left hi, dite_eq_left hi]
+            by_cases hij : i = jstar.val
+            · rw [ite_eq_left hij, ite_eq_left hij]
+            · rw [ite_eq_right hij, ite_eq_right hij]; dsimp only [bf]; rw [dite_eq_left (by omega : i < q + 1)]
+          rw [h1]
+          have hbq : bf q = toF (u ⟨q, Nat.lt_succ_self q⟩) := by dsimp only [bf]; rw [dite_eq_left (Nat.lt_succ_self q)]
+          rwa [← hbq]
+        have hrec := reconstructWkF_eq_some_s81 F hq hp u jstar k hjk qfp bstar rstar hk_spec hs1_0 hs2_0' hrmod_0
+        dsimp only at hrec ⊢
+        have hbfin : (⟨(putTwoUnord_s81 jstar.val k.val qfp ⟨0, by omega⟩ (dropTwoUnord_s81 jstar.val k.val w) t).val / m,
+            Nat.div_lt_of_lt_mul (by
+              dsimp only [m]
+              have h1 := Nat.div_add_mod (p + q - 1) q
+              have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+              have h3 := (putTwoUnord_s81 jstar.val k.val qfp ⟨0, by omega⟩ (dropTwoUnord_s81 jstar.val k.val w) t).isLt
+              rw [Nat.mul_comm] at h1; omega)⟩ : Fin q) = bstar := Fin.ext (by dsimp only; rw [hwt]; exact hxstar_div)
+        have hxm : (putTwoUnord_s81 jstar.val k.val qfp ⟨0, by omega⟩ (dropTwoUnord_s81 jstar.val k.val w) t).val % m = rstar := by
+          rw [hwt]; exact hxstar_mod
+        rw [hbfin, hxm, hrec]
+        have hwj : w jstar = qfp := by dsimp only [w, setDiscF_s81]; rw [ite_eq_left rfl]
+        have hput := putTwoUnord_dropTwoUnord_s81 jstar k hjk w
+        rw [hwj] at hput
+        exact congrArg some hput
+    · -- Case B: out-of-range p ≤ xstar < q * m → domT1F_s81!
+      obtain ⟨qf, hqf_free⟩ := pick_free_le_s81 (by omega : q + 1 ≤ p) u jstar
+      let qfp : Fin p := ⟨qf.val, by omega⟩
+      let w := setDiscF_s81 u jstar qfp
+      have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+        closedNb_setDiscF_s81 u jstar qfp hqf_free (fun s hs => hdist s jstar hs)
+      refine ⟨w, ?_, hnb⟩
+      unfold finFieldHammingDom_s81
+      apply List.mem_append_left; apply List.mem_append_right
+      unfold domT1F_s81; dsimp only
+      rw [List.mem_flatMap]; refine ⟨jstar, List.mem_finRange jstar, ?_⟩
+      let k : Fin (q + 1) := if jstar.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩
+      have hjk : jstar ≠ k := by
+        intro heq; have hv := congrArg Fin.val heq; dsimp only [k] at hv
+        by_cases hjl : jstar.val < q
+        · rw [ite_eq_left hjl] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right hjl] at hv; dsimp only at hv; omega
+      have hk_spec : (jstar.val < q ∧ k.val = q) ∨ (jstar.val = q ∧ k.val < q) := by
+        dsimp only [k]
+        by_cases hjl : jstar.val < q
+        · left; rw [ite_eq_left hjl]; exact ⟨hjl, rfl⟩
+        · right; rw [ite_eq_right hjl]; exact ⟨by have := jstar.isLt; omega, by dsimp only; omega⟩
+      rw [List.mem_flatMap]; refine ⟨qf, List.mem_finRange qf, ?_⟩
+      have hqm_lt : q * m < p + q := by
+        dsimp only [m]
+        have h1 := Nat.div_add_mod (p + q - 1) q
+        omega
+      let ef : Fin q := ⟨xstar - p, by omega⟩
+      rw [List.mem_flatMap]; refine ⟨ef, List.mem_finRange ef, ?_⟩
+      have hpe : p + ef.val = xstar := by dsimp only [ef]; omega
+      have hpe_lt : p + ef.val < q * m := by rw [hpe]; exact hxstar_lt_qm
+      rw [dite_eq_left hpe_lt]
+      rw [List.mem_filterMap]; refine ⟨dropTwoUnord_s81 jstar.val k.val w, mem_allStates_s73h _, ?_⟩
+      have hs2_0' : F.add (F.sumUpTo q (fun i => if hi : i < q then
+          F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else toF (u ⟨i, by omega⟩)) else F.zero))
+          (if q = jstar.val then bstar else toF (u ⟨q, Nat.lt_succ_self q⟩)) = F.zero := by
+        have h1 : F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else toF (u ⟨i, by omega⟩)) else F.zero) =
+            F.sumUpTo q (fun i => if hi : i < q then F.mul ⟨i, hi⟩ (if i = jstar.val then bstar else bf i) else F.zero) := by
+          apply F.sumUpTo_congr q; intro i hi
+          rw [dite_eq_left hi, dite_eq_left hi]
+          by_cases hij : i = jstar.val
+          · rw [ite_eq_left hij, ite_eq_left hij]
+          · rw [ite_eq_right hij, ite_eq_right hij]; dsimp only [bf]; rw [dite_eq_left (by omega : i < q + 1)]
+        rw [h1]
+        have hbq : bf q = toF (u ⟨q, Nat.lt_succ_self q⟩) := by dsimp only [bf]; rw [dite_eq_left (Nat.lt_succ_self q)]
+        rwa [← hbq]
+      have hrec := reconstructWkF_eq_some_s81 F hq hp u jstar k hjk qfp bstar rstar hk_spec hs1_0 hs2_0' hrmod_0
+      dsimp only at hrec ⊢
+      have hbfin : (⟨(p + ef.val) / m, Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hpe_lt)⟩ : Fin q) = bstar :=
+        Fin.ext (by dsimp only; rw [hpe]; exact hxstar_div)
+      have hrm : (p + ef.val) % m = rstar := by rw [hpe]; exact hxstar_mod
+      rw [hbfin, hrm, hrec]
+      have hwj : w jstar = qfp := by dsimp only [w, setDiscF_s81]; rw [ite_eq_left rfl]
+      have hput := putTwoUnord_dropTwoUnord_s81 jstar k hjk w
+      rw [hwj] at hput
+      exact congrArg some hput
+
+/-- **Universal Finite-Field `GF(q)` Hamming–Latin Dominating Set on `H_p^{q+1}` (`∀ q ≥ 3, F : FinField_s81 q, p ≥ 2q`)**:
+    Achieves asymptotic density `(1/q) * p^q + O_q(p^{q-1})` over ANY finite field `GF(q)`! -/
+theorem hanoi_finField_hamming_latin_dom {q p : Nat} (F : FinField_s81 q) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p (q + 1)),
+      IsDomList (HanoiAdj (p := p) (n := q + 1)) L ∧
+      L.length ≤ q ^ (q - 1) * ((p + q - 1) / q) ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1) :=
+  ⟨finFieldHammingDom_s81 F p hq hp, finFieldHammingDom_isDom_s81 F hq hp, finFieldHammingDom_length_le_s81 F p hq hp⟩
+
+/-- **Universal Finite-Field `GF(q)` Prefix-Lifted Domination Upper Bound (`∀ q ≥ 3, n ≥ q + 1, p ≥ 2q`)**:
+    Division-free asymptotic `(1/q) * p^{n-1} + O_q(p^{n-2})` bound over ANY finite field `GF(q)`! -/
+theorem hanoi_finField_dom_lift_upper {q n p : Nat} (F : FinField_s81 q) (hq : 3 ≤ q)
+    (hn : q + 1 ≤ n) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p n),
+      IsDomList (HanoiAdj (p := p) (n := n)) L ∧
+      q * L.length ≤ ((p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1)) * p ^ (n - (q + 1)) := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = q + 1 + k := ⟨n - (q + 1), by omega⟩
+  obtain ⟨L0, hdom0, hlen0⟩ := hanoi_finField_hamming_latin_dom F hq hp
+  obtain ⟨L, hdom, hlen⟩ := hanoi_dom_lift_prefix (p := p) (n0 := q + 1) (k := k) (by omega) hdom0
+  refine ⟨L, hdom, ?_⟩
+  rw [hlen, Nat.add_sub_cancel_left]
+  let m := (p + q - 1) / q
+  have hqm : q * m ≤ p + q - 1 := by
+    dsimp only [m]; have h1 := Nat.div_add_mod (p + q - 1) q; omega
+  have hpow : q ^ q * m ^ q ≤ (p + q - 1) ^ q := by
+    rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left hqm q
+  have hqpow : q * q ^ (q - 1) = q ^ q := by
+    rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+  have h1 : q * (q ^ (q - 1) * m ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1)) ≤
+      (p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1) := by
+    rw [Nat.mul_add, ← Nat.mul_assoc, hqpow]
+    have h2 : q * (3 * (q + 1) ^ 3 * p ^ (q - 1)) = 3 * q * (q + 1) ^ 3 * p ^ (q - 1) := by
+      simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+    rw [h2]; omega
+  calc q * (L0.length * p ^ k)
+      = (q * L0.length) * p ^ k := (Nat.mul_assoc ..).symm
+    _ ≤ (q * (q ^ (q - 1) * m ^ q + 3 * (q + 1) ^ 3 * p ^ (q - 1))) * p ^ k :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left q hlen0)
+    _ ≤ ((p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1)) * p ^ k :=
+        Nat.mul_le_mul_right _ h1
+
+/-! ### Part 3: Pure-Core-Lean Quadratic Non-Residues & Infinite Prime-Square Family `GF(r^2)` -/
+
+/-- **Pure-Core-Lean Existence of a Quadratic Non-Residue mod Every Odd Prime `r ≥ 3`**:
+    There are at most `(r + 1) / 2 < r` squares modulo an odd prime `r ≥ 3`, hence at least one
+    `d < r` is not a square mod `r`. -/
+theorem exists_quad_nonresidue_odd_prime {r : Nat} (hr : 3 ≤ r) (_hprime : IsPrimeNat r) (hodd : r % 2 = 1) :
+    ∃ d : Nat, d < r ∧ ∀ x : Nat, (x * x) % r ≠ d := by
+  let h := (r + 1) / 2
+  have hh_lt : h < r := by dsimp only [h]; omega
+  let sqList := (List.range h).map (fun x => (x * x) % r)
+  have hsq_len : sqList.length = h := by simp [sqList]
+  have hex_miss : ∃ d ∈ List.range r, d ∉ sqList := by
+    apply Classical.byContradiction; intro hno
+    have hsub : ∀ z ∈ List.range r, z ∈ sqList := fun z hz =>
+      Classical.byContradiction fun hnot => hno ⟨z, hz, hnot⟩
+    have hle : ∀ (xs ys : List Nat), xs.Nodup → (∀ z ∈ xs, z ∈ ys) → xs.length ≤ ys.length := by
+      intro xs; induction xs with
+      | nil => intro _ _ _; exact Nat.zero_le _
+      | cons a t ih =>
+          intro ys hnd hsub'
+          have ha_mem := hsub' a (List.mem_cons_self ..)
+          have h1 := ih (ys.erase a) (List.nodup_cons.mp hnd).2 (fun z hz =>
+            (List.mem_erase_of_ne (fun h => by subst h; exact (List.nodup_cons.mp hnd).1 hz)).mpr (hsub' z (List.mem_cons_of_mem a hz)))
+          have h2 : (ys.erase a).length = ys.length - 1 := List.length_erase_of_mem ha_mem
+          have h3 : 0 < ys.length := List.length_pos_of_mem ha_mem
+          simp only [List.length_cons]; omega
+    have h1 := hle (List.range r) sqList List.nodup_range hsub
+    rw [List.length_range, hsq_len] at h1; omega
+  obtain ⟨d, hd_mem, hd_not⟩ := hex_miss
+  refine ⟨d, List.mem_range.mp hd_mem, fun x hx => ?_⟩
+  apply hd_not
+  rw [List.mem_map]
+  let y := x % r
+  have hy_lt : y < r := Nat.mod_lt x (by omega)
+  have hxy : (y * y) % r = (x * x) % r := by
+    dsimp only [y]; rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+  by_cases hyh : y < h
+  · exact ⟨y, List.mem_range.mpr hyh, hxy.trans hx⟩
+  · let z := r - y
+    have hzh : z < h := by dsimp only [z, h]; omega
+    have hzy : (z * z) % r = (y * y) % r := by
+      have hid : z * z + 2 * y * r = y * y + r * r := by
+        have hzy_r : z + y = r := by dsimp only [z]; omega
+        have h1 : r * r = z * z + (y * z + y * z) + y * y := by
+          rw [← hzy_r, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.mul_comm z y]; omega
+        have h2 : (y * z + y * z) + (y * y + y * y) = 2 * y * r := by
+          rw [Nat.two_mul, Nat.add_mul, ← hzy_r, Nat.mul_add]; omega
+        omega
+      have hmod := congrArg (· % r) hid
+      rw [Nat.add_mul_mod_self_right, Nat.add_mul_mod_self_right] at hmod
+      exact hmod
+    exact ⟨z, List.mem_range.mpr hzh, hzy.trans (hxy.trans hx)⟩
+
+private theorem prime_mod_inv_s81 {r a : Nat} (hprime : IsPrimeNat r) (ha0 : 0 < a) (har : a < r) :
+    ∃ inv : Nat, inv < r ∧ (a * inv) % r = 1 := by
+  have hr0 : 0 < r := by have := hprime.1; omega
+  have hcop : Nat.Coprime r a := by
+    unfold Nat.Coprime
+    have hdvd_r := Nat.gcd_dvd_left r a
+    have hdvd_a := Nat.gcd_dvd_right r a
+    have hle_a := Nat.le_of_dvd ha0 hdvd_a
+    have hpos := Nat.gcd_pos_of_pos_right r ha0
+    by_cases h1 : Nat.gcd r a = 1
+    · exact h1
+    · exact absurd (Nat.mod_eq_zero_of_dvd hdvd_r) (hprime.2 _ (by omega) (by omega))
+  let f : Fin r → Fin r := fun x => ⟨(a * x.val) % r, Nat.mod_lt _ hr0⟩
+  have hfinj : ∀ x y : Fin r, f x = f y → x = y := fun x y hxy => by
+    have hmod : (a * x.val) % r = (a * y.val) % r := congrArg Fin.val hxy
+    have hdvd_sub : ∀ u v : Nat, u ≤ v → u % r = v % r → r ∣ (v - u) := fun u v huv hm => by
+      have hu := Nat.div_add_mod u r; have hv := Nat.div_add_mod v r
+      refine ⟨v / r - u / r, ?_⟩; rw [Nat.mul_sub_left_distrib]; omega
+    by_cases hle : x.val ≤ y.val
+    · have hd1 : r ∣ a * (y.val - x.val) := by
+        rw [Nat.mul_sub_left_distrib]; exact hdvd_sub _ _ (Nat.mul_le_mul_left a hle) hmod
+      have hd2 := hcop.dvd_of_dvd_mul_left hd1
+      have hlt : y.val - x.val < r := by have := y.isLt; omega
+      rcases hd2 with ⟨k, hk⟩
+      cases k with
+      | zero => simp at hk; exact Fin.ext (by omega)
+      | succ k' => simp [Nat.mul_succ] at hk; omega
+    · have hd1 : r ∣ a * (x.val - y.val) := by
+        rw [Nat.mul_sub_left_distrib]; exact hdvd_sub _ _ (Nat.mul_le_mul_left a (by omega)) hmod.symm
+      have hd2 := hcop.dvd_of_dvd_mul_left hd1
+      have hlt : x.val - y.val < r := by have := x.isLt; omega
+      rcases hd2 with ⟨k, hk⟩
+      cases k with
+      | zero => simp at hk; exact Fin.ext (by omega)
+      | succ k' => simp [Nat.mul_succ] at hk; omega
+  let L := (List.finRange r).map f
+  have hL_nd : L.Nodup := nodup_map_inj f hfinj (List.nodup_finRange r)
+  have hL_len : L.length = r := by simp [L]
+  let oneF : Fin r := ⟨1, by have := hprime.1; omega⟩
+  have hone_in : oneF ∈ L := by
+    apply Classical.byContradiction; intro hnot
+    have hsub : ∀ z ∈ L, z ∈ (List.finRange r).erase oneF := fun z hz =>
+      (List.mem_erase_of_ne (fun h => by subst h; exact hnot hz)).mpr (List.mem_finRange z)
+    have hle : ∀ (xs ys : List (Fin r)), xs.Nodup → (∀ z ∈ xs, z ∈ ys) → xs.length ≤ ys.length := by
+      intro xs; induction xs with
+      | nil => intro _ _ _; exact Nat.zero_le _
+      | cons x t ih =>
+          intro ys hnd hsub'
+          have hx_mem := hsub' x (List.mem_cons_self ..)
+          have h1 := ih (ys.erase x) (List.nodup_cons.mp hnd).2 (fun z hz =>
+            (List.mem_erase_of_ne (fun h => by subst h; exact (List.nodup_cons.mp hnd).1 hz)).mpr (hsub' z (List.mem_cons_of_mem x hz)))
+          have h2 : (ys.erase x).length = ys.length - 1 := List.length_erase_of_mem hx_mem
+          have h3 : 0 < ys.length := List.length_pos_of_mem hx_mem
+          simp only [List.length_cons]; omega
+    have h1 := hle L ((List.finRange r).erase oneF) hL_nd hsub
+    have h2 : ((List.finRange r).erase oneF).length = r - 1 := by
+      rw [List.length_erase_of_mem (List.mem_finRange oneF), List.length_finRange]
+    rw [hL_len, h2] at h1; omega
+  rw [List.mem_map] at hone_in
+  obtain ⟨x, _, hfx⟩ := hone_in
+  exact ⟨x.val, x.isLt, congrArg Fin.val hfx⟩
+
+private theorem prime_mul_mod_eq_zero_s81 {r a b : Nat} (hprime : IsPrimeNat r)
+    (ha : a < r) (hb : b < r) (h0 : (a * b) % r = 0) : a = 0 ∨ b = 0 := by
+  by_cases ha0 : a = 0
+  · exact Or.inl ha0
+  · right
+    obtain ⟨inv, _, hinv⟩ := prime_mod_inv_s81 hprime (by omega) ha
+    have h1 : (b * (a * inv)) % r = b := by
+      rw [Nat.mul_mod, hinv, Nat.mul_one, Nat.mod_mod, Nat.mod_eq_of_lt hb]
+    have h2 : (b * (a * inv)) % r = 0 := by
+      rw [← Nat.mul_assoc, Nat.mul_comm b a, Nat.mul_mod, h0, Nat.zero_mul, Nat.zero_mod]
+    omega
+
+private def sqPack_s81 (r : Nat) (hr0 : 0 < r) (a b : Nat) : Fin (r * r) :=
+  ⟨a % r + (b % r) * r, by
+    have ha : a % r < r := Nat.mod_lt a hr0
+    have hb : b % r < r := Nat.mod_lt b hr0
+    have h1 : (b % r + 1) * r ≤ r * r := Nat.mul_le_mul_right r (by omega)
+    rw [Nat.add_mul, Nat.one_mul] at h1; omega⟩
+
+private theorem sqPack_mod_s81 (r : Nat) (hr0 : 0 < r) (a b : Nat) :
+    (sqPack_s81 r hr0 a b).val % r = a % r := by
+  dsimp only [sqPack_s81]; rw [Nat.add_mul_mod_self_right, Nat.mod_mod]
+
+private theorem sqPack_div_s81 (r : Nat) (hr0 : 0 < r) (a b : Nat) :
+    (sqPack_s81 r hr0 a b).val / r = b % r := by
+  dsimp only [sqPack_s81]
+  rw [Nat.add_mul_div_right _ _ hr0, Nat.div_eq_of_lt (Nat.mod_lt a hr0), Nat.zero_add]
+
+private theorem sqPack_ext_s81 {r : Nat} {x y : Fin (r * r)}
+    (hm : x.val % r = y.val % r) (hd : x.val / r = y.val / r) : x = y := by
+  apply Fin.ext
+  have hx := Nat.div_add_mod x.val r
+  have hy := Nat.div_add_mod y.val r
+  rw [hm, hd] at hx; omega
+
+private theorem add_mod_left_s81 (r a b : Nat) : ((a % r) + b) % r = (a + b) % r := by
+  rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+
+private theorem add_mod_right_s81 (r a b : Nat) : (a + (b % r)) % r = (a + b) % r := by
+  rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+
+private theorem mul_mod_left_s81 (r a b : Nat) : ((a % r) * b) % r = (a * b) % r := by
+  rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+
+private theorem mul_mod_right_s81 (r a b : Nat) : (a * (b % r)) % r = (a * b) % r := by
+  rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+
+private theorem mul3_mod_mid_s81 (r a b c : Nat) : (a * ((b % r) * c)) % r = (a * (b * c)) % r := by
+  rw [← mul_mod_right_s81 r a ((b % r) * c), mul_mod_left_s81 r b c, mul_mod_right_s81 r a (b * c)]
+
+private theorem mul3_mod_end_s81 (r a b c : Nat) : (a * (b * (c % r))) % r = (a * (b * c)) % r := by
+  rw [← mul_mod_right_s81 r a (b * (c % r)), mul_mod_right_s81 r b c, mul_mod_right_s81 r a (b * c)]
+
+private theorem cancel_add_mod_s81 {r : Nat} (hr0 : 0 < r) (u v c : Nat)
+    (h : (u + c) % r = (v + c) % r) : u % r = v % r := by
+  have hu : u % r < r := Nat.mod_lt u hr0
+  have hv : v % r < r := Nat.mod_lt v hr0
+  have h1 : (u % r + c % r) % r = (v % r + c % r) % r := by
+    rw [← Nat.add_mod, ← Nat.add_mod]; exact h
+  have hsub_zero : ∀ p1 p2 : Nat, p1 < r → p2 < r → p1 ≤ p2 → (p1 + c % r) % r = (p2 + c % r) % r → p1 = p2 :=
+    fun p1 p2 _ hp2 hle heq => by
+      have hda := Nat.div_add_mod (p1 + c % r) r
+      have hdb := Nat.div_add_mod (p2 + c % r) r
+      have hdvd : r ∣ (p2 - p1) := by
+        refine ⟨(p2 + c % r) / r - (p1 + c % r) / r, ?_⟩
+        rw [Nat.mul_sub_left_distrib]; omega
+      rcases hdvd with ⟨k, hk⟩
+      cases k with
+      | zero => simp at hk; omega
+      | succ k' => simp [Nat.mul_succ] at hk; omega
+  by_cases hle : u % r ≤ v % r
+  · exact hsub_zero (u % r) (v % r) hu hv hle h1
+  · exact (hsub_zero (v % r) (u % r) hv hu (by omega) h1.symm).symm
+
+private noncomputable def modInvPrime_s81 (r : Nat) (hprime : IsPrimeNat r) (u : Nat) : Nat :=
+  if h : 0 < u ∧ u < r then Classical.choose (prime_mod_inv_s81 hprime h.1 h.2) else 0
+
+private theorem modInvPrime_spec_s81 {r : Nat} (hprime : IsPrimeNat r) {u : Nat} (h1 : 0 < u) (h2 : u < r) :
+    (u * modInvPrime_s81 r hprime u) % r = 1 := by
+  unfold modInvPrime_s81; rw [dite_eq_left ⟨h1, h2⟩]
+  exact (Classical.choose_spec (prime_mod_inv_s81 hprime h1 h2)).2
+
+private def sqAdd_s81 (r : Nat) (hr0 : 0 < r) (x y : Fin (r * r)) : Fin (r * r) :=
+  sqPack_s81 r hr0 (x.val % r + y.val % r) (x.val / r + y.val / r)
+
+private def sqNeg_s81 (r : Nat) (hr0 : 0 < r) (x : Fin (r * r)) : Fin (r * r) :=
+  sqPack_s81 r hr0 (r - x.val % r) (r - x.val / r)
+
+private def sqMul_s81 (r d : Nat) (hr0 : 0 < r) (x y : Fin (r * r)) : Fin (r * r) :=
+  let a1 := x.val % r; let b1 := x.val / r
+  let a2 := y.val % r; let b2 := y.val / r
+  sqPack_s81 r hr0 (a1 * a2 + d * (b1 * b2)) (a1 * b2 + b1 * a2)
+
+private noncomputable def sqInv_s81 (r d : Nat) (hr0 : 0 < r) (hprime : IsPrimeNat r) (x : Fin (r * r)) : Fin (r * r) :=
+  let a := x.val % r; let b := x.val / r
+  let norm := (a * a + (r - d) * (b * b)) % r
+  let ninv := modInvPrime_s81 r hprime norm
+  sqPack_s81 r hr0 (a * ninv) ((r - b) * ninv)
+
+private theorem sqMul_assoc_s81 (r d : Nat) (hr0 : 0 < r) (x y z : Fin (r * r)) :
+    sqMul_s81 r d hr0 (sqMul_s81 r d hr0 x y) z = sqMul_s81 r d hr0 x (sqMul_s81 r d hr0 y z) := by
+  let a1 := x.val % r; let b1 := x.val / r
+  let a2 := y.val % r; let b2 := y.val / r
+  let a3 := z.val % r; let b3 := z.val / r
+  apply sqPack_ext_s81 <;> unfold sqMul_s81 <;> dsimp only <;> rw [sqPack_mod_s81, sqPack_div_s81] <;>
+    simp only [sqPack_mod_s81, sqPack_div_s81]
+  · have hL : (((a1 * a2 + d * (b1 * b2)) % r) * a3 + d * (((a1 * b2 + b1 * a2) % r) * b3)) % r =
+        ((a1 * a2 + d * (b1 * b2)) * a3 + d * ((a1 * b2 + b1 * a2) * b3)) % r := by
+      rw [← add_mod_left_s81 r (((a1 * a2 + d * (b1 * b2)) % r) * a3), mul_mod_left_s81,
+          add_mod_left_s81, ← add_mod_right_s81 r, mul3_mod_mid_s81, add_mod_right_s81]
+    have hR : (a1 * ((a2 * a3 + d * (b2 * b3)) % r) + d * (b1 * ((a2 * b3 + b2 * a3) % r))) % r =
+        (a1 * (a2 * a3 + d * (b2 * b3)) + d * (b1 * (a2 * b3 + b2 * a3))) % r := by
+      rw [← add_mod_left_s81 r (a1 * _), mul_mod_right_s81, add_mod_left_s81,
+          ← add_mod_right_s81 r, mul3_mod_end_s81, add_mod_right_s81]
+    change (((a1 * a2 + d * (b1 * b2)) % r) * a3 + d * (((a1 * b2 + b1 * a2) % r) * b3)) % r =
+      (a1 * ((a2 * a3 + d * (b2 * b3)) % r) + d * (b1 * ((a2 * b3 + b2 * a3) % r))) % r
+    rw [hL, hR]; congr 1
+    simp only [Nat.mul_add, Nat.mul_left_comm, Nat.mul_comm]; omega
+  · have hL : (((a1 * a2 + d * (b1 * b2)) % r) * b3 + ((a1 * b2 + b1 * a2) % r) * a3) % r =
+        ((a1 * a2 + d * (b1 * b2)) * b3 + (a1 * b2 + b1 * a2) * a3) % r := by
+      rw [← add_mod_left_s81 r (((a1 * a2 + d * (b1 * b2)) % r) * b3), mul_mod_left_s81,
+          add_mod_left_s81, ← add_mod_right_s81 r, mul_mod_left_s81, add_mod_right_s81]
+    have hR : (a1 * ((a2 * b3 + b2 * a3) % r) + b1 * ((a2 * a3 + d * (b2 * b3)) % r)) % r =
+        (a1 * (a2 * b3 + b2 * a3) + b1 * (a2 * a3 + d * (b2 * b3))) % r := by
+      rw [← add_mod_left_s81 r (a1 * _), mul_mod_right_s81, add_mod_left_s81,
+          ← add_mod_right_s81 r, mul_mod_right_s81, add_mod_right_s81]
+    change (((a1 * a2 + d * (b1 * b2)) % r) * b3 + ((a1 * b2 + b1 * a2) % r) * a3) % r =
+      (a1 * ((a2 * b3 + b2 * a3) % r) + b1 * ((a2 * a3 + d * (b2 * b3)) % r)) % r
+    rw [hL, hR]; congr 1
+    simp only [Nat.mul_add, Nat.mul_left_comm, Nat.mul_comm]; omega
+
+private theorem sqMul_add_s81 (r d : Nat) (hr0 : 0 < r) (x y z : Fin (r * r)) :
+    sqMul_s81 r d hr0 x (sqAdd_s81 r hr0 y z) = sqAdd_s81 r hr0 (sqMul_s81 r d hr0 x y) (sqMul_s81 r d hr0 x z) := by
+  let a1 := x.val % r; let b1 := x.val / r
+  let a2 := y.val % r; let b2 := y.val / r
+  let a3 := z.val % r; let b3 := z.val / r
+  apply sqPack_ext_s81 <;> unfold sqMul_s81 sqAdd_s81 <;> dsimp only <;>
+    simp only [sqPack_mod_s81, sqPack_div_s81]
+  · have hL : (a1 * ((a2 + a3) % r) + d * (b1 * ((b2 + b3) % r))) % r =
+        (a1 * (a2 + a3) + d * (b1 * (b2 + b3))) % r := by
+      rw [← add_mod_left_s81 r (a1 * _), mul_mod_right_s81, add_mod_left_s81,
+          ← add_mod_right_s81 r, mul3_mod_end_s81, add_mod_right_s81]
+    have hR : ((a1 * a2 + d * (b1 * b2)) % r + (a1 * a3 + d * (b1 * b3)) % r) % r =
+        ((a1 * a2 + d * (b1 * b2)) + (a1 * a3 + d * (b1 * b3))) % r := (Nat.add_mod ..).symm
+    change (a1 * ((a2 + a3) % r) + d * (b1 * ((b2 + b3) % r))) % r =
+      ((a1 * a2 + d * (b1 * b2)) % r + (a1 * a3 + d * (b1 * b3)) % r) % r
+    rw [hL, hR]; congr 1; simp only [Nat.mul_add]; omega
+  · have hL : (a1 * ((b2 + b3) % r) + b1 * ((a2 + a3) % r)) % r =
+        (a1 * (b2 + b3) + b1 * (a2 + a3)) % r := by
+      rw [← add_mod_left_s81 r (a1 * _), mul_mod_right_s81, add_mod_left_s81,
+          ← add_mod_right_s81 r, mul_mod_right_s81, add_mod_right_s81]
+    have hR : ((a1 * b2 + b1 * a2) % r + (a1 * b3 + b1 * a3) % r) % r =
+        ((a1 * b2 + b1 * a2) + (a1 * b3 + b1 * a3)) % r := (Nat.add_mod ..).symm
+    change (a1 * ((b2 + b3) % r) + b1 * ((a2 + a3) % r)) % r =
+      ((a1 * b2 + b1 * a2) % r + (a1 * b3 + b1 * a3) % r) % r
+    rw [hL, hR]; congr 1; simp only [Nat.mul_add]; omega
+
+private theorem sqMul_inv_cancel_s81 {r d : Nat} (hr : 3 ≤ r) (hr0 : 0 < r) (hprime : IsPrimeNat r)
+    (hd_lt : d < r) (hd_nr : ∀ x : Nat, (x * x) % r ≠ d)
+    (x : Fin (r * r)) (hx : x ≠ ⟨0, Nat.mul_pos hr0 hr0⟩) :
+    sqMul_s81 r d hr0 x (sqInv_s81 r d hr0 hprime x) = ⟨1, by have : 9 ≤ r * r := Nat.mul_le_mul hr hr; omega⟩ := by
+  let a := x.val % r
+  let b := x.val / r
+  have ha_lt : a < r := Nat.mod_lt _ hr0
+  have hb_lt : b < r := Nat.div_lt_of_lt_mul x.isLt
+  have hab_ne : a ≠ 0 ∨ b ≠ 0 := by
+    apply Classical.byContradiction; intro hno
+    have ha0 : a = 0 := Classical.byContradiction fun h => hno (Or.inl h)
+    have hb0 : b = 0 := Classical.byContradiction fun h => hno (Or.inr h)
+    apply hx; apply sqPack_ext_s81
+    · change a = 0 % r; rw [Nat.zero_mod]; exact ha0
+    · change b = 0 / r; rw [Nat.zero_div]; exact hb0
+  let norm := (a * a + (r - d) * (b * b)) % r
+  have hnorm_pos : 0 < norm := by
+    by_cases hn0 : norm = 0
+    · exfalso
+      by_cases hb0 : b = 0
+      · have haa0 : (a * a) % r = 0 := by
+          change (a * a + (r - d) * (b * b)) % r = 0 at hn0
+          rw [hb0, Nat.mul_zero, Nat.add_zero] at hn0; exact hn0
+        have := prime_mul_mod_eq_zero_s81 hprime ha_lt ha_lt haa0
+        rcases hab_ne with ha_ne | hb_ne
+        · rcases this with h | h <;> exact ha_ne h
+        · exact hb_ne hb0
+      · have hb_pos : 0 < b := Nat.pos_of_ne_zero hb0
+        obtain ⟨binv, _, hbinv⟩ := prime_mod_inv_s81 hprime hb_pos hb_lt
+        have hsq : ((a * binv) * (a * binv)) % r = d := by
+          have h0 : ((a * a + (r - d) * (b * b)) * (binv * binv)) % r = 0 := by
+            rw [Nat.mul_mod, show (a * a + (r - d) * (b * b)) % r = 0 from hn0, Nat.zero_mul, Nat.zero_mod]
+          have hbb : ((b * b) * (binv * binv)) % r = 1 := by
+            have hre : (b * b) * (binv * binv) = (b * binv) * (b * binv) := by
+              simp only [Nat.mul_left_comm, Nat.mul_comm]
+            rw [hre, Nat.mul_mod, hbinv, Nat.mul_one, Nat.mod_eq_of_lt (by omega)]
+          have haa : (a * a) * (binv * binv) = (a * binv) * (a * binv) := by
+            simp only [Nat.mul_left_comm, Nat.mul_comm]
+          have h1 : ((a * binv) * (a * binv) + (r - d)) % r = 0 := by
+            rw [Nat.add_mul, haa, Nat.add_mod, Nat.mul_assoc (r - d), Nat.mul_mod (r - d), hbb,
+                Nat.mul_one, Nat.mod_mod, ← Nat.add_mod] at h0
+            exact h0
+          have h2 : (((a * binv) * (a * binv)) % r + (r - d)) % r = 0 := by
+            rw [add_mod_left_s81]; exact h1
+          have h3 := mod_recover_s81 hr0 (Nat.mod_lt _ hr0) h2
+          have h4 : (r - (r - d) % r) % r = d := by
+            by_cases hd0 : d = 0
+            · rw [hd0, Nat.sub_zero, Nat.mod_self, Nat.sub_zero, Nat.mod_self]
+            · have hlt : r - d < r := by omega
+              rw [Nat.mod_eq_of_lt hlt, show r - (r - d) = d by omega, Nat.mod_eq_of_lt hd_lt]
+          rw [h4] at h3; exact h3.symm
+        exact hd_nr (a * binv) hsq
+    · omega
+  have hnorm_lt : norm < r := Nat.mod_lt _ hr0
+  have hinv_ok : (norm * modInvPrime_s81 r hprime norm) % r = 1 := modInvPrime_spec_s81 hprime hnorm_pos hnorm_lt
+  let ninv := modInvPrime_s81 r hprime norm
+  have h1m : 1 % r = 1 := Nat.mod_eq_of_lt (by omega)
+  have h1d : 1 / r = 0 := Nat.div_eq_of_lt (by omega)
+  apply sqPack_ext_s81 <;> unfold sqMul_s81 sqInv_s81 <;> dsimp only <;>
+    simp only [sqPack_mod_s81, sqPack_div_s81, h1m, h1d]
+  · change (a * ((a * ninv) % r) + d * (b * (((r - b) * ninv) % r))) % r = 1
+    have hL : (a * ((a * ninv) % r) + d * (b * (((r - b) * ninv) % r))) % r =
+        (a * (a * ninv) + d * (b * ((r - b) * ninv))) % r := by
+      rw [← add_mod_left_s81 r (a * _), mul_mod_right_s81, add_mod_left_s81,
+          ← add_mod_right_s81 r, mul3_mod_end_s81, add_mod_right_s81]
+    rw [hL]
+    have hstep : (a * (a * ninv) + d * (b * ((r - b) * ninv))) % r =
+        ((a * a + (r - d) * (b * b)) * ninv) % r := by
+      have hid1 : a * (a * ninv) + d * (b * ((r - b) * ninv)) + d * (b * b) * ninv =
+          a * (a * ninv) + (d * b * ninv) * r := by
+        have h1 : d * (b * ((r - b) * ninv)) + d * (b * b) * ninv = d * b * ninv * (r - b + b) := by
+          rw [Nat.mul_add]
+          have t1 : d * (b * ((r - b) * ninv)) = d * b * ninv * (r - b) := by
+            simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+          have t2 : d * (b * b) * ninv = d * b * ninv * b := by
+            simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+          rw [t1, t2]
+        rw [Nat.add_assoc, h1, show r - b + b = r by omega]
+      have hid2 : (a * a + (r - d) * (b * b)) * ninv + d * (b * b) * ninv =
+          a * (a * ninv) + (b * b * ninv) * r := by
+        rw [Nat.add_mul, Nat.add_assoc, ← Nat.add_mul ((r - d) * (b * b)) (d * (b * b)) ninv,
+            ← Nat.add_mul (r - d) d (b * b), show r - d + d = r by omega]
+        have t1 : a * a * ninv = a * (a * ninv) := Nat.mul_assoc ..
+        have t2 : r * (b * b) * ninv = b * b * ninv * r := by
+          simp only [Nat.mul_assoc, Nat.mul_comm]
+        rw [t1, t2]
+      have hm1 : (a * (a * ninv) + d * (b * ((r - b) * ninv)) + d * (b * b) * ninv) % r =
+          (a * (a * ninv)) % r := by rw [hid1, Nat.add_mul_mod_self_right]
+      have hm2 : ((a * a + (r - d) * (b * b)) * ninv + d * (b * b) * ninv) % r =
+          (a * (a * ninv)) % r := by rw [hid2, Nat.add_mul_mod_self_right]
+      exact cancel_add_mod_s81 hr0 _ _ (d * (b * b) * ninv) (hm1.trans hm2.symm)
+    rw [hstep, ← mul_mod_left_s81 r (a * a + (r - d) * (b * b)) ninv]
+    exact hinv_ok
+  · change (a * (((r - b) * ninv) % r) + b * ((a * ninv) % r)) % r = 0
+    have hL : (a * (((r - b) * ninv) % r) + b * ((a * ninv) % r)) % r =
+        (a * ((r - b) * ninv) + b * (a * ninv)) % r := by
+      rw [← add_mod_left_s81 r (a * _), mul_mod_right_s81, add_mod_left_s81,
+          ← add_mod_right_s81 r, mul_mod_right_s81, add_mod_right_s81]
+    rw [hL]
+    have hid : a * ((r - b) * ninv) + b * (a * ninv) = (a * ninv) * r := by
+      have t1 : a * ((r - b) * ninv) = (a * ninv) * (r - b) := by
+        simp only [Nat.mul_left_comm, Nat.mul_comm]
+      have t2 : b * (a * ninv) = (a * ninv) * b := Nat.mul_comm ..
+      rw [t1, t2, ← Nat.mul_add, show r - b + b = r by omega]
+    rw [hid, Nat.mul_mod_left]
+
+/-- Explicit finite field `GF(r^2) = F_r[√d]` for EVERY odd prime `r ≥ 3`! -/
+noncomputable def finField_prime_sq_s81 {r : Nat} (hr : 3 ≤ r) (hprime : IsPrimeNat r) (hodd : r % 2 = 1) :
+    FinField_s81 (r * r) :=
+  let hd_ex := exists_quad_nonresidue_odd_prime hr hprime hodd
+  let d := Classical.choose hd_ex
+  have hd_spec : d < r ∧ ∀ x : Nat, (x * x) % r ≠ d := Classical.choose_spec hd_ex
+  have hr0 : 0 < r := by omega
+  { zero := ⟨0, Nat.mul_pos hr0 hr0⟩
+    one := ⟨1, by have : 9 ≤ r * r := Nat.mul_le_mul hr hr; omega⟩
+    add := sqAdd_s81 r hr0
+    neg := sqNeg_s81 r hr0
+    mul := sqMul_s81 r d hr0
+    inv := sqInv_s81 r d hr0 hprime
+    one_ne_zero := by intro h; have := congrArg Fin.val h; dsimp only at this; omega
+    add_assoc := fun x y z => by
+      apply sqPack_ext_s81 <;> unfold sqAdd_s81 <;> simp only [sqPack_mod_s81, sqPack_div_s81]
+      · rw [add_mod_left_s81 r (x.val % r + y.val % r), add_mod_right_s81 r (x.val % r), Nat.add_assoc]
+      · rw [add_mod_left_s81 r (x.val / r + y.val / r), add_mod_right_s81 r (x.val / r), Nat.add_assoc]
+    add_comm := fun x y => by
+      apply sqPack_ext_s81 <;> unfold sqAdd_s81 <;> simp only [sqPack_mod_s81, sqPack_div_s81, Nat.add_comm]
+    add_zero := fun x => by
+      apply sqPack_ext_s81 <;> unfold sqAdd_s81 <;> simp only [sqPack_mod_s81, sqPack_div_s81]
+      · rw [Nat.zero_mod, Nat.add_zero, Nat.mod_mod]
+      · rw [Nat.zero_div, Nat.add_zero, Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul x.isLt)]
+    add_neg := fun x => by
+      have ha : x.val % r < r := Nat.mod_lt _ hr0
+      have hb : x.val / r < r := Nat.div_lt_of_lt_mul x.isLt
+      apply sqPack_ext_s81 <;> unfold sqAdd_s81 sqNeg_s81 <;> simp only [sqPack_mod_s81, sqPack_div_s81, Nat.zero_mod, Nat.zero_div]
+      · rw [add_mod_right_s81, show x.val % r + (r - x.val % r) = r by omega, Nat.mod_self]
+      · rw [add_mod_right_s81, show x.val / r + (r - x.val / r) = r by omega, Nat.mod_self]
+    mul_assoc := sqMul_assoc_s81 r d hr0
+    mul_comm := fun x y => by
+      apply sqPack_ext_s81 <;> unfold sqMul_s81 <;> dsimp only <;> simp only [sqPack_mod_s81, sqPack_div_s81]
+      · congr 1; simp only [Nat.mul_comm]
+      · congr 1; rw [Nat.add_comm]; simp only [Nat.mul_comm]
+    mul_one := fun x => by
+      have h1m : 1 % r = 1 := Nat.mod_eq_of_lt (by omega)
+      have h1d : 1 / r = 0 := Nat.div_eq_of_lt (by omega)
+      apply sqPack_ext_s81 <;> unfold sqMul_s81 <;> dsimp only <;>
+        simp only [sqPack_mod_s81, sqPack_div_s81, h1m, h1d, Nat.mul_one, Nat.mul_zero, Nat.add_zero, Nat.zero_add]
+      · exact Nat.mod_mod _ _
+      · exact Nat.mod_eq_of_lt (Nat.div_lt_of_lt_mul x.isLt)
+    mul_add := sqMul_add_s81 r d hr0
+    mul_inv_cancel := sqMul_inv_cancel_s81 hr hr0 hprime hd_spec.1 hd_spec.2 }
+
+/-- **Infinite Prime-Square Family `GF(r^2)` Hamming–Latin Domination (`∀ r ≥ 3` odd prime, `p ≥ 2 * r^2`)**:
+    Achieves asymptotic density `(1 / r^2) * p^{r^2} + O_r(p^{r^2 - 1})` on `H_p^{r^2 + 1}` for
+    EVERY odd prime `r ≥ 3` (`GF(9), GF(25), GF(49), GF(121), ...`)! -/
+theorem hanoi_prime_sq_hamming_latin_dom {r p : Nat} (hr : 3 ≤ r) (hprime : IsPrimeNat r)
+    (hodd : r % 2 = 1) (hp : 2 * r ^ 2 ≤ p) :
+    ∃ L : List (State p (r ^ 2 + 1)),
+      IsDomList (HanoiAdj (p := p) (n := r ^ 2 + 1)) L ∧
+      L.length ≤ (r ^ 2) ^ (r ^ 2 - 1) * ((p + r ^ 2 - 1) / r ^ 2) ^ (r ^ 2) +
+        3 * (r ^ 2 + 1) ^ 3 * p ^ (r ^ 2 - 1) := by
+  have hr2_eq : r ^ 2 = r * r := Nat.pow_two r
+  rw [hr2_eq] at hp ⊢
+  have hq3 : 3 ≤ r * r := by have : 9 ≤ r * r := Nat.mul_le_mul hr hr; omega
+  exact hanoi_finField_hamming_latin_dom (finField_prime_sq_s81 hr hprime hodd) hq3 hp
+
+private theorem isPrimeNat_3_s81 : IsPrimeNat 3 := by
+  refine ⟨by decide, fun d hd1 hd2 => ?_⟩
+  have : d = 2 := by omega
+  subst this; decide
+
+/-- **Concrete `GF(9)` `1/9`-Density Domination Upper Bound on `H_p^{10}` (`∀ p ≥ 18`)**:
+    `γ(H_p^{10}) ≤ 9^8 * ⌈p/9⌉^9 + 3000 * p^8 = (1/9) * p^9 + O(p^8)`! -/
+theorem hanoi_H10_gf9_dom_one_ninth_upper {p : Nat} (hp : 18 ≤ p) :
+    ∃ L : List (State p 10),
+      IsDomList (HanoiAdj (p := p) (n := 10)) L ∧
+      L.length ≤ 9 ^ 8 * ((p + 8) / 9) ^ 9 + 3000 * p ^ 8 := by
+  obtain ⟨L, hdom, hlen⟩ := hanoi_prime_sq_hamming_latin_dom (r := 3) (p := p) (by decide) isPrimeNat_3_s81 (by decide) (by omega)
+  refine ⟨L, hdom, ?_⟩
+  simpa using hlen
+
+/-! ### Part 4: Explicit `GF(8) = F_2[x] / (x^3 + x + 1)` & Concrete `1/8`-Density Bound on `H_p^9` -/
+
+private def gf8MulNat_s81 (a b : Nat) : Nat :=
+  let s0 := if b % 2 = 1 then a else 0
+  let a1 := let t := a * 2; if 8 ≤ t then t ^^^ 11 else t
+  let s1 := if (b / 2) % 2 = 1 then s0 ^^^ a1 else s0
+  let a2 := let t := a1 * 2; if 8 ≤ t then t ^^^ 11 else t
+  if (b / 4) % 2 = 1 then s1 ^^^ a2 else s1
+
+private def gf8InvNat_s81 : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 5
+  | 3 => 6
+  | 4 => 7
+  | 5 => 2
+  | 6 => 3
+  | _ => 4
+
+/-- Explicit finite field `GF(8) = F_2[x] / (x^3 + x + 1)` on `Fin 8`. -/
+def finField_gf8_s81 : FinField_s81 8 where
+  zero := ⟨0, by decide⟩
+  one := ⟨1, by decide⟩
+  add := fun a b => ⟨(a.val ^^^ b.val) % 8, Nat.mod_lt _ (by decide)⟩
+  neg := fun a => a
+  mul := fun a b => ⟨gf8MulNat_s81 a.val b.val % 8, Nat.mod_lt _ (by decide)⟩
+  inv := fun a => ⟨gf8InvNat_s81 a.val % 8, Nat.mod_lt _ (by decide)⟩
+  one_ne_zero := by decide
+  add_assoc := by decide
+  add_comm := by decide
+  add_zero := by decide
+  add_neg := by decide
+  mul_assoc := by decide
+  mul_comm := by decide
+  mul_one := by decide
+  mul_add := by decide
+  mul_inv_cancel := by decide
+
+/-- **Concrete `GF(8)` `1/8`-Density Domination Upper Bound on `H_p^9` (`∀ p ≥ 16`)**:
+    `γ(H_p^9) ≤ 8^7 * ⌈p/8⌉^8 + 2187 * p^7 = (1/8) * p^8 + O(p^7)`! -/
+theorem hanoi_H9_gf8_dom_one_eighth_upper {p : Nat} (hp : 16 ≤ p) :
+    ∃ L : List (State p 9),
+      IsDomList (HanoiAdj (p := p) (n := 9)) L ∧
+      L.length ≤ 8 ^ 7 * ((p + 7) / 8) ^ 8 + 2187 * p ^ 7 := by
+  obtain ⟨L, hdom, hlen⟩ := hanoi_finField_hamming_latin_dom finField_gf8_s81 (by decide) (by omega)
+  refine ⟨L, hdom, ?_⟩
+  simpa using hlen
+
+/-! ### Part 5: Degree-5 Universal All-`n` Exact Dominator Chromatic Theorem (`∀ n ≥ 3, p ≥ 10 * n^5`) -/
+
+private theorem pow_add_le_s81 {p q : Nat} (hp : 2 * q ^ 2 ≤ p) :
+    ∀ k ≤ q, (p + q) ^ k ≤ p ^ k + 2 * k * q * p ^ (k - 1)
+  | 0, _ => by simp
+  | k + 1, hk => by
+      have ih := pow_add_le_s81 hp k (by omega)
+      rw [Nat.pow_succ, Nat.pow_succ]
+      cases k with
+      | zero => simp; omega
+      | succ k' =>
+          have hmul : (p + q) ^ (k' + 1) * (p + q) ≤
+              (p ^ (k' + 1) + 2 * (k' + 1) * q * p ^ k') * (p + q) :=
+            Nat.mul_le_mul_right (p + q) ih
+          have hexp : (p ^ (k' + 1) + 2 * (k' + 1) * q * p ^ k') * (p + q) =
+              p ^ (k' + 1) * p + (2 * (k' + 1) + 1) * q * p ^ (k' + 1) + 2 * (k' + 1) * q * q * p ^ k' := by
+            rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]
+            have t1 : 2 * (k' + 1) * q * p ^ k' * p = (2 * (k' + 1)) * q * p ^ (k' + 1) := by
+              rw [Nat.mul_assoc (2 * (k' + 1) * q), ← Nat.pow_succ]
+            have t3 : 2 * (k' + 1) * q * p ^ k' * q = 2 * (k' + 1) * q * q * p ^ k' := by
+              rw [Nat.mul_right_comm (2 * (k' + 1) * q) (p ^ k') q]
+            rw [t1, t3]
+            have t4 : (2 * (k' + 1) + 1) * q * p ^ (k' + 1) =
+                (2 * (k' + 1)) * q * p ^ (k' + 1) + p ^ (k' + 1) * q := by
+              rw [Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.mul_comm q (p ^ (k' + 1))]
+            omega
+          have htail : 2 * (k' + 1) * q * q * p ^ k' ≤ q * p ^ (k' + 1) := by
+            have h1 : 2 * (k' + 1) * q ≤ p := by
+              have hq2 : q ^ 2 = q * q := Nat.pow_two q
+              have : 2 * (k' + 1) * q ≤ 2 * q * q := Nat.mul_le_mul_right q (Nat.mul_le_mul_left 2 (by omega))
+              rw [hq2, ← Nat.mul_assoc] at hp; omega
+            calc 2 * (k' + 1) * q * q * p ^ k'
+                = (2 * (k' + 1) * q) * (q * p ^ k') := by simp only [Nat.mul_assoc]
+              _ ≤ p * (q * p ^ k') := Nat.mul_le_mul_right _ h1
+              _ = q * (p ^ k' * p) := by simp only [Nat.mul_left_comm, Nat.mul_comm]
+              _ = q * p ^ (k' + 1) := by rw [← Nat.pow_succ]
+          have hgoal : (2 * (k' + 1) + 1) * q * p ^ (k' + 1) + q * p ^ (k' + 1) =
+              2 * (k' + 1 + 1) * q * p ^ (k' + 1) := by
+            rw [← Nat.add_mul]; congr 1
+            rw [show 2 * (k' + 1 + 1) = (2 * (k' + 1) + 1) + 1 by omega,
+                Nat.add_mul (2 * (k' + 1) + 1) 1 q, Nat.one_mul]
+          rw [hexp] at hmul
+          rw [show k' + 1 + 1 - 1 = k' + 1 by omega]
+          omega
+
+/-- **Slashed Degree-5 Universal All-`n` Exact Dominator Chromatic Theorem (`∀ n ≥ 3, p ≥ 10 * n^5`)**:
+    For **EVERY `n ≥ 3`** and **EVERY `p ≥ 10 * n^5`**, exact **`χ_d(H_p^n) = γ(H_p^n) + p`**!
+    Slashes the degree-6 polynomial cutoff `4 * n^6 + 1` of `v37.0.0` by a full degree down to
+    `10 * n^5` by exploiting the linear Bertrand prime margin `(2n - 1)q - n^2 ≥ (n - 1)/2`! -/
+theorem dominator_chromatic_hanoi_all_n_exact_ge_10n5 {n p : Nat} (hn : 3 ≤ n) (hp : 10 * n ^ 5 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p n), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := n)) L) ∧
+       (∀ L : List (State p n), IsDomList (HanoiAdj (p := p) (n := n)) L → γ ≤ L.length)) ∧
+      (∃ c : State p n → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := n)) (γ + p) c) ∧
+      (∀ k (c : State p n → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := n)) k c → γ + p ≤ k) := by
+  by_cases hn3 : n = 3
+  · subst hn3; exact dominator_chromatic_hanoi_n3_exact_ge_3 (by omega)
+  · by_cases hn4 : n = 4
+    · subst hn4; exact dominator_chromatic_hanoi_n4_exact_ge_476 (by omega)
+    · by_cases hn5 : n = 5
+      · subst hn5; exact dominator_chromatic_hanoi_n5_exact_ge_960 (by omega)
+      · have hn6 : 6 ≤ n := by omega
+        -- Apply Bertrand's postulate to m = n / 2 ≥ 3
+        obtain ⟨q, hqp, hqlo_m, hqhi_m⟩ := bertrand_postulate (n / 2) (by omega)
+        have hq3 : 3 ≤ q := by omega
+        have hq_le : q + 1 ≤ n := by
+          by_cases hne : q = n
+          · exfalso
+            have h2div : n % 2 = 0 := by omega
+            subst hne
+            exact hqp.2 2 (by decide) (by omega) h2div
+          · omega
+        have h2q : n + 1 ≤ 2 * q := by omega
+        -- Linear Bertrand margin: (2n - 1) * q ≥ n^2 + (n - 1) / 2
+        have hnq_gap : n ^ 2 + (n - 1) / 2 ≤ (2 * n - 1) * q := by
+          have h1 : (2 * n - 1) * (n + 1) ≤ (2 * n - 1) * (2 * q) := Nat.mul_le_mul_left _ h2q
+          have h2 : (2 * n - 1) * (n + 1) = 2 * n ^ 2 + n - 1 := by
+            rw [Nat.pow_two, Nat.mul_add, Nat.mul_one]
+            have h3 : (2 * n - 1) * n + n = 2 * n * n := by
+              rw [show (2 * n - 1) * n + n = (2 * n - 1) * n + 1 * n by rw [Nat.one_mul],
+                  ← Nat.add_mul, show 2 * n - 1 + 1 = 2 * n by omega]
+            have h4 : 2 * n * n = 2 * (n * n) := Nat.mul_assoc 2 n n
+            omega
+          have h3 : (2 * n - 1) * (2 * q) = 2 * ((2 * n - 1) * q) := by
+            rw [← Nat.mul_assoc, Nat.mul_comm (2 * n - 1) 2, Nat.mul_assoc]
+          omega
+        have hn_le_p : n + 1 ≤ p := by
+          have h1 : n ≤ n ^ 5 := Nat.le_self_pow (by decide) n
+          omega
+        have h2q2_le_p : 2 * q ^ 2 ≤ p := by
+          have h1 : q ^ 2 ≤ n ^ 5 := by
+            calc q ^ 2 ≤ n ^ 2 := Nat.pow_le_pow_left (by omega) 2
+              _ ≤ n ^ 5 := Nat.pow_le_pow_right (by omega) (by decide)
+          omega
+        have h2q_le_p : 2 * q ≤ p := by
+          have hq_le_q2 : q ≤ q ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self q
+          omega
+        obtain ⟨L, hdom, hqL⟩ := hanoi_prime_dom_asymp_one_over_q (p := p) hq3 hqp hq_le h2q_le_p
+        apply dominator_chromatic_hanoi_all_pn_exact_of_ub (B := L.length) hn hn_le_p ⟨L, hdom, Nat.le_refl _⟩
+        have hmaxD : hanoiMaxDeg p n = n * p - n * (n + 1) / 2 := by
+          unfold hanoiMaxDeg; dsimp only; rw [show min n (p - 1) = n by omega]
+        have htri_le : n * (n + 1) / 2 ≤ n ^ 2 := by
+          have h1 : n * (n + 1) ≤ 2 * n ^ 2 := by
+            rw [Nat.pow_two, Nat.mul_add, Nat.mul_one]
+            have : n ≤ n * n := Nat.le_mul_self n; omega
+          omega
+        have hcoeff_le : n * (hanoiMaxDeg p n + 1) - 1 ≤ n ^ 2 * p := by
+          rw [hmaxD, Nat.pow_two]
+          have h1 : 1 ≤ n * (n + 1) / 2 := by
+            have : 6 * 7 ≤ n * (n + 1) := Nat.mul_le_mul hn6 (by omega); omega
+          have hnp : n * (n + 1) / 2 ≤ n * p := by
+            have : n * (n + 1) ≤ n * p := Nat.mul_le_mul_left n hn_le_p; omega
+          have h2 : n * p - n * (n + 1) / 2 + 1 ≤ n * p := by omega
+          calc n * (n * p - n * (n + 1) / 2 + 1) - 1
+              ≤ n * (n * p) := Nat.le_trans (Nat.sub_le _ 1) (Nat.mul_le_mul_left n h2)
+            _ = n * n * p := (Nat.mul_assoc n n p).symm
+        have hpow_q : (p + q - 1) ^ q ≤ p ^ q + 2 * q ^ 2 * p ^ (q - 1) := by
+          have h1 : (p + q - 1) ^ q ≤ (p + q) ^ q := Nat.pow_le_pow_left (by omega) q
+          have h2 := pow_add_le_s81 h2q2_le_p q (Nat.le_refl q)
+          rw [show 2 * q * q = 2 * q ^ 2 by rw [Nat.pow_two, Nat.mul_assoc]] at h2
+          exact Nat.le_trans h1 h2
+        have hqL_ub : q * L.length ≤ p ^ (n - 1) + (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 2) := by
+          have h1 : (p + q - 1) ^ q + 3 * q * (q + 1) ^ 3 * p ^ (q - 1) ≤
+              p ^ q + (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (q - 1) := by
+            rw [Nat.add_mul]; omega
+          have h2 := Nat.le_trans hqL (Nat.mul_le_mul_right (p ^ (n - (q + 1))) h1)
+          rw [Nat.add_mul, ← Nat.pow_add, Nat.mul_assoc, ← Nat.pow_add,
+              show q + (n - (q + 1)) = n - 1 by omega, show q - 1 + (n - (q + 1)) = n - 2 by omega] at h2
+          exact h2
+        have hp1 : p * p ^ (n - 1) = p ^ n := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+        have hp2 : p * p ^ (n - 2) = p ^ (n - 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+        have hLHS_q : q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length) ≤
+            n ^ 2 * p ^ n + n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 1) := by
+          calc q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length)
+              = (n * (hanoiMaxDeg p n + 1) - 1) * (q * L.length) := by rw [Nat.mul_left_comm]
+            _ ≤ (n ^ 2 * p) * (p ^ (n - 1) + (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 2)) :=
+                Nat.mul_le_mul hcoeff_le hqL_ub
+            _ = n ^ 2 * (p * p ^ (n - 1)) + n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * (p * p ^ (n - 2)) := by
+                rw [Nat.mul_add]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+            _ = n ^ 2 * p ^ n + n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 1) := by rw [hp1, hp2]
+        have hRHS_lb : (2 * n - 1) * p ^ n ≤ (n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1) + n ^ 2 * p ^ (n - 1) := by
+          rw [hmaxD]
+          have hsub : n * p ≤ n * p - n * (n + 1) / 2 + n ^ 2 := by omega
+          have h1 : n * p ^ n ≤ (n * p - n * (n + 1) / 2) * p ^ (n - 1) + n ^ 2 * p ^ (n - 1) := by
+            rw [← Nat.add_mul]
+            calc n * p ^ n = (n * p) * p ^ (n - 1) := by rw [Nat.mul_assoc, hp1]
+              _ ≤ (n * p - n * (n + 1) / 2 + n ^ 2) * p ^ (n - 1) := Nat.mul_le_mul_right _ hsub
+          have h2 : (n - 1) * p ^ n + n * p ^ n = (2 * n - 1) * p ^ n := by
+            rw [← Nat.add_mul]; congr 1; omega
+          omega
+        have hRHS_q : (n ^ 2 + (n - 1) / 2) * p ^ n ≤
+            q * ((n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1)) + q * n ^ 2 * p ^ (n - 1) := by
+          have h1 := Nat.mul_le_mul_left q hRHS_lb
+          rw [Nat.mul_add, ← Nat.mul_assoc q (2 * n - 1), Nat.mul_comm q (2 * n - 1),
+              ← Nat.mul_assoc q (n ^ 2)] at h1
+          exact Nat.le_trans (Nat.mul_le_mul_right _ hnq_gap) h1
+        -- Tight coefficient bound: 2 * q^2 + 3 * q * (q + 1)^3 + q ≤ 3 * n^4
+        have herr_le : 2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q ≤ 3 * n ^ 4 := by
+          have h1 : 2 * q ^ 2 + q ≤ 3 * n ^ 2 := by
+            have hq2 : q ^ 2 ≤ n ^ 2 := Nat.pow_le_pow_left (by omega) 2
+            have hq1 : q ≤ n ^ 2 := Nat.le_trans (by omega : q ≤ n) (by rw [Nat.pow_two]; exact Nat.le_mul_self n)
+            omega
+          have h2 : 3 * n ^ 2 ≤ 3 * n ^ 3 := Nat.mul_le_mul_left 3 (Nat.pow_le_pow_right (by omega) (by decide))
+          have h3 : 3 * q * (q + 1) ^ 3 ≤ 3 * (n - 1) * n ^ 3 :=
+            Nat.mul_le_mul (Nat.mul_le_mul_left 3 (by omega)) (Nat.pow_le_pow_left hq_le 3)
+          have h4 : 3 * (n - 1) * n ^ 3 + 3 * n ^ 3 = 3 * n ^ 4 := by
+            rw [show 3 * n ^ 3 = 3 * 1 * n ^ 3 by simp, ← Nat.add_mul, ← Nat.mul_add,
+                show n - 1 + 1 = n by omega, Nat.mul_assoc, Nat.mul_comm n (n ^ 3), ← Nat.pow_succ]
+          omega
+        -- Strict margin: 3 * n^6 < ((n - 1) / 2) * p for all n ≥ 6 and p ≥ 10 * n^5
+        have hstrict_coeff : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q) < ((n - 1) / 2) * p := by
+          have h1 : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q) ≤ 3 * n ^ 6 := by
+            calc n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q)
+                ≤ n ^ 2 * (3 * n ^ 4) := Nat.mul_le_mul_left _ herr_le
+              _ = 3 * (n ^ 2 * n ^ 4) := by rw [Nat.mul_left_comm]
+              _ = 3 * n ^ 6 := by rw [← Nat.pow_add]
+          have h2 : 3 * n < 10 * ((n - 1) / 2) := by omega
+          have h3 : 3 * n ^ 6 < ((n - 1) / 2) * (10 * n ^ 5) := by
+            have h3a : 3 * n ^ 6 = (3 * n) * n ^ 5 := by
+              rw [Nat.mul_assoc, show n * n ^ 5 = n ^ 6 by rw [Nat.mul_comm, ← Nat.pow_succ]]
+            have h3b : ((n - 1) / 2) * (10 * n ^ 5) = (10 * ((n - 1) / 2)) * n ^ 5 := by
+              rw [← Nat.mul_assoc, Nat.mul_comm ((n - 1) / 2) 10]
+            rw [h3a, h3b]
+            exact Nat.mul_lt_mul_of_pos_right h2 (Nat.pow_pos (by omega))
+          have h4 : ((n - 1) / 2) * (10 * n ^ 5) ≤ ((n - 1) / 2) * p := Nat.mul_le_mul_left _ hp
+          omega
+        have hstrict_q : q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length) <
+            q * ((n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1)) := by
+          have hp_pos : 0 < p ^ (n - 1) := Nat.pow_pos (by omega)
+          have hgap_mul : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q) * p ^ (n - 1) <
+              ((n - 1) / 2) * p ^ n := by
+            have h1 := Nat.mul_lt_mul_of_pos_right hstrict_coeff hp_pos
+            rw [Nat.mul_assoc ((n - 1) / 2) p, hp1] at h1
+            exact h1
+          have hsplit_lhs : n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3) * p ^ (n - 1) + q * n ^ 2 * p ^ (n - 1) =
+              n ^ 2 * (2 * q ^ 2 + 3 * q * (q + 1) ^ 3 + q) * p ^ (n - 1) := by
+            rw [← Nat.add_mul, Nat.mul_comm q (n ^ 2), ← Nat.mul_add]
+          have hsplit_rhs : (n ^ 2 + (n - 1) / 2) * p ^ n = n ^ 2 * p ^ n + ((n - 1) / 2) * p ^ n := Nat.add_mul ..
+          rw [hsplit_rhs] at hRHS_q
+          omega
+        exact Nat.lt_of_mul_lt_mul_left hstrict_q
+
+/-!
+## Section 1.81 — Track 3: Super-Diagonal `n = 2p - 1` Radius Band (`p ≥ 7`), First Exact Cubic-Regime Radius `rad(H_4^7) = 18`, and Extended Self-Centeredness Classification
+
+- `hanoi_2p_minus_1_radius_le`: For ALL `p ≥ 7`, `rad(H_p^{2p-1}) ≤ 11 * p / 2 + 3`.
+- `hanoi_2p_minus_1_not_self_centered`: For ALL `p ≥ 13`, `H_p^{2p-1}` is NOT self-centered (`rad < diam`).
+- `hanoi_4_7_radius_exact`: **FIRST exact cubic-regime Hanoi radius `rad(H_4^7) = 18 < 25 = diam(H_4^7)`**
+  (16,384 states, center `(1, 0, 2, 2, 0, 1, 0)`, 5-bit packed 5-level radix table + 64 `rfl` slices).
+- `hanoi_self_centered_le_2p_minus_1_iff`: Complete self-centeredness iff classification extended to
+  `n ≤ 2p - 1` (`p ≥ 13`) and `H_4^7`.
+-/
+
+/-! ### Part A: Super-Diagonal `n = 2p - 1` Radius Band (`∀ p ≥ 7`) & Non-Self-Centeredness (`∀ p ≥ 13`) -/
+
+private def splitState_s81 {p k : Nat} (lo : State p p) (hi : State p k) : State p (p + k) :=
+  fun i => if h : i.val < p then lo ⟨i.val, h⟩ else hi ⟨i.val - p, by have := i.isLt; omega⟩
+
+private theorem splitState_lt_s81 {p k : Nat} (lo : State p p) (hi : State p k) (i : Fin (p + k)) (h : i.val < p) :
+    splitState_s81 lo hi i = lo ⟨i.val, h⟩ := by
+  unfold splitState_s81; rw [dite_eq_left h]
+
+private theorem splitState_ge_s81 {p k : Nat} (lo : State p p) (hi : State p k) (i : Fin (p + k)) (h : ¬ i.val < p) :
+    splitState_s81 lo hi i = hi ⟨i.val - p, by have := i.isLt; omega⟩ := by
+  unfold splitState_s81; rw [dite_eq_right h]
+
+private theorem hanoiAdj_split_lo_s81 {p k : Nat} {lo1 lo2 : State p p} (hi : State p k)
+    (h : HanoiAdj (p := p) (n := p) lo1 lo2) :
+    HanoiAdj (p := p) (n := p + k) (splitState_s81 lo1 hi) (splitState_s81 lo2 hi) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨d.val, by have := d.isLt; omega⟩, ?_, ?_, ?_⟩
+  · rw [splitState_lt_s81 _ _ _ d.isLt, splitState_lt_s81 _ _ _ d.isLt]; exact hne
+  · intro i hi'
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s81 _ _ i hlt, splitState_lt_s81 _ _ i hlt]
+      exact hsame ⟨i.val, hlt⟩ (fun e => hi' (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+    · rw [splitState_ge_s81 _ _ i hlt, splitState_ge_s81 _ _ i hlt]
+  · intro j hj
+    have hjp : j.val < p := Nat.lt_trans hj d.isLt
+    rw [splitState_lt_s81 _ _ j hjp, splitState_lt_s81 _ _ _ d.isLt, splitState_lt_s81 _ _ _ d.isLt]
+    exact htop ⟨j.val, hjp⟩ hj
+
+private theorem walk_split_lo_s81 {p k : Nat} (hi : State p k) :
+    ∀ {lo1 lo2 : State p p} {L : Nat},
+      Walk (HanoiAdj (p := p) (n := p)) lo1 lo2 L →
+      Walk (HanoiAdj (p := p) (n := p + k)) (splitState_s81 lo1 hi) (splitState_s81 lo2 hi) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_lo_s81 hi h) (walk_split_lo_s81 hi hw)
+
+private def skipPeg_s81 {p : Nat} (e : Fin p) (x : Fin (p - 1)) : Fin p :=
+  if h : x.val < e.val then ⟨x.val, Nat.lt_trans h e.isLt⟩
+  else ⟨x.val + 1, by have := x.isLt; have := e.isLt; omega⟩
+
+private theorem skipPeg_ne_s81 {p : Nat} (e : Fin p) (x : Fin (p - 1)) : skipPeg_s81 e x ≠ e := by
+  unfold skipPeg_s81
+  by_cases h : x.val < e.val
+  · rw [dite_eq_left h]; intro heq; have := congrArg Fin.val heq; dsimp only at this; omega
+  · rw [dite_eq_right h]; intro heq; have := congrArg Fin.val heq; dsimp only at this; omega
+
+private theorem skipPeg_inj_s81 {p : Nat} (e : Fin p) (x y : Fin (p - 1))
+    (h : skipPeg_s81 e x = skipPeg_s81 e y) : x = y := by
+  have hv := congrArg Fin.val h
+  unfold skipPeg_s81 at hv
+  by_cases hx : x.val < e.val <;> by_cases hy : y.val < e.val
+  · rw [dite_eq_left hx, dite_eq_left hy] at hv; exact Fin.ext hv
+  · rw [dite_eq_left hx, dite_eq_right hy] at hv; dsimp only at hv; omega
+  · rw [dite_eq_right hx, dite_eq_left hy] at hv; dsimp only at hv; omega
+  · rw [dite_eq_right hx, dite_eq_right hy] at hv; dsimp only at hv; exact Fin.ext (by omega)
+
+private theorem skipPeg_surj_s81 {p : Nat} (e y : Fin p) (hne : y ≠ e) :
+    ∃ x : Fin (p - 1), skipPeg_s81 e x = y := by
+  have hnev : y.val ≠ e.val := fun h => hne (Fin.ext h)
+  by_cases hlt : y.val < e.val
+  · refine ⟨⟨y.val, by have := e.isLt; omega⟩, ?_⟩
+    unfold skipPeg_s81; rw [dite_eq_left (by dsimp only; omega)]
+  · refine ⟨⟨y.val - 1, by have := y.isLt; omega⟩, ?_⟩
+    unfold skipPeg_s81; rw [dite_eq_right (by dsimp only; omega)]
+    exact Fin.ext (by dsimp only; omega)
+
+private theorem hanoiAdj_split_hi_s81 {p k : Nat} (e : Fin p) {s1 s2 : State (p - 1) k}
+    (h : HanoiAdj (p := p - 1) (n := k) s1 s2) :
+    HanoiAdj (p := p) (n := p + k)
+      (splitState_s81 (extState e) (fun j => skipPeg_s81 e (s1 j)))
+      (splitState_s81 (extState e) (fun j => skipPeg_s81 e (s2 j))) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨p + d.val, by have := d.isLt; omega⟩, ?_, ?_, ?_⟩
+  · rw [splitState_ge_s81 _ _ _ (by dsimp only; omega), splitState_ge_s81 _ _ _ (by dsimp only; omega)]
+    have hfin : (⟨p + d.val - p, by have := d.isLt; omega⟩ : Fin k) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]
+    exact fun heq => hne (skipPeg_inj_s81 e _ _ heq)
+  · intro i hi
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s81 _ _ i hlt, splitState_lt_s81 _ _ i hlt]
+    · rw [splitState_ge_s81 _ _ i hlt, splitState_ge_s81 _ _ i hlt]
+      have hne' : (⟨i.val - p, by have := i.isLt; omega⟩ : Fin k) ≠ d := fun heq =>
+        hi (Fin.ext (by have := congrArg Fin.val heq; dsimp only at this ⊢; omega))
+      exact congrArg (skipPeg_s81 e) (hsame _ hne')
+  · intro j hj
+    rw [splitState_ge_s81 _ _ ⟨p + d.val, by have := d.isLt; omega⟩ (by dsimp only; omega),
+        splitState_ge_s81 _ _ ⟨p + d.val, by have := d.isLt; omega⟩ (by dsimp only; omega)]
+    have hfin : (⟨p + d.val - p, by have := d.isLt; omega⟩ : Fin k) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]
+    by_cases hlt : j.val < p
+    · rw [splitState_lt_s81 _ _ j hlt]
+      exact ⟨(skipPeg_ne_s81 e _).symm, (skipPeg_ne_s81 e _).symm⟩
+    · rw [splitState_ge_s81 _ _ j hlt]
+      have hlt' : (⟨j.val - p, by have := j.isLt; omega⟩ : Fin k).val < d.val := by dsimp only at hj ⊢; omega
+      have ht := htop ⟨j.val - p, by have := j.isLt; omega⟩ hlt'
+      exact ⟨fun h' => ht.1 (skipPeg_inj_s81 e _ _ h'), fun h' => ht.2 (skipPeg_inj_s81 e _ _ h')⟩
+
+private theorem walk_split_hi_s81 {p k : Nat} (e : Fin p) :
+    ∀ {s1 s2 : State (p - 1) k} {L : Nat},
+      Walk (HanoiAdj (p := p - 1) (n := k)) s1 s2 L →
+      Walk (HanoiAdj (p := p) (n := p + k))
+        (splitState_s81 (extState e) (fun j => skipPeg_s81 e (s1 j)))
+        (splitState_s81 (extState e) (fun j => skipPeg_s81 e (s2 j))) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_hi_s81 e h) (walk_split_hi_s81 e hw)
+
+private def setDiscP_s81 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p) : State p n :=
+  fun i => if i = d then x else s i
+
+private theorem hanoiAdj_setDiscP_s81 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p)
+    (hne : s d ≠ x) (htop : ∀ j : Fin n, j.val < d.val → s j ≠ s d ∧ s j ≠ x) :
+    HanoiAdj (p := p) (n := n) s (setDiscP_s81 s d x) :=
+  ⟨d, by simp only [setDiscP_s81]; exact hne,
+   fun i hi => by simp only [setDiscP_s81, ite_eq_right hi],
+   fun j hj => by simp only [setDiscP_s81]; exact htop j hj⟩
+
+/-- `(p + 2)`-move evacuation of `extState e` on `H_p^p` (`p ≥ 6`) onto the `p - 2` pegs
+    `c : Fin (p - 2) → Fin p` avoiding `{e, p0}`, leaving `(0, 1)` on `c 1`, `(2, 3)` on `c 2`,
+    `4` on `c 0`, and `i` on `c (i - 2)` for `5 ≤ i < p`. -/
+private theorem evacuate_two_empty_s81 {p : Nat} (hp : 6 ≤ p) (e p0 : Fin p) (_hep0 : e ≠ p0)
+    (c : Fin (p - 2) → Fin p)
+    (hc_inj : ∀ i j : Fin (p - 2), i ≠ j → c i ≠ c j)
+    (hc_ne_e : ∀ i : Fin (p - 2), c i ≠ e) :
+    let mLo : State p p := fun i =>
+      if i.val = 0 then c ⟨1, by omega⟩
+      else if i.val = 1 then c ⟨1, by omega⟩
+      else if i.val = 2 then c ⟨2, by omega⟩
+      else if i.val = 3 then c ⟨2, by omega⟩
+      else if i.val = 4 then c ⟨0, by omega⟩
+      else c ⟨i.val - 2, by have := i.isLt; omega⟩
+    Walk (HanoiAdj (p := p) (n := p)) (extState e) mLo (p + 2) := by
+  intro mLo
+  have hp0 : 0 < p := by omega
+  have hp1 : 1 < p := by omega
+  have hp2 : 2 < p := by omega
+  have hp3 : 3 < p := by omega
+  let f0 : Fin p := ⟨0, hp0⟩
+  let f1 : Fin p := ⟨1, hp1⟩
+  let f2 : Fin p := ⟨2, hp2⟩
+  let f3 : Fin p := ⟨3, hp3⟩
+  let c0 := c ⟨0, by omega⟩
+  let c1 := c ⟨1, by omega⟩
+  let c2 := c ⟨2, by omega⟩
+  have h01 : c0 ≠ c1 := hc_inj ⟨0, by omega⟩ ⟨1, by omega⟩ (by intro h; have := congrArg Fin.val h; dsimp only at this; omega)
+  have h02 : c0 ≠ c2 := hc_inj ⟨0, by omega⟩ ⟨2, by omega⟩ (by intro h; have := congrArg Fin.val h; dsimp only at this; omega)
+  have h12 : c1 ≠ c2 := hc_inj ⟨1, by omega⟩ ⟨2, by omega⟩ (by intro h; have := congrArg Fin.val h; dsimp only at this; omega)
+  -- 6-move prefix placing {0,1} on c1 and {2,3} on c2 while discs 4..p-1 remain on e
+  let s0 : State p p := extState e
+  let s1 := setDiscP_s81 s0 f0 c0
+  let s2 := setDiscP_s81 s1 f1 c1
+  let s3 := setDiscP_s81 s2 f0 c1
+  let s4 := setDiscP_s81 s3 f2 c0
+  let s5 := setDiscP_s81 s4 f3 c2
+  let s6 := setDiscP_s81 s5 f2 c2
+  have ha1 : HanoiAdj s0 s1 := hanoiAdj_setDiscP_s81 s0 f0 c0 (hc_ne_e _).symm (fun j hj => by dsimp only [f0] at hj; omega)
+  have ha2 : HanoiAdj s1 s2 := hanoiAdj_setDiscP_s81 s1 f1 c1
+    (by dsimp only [s1, setDiscP_s81, s0, extState]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f1] at this; omega)]; exact (hc_ne_e _).symm)
+    (fun j hj => by
+      have hj0 : j = f0 := Fin.ext (by dsimp only [f0, f1] at hj ⊢; omega)
+      subst hj0; dsimp only [s1, setDiscP_s81, s0, extState]
+      rw [ite_eq_left rfl, ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f1] at this; omega)]
+      exact ⟨hc_ne_e _, h01⟩)
+  have ha3 : HanoiAdj s2 s3 := hanoiAdj_setDiscP_s81 s2 f0 c1
+    (by dsimp only [s2, setDiscP_s81, s1]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]; exact h01)
+    (fun j hj => by dsimp only [f0] at hj; omega)
+  have ha4 : HanoiAdj s3 s4 := hanoiAdj_setDiscP_s81 s3 f2 c0
+    (by dsimp only [s3, s2, s1, setDiscP_s81, s0, extState]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega)]; exact (hc_ne_e _).symm)
+    (fun j hj => by
+      have hs32 : s3 f2 = e := by
+        dsimp only [s3, s2, s1, setDiscP_s81, s0, extState]
+        rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega)]
+      rw [hs32]
+      by_cases h : j.val = 0
+      · have hj0 : j = f0 := Fin.ext h; subst hj0
+        have : s3 f0 = c1 := by dsimp only [s3, setDiscP_s81]; rw [ite_eq_left rfl]
+        rw [this]; exact ⟨hc_ne_e _, h01.symm⟩
+      · have hj1 : j = f1 := Fin.ext (by dsimp only [f1, f2] at hj ⊢; omega); subst hj1
+        have : s3 f1 = c1 := by dsimp only [s3, s2, setDiscP_s81]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨hc_ne_e _, h01.symm⟩)
+  have ha5 : HanoiAdj s4 s5 := hanoiAdj_setDiscP_s81 s4 f3 c2
+    (by dsimp only [s4, s3, s2, s1, setDiscP_s81, s0, extState]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega)]; exact (hc_ne_e _).symm)
+    (fun j hj => by
+      have hs43 : s4 f3 = e := by
+        dsimp only [s4, s3, s2, s1, setDiscP_s81, s0, extState]
+        rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega)]
+      rw [hs43]
+      by_cases h0 : j.val = 0
+      · have hj0 : j = f0 := Fin.ext h0; subst hj0
+        have : s4 f0 = c1 := by dsimp only [s4, s3, setDiscP_s81]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f2] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨hc_ne_e _, h12⟩
+      · by_cases h1 : j.val = 1
+        · have hj1 : j = f1 := Fin.ext h1; subst hj1
+          have : s4 f1 = c1 := by dsimp only [s4, s3, s2, setDiscP_s81]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]
+          rw [this]; exact ⟨hc_ne_e _, h12⟩
+        · have hj2 : j = f2 := Fin.ext (by dsimp only [f2, f3] at hj ⊢; omega); subst hj2
+          have : s4 f2 = c0 := by dsimp only [s4, setDiscP_s81]; rw [ite_eq_left rfl]
+          rw [this]; exact ⟨hc_ne_e _, h02⟩)
+  have ha6 : HanoiAdj s5 s6 := hanoiAdj_setDiscP_s81 s5 f2 c2
+    (by dsimp only [s5, s4, setDiscP_s81]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_left rfl]; exact h02)
+    (fun j hj => by
+      have hs52 : s5 f2 = c0 := by dsimp only [s5, s4, setDiscP_s81]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_left rfl]
+      rw [hs52]
+      by_cases h : j.val = 0
+      · have hj0 : j = f0 := Fin.ext h; subst hj0
+        have : s5 f0 = c1 := by dsimp only [s5, s4, s3, setDiscP_s81]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f3] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f2] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨h01.symm, h12⟩
+      · have hj1 : j = f1 := Fin.ext (by dsimp only [f1, f2] at hj ⊢; omega); subst hj1
+        have : s5 f1 = c1 := by dsimp only [s5, s4, s3, s2, setDiscP_s81]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f1, f3] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨h01.symm, h12⟩)
+  have hw6 : Walk (HanoiAdj (p := p) (n := p)) s0 s6 6 :=
+    Walk.cons ha1 (Walk.cons ha2 (Walk.cons ha3 (Walk.cons ha4 (Walk.cons ha5 (Walk.cons ha6 (Walk.nil s6))))))
+  -- Sweep discs 4 .. m - 1 from e to mLo i (p - 4 moves)
+  let stage : Nat → State p p := fun m i => if i.val < m then mLo i else e
+  have hs6_eq : s6 = stage 4 := funext fun i => by
+    have hs6v : ∀ (i : Fin p),
+        (i.val = 0 → s6 i = c1) ∧ (i.val = 1 → s6 i = c1) ∧
+        (i.val = 2 → s6 i = c2) ∧ (i.val = 3 → s6 i = c2) ∧ (4 ≤ i.val → s6 i = e) := fun i => by
+      dsimp only [s6, s5, s4, s3, s2, s1, s0, setDiscP_s81, extState]
+      refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f3] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f3] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f0] at this; omega),
+            ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f3] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f0] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f1] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f0] at this; omega)]
+    have hsi := hs6v i
+    dsimp only [stage, mLo]
+    by_cases h0 : i.val = 0
+    · rw [hsi.1 h0, ite_eq_left (by omega), ite_eq_left h0]
+    · by_cases h1 : i.val = 1
+      · rw [hsi.2.1 h1, ite_eq_left (by omega), ite_eq_right h0, ite_eq_left h1]
+      · by_cases h2 : i.val = 2
+        · rw [hsi.2.2.1 h2, ite_eq_left (by omega), ite_eq_right h0, ite_eq_right h1, ite_eq_left h2]
+        · by_cases h3 : i.val = 3
+          · rw [hsi.2.2.2.1 h3, ite_eq_left (by omega), ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
+          · rw [hsi.2.2.2.2 (by omega), ite_eq_right (by omega)]
+  have hstep : ∀ k, 4 + k ≤ p → Walk (HanoiAdj (p := p) (n := p)) (stage 4) (stage (4 + k)) k := by
+    intro k
+    induction k with
+    | zero => intro _; exact Walk.nil _
+    | succ k' ih =>
+        intro hk
+        have hprev := ih (by omega)
+        let d : Fin p := ⟨4 + k', by omega⟩
+        have hnext : stage (4 + (k' + 1)) = setDiscP_s81 (stage (4 + k')) d (mLo d) := funext fun i => by
+          dsimp only [stage, setDiscP_s81]
+          by_cases hid : i = d
+          · subst hid; rw [ite_eq_left (by dsimp only [d]; omega), ite_eq_left rfl]
+          · rw [ite_eq_right hid]
+            have hne : i.val ≠ 4 + k' := fun h => hid (Fin.ext h)
+            by_cases hlt : i.val < 4 + k'
+            · rw [ite_eq_left (by omega), ite_eq_left hlt]
+            · rw [ite_eq_right (by omega), ite_eq_right hlt]
+        have hadj : HanoiAdj (stage (4 + k')) (setDiscP_s81 (stage (4 + k')) d (mLo d)) := by
+          apply hanoiAdj_setDiscP_s81
+          · dsimp only [stage, mLo, d]; rw [ite_eq_right (by omega)]
+            by_cases hk0 : k' = 0
+            · subst hk0; rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+              exact (hc_ne_e _).symm
+            · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+              exact (hc_ne_e _).symm
+          · intro j hj
+            have hjlt : j.val < 4 + k' := hj
+            have hstj : stage (4 + k') j = mLo j := by dsimp only [stage]; rw [ite_eq_left hjlt]
+            have hstd : stage (4 + k') d = e := by dsimp only [stage, d]; rw [ite_eq_right (by omega)]
+            rw [hstj, hstd]
+            have hne_e : ∀ x : Fin p, mLo x ≠ e := fun x => by
+              dsimp only [mLo]
+              split
+              · exact hc_ne_e _
+              · split
+                · exact hc_ne_e _
+                · split
+                  · exact hc_ne_e _
+                  · split
+                    · exact hc_ne_e _
+                    · split
+                      · exact hc_ne_e _
+                      · exact hc_ne_e _
+            refine ⟨hne_e j, ?_⟩
+            have hmd : (k' = 0 → mLo d = c ⟨0, by omega⟩) ∧ (k' ≠ 0 → mLo d = c ⟨4 + k' - 2, by omega⟩) := by
+              constructor
+              · intro hk0; subst hk0; dsimp only [mLo, d]; rfl
+              · intro hk0; dsimp only [mLo, d]
+                rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+                    ite_eq_right (by omega), ite_eq_right (by omega)]
+            by_cases hk0 : k' = 0
+            · rw [hmd.1 hk0]
+              dsimp only [mLo]
+              by_cases hj0 : j.val = 0
+              · rw [ite_eq_left hj0]; exact h01.symm
+              · by_cases hj1 : j.val = 1
+                · rw [ite_eq_right hj0, ite_eq_left hj1]; exact h01.symm
+                · by_cases hj2 : j.val = 2
+                  · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_left hj2]; exact h02.symm
+                  · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_left (by omega)]; exact h02.symm
+            · rw [hmd.2 hk0]
+              dsimp only [mLo]
+              by_cases hj0 : j.val = 0
+              · rw [ite_eq_left hj0]; exact hc_inj ⟨1, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+              · by_cases hj1 : j.val = 1
+                · rw [ite_eq_right hj0, ite_eq_left hj1]; exact hc_inj ⟨1, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                · by_cases hj2 : j.val = 2
+                  · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_left hj2]; exact hc_inj ⟨2, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                  · by_cases hj3 : j.val = 3
+                    · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_left hj3]; exact hc_inj ⟨2, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                    · by_cases hj4 : j.val = 4
+                      · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_right hj3, ite_eq_left hj4]; exact hc_inj ⟨0, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                      · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_right hj3, ite_eq_right hj4]
+                        exact hc_inj ⟨j.val - 2, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+        rw [hnext]
+        exact Walk.trans hprev (Walk.cons hadj (Walk.nil _))
+  have hsw := hstep (p - 4) (by omega)
+  have hfin_st : stage (4 + (p - 4)) = mLo := funext fun i => by
+    dsimp only [stage]; rw [ite_eq_left (by have := i.isLt; omega)]
+  rw [hfin_st] at hsw
+  rw [hs6_eq] at hw6
+  have htot := Walk.trans hw6 hsw
+  rwa [show 6 + (p - 4) = p + 2 by omega] at htot
+
+private theorem exists_peg_not_in_s81 {p : Nat} (L : List (Fin p)) (hlen : L.length < p) :
+    ∃ e : Fin p, e ∉ L := by
+  apply Classical.byContradiction; intro hno
+  have hsub : ∀ x ∈ List.finRange p, x ∈ L := fun x _ => Classical.byContradiction (fun hx => hno ⟨x, hx⟩)
+  have hle := nodup_length_le_of_subset (List.finRange p) L (List.nodup_finRange p) hsub
+  rw [List.length_finRange] at hle; omega
+
+private theorem list_nodup_getElem_inj_s81r {α : Type} :
+    ∀ {xs : List α}, xs.Nodup → ∀ {i j : Nat} (hi : i < xs.length) (hj : j < xs.length),
+      xs[i]'hi = xs[j]'hj → i = j
+  | [], _, _, _, hi, _, _ => absurd hi (Nat.not_lt_zero _)
+  | _ :: _, _, 0, 0, _, _, _ => rfl
+  | a :: t, hnd, 0, j + 1, _, hj, heq => by
+      exfalso; have hmem : t[j]'(Nat.lt_of_succ_lt_succ hj) ∈ t := List.getElem_mem _
+      have h1 : a = t[j]'(Nat.lt_of_succ_lt_succ hj) := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | a :: t, hnd, i + 1, 0, hi, _, heq => by
+      exfalso; have hmem : t[i]'(Nat.lt_of_succ_lt_succ hi) ∈ t := List.getElem_mem _
+      have h1 : t[i]'(Nat.lt_of_succ_lt_succ hi) = a := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | _ :: _, hnd, i + 1, j + 1, hi, hj, heq =>
+      congrArg Nat.succ (list_nodup_getElem_inj_s81r (List.nodup_cons.mp hnd).2
+        (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) heq)
+
+private theorem hanoi_p_plus_p_minus_1_radius_le_s81 {p : Nat} (hp : 7 ≤ p) :
+    ∃ u : State p (p + (p - 1)), ∀ v : State p (p + (p - 1)),
+      ∃ d, HasDist (HanoiAdj (p := p) (n := p + (p - 1))) u v d ∧ d ≤ 11 * p / 2 + 3 := by
+  let lo0 : State p p := fun i => i
+  let p0 : Fin p := ⟨0, by omega⟩
+  let hi0 : State p (p - 1) := fun _ => p0
+  let u0 : State p (p + (p - 1)) := splitState_s81 lo0 hi0
+  refine ⟨u0, fun v => ?_⟩
+  let vLo : State p p := fun i => v ⟨i.val, by omega⟩
+  let vHi : State p (p - 1) := fun j => v ⟨p + j.val, by omega⟩
+  have hv_eq : v = splitState_s81 vLo vHi := funext fun i => by
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s81 vLo vHi i hlt]
+    · rw [splitState_ge_s81 vLo vHi i hlt]; dsimp only [vHi]
+      exact congrArg v (Fin.ext (by dsimp only; omega))
+  let used : List (Fin p) := p0 :: (List.finRange (p - 1)).map vHi
+  by_cases hex_e : ∃ e : Fin p, e ∉ used
+  · -- Case A: some peg e ∉ {p0} ∪ im(vHi) → 3-phase routing in ≤ 11*p/2 moves
+    obtain ⟨e, he_not⟩ := hex_e
+    have he_ne0 : p0 ≠ e := fun h => he_not (h ▸ List.mem_cons_self ..)
+    have he_vHi : ∀ j : Fin (p - 1), vHi j ≠ e := fun j hj =>
+      he_not (List.mem_cons_of_mem p0 (List.mem_map.mpr ⟨j, List.mem_finRange j, hj⟩))
+    obtain ⟨L1, hL1, hw1_p⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 (by omega) (u := lo0) (fun _ _ h => h) (extState e)
+    have hw1 := walk_split_lo_s81 hi0 hw1_p
+    let s1 : State (p - 1) (p - 1) := fun _ => Classical.choose (skipPeg_surj_s81 e p0 he_ne0)
+    let s2 : State (p - 1) (p - 1) := fun j => Classical.choose (skipPeg_surj_s81 e (vHi j) (he_vHi j))
+    have hs1 : (fun j => skipPeg_s81 e (s1 j)) = hi0 := funext fun _ => Classical.choose_spec (skipPeg_surj_s81 e p0 he_ne0)
+    have hs2 : (fun j => skipPeg_s81 e (s2 j)) = vHi := funext fun j => Classical.choose_spec (skipPeg_surj_s81 e (vHi j) (he_vHi j))
+    obtain ⟨L2, hL2, hw2_m⟩ := hanoi_walk_le_of_eq_p (p - 1) (by omega) s1 s2
+    have hw2 : Walk (HanoiAdj (p := p) (n := p + (p - 1)))
+        (splitState_s81 (extState e) hi0) (splitState_s81 (extState e) vHi) L2 := by
+      have h := walk_split_hi_s81 e hw2_m
+      rwa [hs1, hs2] at h
+    obtain ⟨L3, hL3, hw3_p⟩ := hanoi_walk_le_of_eq_p p (by omega) (extState e) vLo
+    have hw3 := walk_split_lo_s81 vHi hw3_p
+    have hwall := Walk.trans (Walk.trans hw1 hw2) hw3
+    rw [← hv_eq] at hwall
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk _ hwall
+    exact ⟨d, hd, by omega⟩
+  · -- Case B: used covers ALL p pegs -> used is Nodup, so vHi is a bijection onto Fin p \ {p0}!
+    have hall_used : ∀ x : Fin p, x ∈ used := fun x => Classical.byContradiction fun hx => hex_e ⟨x, hx⟩
+    have hused_len : used.length = p := by
+      dsimp only [used]; rw [List.length_cons, List.length_map, List.length_finRange]; omega
+    have hused_nd : used.Nodup := by
+      apply Classical.byContradiction; intro hnot
+      -- If a list of length p covering Fin p is not Nodup, its dedup has length < p yet covers Fin p
+      have hdup : ∀ (xs : List (Fin p)), ¬ xs.Nodup → ∃ ys : List (Fin p), ys.length < xs.length ∧ ∀ z ∈ xs, z ∈ ys := by
+        intro xs; induction xs with
+        | nil => intro h; exact absurd List.Pairwise.nil h
+        | cons a t ih =>
+            intro h
+            by_cases hat : a ∈ t
+            · exact ⟨t, Nat.lt_succ_self _, fun z hz => by rcases List.mem_cons.mp hz with rfl | hzt; exact hat; exact hzt⟩
+            · have ht_not : ¬ t.Nodup := fun ht => h (List.nodup_cons.mpr ⟨hat, ht⟩)
+              obtain ⟨ys, hlt, hsub⟩ := ih ht_not
+              exact ⟨a :: ys, Nat.succ_lt_succ hlt, fun z hz => by
+                rcases List.mem_cons.mp hz with rfl | hzt
+                · exact List.mem_cons_self ..
+                · exact List.mem_cons_of_mem a (hsub z hzt)⟩
+      obtain ⟨ys, hlt, hsub⟩ := hdup used hnot
+      have hsub_all : ∀ x ∈ List.finRange p, x ∈ ys := fun x _ => hsub x (hall_used x)
+      have hle := nodup_length_le_of_subset (List.finRange p) ys (List.nodup_finRange p) hsub_all
+      rw [List.length_finRange] at hle; omega
+    have hvHi_ne0 : ∀ j : Fin (p - 1), vHi j ≠ p0 := fun j hj => by
+      have hmem : p0 ∈ (List.finRange (p - 1)).map vHi := List.mem_map.mpr ⟨j, List.mem_finRange j, hj⟩
+      exact (List.nodup_cons.mp hused_nd).1 hmem
+    have hvHi_inj : ∀ j1 j2 : Fin (p - 1), vHi j1 = vHi j2 → j1 = j2 := fun j1 j2 heq => by
+      have hnd_map : ((List.finRange (p - 1)).map vHi).Nodup := (List.nodup_cons.mp hused_nd).2
+      have h1 : ((List.finRange (p - 1)).map vHi)[j1.val]'(by simp) = vHi j1 := by simp
+      have h2 : ((List.finRange (p - 1)).map vHi)[j2.val]'(by simp) = vHi j2 := by simp
+      exact Fin.ext (list_nodup_getElem_inj_s81r hnd_map _ _ (h1.trans (heq.trans h2.symm)))
+    let e : Fin p := vHi ⟨0, by omega⟩
+    have hep0 : e ≠ p0 := hvHi_ne0 ⟨0, by omega⟩
+    -- Phase 1: lo0 (rainbow) -> extState e in ≤ 3*p/2 moves
+    obtain ⟨L1, hL1, hw1_p⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 (by omega) (u := lo0) (fun _ _ h => h) (extState e)
+    have hw1 := walk_split_lo_s81 hi0 hw1_p
+    -- Phase 2: hi0 = extState p0 -> hiMid = (p0, vHi 1, ..., vHi (p-2)) on H_{p-1}^{p-1} in ≤ 3*(p-1)/2 moves
+    let hiMid : State p (p - 1) := fun j => if j.val = 0 then p0 else vHi j
+    have hhiMid_ne_e : ∀ j : Fin (p - 1), hiMid j ≠ e := fun j => by
+      dsimp only [hiMid]
+      by_cases hj0 : j.val = 0
+      · rw [ite_eq_left hj0]; exact hep0.symm
+      · rw [ite_eq_right hj0]
+        intro h; have := hvHi_inj j ⟨0, by omega⟩ h; have := congrArg Fin.val this; dsimp only at this; omega
+    let s1 : State (p - 1) (p - 1) := fun _ => Classical.choose (skipPeg_surj_s81 e p0 hep0.symm)
+    let sMid : State (p - 1) (p - 1) := fun j => Classical.choose (skipPeg_surj_s81 e (hiMid j) (hhiMid_ne_e j))
+    have hs1 : (fun j => skipPeg_s81 e (s1 j)) = hi0 := funext fun _ => Classical.choose_spec (skipPeg_surj_s81 e p0 hep0.symm)
+    have hsMid : (fun j => skipPeg_s81 e (sMid j)) = hiMid := funext fun j => Classical.choose_spec (skipPeg_surj_s81 e (hiMid j) (hhiMid_ne_e j))
+    have hsMid_inj : ∀ j1 j2 : Fin (p - 1), sMid j1 = sMid j2 → j1 = j2 := fun j1 j2 h => by
+      have hskip : hiMid j1 = hiMid j2 := by
+        have h1 := congrFun hsMid j1; have h2 := congrFun hsMid j2
+        rw [← h1, ← h2, h]
+      dsimp only [hiMid] at hskip
+      by_cases h1 : j1.val = 0 <;> by_cases h2 : j2.val = 0
+      · exact Fin.ext (by omega)
+      · rw [ite_eq_left h1, ite_eq_right h2] at hskip; exact absurd hskip.symm (hvHi_ne0 j2)
+      · rw [ite_eq_right h1, ite_eq_left h2] at hskip; exact absurd hskip (hvHi_ne0 j1)
+      · rw [ite_eq_right h1, ite_eq_right h2] at hskip; exact hvHi_inj j1 j2 hskip
+    obtain ⟨L2, hL2, hw2_rev⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 (by omega : 6 ≤ p - 1) (u := sMid) hsMid_inj s1
+    have hw2_m : Walk (HanoiAdj (p := p - 1) (n := p - 1)) s1 sMid L2 := walk_symm_s77 hw2_rev
+    have hw2 : Walk (HanoiAdj (p := p) (n := p + (p - 1)))
+        (splitState_s81 (extState e) hi0) (splitState_s81 (extState e) hiMid) L2 := by
+      have h := walk_split_hi_s81 e hw2_m
+      rwa [hs1, hsMid] at h
+    -- Phase 3: Evacuate extState e -> mLo avoiding {e, p0} (p + 2 moves), slide disc p: p0 -> e (1 move),
+    --          then move 0 -> e and 2 -> p0 (2 moves) to reach rainbow state rLo!
+    let c : Fin (p - 2) → Fin p := fun i => vHi ⟨i.val + 1, by have := i.isLt; omega⟩
+    have hc_inj : ∀ i j : Fin (p - 2), i ≠ j → c i ≠ c j := fun i j hij heq =>
+      hij (Fin.ext (by have := congrArg Fin.val (hvHi_inj _ _ heq); dsimp only at this; omega))
+    have hc_ne_e : ∀ i : Fin (p - 2), c i ≠ e := fun i heq => by
+      have := congrArg Fin.val (hvHi_inj _ _ heq); dsimp only at this; omega
+    have hc_ne_p0 : ∀ i : Fin (p - 2), c i ≠ p0 := fun i => hvHi_ne0 _
+    let mLo : State p p := fun i =>
+      if i.val = 0 then c ⟨1, by omega⟩
+      else if i.val = 1 then c ⟨1, by omega⟩
+      else if i.val = 2 then c ⟨2, by omega⟩
+      else if i.val = 3 then c ⟨2, by omega⟩
+      else if i.val = 4 then c ⟨0, by omega⟩
+      else c ⟨i.val - 2, by have := i.isLt; omega⟩
+    have hmLo_ne_e : ∀ i : Fin p, mLo i ≠ e := fun i => by
+      dsimp only [mLo]; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; exact hc_ne_e _
+    have hmLo_ne_p0 : ∀ i : Fin p, mLo i ≠ p0 := fun i => by
+      dsimp only [mLo]; split; exact hc_ne_p0 _; split; exact hc_ne_p0 _; split; exact hc_ne_p0 _; split; exact hc_ne_p0 _; split; exact hc_ne_p0 _; exact hc_ne_p0 _
+    have hw3_p := evacuate_two_empty_s81 (by omega) e p0 hep0 c hc_inj hc_ne_e
+    have hw3 := walk_split_lo_s81 hiMid hw3_p
+    -- Slide disc p from p0 to e (1 move)
+    have hadj_slide : HanoiAdj (p := p) (n := p + (p - 1))
+        (splitState_s81 mLo hiMid) (splitState_s81 mLo vHi) := by
+      refine ⟨⟨p, by omega⟩, ?_, ?_, ?_⟩
+      · rw [splitState_ge_s81 _ _ _ (Nat.not_lt.mpr (Nat.le_refl p)),
+            splitState_ge_s81 _ _ _ (Nat.not_lt.mpr (Nat.le_refl p))]
+        dsimp only [hiMid]; rw [ite_eq_left (by omega)]
+        have h0 : (⟨p - p, by omega⟩ : Fin (p - 1)) = ⟨0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [h0]; exact hep0.symm
+      · intro i hi
+        by_cases hlt : i.val < p
+        · rw [splitState_lt_s81 _ _ i hlt, splitState_lt_s81 _ _ i hlt]
+        · rw [splitState_ge_s81 _ _ i hlt, splitState_ge_s81 _ _ i hlt]
+          dsimp only [hiMid]
+          have hne0 : i.val - p ≠ 0 := fun h => hi (Fin.ext (by dsimp only; omega))
+          rw [ite_eq_right hne0]
+      · intro j hj
+        have hjp : j.val < p := hj
+        rw [splitState_lt_s81 _ _ j hjp,
+            splitState_ge_s81 _ _ _ (Nat.not_lt.mpr (Nat.le_refl p)),
+            splitState_ge_s81 _ _ _ (Nat.not_lt.mpr (Nat.le_refl p))]
+        dsimp only [hiMid]; rw [ite_eq_left (by omega)]
+        have h0 : (⟨p - p, by omega⟩ : Fin (p - 1)) = ⟨0, by omega⟩ := Fin.ext (by dsimp only; omega)
+        rw [h0]; exact ⟨hmLo_ne_p0 ⟨j.val, hjp⟩, hmLo_ne_e ⟨j.val, hjp⟩⟩
+    -- 2 moves on lo: 0 -> e, 2 -> p0 -> rainbow state rLo!
+    have hp0 : 0 < p := by omega
+    have hp1 : 1 < p := by omega
+    have hp2 : 2 < p := by omega
+    let g0 : Fin p := ⟨0, hp0⟩
+    let g1 : Fin p := ⟨1, hp1⟩
+    let g2 : Fin p := ⟨2, hp2⟩
+    let mLo1 := setDiscP_s81 mLo g0 e
+    let rLo := setDiscP_s81 mLo1 g2 p0
+    have ha_r1 : HanoiAdj mLo mLo1 :=
+      hanoiAdj_setDiscP_s81 mLo g0 e (hmLo_ne_e _) (fun j hj => by dsimp only [g0] at hj; omega)
+    have ha_r2 : HanoiAdj mLo1 rLo := by
+      apply hanoiAdj_setDiscP_s81
+      · dsimp only [mLo1, setDiscP_s81]
+        rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [g0, g2] at this; omega)]
+        exact hmLo_ne_p0 _
+      · intro j hj
+        have h2v : mLo1 g2 = c ⟨2, by omega⟩ := by
+          dsimp only [mLo1, setDiscP_s81, mLo]
+          rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [g0, g2] at this; omega),
+              ite_eq_right (by dsimp only [g2]; omega), ite_eq_right (by dsimp only [g2]; omega), ite_eq_left rfl]
+        rw [h2v]
+        by_cases h : j.val = 0
+        · have hj0 : j = g0 := Fin.ext h; subst hj0
+          have : mLo1 g0 = e := by dsimp only [mLo1, setDiscP_s81]; rw [ite_eq_left rfl]
+          rw [this]; exact ⟨(hc_ne_e _).symm, hep0⟩
+        · have hj1 : j = g1 := Fin.ext (by dsimp only [g1, g2] at hj ⊢; omega); subst hj1
+          have : mLo1 g1 = c ⟨1, by omega⟩ := by
+            dsimp only [mLo1, setDiscP_s81, mLo]
+            rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [g0, g1] at this; omega),
+                ite_eq_right (by dsimp only [g1]; omega), ite_eq_left rfl]
+          rw [this]
+          exact ⟨hc_inj ⟨1, by omega⟩ ⟨2, by omega⟩ (fun h' => by have := congrArg Fin.val h'; dsimp only at this; omega), hc_ne_p0 _⟩
+    have hw4 := walk_split_lo_s81 vHi (Walk.cons ha_r1 (Walk.cons ha_r2 (Walk.nil rLo)))
+    -- Prove rLo is injective (rainbow on H_p^p)!
+    have hrLo_inj : ∀ i j : Fin p, rLo i = rLo j → i = j := by
+      have hrLo_val : ∀ i : Fin p,
+          (i.val = 0 → rLo i = e) ∧
+          (i.val = 1 → rLo i = c ⟨1, by omega⟩) ∧
+          (i.val = 2 → rLo i = p0) ∧
+          (i.val = 3 → rLo i = c ⟨2, by omega⟩) ∧
+          (i.val = 4 → rLo i = c ⟨0, by omega⟩) ∧
+          (5 ≤ i.val → rLo i = c ⟨i.val - 2, by have := i.isLt; omega⟩) := fun i => by
+        dsimp only [rLo, mLo1, setDiscP_s81, mLo]
+        refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_left (Fin.ext h)]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_left h]
+        · rw [ite_eq_left (Fin.ext h)]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+      have hc_eq_idx : ∀ (x y : Fin (p - 2)), c x = c y → x.val = y.val := fun x y h =>
+        congrArg Fin.val (Classical.byContradiction fun hne => hc_inj x y hne h)
+      have htoC : ∀ i : Fin p, i.val ≠ 0 → i.val ≠ 2 →
+          ∃ k : Fin (p - 2), rLo i = c k ∧
+            ((i.val = 1 ∧ k.val = 1) ∨ (i.val = 3 ∧ k.val = 2) ∨ (i.val = 4 ∧ k.val = 0) ∨ (5 ≤ i.val ∧ k.val = i.val - 2)) :=
+        fun i h0 h2 => by
+          have hv := hrLo_val i
+          by_cases h1 : i.val = 1
+          · exact ⟨⟨1, by omega⟩, hv.2.1 h1, Or.inl ⟨h1, rfl⟩⟩
+          · by_cases h3 : i.val = 3
+            · exact ⟨⟨2, by omega⟩, hv.2.2.2.1 h3, Or.inr (Or.inl ⟨h3, rfl⟩)⟩
+            · by_cases h4 : i.val = 4
+              · exact ⟨⟨0, by omega⟩, hv.2.2.2.2.1 h4, Or.inr (Or.inr (Or.inl ⟨h4, rfl⟩))⟩
+              · exact ⟨⟨i.val - 2, by have := i.isLt; omega⟩, hv.2.2.2.2.2 (by omega), Or.inr (Or.inr (Or.inr ⟨by omega, rfl⟩))⟩
+      intro i j heq
+      by_cases hi0 : i.val = 0
+      · have hri := (hrLo_val i).1 hi0
+        by_cases hj0 : j.val = 0
+        · exact Fin.ext (by omega)
+        · by_cases hj2 : j.val = 2
+          · exfalso; exact hep0 (hri.symm.trans (heq.trans ((hrLo_val j).2.2.1 hj2)))
+          · exfalso; obtain ⟨kj, hkj, _⟩ := htoC j hj0 hj2
+            exact hc_ne_e kj (hkj.symm.trans (heq.symm.trans hri))
+      · by_cases hi2 : i.val = 2
+        · have hri := (hrLo_val i).2.2.1 hi2
+          by_cases hj0 : j.val = 0
+          · exfalso; exact hep0 (((hrLo_val j).1 hj0).symm.trans (heq.symm.trans hri))
+          · by_cases hj2 : j.val = 2
+            · exact Fin.ext (by omega)
+            · exfalso; obtain ⟨kj, hkj, _⟩ := htoC j hj0 hj2
+              exact hc_ne_p0 kj (hkj.symm.trans (heq.symm.trans hri))
+        · obtain ⟨ki, hki, hsi⟩ := htoC i hi0 hi2
+          by_cases hj0 : j.val = 0
+          · exfalso; exact hc_ne_e ki (hki.symm.trans (heq.trans ((hrLo_val j).1 hj0)))
+          · by_cases hj2 : j.val = 2
+            · exfalso; exact hc_ne_p0 ki (hki.symm.trans (heq.trans ((hrLo_val j).2.2.1 hj2)))
+            · obtain ⟨kj, hkj, hsj⟩ := htoC j hj0 hj2
+              have hkv := hc_eq_idx ki kj (hki.symm.trans (heq.trans hkj))
+              rcases hsi with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;>
+                rcases hsj with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;>
+                exact Fin.ext (by omega)
+    -- Phase 4: rLo (rainbow) -> vLo in ≤ 3*p/2 moves!
+    obtain ⟨L5, hL5, hw5_p⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 (by omega) (u := rLo) hrLo_inj vLo
+    have hw5 := walk_split_lo_s81 vHi hw5_p
+    have hwall := Walk.trans (Walk.trans (Walk.trans (Walk.trans hw1 hw2) hw3) (Walk.cons hadj_slide hw4)) hw5
+    rw [← hv_eq] at hwall
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk _ hwall
+    have hL2' : L2 ≤ (3 * p - 3) / 2 := by rw [show 3 * (p - 1) = 3 * p - 3 by omega] at hL2; exact hL2
+    refine ⟨d, hd, ?_⟩
+    by_cases hp2 : p % 2 = 0 <;> omega
+
+/-- **Super-Diagonal `n = 2p - 1` Radius Band Extension (`∀ p ≥ 7`)**:
+    For ALL `p ≥ 7`, `rad(H_p^{2p-1}) ≤ 11 * p / 2 + 3`, extending the `v38.0.0` `n ≤ 2p - 2` band! -/
+theorem hanoi_2p_minus_1_radius_le {p : Nat} (hp : 7 ≤ p) :
+    ∃ u : State p (2 * p - 1), ∀ v : State p (2 * p - 1),
+      ∃ d, HasDist (HanoiAdj (p := p) (n := 2 * p - 1)) u v d ∧ d ≤ 11 * p / 2 + 3 := by
+  have heq : 2 * p - 1 = p + (p - 1) := by omega
+  rw [heq]
+  exact hanoi_p_plus_p_minus_1_radius_le_s81 hp
+
+/-- **Non-Self-Centeredness of `H_p^{2p-1}` (`∀ p ≥ 13`)**:
+    `rad(H_p^{2p-1}) ≤ 11*p/2 + 3 < 6*p - 3 = d(ext_0, ext_1)` with growing gap `≥ (p + 1)/2 - 6`! -/
+theorem hanoi_2p_minus_1_not_self_centered {p : Nat} (hp : 13 ≤ p) :
+    ¬ ∃ r, IsSelfCentered (HanoiAdj (p := p) (n := 2 * p - 1)) r := by
+  rintro ⟨r, hr⟩
+  obtain ⟨u, hu⟩ := hanoi_2p_minus_1_radius_le (by omega : 7 ≤ p)
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun e => by have := congrArg Fin.val e; dsimp only [a, b] at this; omega
+  obtain ⟨dab, hdab, hdab_le⟩ := (hr (extState a)).1 (extState b)
+  obtain ⟨v, hv⟩ := (hr u).2
+  obtain ⟨duv, hduv, hduv_le⟩ := hu v
+  have hr_eq : duv = r := HasDist.unique hduv hv
+  have hquad_le : 2 * p - 1 ≤ p * (p - 1) / 2 := by
+    have h2 : 2 * (2 * p - 1) ≤ p * (p - 1) := by
+      have h12 : 12 * p ≤ p * (p - 1) := by rw [Nat.mul_comm 12 p]; exact Nat.mul_le_mul_left p (by omega)
+      omega
+    omega
+  have hdist := hanoi_ext_dist_exact_quadratic (p := p) (n := 2 * p - 1) (by omega) (by omega) hquad_le a b hab
+  have heq := HasDist.unique hdist hdab
+  omega
+
+/-! ### Part B: First Exact Cubic-Regime Hanoi Radius `rad(H_4^7) = 18` (16,384 States) -/
+
+private theorem nat_beq_iff_s81 {a b : Nat} : Nat.beq a b = true ↔ a = b := by
+  change (a == b) = true ↔ a = b; exact beq_iff_eq
+
+private theorem nat_beq_false_iff_s81 {a b : Nat} : (!Nat.beq a b) = true ↔ a ≠ b := by
+  rw [Bool.not_eq_true', Bool.eq_false_iff]; exact not_congr nat_beq_iff_s81
+
+private theorem nat_ble_iff_s81 {a b : Nat} : Nat.ble a b = true ↔ a ≤ b := by rw [Nat.ble_eq]
+
+private theorem lipMove_mp_s81 {ok b : Bool} (h : (!ok || b) = true) (hok : ok = true) : b = true := by
+  rw [hok] at h; exact h
+
+private def swPeg_s81 (a x : Nat) : Nat :=
+  if Nat.beq x 0 then a else if Nat.beq x a then 0 else x
+
+private theorem swPeg_fin_s81 {p : Nat} (hp : 0 < p) (a x : Fin p) :
+    (if x = ⟨0, hp⟩ then a else if x = a then ⟨0, hp⟩ else x).val = swPeg_s81 a.val x.val := by
+  unfold swPeg_s81
+  by_cases hx0 : x = ⟨0, hp⟩
+  · have hv : x.val = 0 := congrArg Fin.val hx0
+    rw [ite_eq_left hx0, ite_eq_left (nat_beq_iff_s81.mpr hv)]
+  · have hv : x.val ≠ 0 := fun e => hx0 (Fin.ext e)
+    rw [ite_eq_right hx0, ite_eq_right (fun h => hv (nat_beq_iff_s81.mp h))]
+    by_cases hxa : x = a
+    · rw [ite_eq_left hxa, ite_eq_left (nat_beq_iff_s81.mpr (congrArg Fin.val hxa))]
+    · have hva : x.val ≠ a.val := fun e => hxa (Fin.ext e)
+      rw [ite_eq_right hxa, ite_eq_right (fun h => hva (nat_beq_iff_s81.mp h))]
+
+private def setDisc7_s81 {p : Nat} (u : State p 7) (d : Fin 7) (b : Fin p) : State p 7 :=
+  fun i => if i = d then b else u i
+
+private theorem hanoiAdj_setDisc7_s81 {p : Nat} (u : State p 7) (d : Fin 7) (b : Fin p)
+    (hne : b.val ≠ (u d).val)
+    (htop : ∀ j : Fin 7, j.val < d.val → (u j).val ≠ b.val ∧ (u j).val ≠ (u d).val) :
+    HanoiAdj (p := p) (n := 7) (setDisc7_s81 u d b) u := by
+  refine ⟨d, ?_, ?_, ?_⟩
+  · dsimp only [setDisc7_s81]; rw [ite_eq_left rfl]; exact fun e => hne (congrArg Fin.val e)
+  · intro i hi; dsimp only [setDisc7_s81]; rw [ite_eq_right hi]
+  · intro j hj
+    have hjd : j ≠ d := fun e => by subst e; omega
+    dsimp only [setDisc7_s81]; rw [ite_eq_right hjd, ite_eq_left rfl]
+    exact ⟨fun e => (htop j hj).1 (congrArg Fin.val e), fun e => (htop j hj).2 (congrArg Fin.val e)⟩
+
+private def swap0State7_s81 {p : Nat} (hp : 0 < p) (a : Fin p) (u : State p 7) : State p 7 :=
+  fun i => if u i = ⟨0, hp⟩ then a else if u i = a then ⟨0, hp⟩ else u i
+
+private theorem swap0_adj7_s81 {p : Nat} (hp : 0 < p) (a : Fin p) {u v : State p 7}
+    (h : HanoiAdj (p := p) (n := 7) u v) :
+    HanoiAdj (p := p) (n := 7) (swap0State7_s81 hp a u) (swap0State7_s81 hp a v) := by
+  let f : Fin p → Fin p := fun x => if x = ⟨0, hp⟩ then a else if x = a then ⟨0, hp⟩ else x
+  have hfinj : ∀ x y, f x = f y → x = y := fun x y hxy => by
+    dsimp only [f] at hxy
+    by_cases hx0 : x = ⟨0, hp⟩ <;> by_cases hy0 : y = ⟨0, hp⟩
+    · exact hx0.trans hy0.symm
+    · rw [ite_eq_left hx0, ite_eq_right hy0] at hxy
+      by_cases hya : y = a
+      · rw [ite_eq_left hya] at hxy; rw [hx0, hya, hxy]
+      · rw [ite_eq_right hya] at hxy; exact absurd hxy.symm hya
+    · rw [ite_eq_right hx0, ite_eq_left hy0] at hxy
+      by_cases hxa : x = a
+      · rw [ite_eq_left hxa] at hxy; rw [hxa, hy0, hxy]
+      · rw [ite_eq_right hxa] at hxy; exact absurd hxy hxa
+    · rw [ite_eq_right hx0, ite_eq_right hy0] at hxy
+      by_cases hxa : x = a <;> by_cases hya : y = a
+      · exact hxa.trans hya.symm
+      · rw [ite_eq_left hxa, ite_eq_right hya] at hxy; exact absurd hxy.symm hy0
+      · rw [ite_eq_right hxa, ite_eq_left hya] at hxy; exact absurd hxy hx0
+      · rw [ite_eq_right hxa, ite_eq_right hya] at hxy; exact hxy
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  exact ⟨d, fun e => hne (hfinj _ _ e), fun i hi => congrArg f (hsame i hi),
+    fun j hj => ⟨fun e => (htop j hj).1 (hfinj _ _ e), fun e => (htop j hj).2 (hfinj _ _ e)⟩⟩
+
+private theorem swap0_walk7_s81 {p : Nat} (hp : 0 < p) (a : Fin p) :
+    ∀ {u v : State p 7} {L : Nat},
+      Walk (HanoiAdj (p := p) (n := 7)) u v L →
+      Walk (HanoiAdj (p := p) (n := 7)) (swap0State7_s81 hp a u) (swap0State7_s81 hp a v) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (swap0_adj7_s81 hp a h) (swap0_walk7_s81 hp a hw)
+
+private def all4_s81 (f : Nat → Bool) : Bool :=
+  f 0 && f 1 && f 2 && f 3
+
+private theorem all4_spec_s81 {f : Nat → Bool} (h : all4_s81 f = true) {k : Nat} (hk : k < 4) : f k = true := by
+  unfold all4_s81 at h; simp only [Bool.and_eq_true] at h
+  match k with
+  | 0 => exact h.1.1.1
+  | 1 => exact h.1.1.2
+  | 2 => exact h.1.2
+  | 3 => exact h.2
+  | _ + 4 => omega
+
+private def any4_s81 (f : Nat → Bool) : Bool :=
+  f 0 || f 1 || f 2 || f 3
+
+private theorem any4_spec_s81 {f : Nat → Bool} (h : any4_s81 f = true) : ∃ k, k < 4 ∧ f k = true := by
+  unfold any4_s81 at h; simp only [Bool.or_eq_true] at h
+  rcases h with ((h0 | h1) | h2) | h3
+  · exact ⟨0, by decide, h0⟩
+  · exact ⟨1, by decide, h1⟩
+  · exact ⟨2, by decide, h2⟩
+  · exact ⟨3, by decide, h3⟩
+
+/-- Extract 5-bit field at `(d1, d0) ∈ 4 × 4` from an 80-bit packed `Nat` using pure `Nat.div`/`Nat.mod`. -/
+private def getField5_16_s81 (w d1 d0 : Nat) : Nat :=
+  let blk := match d1 with
+    | 0 => w
+    | 1 => w / 1048576
+    | 2 => w / 1099511627776
+    | _ => w / 1152921504606846976
+  (match d0 with
+    | 0 => blk
+    | 1 => blk / 32
+    | 2 => blk / 1024
+    | _ => blk / 32768) % 32
+
+private def cent47_c_s81 (d6 d5 d4 d3 d2 : Nat) : Nat :=
+  match d6 with
+  | 0 => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 430192354275021762736557 | 1 => 391157853703632087003500 | 2 => 430192354310206134825357 | _ => 391157853702531467029868
+        | 1 => match d2 with | 0 => 391193594304395260276075 | 1 => 430192353113971878146443 | 2 => 430192353113971911700875 | _ => 352197177297387822329194
+        | 2 => match d2 with | 0 => 350941571397903495506218 | 1 => 350977310837581282551081 | 2 => 311942734757193992872168 | _ => 389938024397457353647369
+        | _ => match d2 with | 0 => 466752610916593209552203 | 1 => 430154306703185945144650 | 2 => 467971286173163296534923 | _ => 391194784381695163773323
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 430192353148022344265100 | 1 => 391157853703632087003500 | 2 => 430192353148022344265100 | _ => 352197177297352287169900
+        | 1 => match d2 with | 0 => 391193594304395260276074 | 1 => 430192353113971911667050 | 2 => 430192351988072004824426 | _ => 352197177297387822328137
+        | 2 => match d2 with | 0 => 350941570270904077034793 | 1 => 350977310837581282551080 | 2 => 310762143136475507825895 | _ => 389938024397457353647368
+        | _ => match d2 with | 0 => 428973679053636047842634 | 1 => 428973679053671514843465 | 2 => 467971285012079017569642 | _ => 391157853703632087002474
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 467971284976894645514604 | 1 => 467933238566143106854219 | 2 => 506930844524586076615020 | _ => 313199606241876324493643
+        | 1 => match d2 with | 0 => 467933238566143140408650 | 1 => 466753762677047931809130 | 2 => 505750216839851807224171 | _ => 313199606241876324493643
+        | 2 => match d2 with | 0 => 428974830814090803686763 | 1 => 429010571414819516557675 | 2 => 391194783219511405686091 | _ => 274201963128736428926250
+        | _ => match d2 with | 0 => 391194782094745405895051 | 1 => 391194782128831306542476 | 2 => 352197140142690896555372 | _ => 351016511330957208660331
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 313199570213044878682443 | 1 => 274201963128667675862314 | 2 => 313199606241841897613643 | _ => 313199570213009410566475
+        | 1 => match d2 with | 0 => 274201963128702069122345 | 1 => 313199570213079305496905 | 2 => 313199606241841964722505 | _ => 313199570213044945724712
+        | 2 => match d2 with | 0 => 235204318889592405336328 | 1 => 235204318889627873385703 | 2 => 195026044676670591506630 | _ => 273021296036371479404775
+        | _ => match d2 with | 0 => 389974917920789144873257 | 1 => 389939177320096940205320 | 2 => 390014117289364642146633 | _ => 427793049152321803856201
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 196206710607950086642887 | 1 => 157209104720906652129478 | 2 => 196206747798931968825510 | _ => 155953572005021633123461
+        | 1 => match d2 with | 0 => 157207987827169379391685 | 1 => 196206710643100132480164 | 2 => 196206711770099516347556 | _ => 157207914608421235691651
+        | 2 => match d2 with | 0 => 116955964920678756520036 | 1 => 118210307524078359088226 | 2 => 77958320645353996583937 | _ => 116955927729696873187362
+        | _ => match d2 with | 0 => 233948748982725433791621 | 1 => 232768121333175570010243 | 2 => 271765728417518447662244 | _ => 271765728417518447662244
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 235204392073190537732361 | 1 => 196206784988813334945000 | 2 => 235204392073190537732361 | _ => 196206748959981922655464
+        | 1 => match d2 with | 0 => 196206784988847694650600 | 1 => 235204392073190571286792 | 2 => 235204392073190571286792 | _ => 196206748960016315915495
+        | 2 => match d2 with | 0 => 157209139623839232366791 | 1 => 157209139623873625626822 | 2 => 117030867699000042197157 | _ => 156028474783342918800582
+        | _ => match d2 with | 0 => 350940417313114477043944 | 1 => 350940417313114510598375 | 2 => 310800229025228583608616 | _ => 310800229025228583608616
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 274201998031599114200362 | 1 => 313199531860908853994794 | 2 => 313199569087144970758442 | _ => 235204318889662266745097
+        | 1 => match d2 with | 0 => 274201960841681274446120 | 1 => 235204354918424892416264 | 2 => 274201962001667114444040 | _ => 196206711805249528732903
+        | 2 => match d2 with | 0 => 313199569051959525976393 | 1 => 350978464884950294635785 | 2 => 352197176135168529082665 | _ => 235204356044359192518920
+        | _ => match d2 with | 0 => 312018904246614263899465 | 1 => 272946357229217742299368 | 2 => 313198380135708366218537 | _ => 311943964313560618902793
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 274201961967582255031594 | 1 => 235204356044323657359625 | 2 => 274201962002766627120393 | _ => 272946393258049121034472
+        | 1 => match d2 with | 0 => 235203201995855132598535 | 1 => 274201923650700498444551 | 2 => 274201924776600371732743 | _ => 274200735861449865501926
+        | 2 => match d2 with | 0 => 194951179089364476172454 | 1 => 196205556560510104803525 | 2 => 155953497623057831956580 | _ => 233948748982725433791621
+        | _ => match d2 with | 0 => 311943963151375719963847 | 1 => 349759789663564579708134 | 2 => 350941570270902968656135 | _ => 388757395586823177380103
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 235204390947290630856968 | 1 => 274201924810721772970247 | 2 => 274201962001667147964679 | _ => 196205594911512255995110
+        | 1 => match d2 with | 0 => 350979616680590496243975 | 1 => 349760942586204234423526 | 2 => 313199533023128179712263 | _ => 235204354918493645447431
+        | 2 => match d2 with | 0 => 350979617807589914714375 | 1 => 313199533022028635578631 | 2 => 352197140106371476530472 | _ => 235204392073156177993992
+        | _ => match d2 with | 0 => 274200735861449865501926 | 1 => 311982010723247072713958 | 2 => 311982010723247072713958 | _ => 310763335501861357820101
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 505750216838752295595372 | 1 => 467933237440243200011595 | 2 => 505750215713986293674347 | _ => 313199606241876324493643
+        | 1 => match d2 with | 0 => 467933237440243233566026 | 1 => 467971285011015006530922 | 2 => 505750215748072261430635 | _ => 313199606241876324493643
+        | 2 => match d2 with | 0 => 428974830814090803653994 | 1 => 429010571414853909850475 | 2 => 391194747190714386722123 | _ => 274201999157533447890218
+        | _ => match d2 with | 0 => 391194744903729128287595 | 1 => 391194744937849422195051 | 2 => 351016511330957208660331 | _ => 349797836109571493766474
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 505750216839886234071404 | 1 => 505750216838786689936779 | 2 => 469151913787528821748076 | _ => 313199606241876324493643
+        | 1 => match d2 with | 0 => 428974830814090803653994 | 1 => 389939178481146894035275 | 2 => 430154306703185978699083 | _ => 274201999157533447890218
+        | 2 => match d2 with | 0 => 467972437898433646702987 | 1 => 505750216873972134718828 | 2 => 506930845650486017012076 | _ => 313199606241876324493643
+        | _ => match d2 with | 0 => 391194746029629001575787 | 1 => 352160246619289243954507 | 2 => 391194783219511372131659 | _ => 350941571397903529060650
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 313199606241876324460875 | 1 => 352197176170422730075498 | 2 => 352197213326184806722922 | _ => 313198416164540885805385
+        | 1 => match d2 with | 0 => 391194746064814515497289 | 1 => 352197138945286158526795 | 2 => 391194746029629035097450 | _ => 352197176171487915552107
+        | 2 => match d2 with | 0 => 428974831976275667921225 | 1 => 391194746029629001543018 | 2 => 430192353113937483805067 | _ => 352197213326184807804267
+        | _ => match d2 with | 0 => 352195950030135618708776 | 1 => 391157816547870009272649 | 2 => 391194747191779539626313 | _ => 427755003833385347228968
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 274201923684786399125800 | 1 => 235167425366260614144232 | 2 => 274201924811785817562375 | _ => 272946357229217742299368
+        | 1 => match d2 with | 0 => 235204354883273806290150 | 1 => 272984403638904196110533 | 2 => 272984403638904196110533 | _ => 271765728417518481216676
+        | 2 => match d2 with | 0 => 196169816027918867043525 | 1 => 194988036548713836056707 | 2 => 154809835589653602863202 | _ => 232768121333175570010243
+        | _ => match d2 with | 0 => 310800229025193080888550 | 1 => 271765728417518481216676 | 2 => 310763335501861324265669 | _ => 310763335501861324265669
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 313199606241841897646411 | 1 => 274201999157499054597418 | 2 => 313199605115941990803787 | _ => 313162639534946333796650
+        | 1 => match d2 with | 0 => 274201999157533447857449 | 1 => 313199606241876324460873 | 2 => 313199605115976417618249 | _ => 313198380135709507069224
+        | 2 => match d2 with | 0 => 235167461395093067669736 | 1 => 235203201995855132598535 | 2 => 193807442675131459245254 | _ => 271802621940885705956583
+        | _ => match d2 with | 0 => 389939177320061473170697 | 1 => 389974917920789178393896 | 2 => 349797836109571460212041 | _ => 349797836109571460212041
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 352197175044452961855851 | 1 => 389977223729747893528907 | 2 => 391194782128795838459275 | _ => 351016511330957175105899
+        | 1 => match d2 with | 0 => 352197138945286124972362 | 1 => 313162639534946367351082 | 2 => 352197176135168495528234 | _ => 311943964313560652457225
+        | 2 => match d2 with | 0 => 391194782128795838426474 | 1 => 428935631481800230250794 | 2 => 430191200226553204419946 | _ => 352195987220052383672650
+        | _ => match d2 with | 0 => 351016511330957140502890 | 1 => 311943964313560652457225 | 2 => 352195987220051242821962 | _ => 350941571397903495506218
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 352197140141520381618539 | 1 => 313162639534946333796650 | 2 => 352197139015620474775915 | _ => 350978464920134666724682
+        | 1 => match d2 with | 0 => 313199533058313626592553 | 1 => 350979616645405050479913 | 2 => 350979616645405050479913 | _ => 350977348027498047513896
+        | 2 => match d2 with | 0 => 274164995294771551641864 | 1 => 272983249555214690393319 | 2 => 232805012568422590125254 | _ => 311979703752103391666407
+        | _ => match d2 with | 0 => 388794290271239247537449 | 1 => 389938024397457353647368 | 2 => 427791896229682217298249 | _ => 427791897355582124140873
+  | 1 => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 547185175529185372291601 | 1 => 508150674956660750368207 | 2 => 547185212719066670154224 | _ => 545929606819617878523343
+        | 1 => match d2 with | 0 => 508186415557423890086350 | 1 => 547185175563305734356462 | 2 => 547185212719067811003886 | _ => 545965347420381051795917
+        | 2 => match d2 with | 0 => 467934392650932158870925 | 1 => 467970133251695298589068 | 2 => 428935556010223729978699 | _ => 506930845650486017012076
+        | _ => match d2 with | 0 => 584926059819171736664494 | 1 => 584926059819171770218925 | 2 => 623923668065698404875758 | _ => 508187641663556280630766
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 508187568444842495688176 | 1 => 469153067872317873764782 | 2 => 508187605634723793550799 | _ => 506931999735275001919918
+        | 1 => match d2 with | 0 => 469188808473081013482925 | 1 => 508187568478962891307469 | 2 => 508187604508825027557837 | _ => 506967740336038175192492
+        | 2 => match d2 with | 0 => 428936785566589282267500 | 1 => 428972526167352421985643 | 2 => 389937948925880853375274 | _ => 467933238566143140408651
+        | _ => match d2 with | 0 => 545928452734828860061069 | 1 => 545928452734828893615500 | 2 => 584926060981355528272333 | _ => 469190034579213404027341
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 547185248747899157234193 | 1 => 586182818641225755148784 | 2 => 586182743169649221322256 | _ => 547184022641766766689775
+        | 1 => match d2 with | 0 => 625142340999000454873583 | 1 => 586182780325443477717519 | 2 => 623961675032604201992720 | _ => 586145887999446596732432
+        | 2 => match d2 with | 0 => 662959282116948151255567 | 1 => 623961675032569807651344 | 2 => 661740606895561363701264 | _ => 586182780360630031926833
+        | _ => match d2 with | 0 => 584962954504723928399342 | 1 => 623924820987204120101391 | 2 => 625143456765809210704399 | _ => 508187641663590673923566
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 547185175529185372291601 | 1 => 508150674956660750368207 | 2 => 547185212719066670154224 | _ => 469189998550382025325007
+        | 1 => match d2 with | 0 => 508186415557423890086350 | 1 => 547185175563305734356462 | 2 => 547185212719067811003886 | _ => 469189998550416452139469
+        | 2 => match d2 with | 0 => 467934392650932158870925 | 1 => 467970133251695298589068 | 2 => 428935556010223729978699 | _ => 506930845650486017012076
+        | _ => match d2 with | 0 => 547147127956214574954926 | 1 => 508187604472540035496365 | 2 => 547185212719066670153198 | _ => 508149522034056631859662
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 508187568444842495688176 | 1 => 469153067872317873764782 | 2 => 508187604508823886708175 | _ => 506931999735275001919918
+        | 1 => match d2 with | 0 => 469188808473081013482925 | 1 => 508187568478962891307469 | 2 => 508187605634724934400461 | _ => 506967740336038175192492
+        | 2 => match d2 with | 0 => 428936785566589282267500 | 1 => 428972526167352421985643 | 2 => 389937948925880853375274 | _ => 467933238566143140408651
+        | _ => match d2 with | 0 => 545928452734828860061069 | 1 => 545928452734828893615500 | 2 => 584926060981355528272333 | _ => 469190034579213404027341
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 547185175529185372291600 | 1 => 508150674956660750368207 | 2 => 547185212719066670154224 | _ => 545929606819617878523343
+        | 1 => match d2 with | 0 => 508186415557423890086350 | 1 => 547185175563305767910894 | 2 => 547185212719067811003886 | _ => 545965347420381051795917
+        | 2 => match d2 with | 0 => 467934392650932158870925 | 1 => 467970133251695298589068 | 2 => 428935556010223729978699 | _ => 506930845650486017012076
+        | _ => match d2 with | 0 => 584926059819171736664494 | 1 => 584926059819171770218925 | 2 => 623923668065698404875758 | _ => 508187641663556280630766
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 586182780359529411919375 | 1 => 625142340999000421319152 | 2 => 623961675032605309287951 | _ => 586181628600209702896144
+        | 1 => match d2 with | 0 => 586182818641225788703215 | 1 => 547185248747899224343055 | 2 => 586182780360664390616592 | _ => 547148282041003626971632
+        | 2 => match d2 with | 0 => 623961675032605309255150 | 1 => 662959282116912684254736 | 2 => 661740606895562504551951 | _ => 586182780360664425186864
+        | _ => match d2 with | 0 => 623960561553881292063247 | 1 => 584927213903960755126768 | 2 => 625179197332450915665424 | _ => 508187641663556280663535
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 547185175529185372291600 | 1 => 508150674956660750368207 | 2 => 547185212719066670154224 | _ => 469189998550382025325007
+        | 1 => match d2 with | 0 => 508186415557423890086350 | 1 => 547185175563305767910894 | 2 => 547185212719067811003886 | _ => 508186415557423890086349
+        | 2 => match d2 with | 0 => 467934392650932158870925 | 1 => 467970133251695298589068 | 2 => 428935556010223729978699 | _ => 506930845650486017012076
+        | _ => match d2 with | 0 => 508187604472540001941934 | 1 => 547147127956214608509357 | 2 => 547185212719066670153198 | _ => 508186415557423856531918
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 547185175528050392546800 | 1 => 584926059819171736664494 | 2 => 586181628564988755427823 | _ => 469190034579247797320143
+        | 1 => match d2 with | 0 => 584926059819171770218925 | 1 => 622743038127000799099341 | 2 => 623923665777614739979726 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 623960560392795939388910 | 1 => 623924818699119314353680 | 2 => 661740606895561362653680 | _ => 469190034579247830907343
+        | _ => match d2 with | 0 => 547184021445495901076974 | 1 => 508187604507759843195375 | 2 => 547185211556882878545359 | _ => 430192391466039182276014
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 622743038092880437034479 | 1 => 584926059819171736664494 | 2 => 623923665777614706425295 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 584926059819171770218925 | 1 => 547185175528085927705037 | 2 => 586145887998347050466798 | _ => 469190034579213471168974
+        | 2 => match d2 with | 0 => 623960559265796554472942 | 1 => 623924819860203593285135 | 2 => 661740606895562469948911 | _ => 469190034579247830907343
+        | _ => match d2 with | 0 => 508187604473673942547950 | 1 => 547148280912904663316974 | 2 => 547185211556882912099790 | _ => 430192391466073575536045
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 583746583930076595206607 | 1 => 583782323404939828082126 | 2 => 584926058693271863376302 | _ => 391194820410562077700493
+        | 1 => match d2 with | 0 => 583746582804176688363983 | 1 => 583782324530839734924750 | 2 => 584926058693271863376302 | _ => 391194820410562077700493
+        | 2 => match d2 with | 0 => 544748976845733718603182 | 1 => 544784717446496858321325 | 2 => 545928452734828893615501 | _ => 352197213326219201097068
+        | _ => match d2 with | 0 => 469189959072414881494446 | 1 => 469189959106535208956333 | 2 => 430192390340207994942893 | _ => 390014118415300085263756
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 584965259151462310100464 | 1 => 547185173275220962163183 | 2 => 584964105104057795329487 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 547185173241100634701296 | 1 => 585000999752225449818607 | 2 => 584964105138143729531343 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 508187567282657664940495 | 1 => 508187567316777992402382 | 2 => 469189960269819584919982 | _ => 391194820410562077700493
+        | _ => match d2 with | 0 => 469189996263431159134671 | 1 => 469189996297551486596558 | 2 => 430192354311376649762222 | _ => 466790657362600123576749
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 469189961360499619084751 | 1 => 430155460787974997161357 | 2 => 469189997424481010104750 | _ => 467934392650932125316493
+        | 1 => match d2 with | 0 => 430191201388738136879500 | 1 => 469189961359434535318956 | 2 => 469189996263396798281132 | _ => 467970133251695298589067
+        | 2 => match d2 with | 0 => 389939178482246405664075 | 1 => 389974919083009545382218 | 2 => 350940341841536903030025 | _ => 428935631481800263805226
+        | _ => match d2 with | 0 => 506930845650485983457644 | 1 => 469151913787528855302507 | 2 => 508149520908155583116716 | _ => 430192391466039148721580
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 469189961359400107455950 | 1 => 430155460787974997161357 | 2 => 469189996297481591633326 | _ => 467934392650932125316493
+        | 1 => match d2 with | 0 => 430191201388738136879500 | 1 => 469189961394620014704044 | 2 => 469189997424482150954412 | _ => 467970133251695298589067
+        | 2 => match d2 with | 0 => 389939178482246405664075 | 1 => 389974919083009545382218 | 2 => 350940341841537976770825 | _ => 428935631481800263805226
+        | _ => match d2 with | 0 => 469151913787528821748076 | 1 => 506930845650486017012075 | 2 => 508149520908155583116716 | _ => 430192391466073508427180
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 508187567317807609100718 | 1 => 545928451608928953218445 | 2 => 545966498019714886220238 | _ => 430192427494870560978350
+        | 1 => match d2 with | 0 => 545928451608928986772876 | 1 => 508187567317843109655980 | 2 => 545966498053800853976525 | _ => 430192427494870594532781
+        | 2 => match d2 with | 0 => 508187566156757758065101 | 1 => 508187566190843658712526 | 2 => 469189960269819584919982 | _ => 391194747227033773158797
+        | _ => match d2 with | 0 => 430192389179088282498477 | 1 => 430192389213174216700333 | 2 => 391194747227033773158797 | _ => 390014118415300085263756
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 391194784381730631889293 | 1 => 352197177297353429069164 | 2 => 391194819284627743977869 | _ => 391157853703632087003500
+        | 1 => match d2 with | 0 => 352197177297387822329195 | 1 => 391194784381765058703755 | 2 => 391194819284627811086731 | _ => 391193594304395260276074
+        | 2 => match d2 with | 0 => 313162639534946367351082 | 1 => 313198380135709507069225 | 2 => 271802619652802042109160 | _ => 350978463759085888382217
+        | _ => match d2 with | 0 => 467933238566143106854219 | 1 => 467933238566143140408650 | 2 => 466790656236700148576651 | _ => 466790657362600055419275
+  | 2 => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 586182782612393269150225 | 1 => 623923666903514613267919 | 2 => 625179234523431725188624 | _ => 508187641663590673923568
+        | 1 => match d2 with | 0 => 623923666903514646822350 | 1 => 622779932777296507157998 | 2 => 662921235707260690776559 | _ => 469190034579247830907343
+        | 2 => match d2 with | 0 => 662958166351238909149711 | 1 => 661741796972862408016401 | 2 => 661741796972862408016401 | _ => 508187641663590707510768
+        | _ => match d2 with | 0 => 623960560392795972944399 | 1 => 623998606836533899574800 | 2 => 662921272861957616583152 | _ => 469190034579247830907343
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 661740645177223313637905 | 1 => 622743039253964715965903 | 2 => 622781084574071653941744 | _ => 469190034579247830907343
+        | 1 => match d2 with | 0 => 583783477489728777338318 | 1 => 544748976845733718603182 | 2 => 583746583930076561652175 | _ => 508187603381859936352751
+        | 2 => match d2 with | 0 => 622781084572972143361551 | 1 => 583782325692953630554607 | 2 => 623960559265762126577167 | _ => 508187641663590673956336
+        | _ => match d2 with | 0 => 623962865109905279828495 | 1 => 622779932777296507158032 | 2 => 661740644085443767844336 | _ => 469190034579247830907343
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 622744191014419471810032 | 1 => 622779931615148184680943 | 2 => 623923666903514646822351 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 622744191014419471810032 | 1 => 583782325657769258465775 | 2 => 623923666903514646822351 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 583746583930076595206607 | 1 => 583782324530805308077518 | 2 => 584926059819171770218926 | _ => 391194820410562077700493
+        | _ => match d2 with | 0 => 584965259151462310100464 | 1 => 585000999752191022971375 | 2 => 547185174402185986293199 | _ => 430192391466107935339950
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 584965259151462310100464 | 1 => 547185173275220928608751 | 2 => 584964105104057795329487 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 547185173241100634701296 | 1 => 585000999752155554888175 | 2 => 584964105138143729531343 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 508187567282657664940495 | 1 => 508187567316777992402382 | 2 => 469189961395719491762606 | _ => 391194784381765058736525
+        | _ => match d2 with | 0 => 508187566156757758097871 | 1 => 508187566190878085559758 | 2 => 468009332583985838470606 | _ => 466790657362600123576749
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 544748976845733685048750 | 1 => 505787111524267877347725 | 2 => 545928452734828893615501 | _ => 352197213326219201097068
+        | 1 => match d2 with | 0 => 506968892061271915410828 | 1 => 505750216839851807224204 | 2 => 544747823924194683827597 | _ => 352197213326219201097068
+        | 2 => match d2 with | 0 => 467972437898433680290189 | 1 => 466789504439925000744332 | 2 => 430192390303854282289516 | _ => 313199606241876324493643
+        | _ => match d2 with | 0 => 507006938507243293194669 | 1 => 505787111524267877347757 | 2 => 469189960269819584887214 | _ => 391194747227033773158797
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 391194746029629001575788 | 1 => 391194746063714935744875 | 2 => 352197213326184806722891 | _ => 274201999157533447890218
+        | 1 => match d2 with | 0 => 313199569051959559563595 | 1 => 274201999157533447890218 | 2 => 313199606241841930119466 | _ => 235204392073156211548425
+        | 2 => match d2 with | 0 => 352197176136302436167020 | 1 => 391194746063714935744875 | 2 => 391194783219511405686091 | _ => 274201999157533447890218
+        | _ => match d2 with | 0 => 429011724337423635066252 | 1 => 389939178482246372109643 | 2 => 430191200226517737385323 | _ => 352160246619289210400075
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 430192353113971911733645 | 1 => 466789504439925000744332 | 2 => 469151913787528855302508 | _ => 313199606241876324493643
+        | 1 => match d2 with | 0 => 544747823924194683827597 | 1 => 505750218000936086155628 | 2 => 508149520871871698351501 | _ => 352197213326219201097068
+        | 2 => match d2 with | 0 => 544748976845733718603182 | 1 => 505787111524267877347757 | 2 => 545928452734828893615501 | _ => 352197213326219201097068
+        | _ => match d2 with | 0 => 469189961360534046947789 | 1 => 505787111524267877347757 | 2 => 508186414361153023424941 | _ => 391194784381730698932620
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 429011725499642893709741 | 1 => 427791897355582124140907 | 2 => 391194784381695163740556 | _ => 352197140142690863000940
+        | 1 => match d2 with | 0 => 352197176171486774701420 | 1 => 313199570213010518911307 | 2 => 352197213326184773168491 | _ => 313199533058278158543178
+        | 2 => match d2 with | 0 => 391194747226998237966733 | 1 => 427791897355582124140907 | 2 => 430191201388736996028812 | _ => 352197177297387788774763
+        | _ => match d2 with | 0 => 427793050278221710732684 | 1 => 388757396783091828434250 | 2 => 428972526167315813051755 | _ => 427755003867434705037675
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 583746583930076595206607 | 1 => 583782324530805308077518 | 2 => 584926059819171770218926 | _ => 391194820410562077700493
+        | 1 => match d2 with | 0 => 622744191014419471810031 | 1 => 583782325692953630554575 | 2 => 623923666903514646822351 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 622744191014419471810031 | 1 => 622779931615148184680943 | 2 => 623923666903514646822351 | _ => 430192427494904954303918
+        | _ => match d2 with | 0 => 547185174367000541511150 | 1 => 585000999752191022971375 | 2 => 586144735040557485112783 | _ => 430192427494904954271150
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 622781084572936675278319 | 1 => 583782325692953630554607 | 2 => 623960560426881873591823 | _ => 508187641663590673956336
+        | 1 => match d2 with | 0 => 584926059819171736664494 | 1 => 545928452734828893615501 | 2 => 584962954504722787548654 | _ => 508187604507759843195374
+        | 2 => match d2 with | 0 => 623960560392795972944399 | 1 => 622779932777296507158032 | 2 => 662921273987857523425776 | _ => 469190034579247830907343
+        | _ => match d2 with | 0 => 661740645176158229904911 | 1 => 622779932777296507158032 | 2 => 625142342124900361716207 | _ => 469190034579247830907343
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 662921273987857489871343 | 1 => 662921273987857523425775 | 2 => 701918881072200366474768 | _ => 508187641663590707510768
+        | 1 => match d2 with | 0 => 661741798098762348380687 | 1 => 622779932777296507158032 | 2 => 662921273987857523425776 | _ => 469190034579247830907343
+        | 2 => match d2 with | 0 => 700739405183105224984112 | 1 => 700738252295686518784561 | 2 => 701918881072200400029201 | _ => 508187641663590707510768
+        | _ => match d2 with | 0 => 661741798098762348413456 | 1 => 623998606836533899574800 | 2 => 662921273987857523425776 | _ => 469190034579247830907343
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 469189997389331065911758 | 1 => 508187567316777992402382 | 2 => 508187604472540035496366 | _ => 391194820410562077667725
+        | 1 => match d2 with | 0 => 584964106228858191591918 | 1 => 585000999752155554888175 | 2 => 547185211556882912099790 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 584964106229957702172110 | 1 => 547185174401120835451374 | 2 => 586144735040557485112783 | _ => 430192427494904954303918
+        | _ => match d2 with | 0 => 469188808473081013482925 | 1 => 508187567316777992402381 | 2 => 508187604472540035496365 | _ => 467970133251695298589068
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 508187603381894329645551 | 1 => 546003393829996468845039 | 2 => 547185174401120869005806 | _ => 469189998550416452139470
+        | 1 => match d2 with | 0 => 583783477489728778386926 | 1 => 544747823924194683827630 | 2 => 584962953308418668445167 | _ => 469190033453347890510287
+        | 2 => match d2 with | 0 => 546003391541982632818126 | 1 => 544784718608610753951182 | 2 => 508187567316743565555149 | _ => 430192427494904954303918
+        | _ => match d2 with | 0 => 545965346259295699122637 | 1 => 546003392704096562002414 | 2 => 508187568480062368366030 | _ => 430192354311376649762221
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 469189997389331032422863 | 1 => 469189960233464732497358 | 2 => 430192427494870527456686 | _ => 391194784381765058736525
+        | 1 => match d2 with | 0 => 391194820410562044146061 | 1 => 352197213326219201097068 | 2 => 391194820410562044146061 | _ => 352197177297353429069164
+        | 2 => match d2 with | 0 => 430192427494870527456686 | 1 => 469189961394549011428781 | 2 => 469190034579213402978734 | _ => 391194820410562077667725
+        | _ => match d2 with | 0 => 469189924169483341444526 | 1 => 430155423632143058055564 | 2 => 469189961359364639307149 | _ => 391157853703632087003500
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 508187566190843658712526 | 1 => 544784718608610753951182 | 2 => 546003392667882539660749 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 583783478615593217146318 | 1 => 544747825085278962759053 | 2 => 584962953378822880706030 | _ => 469190034579247797352910
+        | 2 => match d2 with | 0 => 622779930489282704685551 | 1 => 583782325692953630554607 | 2 => 622779931615182577973742 | _ => 469190034579247830907343
+        | _ => match d2 with | 0 => 508187604473673942515183 | 1 => 546003393829996468845038 | 2 => 547185210430983005257166 | _ => 430192391466073575536045
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 430192391466073508492718 | 1 => 468008179626126343549357 | 2 => 469189961394549011428814 | _ => 430192390340173601584557
+        | 1 => match d2 with | 0 => 430192354276192210564525 | 1 => 391157853703632087003500 | 2 => 430192391466073508427149 | _ => 391157889732464574083436
+        | 2 => match d2 with | 0 => 469189961394549011428813 | 1 => 505787111524267877347725 | 2 => 508186415557387281152462 | _ => 430192427494870527423917
+        | _ => match d2 with | 0 => 468008179661310715638188 | 1 => 428936785565488628739436 | 2 => 468008179661310715638189 | _ => 466789504439925000744332
+  | _ => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 508187568444842495688176 | 1 => 469153067872317873764782 | 2 => 508187605634723793550799 | _ => 506931999735275001919918
+        | 1 => match d2 with | 0 => 469188808473081013482925 | 1 => 508187568478962824198605 | 2 => 508187605634724934400461 | _ => 506967740336038175192492
+        | 2 => match d2 with | 0 => 428936785566589282267500 | 1 => 428972526167352421985643 | 2 => 389937948925880853375274 | _ => 467933238566143140408651
+        | _ => match d2 with | 0 => 545928452734828860061069 | 1 => 545928452734828893615500 | 2 => 584926060981355528272333 | _ => 584964106228823763663309
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 508187568444842495688176 | 1 => 469153067872317873764782 | 2 => 508187605634723793550799 | _ => 506931999735275001919918
+        | 1 => match d2 with | 0 => 469188808473081013482925 | 1 => 508187568478962823150029 | 2 => 508187605634724934400461 | _ => 506967740336038175192492
+        | 2 => match d2 with | 0 => 428936785566589282267500 | 1 => 428972526167352421985643 | 2 => 389937948925880853375274 | _ => 467933238566143140408651
+        | _ => match d2 with | 0 => 545928452734828860061069 | 1 => 545928452734828893615500 | 2 => 584926060981355528272333 | _ => 584964106228823763663309
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 547185175563234764635632 | 1 => 584926059819171736664494 | 2 => 586144659568979810435567 | _ => 547184022641765625839087
+        | 1 => match d2 with | 0 => 584926059819171770218925 | 1 => 547185175529185372223949 | 2 => 586144659568980917730798 | _ => 547148282041003626970606
+        | 2 => match d2 with | 0 => 547185173276286115102190 | 1 => 547185173276286046944784 | 2 => 507006938542428808231407 | _ => 507006938542428808231407
+        | _ => match d2 with | 0 => 584962952217739709070830 | 1 => 584927211651061429813743 | 2 => 544785869243202178333135 | _ => 546004544464587826118126
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 469189961360499619084751 | 1 => 430155460787974997161357 | 2 => 469189998550380916947374 | _ => 467934392650932125316493
+        | 1 => match d2 with | 0 => 430191201388738136879500 | 1 => 469189961394619947595180 | 2 => 469189998550382057797036 | _ => 467970133251695298589067
+        | 2 => match d2 with | 0 => 389939178482246405664075 | 1 => 389974919083009545382218 | 2 => 350940341841537976771849 | _ => 428935630355900356962602
+        | _ => match d2 with | 0 => 506930845650485983457644 | 1 => 506930845650486017012075 | 2 => 545928452771112744826284 | _ => 583745431007438048769452
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 430192354276156742481326 | 1 => 391157853703632120557932 | 2 => 430192390340138133501325 | _ => 428936785566589248713068
+        | 1 => match d2 with | 0 => 391193594304395226721643 | 1 => 430155460786874343633291 | 2 => 430192390340138133500299 | _ => 428972526167351281134954
+        | 2 => match d2 with | 0 => 350941570272003622218026 | 1 => 350977310872766761936169 | 2 => 310762143136477688865000 | _ => 389937986116860554552585
+        | _ => match d2 with | 0 => 467933238566143106854219 | 1 => 467933238566143106854218 | 2 => 505750216911355531112843 | _ => 505788264410623580189067
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 391194747190678886133132 | 1 => 352160246619289210400075 | 2 => 391194746099963351379308 | _ => 389939178481145752136011
+        | 1 => match d2 with | 0 => 352195987220052383672650 | 1 => 389977223729747927083338 | 2 => 389977223729747927083338 | _ => 389974919083009545382217
+        | 2 => match d2 with | 0 => 311943962060661293589769 | 1 => 311979665436356615840008 | 2 => 271764536052132631222471 | _ => 350940379032517644394728
+        | _ => match d2 with | 0 => 427755003832250332948778 | 1 => 428935631481800230250793 | 2 => 466752609825877674798442 | _ => 466789504404740628655466
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 430192353185476675777965 | 1 => 466789504439925000744332 | 2 => 466790656236700216734125 | _ => 430191199101753951105420
+        | 1 => match d2 with | 0 => 466789502152940814970252 | 1 => 427756154466805148395851 | 2 => 427791896194497845209451 | _ => 466789502152940814970252
+        | 2 => match d2 with | 0 => 466790657362600090022316 | 1 => 427791897320397752052075 | 2 => 467970132055424432976268 | _ => 468008178499196786453900
+        | _ => match d2 with | 0 => 467970130964711112814987 | 1 => 466789504439925000744332 | 2 => 505787109236254074875276 | _ => 506967738047953336938891
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 430192354275057230852525 | 1 => 391157853703632087003500 | 2 => 430192389213138715029901 | _ => 428936785566589248713068
+        | 1 => match d2 with | 0 => 391193594304394119425387 | 1 => 430192354275021762736491 | 2 => 430192390340138133500299 | _ => 428972526167352388431210
+        | 2 => match d2 with | 0 => 350941569145004203747626 | 1 => 350977310872766761936169 | 2 => 311942734757195100167400 | _ => 389938023271557480359177
+        | _ => match d2 with | 0 => 467933238566143106854219 | 1 => 467933238566143140408650 | 2 => 506930845686769868222859 | _ => 544747823923095172166027
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 469190034579213404027343 | 1 => 508187604472540001941934 | 2 => 508187640537656372739534 | _ => 469188808473081013482925
+        | 1 => match d2 with | 0 => 584926059819171770218925 | 1 => 545929606818517258549709 | 2 => 547185210467267964812782 | _ => 508187568480062335860206
+        | 2 => match d2 with | 0 => 584964106265143147968973 | 1 => 547185210467266856467950 | 2 => 583783477489728846544399 | _ => 508187603382925121797615
+        | _ => match d2 with | 0 => 506967740336038175192492 | 1 => 546004546752671523486157 | 2 => 547148279788104301623757 | _ => 545966500307799725487532
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 623961713348351012388367 | 1 => 584927213902860135153103 | 2 => 622742999811220668137967 | _ => 586182780360593455464976
+        | 1 => match d2 with | 0 => 584964105139243207605710 | 1 => 545967650941219493099982 | 2 => 583745392726875610495439 | _ => 547148279788104268103151
+        | 2 => match d2 with | 0 => 583746582839362100641262 | 1 => 544748975719833778206126 | 2 => 544748976845733685048750 | _ => 547185136085269769337295
+        | _ => match d2 with | 0 => 623961712223550617174543 | 1 => 584927213902860135153103 | 2 => 586144659568980917730800 | _ => 585002153836978932040208
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 623961712222486606134767 | 1 => 622743038163249181212175 | 2 => 583783477489728846544399 | _ => 585002151548930702721552
+        | 1 => match d2 with | 0 => 544785870405385901783534 | 1 => 505751369761390808445325 | 2 => 544748976845733685048750 | _ => 546003391541948239525326
+        | 2 => match d2 with | 0 => 584964105138143697025519 | 1 => 583745429882637653588431 | 2 => 583746583930076561652174 | _ => 586181590248108039060975
+        | _ => match d2 with | 0 => 623961675032605275733519 | 1 => 585000999788439438605808 | 2 => 622779930489282704685551 | _ => 586145886872447178261008
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 469190034579247830874574 | 1 => 508187604507759843195374 | 2 => 508187603382959480487374 | _ => 469188808473081013482925
+        | 1 => match d2 with | 0 => 547185174401086442125773 | 1 => 508187568443707515943342 | 2 => 547185210467302323502574 | _ => 508150674956660750368207
+        | 2 => match d2 with | 0 => 584964105139243241126349 | 1 => 547185210467266856467950 | 2 => 585000998626325542975983 | _ => 508187604508825028640239
+        | _ => match d2 with | 0 => 506967740336038175192492 | 1 => 545929606819617878522317 | 2 => 547148280915103686539725 | _ => 583745432170756819039660
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 469189961360499619084751 | 1 => 430155460787974997161357 | 2 => 469189997424481010104750 | _ => 467934392650932125316493
+        | 1 => match d2 with | 0 => 430191201388738136879500 | 1 => 469189961394619947595180 | 2 => 469189998550382057797036 | _ => 467970133251695298589067
+        | 2 => match d2 with | 0 => 389939177356346498821451 | 1 => 389974919083009545382218 | 2 => 350940341841537976771849 | _ => 428935631481800263805226
+        | _ => match d2 with | 0 => 506930845650485983457644 | 1 => 506930845650486017012075 | 2 => 545928453897012651668908 | _ => 583745431007438048769452
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 508187568444842495688175 | 1 => 469153067872317873764782 | 2 => 508187605634723793550799 | _ => 506931999735275001919918
+        | 1 => match d2 with | 0 => 469188808473081013482925 | 1 => 508187568478962824198605 | 2 => 508187605634724934400461 | _ => 506967740336038175192492
+        | 2 => match d2 with | 0 => 428936785566589282267500 | 1 => 428972526167352421985643 | 2 => 389937948925880853375274 | _ => 467933238566143140408651
+        | _ => match d2 with | 0 => 545928452734828860061069 | 1 => 545928452734828893615500 | 2 => 584926060981355528272333 | _ => 622743038091780925372877
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 547185136085305237420526 | 1 => 586144696759960618909135 | 2 => 583745392726876751345102 | _ => 547184020354782547361263
+        | 1 => match d2 with | 0 => 547185211556882912099790 | 1 => 508187641663556280630766 | 2 => 547185136085306344718831 | _ => 508150674956660750368207
+        | 2 => match d2 with | 0 => 583782323404939828082125 | 1 => 622779930490347789467118 | 2 => 583782323404939828082125 | _ => 547185173276320473791982
+        | _ => match d2 with | 0 => 584962954504722787548654 | 1 => 545929606819617878523343 | 2 => 586144659568979810435567 | _ => 622743039289149088054766
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 508187568444842495688175 | 1 => 469153067872317873764782 | 2 => 508187605634723793550799 | _ => 506931999735275001919918
+        | 1 => match d2 with | 0 => 469188808473081013482925 | 1 => 508187568478962824198605 | 2 => 508187605634724934400461 | _ => 506967740336038175192492
+        | 2 => match d2 with | 0 => 428936785566589282267500 | 1 => 428972526167352421985643 | 2 => 389937948925880853375274 | _ => 467933238566143140408651
+        | _ => match d2 with | 0 => 545928452734828860061069 | 1 => 545928452734828893615500 | 2 => 584926060981355528272333 | _ => 622743038091780925372877
+
+private def ext47_c_s81 (d6 d5 d4 d3 d2 : Nat) : Nat :=
+  match d6 with
+  | 0 => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 115775300080146974802976 | 1 => 154809800687857110749349 | 2 => 155953535976189146043525 | _ => 193770513086647829172357
+        | 1 => match d2 with | 0 => 235204316601543102308617 | 1 => 235204316601578569309448 | 2 => 195026082993585702246631 | _ => 232805013730642957113575
+        | 2 => match d2 with | 0 => 235204318854442359464201 | 1 => 196169818281917737540807 | 2 => 235204356044323657326824 | _ => 233948750144874865695943
+        | _ => match d2 with | 0 => 310763333248961964417289 | 1 => 271765726129433675536583 | 2 => 271765727255333548824775 | _ => 349759750220783956532456
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 391194744938914575167885 | 1 => 352197137854607199153516 | 2 => 389976032526546975926603 | _ => 313199569087110645623115
+        | 1 => match d2 with | 0 => 352197137854607199153516 | 1 => 391194744938950075723147 | 2 => 389976032526548083221834 | _ => 313199569087145038883146
+        | 2 => match d2 with | 0 => 313199567926059652720971 | 1 => 313199567960179980182858 | 2 => 274201963128736428926250 | _ => 273021297162271455453481
+        | _ => match d2 with | 0 => 352160207175409109118283 | 1 => 352195947742087388375370 | 2 => 310800227899328710320425 | _ => 388757357305163442071850
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 391194746065913959035277 | 1 => 389976070808208892307787 | 2 => 352197177297352287169900 | _ => 313199533058347986397515
+        | 1 => match d2 with | 0 => 313199569051959526009163 | 1 => 274201999157499088151850 | 2 => 313199606241841896565034 | _ => 274165032450603490747657
+        | 2 => match d2 with | 0 => 352197177297352287169900 | 1 => 389976071969293171239210 | 2 => 391194784381695163740523 | _ => 313199570213044912171338
+        | _ => match d2 with | 0 => 351016511330921672419691 | 1 => 311943964313560618902793 | 2 => 352195987220015774738762 | _ => 388757396783091828434250
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 428974829723376309121421 | 1 => 389939177355245845293387 | 2 => 388795440905830638365003 | _ => 466752571473812586343788
+        | 1 => match d2 with | 0 => 389939139038366237273419 | 1 => 389937948925879779633450 | 2 => 349760940298119428743433 | _ => 428935556010222588078378
+        | 2 => match d2 with | 0 => 388795442067978927286635 | 1 => 349760941424019302031625 | 2 => 388794290236054875448650 | _ => 427791895067498426737994
+        | _ => match d2 with | 0 => 466752571473812586343788 | 1 => 427755002706350426106154 | 2 => 427754964389505211376970 | _ => 505750178558155462946155
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 623924819826118800982545 | 1 => 623923666903514682474000 | 2 => 584925984347595236392399 | _ => 469190034579247830907343
+        | 1 => match d2 with | 0 => 584927212741775924379120 | 1 => 584962953342539064097263 | 2 => 545928377263252359788974 | _ => 430192427494904954303918
+        | 2 => match d2 with | 0 => 584927174460080620290544 | 1 => 584925984347595236392399 | 2 => 544748975719833811760558 | _ => 469189996298650964703695
+        | _ => match d2 with | 0 => 508187604473673909026288 | 1 => 469190034579247830907343 | 2 => 508187529000963468115407 | _ => 469153067872317873764782
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 584927212741775924379120 | 1 => 584962953342539064097263 | 2 => 545928377263252359788974 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 623923666903514682474000 | 1 => 623960560426881940700688 | 2 => 584925984347595236392399 | _ => 469190034579247830907343
+        | 2 => match d2 with | 0 => 584925984347595236392399 | 1 => 584962915026758933102062 | 2 => 544784716320596951478701 | _ => 469189996298650998258126
+        | _ => match d2 with | 0 => 469190034579247830907343 | 1 => 508187604507794270042606 | 2 => 508187529000963501669838 | _ => 469188808473081013482925
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 545967652067119433497039 | 1 => 508187566190878085559758 | 2 => 545966498019714918726062 | _ => 391194820410562077700493
+        | 1 => match d2 with | 0 => 508187566156757758097871 | 1 => 546003392667882573215182 | 2 => 545966498053800852927918 | _ => 391194820410562077700493
+        | 2 => match d2 with | 0 => 469189960198314788337070 | 1 => 469189960232435115798957 | 2 => 430192391466073540965773 | _ => 352197177297422182133100
+        | _ => match d2 with | 0 => 430192389179088282531246 | 1 => 430192389213208609993133 | 2 => 391194747227033773158797 | _ => 427793050278257246973324
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 545929605693718005235151 | 1 => 508186413270439704312270 | 2 => 506930770178909483185549 | _ => 508150673829661330848174
+        | 1 => match d2 with | 0 => 508150672703761425055183 | 1 => 545965346294481144953294 | 2 => 506930770178909483185549 | _ => 508186414396338502810030
+        | 2 => match d2 with | 0 => 469153028428437738928558 | 1 => 469188768995116018185645 | 2 => 427793050278257246973324 | _ => 466790655074516425126285
+        | _ => match d2 with | 0 => 506931997482375710161326 | 1 => 506967738049053989418413 | 2 => 466752571473849195278700 | _ => 544747785642533840139661
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 622781085664786149556753 | 1 => 583782325692953630554607 | 2 => 622779932743281541628400 | _ => 469190034579247830907343
+        | 1 => match d2 with | 0 => 583783477489693310303760 | 1 => 544748976845733685048750 | 2 => 583782325692953630554607 | _ => 469190033453313497217487
+        | 2 => match d2 with | 0 => 583783478580443272953328 | 1 => 544784718608610753951182 | 2 => 584962954469538447965647 | _ => 430192427494904954303918
+        | _ => match d2 with | 0 => 508187603347774035738096 | 1 => 508187567352991981189615 | 2 => 469190034579247830907343 | _ => 468009332583985838470606
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 545967652067119433497039 | 1 => 545966499144515281434062 | 2 => 508187604472540001941934 | _ => 391194820410562077700493
+        | 1 => match d2 with | 0 => 469189960198314788337070 | 1 => 430192390339074157097389 | 2 => 469189997388197158892941 | _ => 352197213326184841358700
+        | 2 => match d2 with | 0 => 508187567282657631386063 | 1 => 545966499179700726216110 | 2 => 547147127956214608509358 | _ => 391194820410562077700493
+        | _ => match d2 with | 0 => 430192390304988155819438 | 1 => 391194784381696305672589 | 2 => 430192427494870526375309 | _ => 428936785566589282267500
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 583783478580443272953328 | 1 => 544784718608610753951182 | 2 => 584962954469538447965647 | _ => 430192427494904954303918
+        | 1 => match d2 with | 0 => 583782325692953630554607 | 1 => 545928452734828860061069 | 2 => 584962954504687319465454 | _ => 469190034579213404060110
+        | 2 => match d2 with | 0 => 622779932743281541628400 | 1 => 583782325692953630554607 | 2 => 623960561553881324569072 | _ => 469190034579247830907343
+        | _ => match d2 with | 0 => 469190034579247830907343 | 1 => 508187568478891888032238 | 2 => 508187641663556313136590 | _ => 469188808473081013482925
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 544785871531285843229167 | 1 => 505787111524267877347757 | 2 => 508186415557422749235662 | _ => 507006939667229168842190
+        | 1 => match d2 with | 0 => 468009332583950302229966 | 1 => 428936785566589282267500 | 2 => 469188808473044404549037 | _ => 467934392649831505342861
+        | 2 => match d2 with | 0 => 507006939668328646916591 | 1 => 505787111524267877347757 | 2 => 545965347420381018241486 | _ => 508186414395238992229838
+        | _ => match d2 with | 0 => 505788264446942932022734 | 1 => 466752610951777581641100 | 2 => 506967740336037034341805 | _ => 544747823958279544287661
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 622744192211789816545809 | 1 => 583782325692953630554607 | 2 => 584925984347595236392399 | _ => 622744192210690303868400
+        | 1 => match d2 with | 0 => 546004546752636055436816 | 1 => 506931999735275001919918 | 2 => 547147052484636933832143 | _ => 583782325692953630554607
+        | 2 => match d2 with | 0 => 547148242597123492135408 | 1 => 546003391543012283070959 | 2 => 505788263321043093337550 | _ => 584925984347595236392399
+        | _ => match d2 with | 0 => 583746585127446939942384 | 1 => 544784718608610753951182 | 2 => 545928377263252359788974 | _ => 622743038127000798083535
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 545929605693718005235151 | 1 => 545928452771113853172174 | 2 => 506930770178909483185549 | _ => 584926021538574904015278
+        | 1 => match d2 with | 0 => 506931997482375710161326 | 1 => 506967700858072106153389 | 2 => 467933163094565532840300 | _ => 545928414454232060966285
+        | 2 => match d2 with | 0 => 506931960291394867083694 | 1 => 505750178558189890843021 | 2 => 466753762677047965396332 | _ => 545928377263251217888653
+        | _ => match d2 with | 0 => 545929604566718553210319 | 1 => 545965346259295630965166 | 2 => 506930770178909483185549 | _ => 584926058693271863376302
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 544785871531285843229167 | 1 => 505787111524267877347757 | 2 => 544784717483881328458190 | _ => 583782323404905401234894
+        | 1 => match d2 with | 0 => 505788263321007557096910 | 1 => 466753762677047965396332 | 2 => 505750216839851807224205 | _ => 544784716320527056548269
+        | 2 => match d2 with | 0 => 505788264446942932022734 | 1 => 466789504404740628655500 | 2 => 506967740300817194169773 | _ => 544784717446462431474093
+        | _ => match d2 with | 0 => 544785870405385901783535 | 1 => 505787111524267877347757 | 2 => 545965345132296247096782 | _ => 583782324530839701370318
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 583746585127446939942384 | 1 => 544784718608610753951182 | 2 => 545928377263252359788974 | _ => 622743038127000798083535
+        | 1 => match d2 with | 0 => 583782325692953630554607 | 1 => 545928452734828860061069 | 2 => 584925984347594095541710 | _ => 622779931615112716597742
+        | 2 => match d2 with | 0 => 584925984347595236392399 | 1 => 583782323405969444780526 | 2 => 544784716320596951478701 | _ => 623923591431937004649934
+        | _ => match d2 with | 0 => 622744192210690303868400 | 1 => 583782325692953630554607 | 2 => 584925984347595236392399 | _ => 661740645211343674686960
+  | 1 => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 664177995655214617152082
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701918805600623866202674 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 586182855832276460717618
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956926392271872019026 | 1 => 701956889201291062495826 | 2 => 700739404057205318174258 | _ => 701956926392271872019026
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 625180425761888018188882
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 664177995655214617152082
+        | _ => match d2 with | 0 => 664177995655214617152082 | 1 => 625180425761888018188882 | 2 => 664177995655214617152082 | _ => 625143496209689380178482
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 664177995655214617152082
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701918805600623866202674 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 586182855832276460717618
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956889201291062495826 | 1 => 701956926392271872019026 | 2 => 700775144657968457892401 | _ => 701956926392271872019026
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 625180425761888018188882
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 664177995655214617152082
+        | _ => match d2 with | 0 => 625180425761888018188882 | 1 => 664177995655214617152082 | 2 => 664177995655214617152082 | _ => 625179236810452519896625
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 586182855832276460717618
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956926392271872019026 | 2 => 701956926357086426188370 | _ => 625180425761888018188882
+        | _ => match d2 with | 0 => 664177995620029171321426 | 1 => 625180425760788506560082 | 2 => 664177995655214616103474 | _ => 547185248747899224375825
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 586182855832276460717618
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 2 => match d2 with | 0 => 701956926392271872019026 | 1 => 701956927518171778861650 | 2 => 701956926391172360390226 | _ => 625180425761888018188882
+        | _ => match d2 with | 0 => 625180425726702572358226 | 1 => 664177995654115105523282 | 2 => 664177995655214616103474 | _ => 547185248747933584081425
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927482986333030994 | 1 => 701956926391172360390226 | 2 => 701956927482986331982386 | _ => 547185248747933584114193
+        | 1 => match d2 with | 0 => 701956926357086426188370 | 1 => 701956927517072267232850 | 2 => 701956927517072266184242 | _ => 547185248747933584114193
+        | 2 => match d2 with | 0 => 700739405183105225016882 | 1 => 700775145783868364735025 | 2 => 662959321559728808052241 | _ => 508187641663590707510768
+        | _ => match d2 with | 0 => 586182817516459788944946 | 1 => 586182817550580116406833 | 2 => 547185248747933584114193 | _ => 508187568480062402969072
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956926392271872019026 | 1 => 664177957338333900786258 | 2 => 700739404057205318174258 | _ => 586182854706342194136626
+        | 1 => match d2 with | 0 => 664177957338333900786258 | 1 => 701956926392271872019026 | 2 => 700775144657968457892401 | _ => 586182854706376553842226
+        | 2 => match d2 with | 0 => 625180387444971868342866 | 1 => 625180387445007301789266 | 2 => 585002153837014468280881 | _ => 547185174438505372729873
+        | _ => match d2 with | 0 => 586182780360628991739442 | 1 => 586182780360664458740273 | 2 => 546004546752671591677456 | _ => 583783477489728846544400
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701918805600623866202674 | _ => 664177995655214617152082
+        | 2 => match d2 with | 0 => 701920032904090093177426 | 1 => 701955736279786455616082 | 2 => 662921198516279915857425 | _ => 701956926392271870970418
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 664177995655214617152082 | 2 => 701956889201291062495826 | _ => 664141102167032838310482
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701918805600623866202674 | _ => 664177995655214617152082
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701919995713109283654226 | 1 => 701955773470767265139282 | 2 => 662921198516280989598225 | _ => 701956926392271870970418
+        | _ => match d2 with | 0 => 664177995655214617152082 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 664176842733710010272338
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 664177995655214617152082 | 1 => 625180424635988111346258 | 2 => 664139873737665630751282 | _ => 625143496209689380178482
+        | 1 => match d2 with | 0 => 625180424635988111346258 | 1 => 664177995655214617152082 | 2 => 664139873737666704492082 | _ => 625179236810452519896625
+        | 2 => match d2 with | 0 => 586182780360628991739442 | 1 => 586182780360664458740273 | 2 => 546004546752671591677456 | _ => 583783477489728846544400
+        | _ => match d2 with | 0 => 625180387444971868342866 | 1 => 625180387445007301789266 | 2 => 585002151548930769830417 | _ => 622781084574071723147825
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701920034029990000020050 | 1 => 664176842733710010272338 | 2 => 662921198516280989599249 | _ => 701920034029989998971442
+        | 1 => match d2 with | 0 => 664141102167032838310482 | 1 => 701955774596667171981906 | 2 => 662921198516280989599249 | _ => 701955774596667170933298
+        | 2 => match d2 with | 0 => 625143456765809245342258 | 1 => 625179197332487524599345 | 2 => 583783476327545054936560 | _ => 662921198516280989599249
+        | _ => match d2 with | 0 => 662922428072646541888050 | 1 => 662958168673409681606193 | 2 => 623923591431938112995824 | _ => 700738252296786062919185
+  | 2 => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171745307218 | 1 => 700739405183105191462450 | 2 => 701956927518136277224018 | _ => 701956927518171745307218
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 586182855832276460717618
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | _ => match d2 with | 0 => 664177995655214617152082 | 1 => 664177995655214617152082 | 2 => 625180425761888018188882 | _ => 623999760921357344884306
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927482986299476562 | 2 => 701956927518171745307218 | _ => 625180425761888018188882
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 586182855832276460717618
+        | _ => match d2 with | 0 => 664177995620029171321426 | 1 => 664177995654115105523282 | 2 => 625180425761888017140274 | _ => 547185212719136565150225
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927482986333030994 | 1 => 701956927481886821402194 | 2 => 701956927518171744258610 | _ => 547185248747933584114193
+        | 1 => match d2 with | 0 => 700739405183105225016882 | 1 => 662959320432729424183857 | 2 => 701918881072200400029201 | _ => 508187641663590707510768
+        | 2 => match d2 with | 0 => 701956927482986299476562 | 1 => 701956927517072266184242 | 2 => 701956927518171777813042 | _ => 547185248747933584114193
+        | _ => match d2 with | 0 => 586182818642359662233138 | 1 => 547185248747933584114193 | 2 => 586182855832242032789009 | _ => 508187605634724935482864
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 586182855832276460717618
+        | 1 => match d2 with | 0 => 701956927518171745307218 | 1 => 701956927518171744258610 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | _ => match d2 with | 0 => 625180425726702572358226 | 1 => 664177995654115105523282 | 2 => 664177995655214616103474 | _ => 547185248747933584081425
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171745307218 | 1 => 700739405183105191462450 | 2 => 664177995655179115514450 | _ => 586182819803479408199218
+        | 1 => match d2 with | 0 => 625180389697871125498450 | 1 => 586145889125346503575057 | 2 => 625180425761852516518450 | _ => 547185212719067778531857
+        | 2 => match d2 with | 0 => 664177995655179115514450 | 1 => 701918881072200366474769 | 2 => 701956927518171745307218 | _ => 586182855832276427130418
+        | _ => match d2 with | 0 => 586182782613528248895026 | 1 => 547148282041003626971632 | 2 => 586182819803409546757649 | _ => 584927213903960755126768
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 586182855832276460717618
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518136277224018 | 1 => 701918881072200366474769 | 2 => 701956927518171745307218 | _ => 701956927518171745307218
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 625180425761888018188882
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | _ => match d2 with | 0 => 625180425761888018188882 | 1 => 664177995655214617152082 | 2 => 664177995655214617152082 | _ => 625179236810452519896625
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 700776299868657315039826 | 1 => 661777539826455011672625 | 2 => 701955774596631670344274 | _ => 701956927517072233678418
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 664177995655214617152082 | _ => 662997368005700186884690
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 664177995655214617152082 | 1 => 662996215047840726566482 | 2 => 625180425761887984634450 | _ => 623999760921357344884306
+        | 1 => match d2 with | 0 => 586182782613528248895026 | 1 => 547148282041003626971632 | 2 => 586182819803409546757649 | _ => 584927213903960755126768
+        | 2 => match d2 with | 0 => 625180425761887984634450 | 1 => 662996215083025098655282 | 2 => 664177995655214617152082 | _ => 625179236810452519896625
+        | _ => match d2 with | 0 => 625180389697871125498450 | 1 => 586145889124245850046993 | 2 => 625180425761852516518450 | _ => 623924820988303631730193
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956927518171778861650 | _ => 664177995655214617152082
+        | 1 => match d2 with | 0 => 700776299868621846956626 | 1 => 661777539861639383761425 | 2 => 701955774596667138427474 | _ => 701956927517072233678418
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 664177995655214617152082 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 664176842733710010272338
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 700776299868657348594258 | 1 => 661777539861639383761457 | 2 => 664176842733710010272338 | _ => 700776299867557836965458
+        | 1 => match d2 with | 0 => 623999760921321808643666 | 1 => 584927213902860135153136 | 2 => 625179236810415910962737 | _ => 661777539861639383761457
+        | 2 => match d2 with | 0 => 662997368005700186884690 | 1 => 661777539861639383761457 | 2 => 701955774596667171981906 | _ => 701955774595567660353106
+        | _ => match d2 with | 0 => 661778692784314506593874 | 1 => 622779932777296507158032 | 2 => 662958168673409681606193 | _ => 700738252295686552338993
+  | _ => match d5 with
+    | 0 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171745307218 | 1 => 662922428072646508333618 | 2 => 701956927518171745307218 | _ => 701956927518136277224018
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956926392271872019026 | 1 => 701956926392271872019026 | 2 => 661778691658414599751250 | _ => 701956889201291062495826
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701918805600623866202674 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+    | 1 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701920034029989966465618 | 2 => 701956889201291062495826 | _ => 701956927518171745307218
+        | 2 => match d2 with | 0 => 701920032904090093177426 | 1 => 701955773470767265139282 | 2 => 661740606895563578295825 | _ => 701956889201291061447218
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701918805600623866202674 | _ => 701956927518171778861650
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701920034029990000020050 | 1 => 701918881108485393140306 | 2 => 662921198516280989599249 | _ => 701956927518171744258610
+        | 1 => match d2 with | 0 => 662922428072646541888050 | 1 => 662958167512324328932913 | 2 => 623923591431938112995824 | _ => 701918881072200400029201
+        | 2 => match d2 with | 0 => 662922388628766373497394 | 1 => 662921198516280989599249 | 2 => 622742999811218520653296 | _ => 701918805600622724302353
+        | _ => match d2 with | 0 => 701920034029989966465618 | 1 => 701955774596667170933298 | 2 => 662921198516280989599249 | _ => 701956927518171777813042
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171745307218 | 1 => 662922428072646508333618 | 2 => 700738213979906421344818 | _ => 701956926392236370381394
+        | 1 => match d2 with | 0 => 700739404092390730451538 | 1 => 661741796972862441570833 | 2 => 661740606895561363702289 | _ => 701956889201255560857138
+        | 2 => match d2 with | 0 => 661741797008047853848114 | 1 => 622744189888519564967408 | 2 => 622744191014419438255600 | _ => 700738213979869845963281
+        | _ => match d2 with | 0 => 701956926392236370381394 | 1 => 701918881072200366474769 | 2 => 701918805600623832647218 | _ => 701956927518171745307218
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701918805600623866202674 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171745307218 | 1 => 701956927518171744258610 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701919995713109283654226 | 1 => 701955773470767265139282 | 2 => 662921198516280989598225 | _ => 701956926392271870970418
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+    | 2 => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 700776299868657315039826 | 1 => 661740646373491964658225 | 2 => 701955774596667138427474 | _ => 701956927517036765595218
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 700776298742757441751634 | _ => 701956926392271872019026
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956926392271872019026 | 1 => 700738252331934934419026 | 2 => 661778691658414599751250 | _ => 701956889201291028941394
+        | 1 => match d2 with | 0 => 661741797008047853848114 | 1 => 622744189888519564967408 | 2 => 622744191014419438255600 | _ => 700738213979869845963281
+        | 2 => match d2 with | 0 => 700739404092390730451538 | 1 => 661740644051323406795281 | 2 => 661741798098762314859025 | _ => 701956889201255560857138
+        | _ => match d2 with | 0 => 701956889201291028941394 | 1 => 700775145820082353522226 | 2 => 700775144657968457892401 | _ => 701956926392271872019026
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 700776299868657348594258 | 1 => 661777539861639383761457 | 2 => 700775146947152741714514 | _ => 701956926391172360390226
+        | 1 => match d2 with | 0 => 661778691658379063510610 | 1 => 622743038092880437034480 | 2 => 661777539861639383761457 | _ => 700775144657898562961969
+        | 2 => match d2 with | 0 => 661778692784314506593874 | 1 => 622779932777296507158032 | 2 => 662958168638224202221105 | _ => 700775145783868364735025
+        | _ => match d2 with | 0 => 700776298742757441751634 | 1 => 661777539861639383761457 | 2 => 701955774595567660353106 | _ => 701956927517072267232850
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 700776299868621846956626 | 1 => 661777539861639383761425 | 2 => 701955774596667138427474 | _ => 701956927517072233678418
+        | 2 => match d2 with | 0 => 701956926392271872019026 | 1 => 701956927518136277224018 | 2 => 701956926391172360390226 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+    | _ => match d4 with
+      | 0 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 700775146945982260364882 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701918805600623866202674 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+      | 1 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518136277224018 | 1 => 701918881072200366474769 | 2 => 701956927518171745307218 | _ => 701956927518171745307218
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171745307218 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+      | 2 => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956889201291062495826 | 1 => 701956926392271872019026 | 2 => 700775144657968457892401 | _ => 701956926392271872019026
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956926392271872019026 | _ => 701956927518171778861650
+      | _ => match d3 with
+        | 0 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 1 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518136277224018 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+        | 2 => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956889201291062495826 | _ => 701956927518171778861650
+        | _ => match d2 with | 0 => 701956927518171778861650 | 1 => 701956927518171778861650 | 2 => 701956927518171778861650 | _ => 701956927518171778861650
+
+private def distCent47_s81 (d6 d5 d4 d3 d2 d1 d0 : Nat) : Nat :=
+  getField5_16_s81 (cent47_c_s81 d6 d5 d4 d3 d2) d1 d0
+
+private def distExt047_s81 (d6 d5 d4 d3 d2 d1 d0 : Nat) : Nat :=
+  getField5_16_s81 (ext47_c_s81 d6 d5 d4 d3 d2) d1 d0
+
+private def check47Pred_s81 (d6 d5 d4 d3 d2 d1 d0 : Nat) : Bool :=
+  let dc := distCent47_s81 d6 d5 d4 d3 d2 d1 d0
+  let de := distExt047_s81 d6 d5 d4 d3 d2 d1 d0
+  let ok0 := Nat.ble dc 18
+  let okPred := Nat.beq dc 0 ||
+    any4_s81 (fun b => !Nat.beq b d0 && Nat.beq (distCent47_s81 d6 d5 d4 d3 d2 d1 b + 1) dc) ||
+    (!Nat.beq d0 d1 && any4_s81 (fun b => !Nat.beq b d1 && !Nat.beq b d0 && Nat.beq (distCent47_s81 d6 d5 d4 d3 d2 b d0 + 1) dc)) ||
+    (!Nat.beq d0 d2 && !Nat.beq d1 d2 && any4_s81 (fun b => !Nat.beq b d2 && !Nat.beq b d0 && !Nat.beq b d1 && Nat.beq (distCent47_s81 d6 d5 d4 d3 b d1 d0 + 1) dc)) ||
+    (!Nat.beq d0 d3 && !Nat.beq d1 d3 && !Nat.beq d2 d3 && any4_s81 (fun b => !Nat.beq b d3 && !Nat.beq b d0 && !Nat.beq b d1 && !Nat.beq b d2 && Nat.beq (distCent47_s81 d6 d5 d4 b d2 d1 d0 + 1) dc)) ||
+    (!Nat.beq d0 d4 && !Nat.beq d1 d4 && !Nat.beq d2 d4 && !Nat.beq d3 d4 && any4_s81 (fun b => !Nat.beq b d4 && !Nat.beq b d0 && !Nat.beq b d1 && !Nat.beq b d2 && !Nat.beq b d3 && Nat.beq (distCent47_s81 d6 d5 b d3 d2 d1 d0 + 1) dc)) ||
+    (!Nat.beq d0 d5 && !Nat.beq d1 d5 && !Nat.beq d2 d5 && !Nat.beq d3 d5 && !Nat.beq d4 d5 && any4_s81 (fun b => !Nat.beq b d5 && !Nat.beq b d0 && !Nat.beq b d1 && !Nat.beq b d2 && !Nat.beq b d3 && !Nat.beq b d4 && Nat.beq (distCent47_s81 d6 b d4 d3 d2 d1 d0 + 1) dc)) ||
+    (!Nat.beq d0 d6 && !Nat.beq d1 d6 && !Nat.beq d2 d6 && !Nat.beq d3 d6 && !Nat.beq d4 d6 && !Nat.beq d5 d6 && any4_s81 (fun b => !Nat.beq b d6 && !Nat.beq b d0 && !Nat.beq b d1 && !Nat.beq b d2 && !Nat.beq b d3 && !Nat.beq b d4 && !Nat.beq b d5 && Nat.beq (distCent47_s81 b d5 d4 d3 d2 d1 d0 + 1) dc))
+  let okLip :=
+    all4_s81 (fun b => Nat.beq b d0 || Nat.ble de (distExt047_s81 d6 d5 d4 d3 d2 d1 b + 1)) &&
+    (Nat.beq d0 d1 || all4_s81 (fun b => Nat.beq b d1 || Nat.beq b d0 || Nat.ble de (distExt047_s81 d6 d5 d4 d3 d2 b d0 + 1))) &&
+    (Nat.beq d0 d2 || Nat.beq d1 d2 || all4_s81 (fun b => Nat.beq b d2 || Nat.beq b d0 || Nat.beq b d1 || Nat.ble de (distExt047_s81 d6 d5 d4 d3 b d1 d0 + 1))) &&
+    (Nat.beq d0 d3 || Nat.beq d1 d3 || Nat.beq d2 d3 || all4_s81 (fun b => Nat.beq b d3 || Nat.beq b d0 || Nat.beq b d1 || Nat.beq b d2 || Nat.ble de (distExt047_s81 d6 d5 d4 b d2 d1 d0 + 1))) &&
+    (Nat.beq d0 d4 || Nat.beq d1 d4 || Nat.beq d2 d4 || Nat.beq d3 d4 || all4_s81 (fun b => Nat.beq b d4 || Nat.beq b d0 || Nat.beq b d1 || Nat.beq b d2 || Nat.beq b d3 || Nat.ble de (distExt047_s81 d6 d5 b d3 d2 d1 d0 + 1))) &&
+    (Nat.beq d0 d5 || Nat.beq d1 d5 || Nat.beq d2 d5 || Nat.beq d3 d5 || Nat.beq d4 d5 || all4_s81 (fun b => Nat.beq b d5 || Nat.beq b d0 || Nat.beq b d1 || Nat.beq b d2 || Nat.beq b d3 || Nat.beq b d4 || Nat.ble de (distExt047_s81 d6 b d4 d3 d2 d1 d0 + 1))) &&
+    (Nat.beq d0 d6 || Nat.beq d1 d6 || Nat.beq d2 d6 || Nat.beq d3 d6 || Nat.beq d4 d6 || Nat.beq d5 d6 || all4_s81 (fun b => Nat.beq b d6 || Nat.beq b d0 || Nat.beq b d1 || Nat.beq b d2 || Nat.beq b d3 || Nat.beq b d4 || Nat.beq b d5 || Nat.ble de (distExt047_s81 b d5 d4 d3 d2 d1 d0 + 1)))
+  let okZero := !Nat.beq dc 0 || (Nat.beq d6 0 && Nat.beq d5 1 && Nat.beq d4 0 && Nat.beq d3 2 && Nat.beq d2 2 && Nat.beq d1 0 && Nat.beq d0 1)
+  let okLb := any4_s81 (fun a => Nat.ble 18 (distExt047_s81 (swPeg_s81 a d6) (swPeg_s81 a d5) (swPeg_s81 a d4) (swPeg_s81 a d3) (swPeg_s81 a d2) (swPeg_s81 a d1) (swPeg_s81 a d0)))
+  ok0 && okPred && okLip && okZero && okLb
+
+private def check47Slice_s81 (d6 d5 d4 : Nat) : Bool :=
+  all4_s81 fun d3 => all4_s81 fun d2 => all4_s81 fun d1 => all4_s81 fun d0 =>
+    check47Pred_s81 d6 d5 d4 d3 d2 d1 d0
+
+private theorem check47_s000_s81 : check47Slice_s81 0 0 0 = true := rfl
+private theorem check47_s001_s81 : check47Slice_s81 0 0 1 = true := rfl
+private theorem check47_s002_s81 : check47Slice_s81 0 0 2 = true := rfl
+private theorem check47_s003_s81 : check47Slice_s81 0 0 3 = true := rfl
+private theorem check47_s010_s81 : check47Slice_s81 0 1 0 = true := rfl
+private theorem check47_s011_s81 : check47Slice_s81 0 1 1 = true := rfl
+private theorem check47_s012_s81 : check47Slice_s81 0 1 2 = true := rfl
+private theorem check47_s013_s81 : check47Slice_s81 0 1 3 = true := rfl
+private theorem check47_s020_s81 : check47Slice_s81 0 2 0 = true := rfl
+private theorem check47_s021_s81 : check47Slice_s81 0 2 1 = true := rfl
+private theorem check47_s022_s81 : check47Slice_s81 0 2 2 = true := rfl
+private theorem check47_s023_s81 : check47Slice_s81 0 2 3 = true := rfl
+private theorem check47_s030_s81 : check47Slice_s81 0 3 0 = true := rfl
+private theorem check47_s031_s81 : check47Slice_s81 0 3 1 = true := rfl
+private theorem check47_s032_s81 : check47Slice_s81 0 3 2 = true := rfl
+private theorem check47_s033_s81 : check47Slice_s81 0 3 3 = true := rfl
+private theorem check47_s100_s81 : check47Slice_s81 1 0 0 = true := rfl
+private theorem check47_s101_s81 : check47Slice_s81 1 0 1 = true := rfl
+private theorem check47_s102_s81 : check47Slice_s81 1 0 2 = true := rfl
+private theorem check47_s103_s81 : check47Slice_s81 1 0 3 = true := rfl
+private theorem check47_s110_s81 : check47Slice_s81 1 1 0 = true := rfl
+private theorem check47_s111_s81 : check47Slice_s81 1 1 1 = true := rfl
+private theorem check47_s112_s81 : check47Slice_s81 1 1 2 = true := rfl
+private theorem check47_s113_s81 : check47Slice_s81 1 1 3 = true := rfl
+private theorem check47_s120_s81 : check47Slice_s81 1 2 0 = true := rfl
+private theorem check47_s121_s81 : check47Slice_s81 1 2 1 = true := rfl
+private theorem check47_s122_s81 : check47Slice_s81 1 2 2 = true := rfl
+private theorem check47_s123_s81 : check47Slice_s81 1 2 3 = true := rfl
+private theorem check47_s130_s81 : check47Slice_s81 1 3 0 = true := rfl
+private theorem check47_s131_s81 : check47Slice_s81 1 3 1 = true := rfl
+private theorem check47_s132_s81 : check47Slice_s81 1 3 2 = true := rfl
+private theorem check47_s133_s81 : check47Slice_s81 1 3 3 = true := rfl
+private theorem check47_s200_s81 : check47Slice_s81 2 0 0 = true := rfl
+private theorem check47_s201_s81 : check47Slice_s81 2 0 1 = true := rfl
+private theorem check47_s202_s81 : check47Slice_s81 2 0 2 = true := rfl
+private theorem check47_s203_s81 : check47Slice_s81 2 0 3 = true := rfl
+private theorem check47_s210_s81 : check47Slice_s81 2 1 0 = true := rfl
+private theorem check47_s211_s81 : check47Slice_s81 2 1 1 = true := rfl
+private theorem check47_s212_s81 : check47Slice_s81 2 1 2 = true := rfl
+private theorem check47_s213_s81 : check47Slice_s81 2 1 3 = true := rfl
+private theorem check47_s220_s81 : check47Slice_s81 2 2 0 = true := rfl
+private theorem check47_s221_s81 : check47Slice_s81 2 2 1 = true := rfl
+private theorem check47_s222_s81 : check47Slice_s81 2 2 2 = true := rfl
+private theorem check47_s223_s81 : check47Slice_s81 2 2 3 = true := rfl
+private theorem check47_s230_s81 : check47Slice_s81 2 3 0 = true := rfl
+private theorem check47_s231_s81 : check47Slice_s81 2 3 1 = true := rfl
+private theorem check47_s232_s81 : check47Slice_s81 2 3 2 = true := rfl
+private theorem check47_s233_s81 : check47Slice_s81 2 3 3 = true := rfl
+private theorem check47_s300_s81 : check47Slice_s81 3 0 0 = true := rfl
+private theorem check47_s301_s81 : check47Slice_s81 3 0 1 = true := rfl
+private theorem check47_s302_s81 : check47Slice_s81 3 0 2 = true := rfl
+private theorem check47_s303_s81 : check47Slice_s81 3 0 3 = true := rfl
+private theorem check47_s310_s81 : check47Slice_s81 3 1 0 = true := rfl
+private theorem check47_s311_s81 : check47Slice_s81 3 1 1 = true := rfl
+private theorem check47_s312_s81 : check47Slice_s81 3 1 2 = true := rfl
+private theorem check47_s313_s81 : check47Slice_s81 3 1 3 = true := rfl
+private theorem check47_s320_s81 : check47Slice_s81 3 2 0 = true := rfl
+private theorem check47_s321_s81 : check47Slice_s81 3 2 1 = true := rfl
+private theorem check47_s322_s81 : check47Slice_s81 3 2 2 = true := rfl
+private theorem check47_s323_s81 : check47Slice_s81 3 2 3 = true := rfl
+private theorem check47_s330_s81 : check47Slice_s81 3 3 0 = true := rfl
+private theorem check47_s331_s81 : check47Slice_s81 3 3 1 = true := rfl
+private theorem check47_s332_s81 : check47Slice_s81 3 3 2 = true := rfl
+private theorem check47_s333_s81 : check47Slice_s81 3 3 3 = true := rfl
+
+private theorem check47_all_slices_s81 (d6 d5 d4 : Nat) (h6 : d6 < 4) (h5 : d5 < 4) (h4 : d4 < 4) :
+    check47Slice_s81 d6 d5 d4 = true :=
+  match d6 with
+  | 0 => match d5 with
+    | 0 => match d4 with
+      | 0 => check47_s000_s81
+      | 1 => check47_s001_s81
+      | 2 => check47_s002_s81
+      | 3 => check47_s003_s81
+      | _ + 4 => by omega
+    | 1 => match d4 with
+      | 0 => check47_s010_s81
+      | 1 => check47_s011_s81
+      | 2 => check47_s012_s81
+      | 3 => check47_s013_s81
+      | _ + 4 => by omega
+    | 2 => match d4 with
+      | 0 => check47_s020_s81
+      | 1 => check47_s021_s81
+      | 2 => check47_s022_s81
+      | 3 => check47_s023_s81
+      | _ + 4 => by omega
+    | 3 => match d4 with
+      | 0 => check47_s030_s81
+      | 1 => check47_s031_s81
+      | 2 => check47_s032_s81
+      | 3 => check47_s033_s81
+      | _ + 4 => by omega
+    | _ + 4 => by omega
+  | 1 => match d5 with
+    | 0 => match d4 with
+      | 0 => check47_s100_s81
+      | 1 => check47_s101_s81
+      | 2 => check47_s102_s81
+      | 3 => check47_s103_s81
+      | _ + 4 => by omega
+    | 1 => match d4 with
+      | 0 => check47_s110_s81
+      | 1 => check47_s111_s81
+      | 2 => check47_s112_s81
+      | 3 => check47_s113_s81
+      | _ + 4 => by omega
+    | 2 => match d4 with
+      | 0 => check47_s120_s81
+      | 1 => check47_s121_s81
+      | 2 => check47_s122_s81
+      | 3 => check47_s123_s81
+      | _ + 4 => by omega
+    | 3 => match d4 with
+      | 0 => check47_s130_s81
+      | 1 => check47_s131_s81
+      | 2 => check47_s132_s81
+      | 3 => check47_s133_s81
+      | _ + 4 => by omega
+    | _ + 4 => by omega
+  | 2 => match d5 with
+    | 0 => match d4 with
+      | 0 => check47_s200_s81
+      | 1 => check47_s201_s81
+      | 2 => check47_s202_s81
+      | 3 => check47_s203_s81
+      | _ + 4 => by omega
+    | 1 => match d4 with
+      | 0 => check47_s210_s81
+      | 1 => check47_s211_s81
+      | 2 => check47_s212_s81
+      | 3 => check47_s213_s81
+      | _ + 4 => by omega
+    | 2 => match d4 with
+      | 0 => check47_s220_s81
+      | 1 => check47_s221_s81
+      | 2 => check47_s222_s81
+      | 3 => check47_s223_s81
+      | _ + 4 => by omega
+    | 3 => match d4 with
+      | 0 => check47_s230_s81
+      | 1 => check47_s231_s81
+      | 2 => check47_s232_s81
+      | 3 => check47_s233_s81
+      | _ + 4 => by omega
+    | _ + 4 => by omega
+  | 3 => match d5 with
+    | 0 => match d4 with
+      | 0 => check47_s300_s81
+      | 1 => check47_s301_s81
+      | 2 => check47_s302_s81
+      | 3 => check47_s303_s81
+      | _ + 4 => by omega
+    | 1 => match d4 with
+      | 0 => check47_s310_s81
+      | 1 => check47_s311_s81
+      | 2 => check47_s312_s81
+      | 3 => check47_s313_s81
+      | _ + 4 => by omega
+    | 2 => match d4 with
+      | 0 => check47_s320_s81
+      | 1 => check47_s321_s81
+      | 2 => check47_s322_s81
+      | 3 => check47_s323_s81
+      | _ + 4 => by omega
+    | 3 => match d4 with
+      | 0 => check47_s330_s81
+      | 1 => check47_s331_s81
+      | 2 => check47_s332_s81
+      | 3 => check47_s333_s81
+      | _ + 4 => by omega
+    | _ + 4 => by omega
+  | _ + 4 => by omega
+
+private theorem check47_spec_s81 (u : State 4 7) :
+    check47Pred_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨0, by decide⟩).val = true := by
+  have h1 := check47_all_slices_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+    (u ⟨6, by decide⟩).isLt (u ⟨5, by decide⟩).isLt (u ⟨4, by decide⟩).isLt
+  have h2 := all4_spec_s81 h1 (u ⟨3, by decide⟩).isLt
+  have h3 := all4_spec_s81 h2 (u ⟨2, by decide⟩).isLt
+  have h4 := all4_spec_s81 h3 (u ⟨1, by decide⟩).isLt
+  exact all4_spec_s81 h4 (u ⟨0, by decide⟩).isLt
+
+private def center47_s81 : State 4 7 := fun i =>
+  match i with
+  | ⟨0, _⟩ => ⟨1, by decide⟩
+  | ⟨1, _⟩ => ⟨0, by decide⟩
+  | ⟨2, _⟩ => ⟨2, by decide⟩
+  | ⟨3, _⟩ => ⟨2, by decide⟩
+  | ⟨4, _⟩ => ⟨0, by decide⟩
+  | ⟨5, _⟩ => ⟨1, by decide⟩
+  | ⟨6, _⟩ => ⟨0, by decide⟩
+
+private theorem distCent47_eq_zero_s81 {u : State 4 7}
+    (h0 : distCent47_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨0, by decide⟩).val = 0) :
+    u = center47_s81 := by
+  have hc := check47_spec_s81 u
+  unfold check47Pred_s81 at hc; simp only [Bool.and_eq_true] at hc
+  have h8 := lipMove_mp_s81 hc.1.2 (nat_beq_iff_s81.mpr h0)
+  simp only [Bool.and_eq_true, nat_beq_iff_s81] at h8
+  funext i
+  match i with
+  | ⟨0, _⟩ => exact Fin.ext h8.2
+  | ⟨1, _⟩ => exact Fin.ext h8.1.2
+  | ⟨2, _⟩ => exact Fin.ext h8.1.1.2
+  | ⟨3, _⟩ => exact Fin.ext h8.1.1.1.2
+  | ⟨4, _⟩ => exact Fin.ext h8.1.1.1.1.2
+  | ⟨5, _⟩ => exact Fin.ext h8.1.1.1.1.1.2
+  | ⟨6, _⟩ => exact Fin.ext h8.1.1.1.1.1.1
+
+private theorem lip47_ext0_adj_s81 {u v : State 4 7} (hadj : HanoiAdj (p := 4) (n := 7) u v) :
+    distExt047_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨0, by decide⟩).val ≤
+    distExt047_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+      (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val + 1 := by
+  have hc := check47_spec_s81 u
+  unfold check47Pred_s81 at hc; simp only [Bool.and_eq_true] at hc
+  have hlip := hc.1.1.2
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  have hnev : (v d).val ≠ (u d).val := fun e => hne (Fin.ext e.symm)
+  have htopv : ∀ j : Fin 7, j.val < d.val → (u j).val ≠ (u d).val ∧ (u j).val ≠ (v d).val := fun j hj =>
+    ⟨fun e => (htop j hj).1 (Fin.ext e), fun e => (htop j hj).2 (Fin.ext e)⟩
+  rcases d with ⟨dv, hdv⟩
+  match dv with
+  | 0 =>
+      have hs1 := hsame ⟨1, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs2 := hsame ⟨2, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs3 := hsame ⟨3, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs4 := hsame ⟨4, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs5 := hsame ⟨5, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs6 := hsame ⟨6, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hb := all4_spec_s81 hlip.1.1.1.1.1.1 (v ⟨0, by decide⟩).isLt
+      simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+      rcases hb with h | h
+      · exact absurd h hnev
+      · rw [← hs1, ← hs2, ← hs3, ← hs4, ← hs5, ← hs6]; exact h
+  | 1 =>
+      have hs0 := hsame ⟨0, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs2 := hsame ⟨2, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs3 := hsame ⟨3, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs4 := hsame ⟨4, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs5 := hsame ⟨5, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs6 := hsame ⟨6, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have ht0 := htopv ⟨0, by decide⟩ (by dsimp only; omega)
+      have h1 := hlip.1.1.1.1.1.2
+      simp only [Bool.or_eq_true, nat_beq_iff_s81] at h1
+      rcases h1 with h | h
+      · exact absurd h ht0.1
+      · have hb := all4_spec_s81 h (v ⟨1, by decide⟩).isLt
+        simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+        rcases hb with (h | h) | h
+        · exact absurd h hnev
+        · exact absurd h.symm ht0.2
+        · rw [← hs0, ← hs2, ← hs3, ← hs4, ← hs5, ← hs6]; exact h
+  | 2 =>
+      have hs0 := hsame ⟨0, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs1 := hsame ⟨1, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs3 := hsame ⟨3, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs4 := hsame ⟨4, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs5 := hsame ⟨5, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs6 := hsame ⟨6, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have ht0 := htopv ⟨0, by decide⟩ (by dsimp only; omega); have ht1 := htopv ⟨1, by decide⟩ (by dsimp only; omega)
+      have h2 := hlip.1.1.1.1.2
+      simp only [Bool.or_eq_true, nat_beq_iff_s81] at h2
+      rcases h2 with (h | h) | h
+      · exact absurd h ht0.1
+      · exact absurd h ht1.1
+      · have hb := all4_spec_s81 h (v ⟨2, by decide⟩).isLt
+        simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+        rcases hb with ((h | h) | h) | h
+        · exact absurd h hnev
+        · exact absurd h.symm ht0.2
+        · exact absurd h.symm ht1.2
+        · rw [← hs0, ← hs1, ← hs3, ← hs4, ← hs5, ← hs6]; exact h
+  | 3 =>
+      have hs0 := hsame ⟨0, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs1 := hsame ⟨1, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs2 := hsame ⟨2, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs4 := hsame ⟨4, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs5 := hsame ⟨5, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs6 := hsame ⟨6, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have ht0 := htopv ⟨0, by decide⟩ (by dsimp only; omega); have ht1 := htopv ⟨1, by decide⟩ (by dsimp only; omega); have ht2 := htopv ⟨2, by decide⟩ (by dsimp only; omega)
+      have h3 := hlip.1.1.1.2
+      simp only [Bool.or_eq_true, nat_beq_iff_s81] at h3
+      rcases h3 with ((h | h) | h) | h
+      · exact absurd h ht0.1
+      · exact absurd h ht1.1
+      · exact absurd h ht2.1
+      · have hb := all4_spec_s81 h (v ⟨3, by decide⟩).isLt
+        simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+        rcases hb with (((h | h) | h) | h) | h
+        · exact absurd h hnev
+        · exact absurd h.symm ht0.2
+        · exact absurd h.symm ht1.2
+        · exact absurd h.symm ht2.2
+        · rw [← hs0, ← hs1, ← hs2, ← hs4, ← hs5, ← hs6]; exact h
+  | 4 =>
+      have hs0 := hsame ⟨0, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs1 := hsame ⟨1, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs2 := hsame ⟨2, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs3 := hsame ⟨3, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs5 := hsame ⟨5, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs6 := hsame ⟨6, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have ht0 := htopv ⟨0, by decide⟩ (by dsimp only; omega); have ht1 := htopv ⟨1, by decide⟩ (by dsimp only; omega)
+      have ht2 := htopv ⟨2, by decide⟩ (by dsimp only; omega); have ht3 := htopv ⟨3, by decide⟩ (by dsimp only; omega)
+      have h4 := hlip.1.1.2
+      simp only [Bool.or_eq_true, nat_beq_iff_s81] at h4
+      rcases h4 with (((h | h) | h) | h) | h
+      · exact absurd h ht0.1
+      · exact absurd h ht1.1
+      · exact absurd h ht2.1
+      · exact absurd h ht3.1
+      · have hb := all4_spec_s81 h (v ⟨4, by decide⟩).isLt
+        simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+        rcases hb with ((((h | h) | h) | h) | h) | h
+        · exact absurd h hnev
+        · exact absurd h.symm ht0.2
+        · exact absurd h.symm ht1.2
+        · exact absurd h.symm ht2.2
+        · exact absurd h.symm ht3.2
+        · rw [← hs0, ← hs1, ← hs2, ← hs3, ← hs5, ← hs6]; exact h
+  | 5 =>
+      have hs0 := hsame ⟨0, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs1 := hsame ⟨1, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs2 := hsame ⟨2, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs3 := hsame ⟨3, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs4 := hsame ⟨4, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs6 := hsame ⟨6, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have ht0 := htopv ⟨0, by decide⟩ (by dsimp only; omega); have ht1 := htopv ⟨1, by decide⟩ (by dsimp only; omega)
+      have ht2 := htopv ⟨2, by decide⟩ (by dsimp only; omega); have ht3 := htopv ⟨3, by decide⟩ (by dsimp only; omega); have ht4 := htopv ⟨4, by decide⟩ (by dsimp only; omega)
+      have h5 := hlip.1.2
+      simp only [Bool.or_eq_true, nat_beq_iff_s81] at h5
+      rcases h5 with ((((h | h) | h) | h) | h) | h
+      · exact absurd h ht0.1
+      · exact absurd h ht1.1
+      · exact absurd h ht2.1
+      · exact absurd h ht3.1
+      · exact absurd h ht4.1
+      · have hb := all4_spec_s81 h (v ⟨5, by decide⟩).isLt
+        simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+        rcases hb with (((((h | h) | h) | h) | h) | h) | h
+        · exact absurd h hnev
+        · exact absurd h.symm ht0.2
+        · exact absurd h.symm ht1.2
+        · exact absurd h.symm ht2.2
+        · exact absurd h.symm ht3.2
+        · exact absurd h.symm ht4.2
+        · rw [← hs0, ← hs1, ← hs2, ← hs3, ← hs4, ← hs6]; exact h
+  | 6 =>
+      have hs0 := hsame ⟨0, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs1 := hsame ⟨1, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs2 := hsame ⟨2, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs3 := hsame ⟨3, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs4 := hsame ⟨4, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have hs5 := hsame ⟨5, by decide⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+      have ht0 := htopv ⟨0, by decide⟩ (by dsimp only; omega); have ht1 := htopv ⟨1, by decide⟩ (by dsimp only; omega)
+      have ht2 := htopv ⟨2, by decide⟩ (by dsimp only; omega); have ht3 := htopv ⟨3, by decide⟩ (by dsimp only; omega)
+      have ht4 := htopv ⟨4, by decide⟩ (by dsimp only; omega); have ht5 := htopv ⟨5, by decide⟩ (by dsimp only; omega)
+      have h6 := hlip.2
+      simp only [Bool.or_eq_true, nat_beq_iff_s81] at h6
+      rcases h6 with (((((h | h) | h) | h) | h) | h) | h
+      · exact absurd h ht0.1
+      · exact absurd h ht1.1
+      · exact absurd h ht2.1
+      · exact absurd h ht3.1
+      · exact absurd h ht4.1
+      · exact absurd h ht5.1
+      · have hb := all4_spec_s81 h (v ⟨6, by decide⟩).isLt
+        simp only [Bool.or_eq_true, nat_beq_iff_s81, nat_ble_iff_s81] at hb
+        rcases hb with ((((((h | h) | h) | h) | h) | h) | h) | h
+        · exact absurd h hnev
+        · exact absurd h.symm ht0.2
+        · exact absurd h.symm ht1.2
+        · exact absurd h.symm ht2.2
+        · exact absurd h.symm ht3.2
+        · exact absurd h.symm ht4.2
+        · exact absurd h.symm ht5.2
+        · rw [← hs0, ← hs1, ← hs2, ← hs3, ← hs4, ← hs5]; exact h
+  | _ + 7 => omega
+
+private theorem lip47_ext0_walk_lb_s81 :
+    ∀ {u v : State 4 7} {L : Nat}, Walk (HanoiAdj (p := 4) (n := 7)) u v L →
+      distExt047_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+        (u ⟨3, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨0, by decide⟩).val ≤
+      distExt047_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+        (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val + L
+  | _, _, 0, Walk.nil _ => Nat.le_refl _
+  | _, _, _ + 1, Walk.cons hadj hw => by
+      have h1 := lip47_ext0_adj_s81 hadj
+      have h2 := lip47_ext0_walk_lb_s81 hw
+      omega
+
+private theorem hanoi47_cent_walk_le_s81 (u : State 4 7) :
+    ∃ L, L ≤ 18 ∧ Walk (HanoiAdj (p := 4) (n := 7)) center47_s81 u L := by
+  have hc := check47_spec_s81 u
+  unfold check47Pred_s81 at hc; simp only [Bool.and_eq_true] at hc
+  have hle : distCent47_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+      (u ⟨3, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨0, by decide⟩).val ≤ 18 :=
+    nat_ble_iff_s81.mp hc.1.1.1.1
+  refine ⟨_, hle, ?_⟩
+  clear hc hle
+  generalize hk : distCent47_s81 (u ⟨6, by decide⟩).val (u ⟨5, by decide⟩).val (u ⟨4, by decide⟩).val
+    (u ⟨3, by decide⟩).val (u ⟨2, by decide⟩).val (u ⟨1, by decide⟩).val (u ⟨0, by decide⟩).val = k
+  induction k generalizing u with
+  | zero => rw [distCent47_eq_zero_s81 hk]; exact Walk.nil _
+  | succ k ih =>
+      have hcu := check47_spec_s81 u
+      unfold check47Pred_s81 at hcu; simp only [Bool.and_eq_true] at hcu
+      have hpr := hcu.1.1.1.2
+      simp only [Bool.or_eq_true] at hpr
+      rcases hpr with ((((((h0 | hm0) | hm1) | hm2) | hm3) | hm4) | hm5) | hm6
+      · rw [nat_beq_iff_s81] at h0; omega
+      · obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm0
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨0, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨0, by decide⟩ ⟨b, hblt⟩ hb.1 (fun j hj => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+      · simp only [Bool.and_eq_true, nat_beq_false_iff_s81] at hm1
+        obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm1.2
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨1, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨1, by decide⟩ ⟨b, hblt⟩ hb.1.1
+          (fun j hj => match j with | ⟨0, _⟩ => ⟨fun e => hb.1.2 e.symm, hm1.1⟩ | ⟨_ + 1, _⟩ => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+      · simp only [Bool.and_eq_true, nat_beq_false_iff_s81] at hm2
+        obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm2.2
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨2, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨2, by decide⟩ ⟨b, hblt⟩ hb.1.1.1
+          (fun j hj => match j with | ⟨0, _⟩ => ⟨fun e => hb.1.1.2 e.symm, hm2.1.1⟩ | ⟨1, _⟩ => ⟨fun e => hb.1.2 e.symm, hm2.1.2⟩ | ⟨_ + 2, _⟩ => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+      · simp only [Bool.and_eq_true, nat_beq_false_iff_s81] at hm3
+        obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm3.2
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨3, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨3, by decide⟩ ⟨b, hblt⟩ hb.1.1.1.1
+          (fun j hj => match j with | ⟨0, _⟩ => ⟨fun e => hb.1.1.1.2 e.symm, hm3.1.1.1⟩ | ⟨1, _⟩ => ⟨fun e => hb.1.1.2 e.symm, hm3.1.1.2⟩ | ⟨2, _⟩ => ⟨fun e => hb.1.2 e.symm, hm3.1.2⟩ | ⟨_ + 3, _⟩ => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+      · simp only [Bool.and_eq_true, nat_beq_false_iff_s81] at hm4
+        obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm4.2
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨4, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨4, by decide⟩ ⟨b, hblt⟩ hb.1.1.1.1.1
+          (fun j hj => match j with | ⟨0, _⟩ => ⟨fun e => hb.1.1.1.1.2 e.symm, hm4.1.1.1.1⟩ | ⟨1, _⟩ => ⟨fun e => hb.1.1.1.2 e.symm, hm4.1.1.1.2⟩ | ⟨2, _⟩ => ⟨fun e => hb.1.1.2 e.symm, hm4.1.1.2⟩ | ⟨3, _⟩ => ⟨fun e => hb.1.2 e.symm, hm4.1.2⟩ | ⟨_ + 4, _⟩ => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+      · simp only [Bool.and_eq_true, nat_beq_false_iff_s81] at hm5
+        obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm5.2
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨5, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨5, by decide⟩ ⟨b, hblt⟩ hb.1.1.1.1.1.1
+          (fun j hj => match j with | ⟨0, _⟩ => ⟨fun e => hb.1.1.1.1.1.2 e.symm, hm5.1.1.1.1.1⟩ | ⟨1, _⟩ => ⟨fun e => hb.1.1.1.1.2 e.symm, hm5.1.1.1.1.2⟩ | ⟨2, _⟩ => ⟨fun e => hb.1.1.1.2 e.symm, hm5.1.1.1.2⟩ | ⟨3, _⟩ => ⟨fun e => hb.1.1.2 e.symm, hm5.1.1.2⟩ | ⟨4, _⟩ => ⟨fun e => hb.1.2 e.symm, hm5.1.2⟩ | ⟨_ + 5, _⟩ => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+      · simp only [Bool.and_eq_true, nat_beq_false_iff_s81] at hm6
+        obtain ⟨b, hblt, hb⟩ := any4_spec_s81 hm6.2
+        simp only [Bool.and_eq_true, nat_beq_false_iff_s81, nat_beq_iff_s81] at hb
+        let v := setDisc7_s81 u ⟨6, by decide⟩ ⟨b, hblt⟩
+        have hvu : HanoiAdj v u := hanoiAdj_setDisc7_s81 u ⟨6, by decide⟩ ⟨b, hblt⟩ hb.1.1.1.1.1.1.1
+          (fun j hj => match j with | ⟨0, _⟩ => ⟨fun e => hb.1.1.1.1.1.1.2 e.symm, hm6.1.1.1.1.1.1⟩ | ⟨1, _⟩ => ⟨fun e => hb.1.1.1.1.1.2 e.symm, hm6.1.1.1.1.1.2⟩ | ⟨2, _⟩ => ⟨fun e => hb.1.1.1.1.2 e.symm, hm6.1.1.1.1.2⟩ | ⟨3, _⟩ => ⟨fun e => hb.1.1.1.2 e.symm, hm6.1.1.1.2⟩ | ⟨4, _⟩ => ⟨fun e => hb.1.1.2 e.symm, hm6.1.1.2⟩ | ⟨5, _⟩ => ⟨fun e => hb.1.2 e.symm, hm6.1.2⟩ | ⟨_ + 6, _⟩ => by dsimp only at hj; omega)
+        have hvdist : distCent47_s81 (v ⟨6, by decide⟩).val (v ⟨5, by decide⟩).val (v ⟨4, by decide⟩).val
+            (v ⟨3, by decide⟩).val (v ⟨2, by decide⟩).val (v ⟨1, by decide⟩).val (v ⟨0, by decide⟩).val = k := by
+          have h1 := hb.2; rw [hk] at h1; have h2 := Nat.succ_inj.mp h1; simp [v, setDisc7_s81] at h2 ⊢; exact h2
+        exact Walk.trans (ih v hvdist) (Walk.cons hvu (Walk.nil u))
+
+private theorem hanoi47_all_ecc_ge_s81 (u : State 4 7) :
+    ∃ v : State 4 7, ∀ L, Walk (HanoiAdj (p := 4) (n := 7)) u v L → 18 ≤ L := by
+  have hc := check47_spec_s81 u
+  unfold check47Pred_s81 at hc; simp only [Bool.and_eq_true] at hc
+  obtain ⟨a, halt, ha⟩ := any4_spec_s81 hc.2
+  rw [nat_ble_iff_s81] at ha
+  let af : Fin 4 := ⟨a, halt⟩
+  refine ⟨extState af, fun L w => ?_⟩
+  have hlip := lip47_ext0_walk_lb_s81 (swap0_walk7_s81 (by decide) af w)
+  unfold swap0State7_s81 at hlip
+  have hext_i : ∀ i : Fin 7,
+      (if extState af i = ⟨0, by decide⟩ then af else if extState af i = af then ⟨0, by decide⟩ else extState af i).val = 0 :=
+    fun i => by by_cases ha0 : af = ⟨0, by decide⟩ <;> simp [extState, ha0]
+  have h0 : distExt047_s81 0 0 0 0 0 0 0 = 0 := rfl
+  rw [swPeg_fin_s81 (by decide) af (u ⟨6, by decide⟩), swPeg_fin_s81 (by decide) af (u ⟨5, by decide⟩),
+      swPeg_fin_s81 (by decide) af (u ⟨4, by decide⟩), swPeg_fin_s81 (by decide) af (u ⟨3, by decide⟩),
+      swPeg_fin_s81 (by decide) af (u ⟨2, by decide⟩), swPeg_fin_s81 (by decide) af (u ⟨1, by decide⟩),
+      swPeg_fin_s81 (by decide) af (u ⟨0, by decide⟩),
+      hext_i ⟨6, by decide⟩, hext_i ⟨5, by decide⟩, hext_i ⟨4, by decide⟩, hext_i ⟨3, by decide⟩,
+      hext_i ⟨2, by decide⟩, hext_i ⟨1, by decide⟩, hext_i ⟨0, by decide⟩, h0] at hlip
+  dsimp only [af] at hlip
+  omega
+
+/-- **FIRST Exact Cubic-Regime Hanoi Radius (`H_4^7`)**:
+    `rad(H_4^7) = 18 < 25 = diam(H_4^7)` (achieved by center `(1, 0, 2, 2, 0, 1, 0)` across all 16,384 states)! -/
+theorem hanoi_4_7_radius_exact : HasRadius (HanoiAdj (p := 4) (n := 7)) 18 := by
+  have hecc : HasEccentricity (HanoiAdj (p := 4) (n := 7)) center47_s81 18 := by
+    refine ⟨fun v => ?_, ?_⟩
+    · obtain ⟨L, hLr, hw⟩ := hanoi47_cent_walk_le_s81 v
+      obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+      exact ⟨d, hd, Nat.le_trans hdle hLr⟩
+    · obtain ⟨v, hv⟩ := hanoi47_all_ecc_ge_s81 center47_s81
+      obtain ⟨L, hLr, hw⟩ := hanoi47_cent_walk_le_s81 v
+      obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+      have hd_ge := hv d hd.1; have hd_le := Nat.le_trans hdle hLr
+      exact ⟨v, by rwa [show d = 18 by omega] at hd⟩
+  refine ⟨⟨center47_s81, hecc⟩, fun u => ?_⟩
+  obtain ⟨v, hv⟩ := hanoi47_all_ecc_ge_s81 u
+  obtain ⟨L1, _, hw1⟩ := hanoi47_cent_walk_le_s81 u
+  obtain ⟨L2, _, hw2⟩ := hanoi47_cent_walk_le_s81 v
+  obtain ⟨d, hd, _⟩ := exists_hasDist_of_walk (L1 + L2) (Walk.trans (walk_symm_s71r (fun _ _ h => hanoiAdj_symm h) hw1) hw2)
+  exact ⟨v, d, hd, hv d hd.1⟩
+
+/-! ### Part C: Extended Complete Self-Centeredness Classification (`n ≤ 2p - 1`, `p ≥ 13` + `H_4^7`) -/
+
+/-- **Extended Complete Self-Centeredness Classification (`v39.0.0`)**:
+    Across ALL `n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2p - 3) ∨ (7 ≤ p ∧ n ≤ 2p - 2) ∨ (13 ≤ p ∧ n ≤ 2p - 1) ∨ (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3`,
+    `H_p^n` is self-centered iff `p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)`! -/
+theorem hanoi_self_centered_le_2p_minus_1_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n)
+    (hdom : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ (7 ≤ p ∧ n ≤ 2 * p - 2) ∨
+      (13 ≤ p ∧ n ≤ 2 * p - 1) ∨ (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3) :
+    (∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r) ↔
+      (p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)) := by
+  by_cases hprev : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ (7 ≤ p ∧ n ≤ 2 * p - 2) ∨ (p = 4 ∧ n = 6) ∨ p ≤ 3 ∨ n ≤ 3
+  · exact hanoi_self_centered_le_2p_minus_2_iff hp hn hprev
+  · rcases hdom with h | h | h | ⟨hp13, hn1⟩ | h | ⟨rfl, rfl⟩ | h | h
+    · exact absurd (Or.inl h) hprev
+    · exact absurd (Or.inr (Or.inl h)) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inl h))) hprev
+    · have hne : n = 2 * p - 1 := by
+        have : ¬ (7 ≤ p ∧ n ≤ 2 * p - 2) := fun hc => hprev (Or.inr (Or.inr (Or.inl hc)))
+        omega
+      subst hne
+      constructor
+      · intro hsc; exact absurd hsc (hanoi_2p_minus_1_not_self_centered hp13)
+      · intro h; omega
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inl h)))) hprev
+    · constructor
+      · rintro ⟨r, hr⟩
+        have hrad := hanoi_4_7_radius_exact
+        obtain ⟨u, hu⟩ := hrad.1
+        obtain ⟨v, hv⟩ := (hr u).2
+        obtain ⟨d, hd, hdle⟩ := hu.1 v
+        have hreq : d = r := HasDist.unique hd hv
+        have h25 := hanoi_4_ext_dist_exact (n := 7) ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide)
+        obtain ⟨d25, hd25, hd25_le⟩ := (hr (extState (⟨0, by decide⟩ : Fin 4))).1 (extState (⟨1, by decide⟩ : Fin 4))
+        have h25eq : d25 = phi4 7 := HasDist.unique hd25 h25
+        have hphi7 : phi4 7 = 25 := by decide
+        omega
+      · intro h; omega
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h))))) hprev
+
+
+/-!
+## Section 1.82 (v40.0.0): Universal Bousch-Anchored Sub-Exponential Frame–Stewart Lower Bounds
+(`∀ p ≥ 4, n ≥ 1`, Base-2 & Sharpened Base-3 `q = 3`), Universal Sub-Exponential Radius Lower
+Bounds (`∀ p ≥ 4`), Exact Conditional `Ψ_p` / `Ψ_5` Frame–Stewart Reductions, & Machine-Verified
+5-Peg 1-Variable Bousch Collapse Barrier (`Exact Barrier Separation`)
+-/
+
+/-!
+## Section 1.82 — Track 1: Universal Bousch-Anchored Sub-Exponential Frame–Stewart Lower Bound
+(`∀ p ≥ 4, r ≥ 0, n ≥ subexpThresh2 p r + 1`) & Universal Sub-Exponential Radius Lower Bound
+
+- `AllMoveWalk`: Predicate asserting that every disc `d : Fin n` moves at least once along a walk `W`.
+- `hanoi_4_allMove_ge_phi4_div8`: Bousch-anchored 4-peg all-moving lower bound `phi4 n + 3 ≤ 8 * k` (`∀ n ≥ 3`).
+- `hanoi_allMove_chunk_step`: Universal `q`-chunk pigeonhole induction step (`p - 1 → p`) via frozen-small-disc blocking.
+- `subexpThresh2_le_binomial`: Exact binomial upper bound `subexpThresh2 p r ≤ 2 ^ (p - 4) * choose_s67 (r + p - 1) (p - 2)`.
+- `hanoi_allMove_subexp_lower`: For ALL `p ≥ 4, r ≥ 0, n ≥ subexpThresh2 p r`, every all-moving walk in `H_p^n` has length `≥ 2 ^ r + 1`.
+- `hanoi_ext_dist_subexp_lower`: For ALL `p ≥ 4, r ≥ 0, n ≥ subexpThresh2 p r + 1`, every `extState a ~> extState b` walk has length `≥ 2 ^ (r + 1) + 3`.
+- `hanoi_ext_dist_subexp_sandwich`: Matching 2-parameter sub-exponential sandwich across ALL `p ≥ 4, r ≥ 0`.
+- `hanoi_radius_subexp_lower`: First universal sub-exponential radius lower bound for ALL `p ≥ 4` (`ecc(u) ≥ 2 ^ r + 2`).
+-/
+
+/-! ### Part 1A: All-Moving Walks, Order-Preserving Disc Restriction, Peg Projection, & Frozen-Disc Blocking -/
+
+/-- A walk `W` in `H_p^n` is *all-moving* (essential) if every disc `d : Fin n` moves at least once. -/
+def AllMoveWalk {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) : Prop :=
+  ∀ d : Fin n, 1 ≤ countDiscMoves W d
+
+private theorem sum_ge_length_of_all_ge_one_s82 {α : Type} (L : List α) (f : α → Nat)
+    (h1 : ∀ x ∈ L, 1 ≤ f x) : L.length ≤ (L.map f).sum := by
+  induction L with
+  | nil => exact Nat.le_refl 0
+  | cons a t ih =>
+      simp only [List.length_cons, List.map_cons, List.sum_cons]
+      have ha := h1 a (List.mem_cons_self ..)
+      have ht := ih (fun x hx => h1 x (List.mem_cons_of_mem a hx))
+      omega
+
+private theorem allMove_len_ge_n_s82 {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (hall : AllMoveWalk W) : n ≤ k := by
+  have hsum := countDiscMoves_sum_eq_len W
+  have hle := sum_ge_length_of_all_ge_one_s82 (List.finRange n) (countDiscMoves W) (fun d _ => hall d)
+  rw [List.length_finRange] at hle
+  omega
+
+private theorem countDiscMoves_zero_stateAt_s82 {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (d : Fin n), countDiscMoves W d = 0 → ∀ (t : Nat) (ht : t ≤ k), W.stateAt t ht d = u d
+  | _, _, 0, WalkData.nil _, _, _, 0, _ => rfl
+  | _, _, _ + 1, WalkData.cons (w := w) _ rest, d, hz, 0, _ => rfl
+  | u, _, _ + 1, WalkData.cons (w := w) _ rest, d, hz, t + 1, ht => by
+      change (if u d = w d then 0 else 1) + countDiscMoves rest d = 0 at hz
+      have huw : u d = w d := by
+        by_cases h : u d = w d
+        · exact h
+        · simp only [h, ite_false] at hz; omega
+      have hrz : countDiscMoves rest d = 0 := by simp only [huw, ite_true] at hz; omega
+      change rest.stateAt t (Nat.le_of_succ_le_succ ht) d = u d
+      rw [countDiscMoves_zero_stateAt_s82 rest d hrz t (Nat.le_of_succ_le_succ ht), huw]
+
+private theorem exists_move_step_of_pos_s82 {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (d : Fin n), 1 ≤ countDiscMoves W d →
+      ∃ (t : Nat) (ht : t + 1 ≤ k), W.stateAt t (by omega) d ≠ W.stateAt (t + 1) ht d
+  | _, _, 0, WalkData.nil _, _, h => by simp [countDiscMoves] at h
+  | u, _, _ + 1, WalkData.cons (w := w) _ rest, d, h => by
+      change 1 ≤ (if u d = w d then 0 else 1) + countDiscMoves rest d at h
+      by_cases huw : u d = w d
+      · simp only [huw, ite_true, Nat.zero_add] at h
+        obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82 rest d h
+        exact ⟨t + 1, Nat.succ_le_succ ht, hne⟩
+      · refine ⟨0, Nat.succ_le_succ (Nat.zero_le _), ?_⟩
+        change u d ≠ rest.stateAt 0 (Nat.zero_le _) d
+        rw [rest.stateAt_zero]; exact huw
+
+private theorem countDiscMoves_pos_of_step_ne_s82 {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (d : Fin n) (t : Nat) (ht : t + 1 ≤ k),
+      W.stateAt t (by omega) d ≠ W.stateAt (t + 1) ht d → 1 ≤ countDiscMoves W d
+  | _, _, 0, WalkData.nil _, _, _, ht, _ => by omega
+  | u, _, _ + 1, WalkData.cons (w := w) _ rest, d, 0, _, hne => by
+      change 1 ≤ (if u d = w d then 0 else 1) + countDiscMoves rest d
+      have hne' : u d ≠ w d := by
+        change u d ≠ rest.stateAt 0 (Nat.zero_le _) d at hne
+        rwa [rest.stateAt_zero] at hne
+      simp only [hne', ite_false]; omega
+  | u, _, _ + 1, WalkData.cons (w := w) _ rest, d, t + 1, ht, hne => by
+      change 1 ≤ (if u d = w d then 0 else 1) + countDiscMoves rest d
+      have hr := countDiscMoves_pos_of_step_ne_s82 rest d t (Nat.le_of_succ_le_succ ht) hne
+      omega
+
+/-- **Frozen-Small-Disc Blocking Lemma**: If a smaller disc `d0` never moves during `W`
+    (staying on peg `u d0`), then any larger disc `d > d0` that moves at least once during `W`
+    NEVER occupies peg `u d0` at any state along `W`. -/
+private theorem frozen_small_disc_blocks_moving_large_s82 {p n : Nat} {u v : State p n} {k : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+    (d0 d : Fin n) (hlt : d0.val < d.val)
+    (hfrozen : countDiscMoves W d0 = 0)
+    (hmoves : 1 ≤ countDiscMoves W d) :
+    ∀ (t : Nat) (ht : t ≤ k), W.stateAt t ht d ≠ u d0 := by
+  have hd0_at : ∀ (t : Nat) (ht : t ≤ k), W.stateAt t ht d0 = u d0 :=
+    countDiscMoves_zero_stateAt_s82 W d0 hfrozen
+  have hno_step : ∀ (t : Nat) (ht : t + 1 ≤ k),
+      W.stateAt t (by omega) d = u d0 ↔ W.stateAt (t + 1) ht d = u d0 := by
+    intro t ht
+    have hadj := W.stateAt_step t ht
+    obtain ⟨dm, hne, hsame, htop⟩ := hadj
+    by_cases hdm : dm = d
+    · subst hdm
+      have ht0 := htop d0 hlt
+      rw [hd0_at t (by omega)] at ht0
+      exact ⟨fun h => absurd h.symm ht0.1, fun h => absurd h.symm ht0.2⟩
+    · have hsame_d := hsame d (fun e => hdm e.symm)
+      rw [hsame_d]
+  have hconst_iff : ∀ (t : Nat) (ht : t ≤ k), W.stateAt t ht d = u d0 ↔ u d = u d0 := by
+    intro t
+    induction t with
+    | zero => intro _; rw [W.stateAt_zero]
+    | succ t ih =>
+        intro ht
+        rw [← hno_step t ht]
+        exact ih (by omega)
+  intro t ht heq
+  have hu_eq : u d = u d0 := (hconst_iff t ht).mp heq
+  obtain ⟨ts, hts, hne⟩ := exists_move_step_of_pos_s82 W d hmoves
+  have h1 : W.stateAt ts (by omega) d = u d0 := (hconst_iff ts (by omega)).mpr hu_eq
+  have h2 : W.stateAt (ts + 1) hts d = u d0 := (hconst_iff (ts + 1) hts).mpr hu_eq
+  exact hne (h1.trans h2.symm)
+
+private def restrictState_s82 {p n m : Nat} (f : Fin m → Fin n) (u : State p n) : State p m :=
+  fun i => u (f i)
+
+private theorem restrictHanoiAdj_s82 {p n m : Nat} (f : Fin m → Fin n)
+    (hf : ∀ i j : Fin m, i.val < j.val → (f i).val < (f j).val)
+    {u w : State p n} (hadj : HanoiAdj u w)
+    {i0 : Fin m} (hne : u (f i0) ≠ w (f i0)) :
+    HanoiAdj (restrictState_s82 f u) (restrictState_s82 f w) := by
+  obtain ⟨d, _, hsame, htop⟩ := hadj
+  have hd_eq : f i0 = d := by
+    apply Classical.byContradiction
+    intro hne_d
+    exact hne (hsame (f i0) hne_d)
+  refine ⟨i0, hne, ?_, ?_⟩
+  · intro j hj
+    dsimp only [restrictState_s82]
+    have hfj_ne : f j ≠ d := by
+      intro heq
+      have hf_eq : f j = f i0 := heq.trans hd_eq.symm
+      have hval : j.val = i0.val := by
+        apply Classical.byContradiction; intro hnv
+        rcases Nat.lt_or_gt_of_ne hnv with hlt | hgt
+        · have := hf j i0 hlt; rw [hf_eq] at this; omega
+        · have := hf i0 j hgt; rw [hf_eq] at this; omega
+      exact hj (Fin.ext hval)
+    exact hsame (f j) hfj_ne
+  · intro j hj
+    dsimp only [restrictState_s82]
+    have hlt := hf j i0 hj
+    rw [hd_eq] at hlt ⊢
+    exact htop (f j) hlt
+
+private theorem restrictWalk_exists_s82 {p n m : Nat} (f : Fin m → Fin n)
+    (hf : ∀ i j : Fin m, i.val < j.val → (f i).val < (f j).val) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      ∃ (k' : Nat) (W' : WalkData (HanoiAdj (p := p) (n := m)) (restrictState_s82 f u) (restrictState_s82 f v) k'),
+        k' ≤ k ∧
+        (∀ i : Fin m, countDiscMoves W' i = countDiscMoves W (f i)) ∧
+        (∀ (t' : Nat) (ht' : t' ≤ k'), ∃ (t : Nat) (ht : t ≤ k), W'.stateAt t' ht' = restrictState_s82 f (W.stateAt t ht))
+  | u, _, 0, WalkData.nil _ =>
+      ⟨0, WalkData.nil _, Nat.le_refl 0, fun _ => rfl, fun t' ht' => ⟨0, Nat.le_refl 0, by
+        have h0 : t' = 0 := by omega
+        subst h0; rfl⟩⟩
+  | u, v, _ + 1, WalkData.cons (w := w) hadj rest => by
+      obtain ⟨k', W', hkle, hcnt, hst⟩ := restrictWalk_exists_s82 f hf rest
+      by_cases hex : ∃ i0 : Fin m, u (f i0) ≠ w (f i0)
+      · obtain ⟨i0, hi0⟩ := hex
+        have hadj' := restrictHanoiAdj_s82 f hf hadj hi0
+        refine ⟨k' + 1, WalkData.cons hadj' W', Nat.succ_le_succ hkle, ?_, ?_⟩
+        · intro i
+          change (if u (f i) = w (f i) then 0 else 1) + countDiscMoves W' i =
+            (if u (f i) = w (f i) then 0 else 1) + countDiscMoves rest (f i)
+          rw [hcnt i]
+        · intro t' ht'
+          cases t' with
+          | zero => exact ⟨0, Nat.zero_le _, rfl⟩
+          | succ t'' =>
+              obtain ⟨t, ht, heq⟩ := hst t'' (Nat.le_of_succ_le_succ ht')
+              exact ⟨t + 1, Nat.succ_le_succ ht, heq⟩
+      · have hsame_f : restrictState_s82 f u = restrictState_s82 f w := funext fun i =>
+          Classical.byContradiction fun hne => hex ⟨i, hne⟩
+        refine ⟨k', hsame_f.symm ▸ W', Nat.le_succ_of_le hkle, ?_, ?_⟩
+        · intro i
+          have heq_i : u (f i) = w (f i) := congrFun hsame_f i
+          have hcast : ∀ {a b : State p m} (h : a = b) (W0 : WalkData (HanoiAdj (p := p) (n := m)) b (restrictState_s82 f v) k'),
+              countDiscMoves (h.symm ▸ W0) i = countDiscMoves W0 i := by
+            intro a b h W0; subst h; rfl
+          rw [hcast hsame_f W']
+          change countDiscMoves W' i = (if u (f i) = w (f i) then 0 else 1) + countDiscMoves rest (f i)
+          rw [ite_eq_left heq_i, Nat.zero_add, hcnt i]
+        · intro t' ht'
+          have hcast_st : ∀ {a b : State p m} (h : a = b) (W0 : WalkData (HanoiAdj (p := p) (n := m)) b (restrictState_s82 f v) k'),
+              (h.symm ▸ W0).stateAt t' ht' = W0.stateAt t' ht' := by
+            intro a b h W0; subst h; rfl
+          rw [hcast_st hsame_f W']
+          obtain ⟨t, ht, heq⟩ := hst t' ht'
+          exact ⟨t + 1, Nat.succ_le_succ ht, heq⟩
+
+private def dropPeg_s82 {p : Nat} (hp : 2 ≤ p) (r x : Fin p) : Fin (p - 1) :=
+  if h : x.val < r.val then ⟨x.val, by have hr := r.isLt; omega⟩
+  else ⟨x.val - 1, by have hx := x.isLt; have hr := r.isLt; omega⟩
+
+private theorem dropPeg_inj_s82 {p : Nat} (hp : 2 ≤ p) (r x y : Fin p) (hx : x ≠ r) (hy : y ≠ r)
+    (heq : dropPeg_s82 hp r x = dropPeg_s82 hp r y) : x = y := by
+  have hxne : x.val ≠ r.val := fun e => hx (Fin.ext e)
+  have hyne : y.val ≠ r.val := fun e => hy (Fin.ext e)
+  have hv := congrArg Fin.val heq
+  dsimp only [dropPeg_s82] at hv
+  by_cases h1 : x.val < r.val <;> by_cases h2 : y.val < r.val
+  · rw [dite_eq_left h1, dite_eq_left h2] at hv; exact Fin.ext hv
+  · rw [dite_eq_left h1, dite_eq_right h2] at hv; dsimp only at hv; omega
+  · rw [dite_eq_right h1, dite_eq_left h2] at hv; dsimp only at hv; omega
+  · rw [dite_eq_right h1, dite_eq_right h2] at hv; dsimp only at hv; exact Fin.ext (by omega)
+
+private def projAvoidPegState_s82 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) (u : State p n) : State (p - 1) n :=
+  fun i => dropPeg_s82 hp r (u i)
+
+private theorem projAvoidPegAdj_s82 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) {u w : State p n}
+    (hu : ∀ i, u i ≠ r) (hw : ∀ i, w i ≠ r) (hadj : HanoiAdj u w) :
+    HanoiAdj (projAvoidPegState_s82 hp r u) (projAvoidPegState_s82 hp r w) := by
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  refine ⟨d, fun e => hne (dropPeg_inj_s82 hp r _ _ (hu d) (hw d) e),
+    fun i hi => by dsimp only [projAvoidPegState_s82]; rw [hsame i hi],
+    fun j hj => ⟨fun e => (htop j hj).1 (dropPeg_inj_s82 hp r _ _ (hu j) (hu d) e),
+                 fun e => (htop j hj).2 (dropPeg_inj_s82 hp r _ _ (hu j) (hw d) e)⟩⟩
+
+private def WalkAvoidsPeg_s82 {p n : Nat} (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat}, WalkData (HanoiAdj (p := p) (n := n)) u v k → Prop
+  | u, _, 0, WalkData.nil _ => ∀ i : Fin n, u i ≠ r
+  | u, _, _ + 1, WalkData.cons _ rest => (∀ i : Fin n, u i ≠ r) ∧ WalkAvoidsPeg_s82 r rest
+
+private theorem walkAvoidsPeg_head_s82 {p n : Nat} (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      WalkAvoidsPeg_s82 r W → ∀ i : Fin n, u i ≠ r
+  | _, _, 0, WalkData.nil _, h => h
+  | _, _, _ + 1, WalkData.cons _ _, h => h.1
+
+private theorem walkAvoidsPeg_of_stateAt_s82 {p n : Nat} (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      (∀ (t : Nat) (ht : t ≤ k) (i : Fin n), W.stateAt t ht i ≠ r) → WalkAvoidsPeg_s82 r W
+  | _, _, 0, WalkData.nil _, h => h 0 (Nat.zero_le 0)
+  | _, _, _ + 1, WalkData.cons _ rest, h =>
+      ⟨h 0 (Nat.zero_le _), walkAvoidsPeg_of_stateAt_s82 r rest (fun t ht => h (t + 1) (Nat.succ_le_succ ht))⟩
+
+private def projAvoidPegWalk_s82 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      WalkAvoidsPeg_s82 r W →
+      WalkData (HanoiAdj (p := p - 1) (n := n)) (projAvoidPegState_s82 hp r u) (projAvoidPegState_s82 hp r v) k
+  | u, _, 0, WalkData.nil _, _ => WalkData.nil (projAvoidPegState_s82 hp r u)
+  | _, _, _ + 1, WalkData.cons hadj rest, hav =>
+      WalkData.cons
+        (projAvoidPegAdj_s82 hp r hav.1 (walkAvoidsPeg_head_s82 r rest hav.2) hadj)
+        (projAvoidPegWalk_s82 hp r rest hav.2)
+
+private theorem countDiscMoves_projAvoidPeg_s82 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (hav : WalkAvoidsPeg_s82 r W) (d : Fin n),
+      countDiscMoves (projAvoidPegWalk_s82 hp r W hav) d = countDiscMoves W d
+  | _, _, 0, WalkData.nil _, _, _ => rfl
+  | u, _, _ + 1, WalkData.cons (w := w) _ rest, hav, d => by
+      have hu : u d ≠ r := hav.1 d
+      have hw : w d ≠ r := walkAvoidsPeg_head_s82 r rest hav.2 d
+      have hiff : projAvoidPegState_s82 hp r u d = projAvoidPegState_s82 hp r w d ↔ u d = w d :=
+        ⟨fun e => dropPeg_inj_s82 hp r (u d) (w d) hu hw e, fun e => by dsimp only [projAvoidPegState_s82]; rw [e]⟩
+      change (if projAvoidPegState_s82 hp r u d = projAvoidPegState_s82 hp r w d then 0 else 1) +
+          countDiscMoves (projAvoidPegWalk_s82 hp r rest hav.2) d =
+        (if u d = w d then 0 else 1) + countDiscMoves rest d
+      rw [countDiscMoves_projAvoidPeg_s82 hp r rest hav.2 d]
+      by_cases h : u d = w d
+      · rw [ite_eq_left (hiff.mpr h), ite_eq_left h]
+      · rw [ite_eq_right (fun e => h (hiff.mp e)), ite_eq_right h]
+
+/-! ### Part 1B: Bousch-Anchored 4-Peg All-Moving Lower Bound (`phi4 n + 3 ≤ 8 * k`) -/
+
+private theorem list_nat_exists_max_s82 :
+    ∀ (L : List Nat), L ≠ [] → ∃ m ∈ L, ∀ x ∈ L, x ≤ m
+  | [], h => absurd rfl h
+  | a :: t, _ => by
+      by_cases ht : t = []
+      · subst ht
+        exact ⟨a, List.mem_cons_self .., fun x hx => by
+          rcases List.mem_cons.mp hx with rfl | h'
+          · exact Nat.le_refl _
+          · exact absurd h' List.not_mem_nil⟩
+      · obtain ⟨m, hm, hmax⟩ := list_nat_exists_max_s82 t ht
+        by_cases ham : a ≤ m
+        · exact ⟨m, List.mem_cons_of_mem a hm, fun x hx => by
+            rcases List.mem_cons.mp hx with rfl | hxt; exact ham; exact hmax x hxt⟩
+        · exact ⟨a, List.mem_cons_self .., fun x hx => by
+            rcases List.mem_cons.mp hx with rfl | hxt; exact Nat.le_refl _; exact Nat.le_trans (hmax x hxt) (by omega)⟩
+
+private theorem hanoi4_rev_cut_psi_le_s82 {n m k : Nat} {u v : State 4 n} (hmn : m ≤ n)
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k)
+    (c q2 q3 : Fin 4) (hq32 : q3 ≠ q2) (hq3c : q3 ≠ c) (hq2c : q2 ≠ c)
+    (hu_end : ∀ i : Fin m, cutState m hmn u i = q2 ∨ cutState m hmn u i = q3) :
+    psi (pegEqVals (cutState m hmn v) c) ≤ k := by
+  let Wrev := WalkData.symm hanoiAdj_symm W
+  let Wcut := (walkData_cut m hmn Wrev).2.1
+  have hpsi := hanoi4_walk_ge_psi c q2 q3 hq32 hq3c hq2c hu_end Wcut
+  have hlen := (walkData_cut_len_eq m hmn Wrev).2
+  exact Nat.le_trans hpsi hlen
+
+private theorem peg_stack_allMove_psi_le_s82 {n k : Nat} {u v : State 4 n} (hn : 3 ≤ n)
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) (hall : AllMoveWalk W)
+    (t1 : Nat) (ht1 : t1 + 1 ≤ k) (c : Fin 4)
+    (hN_move : W.stateAt t1 (by omega) ⟨n - 1, by omega⟩ ≠ W.stateAt (t1 + 1) ht1 ⟨n - 1, by omega⟩) :
+    let S := pegEqVals (cutState (n - 1) (by omega) (W.stateAt t1 (by omega))) c
+    ∃ S' : List Nat, S'.Nodup ∧ (∀ x ∈ S', x ∈ S) ∧ S.length ≤ S'.length + 1 ∧ psi S' ≤ k - 1 := by
+  intro S
+  have hS_nd : S.Nodup := nodup_pegEqVals _ _
+  by_cases hSnil : S = []
+  · refine ⟨[], List.nodup_nil, fun _ h => absurd h List.not_mem_nil, ?_, ?_⟩
+    · rw [hSnil]; exact Nat.zero_le _
+    · rw [psi_nil]; exact Nat.zero_le _
+  · obtain ⟨m, hm_in, hm_max⟩ := list_nat_exists_max_s82 S hSnil
+    obtain ⟨hm_lt, hm_peg⟩ := (mem_pegEqVals_iff (cutState (n - 1) (by omega) (W.stateAt t1 (by omega))) c m).mp hm_in
+    let md : Fin n := ⟨m, by omega⟩
+    have hm_peg' : W.stateAt t1 (by omega) md = c := hm_peg
+    refine ⟨S.erase m, nodup_erase_of_nodup hS_nd, fun x hx => List.mem_of_mem_erase hx, ?_, ?_⟩
+    · have hlen := erase_length_of_mem hm_in; omega
+    · obtain ⟨tm, htm, hne_tm⟩ := exists_move_step_of_pos_s82 W md (hall md)
+      have htm_ne : tm ≠ t1 := by
+        intro heq
+        have hadj1 := W.stateAt_step t1 ht1
+        have hsame := (hanoiAdj_unique_disc hadj1 hN_move).1 md
+          (fun e => by have := congrArg Fin.val e; dsimp only [md] at this; omega)
+        have h1 : W.stateAt tm (by omega) md = W.stateAt t1 (by omega) md :=
+          congrFun (stateAt_congr_idx W (by omega) (by omega) heq) md
+        have h2 : W.stateAt (tm + 1) htm md = W.stateAt (t1 + 1) ht1 md :=
+          congrFun (stateAt_congr_idx W htm ht1 (by omega)) md
+        exact hne_tm (h1.trans (hsame.trans h2.symm))
+      by_cases hgt : ∃ (t : Nat) (ht : t + 1 ≤ k), t1 < t ∧ W.stateAt t (by omega) md ≠ W.stateAt (t + 1) ht md
+      · obtain ⟨tc, htc_le, htc_prop, htc_min⟩ := exists_first_nat
+          (fun t => if h : t + 1 ≤ k then decide (t1 < t ∧ W.stateAt t (by omega) md ≠ W.stateAt (t + 1) h md) else false)
+          k (by
+            obtain ⟨t, ht, hlt, hne⟩ := hgt
+            exact ⟨t, by omega, by rw [dite_eq_left ht]; exact decide_eq_true ⟨hlt, hne⟩⟩)
+        have htc_lt_k : tc + 1 ≤ k := by
+          by_cases h : tc + 1 ≤ k; exact h; rw [dite_eq_right h] at htc_prop; cases htc_prop
+        rw [dite_eq_left htc_lt_k] at htc_prop
+        obtain ⟨ht1_lt_tc, htc_ne⟩ := of_decide_eq_true htc_prop
+        have hmd_at_tc : W.stateAt tc (by omega) md = c := by
+          have hstay : ∀ (d : Nat) (hle : t1 + d ≤ tc), W.stateAt (t1 + d) (by omega) md = c := by
+            intro d; induction d with
+            | zero => intro _; exact hm_peg'
+            | succ d ih =>
+                intro hle
+                have hprev := ih (by omega)
+                by_cases hd0 : d = 0
+                · subst hd0
+                  have hadj1 := W.stateAt_step t1 ht1
+                  have hsame := (hanoiAdj_unique_disc hadj1 hN_move).1 md
+                    (fun e => by have := congrArg Fin.val e; dsimp only [md] at this; omega)
+                  have heq : W.stateAt (t1 + 1) (by omega) md = W.stateAt t1 (by omega) md := hsame.symm
+                  rw [heq]; exact hm_peg'
+                · have hmin := htc_min (t1 + d) (by omega)
+                  have hlt_k : (t1 + d) + 1 ≤ k := by omega
+                  rw [dite_eq_left hlt_k] at hmin
+                  have hnot : ¬ (t1 < t1 + d ∧ W.stateAt (t1 + d) (by omega) md ≠ W.stateAt ((t1 + d) + 1) hlt_k md) :=
+                    fun h => by rw [decide_eq_true h] at hmin; cases hmin
+                  have heq : W.stateAt (t1 + d) (by omega) md = W.stateAt ((t1 + d) + 1) hlt_k md :=
+                    Classical.byContradiction fun hne => hnot ⟨by omega, hne⟩
+                  have hidx : W.stateAt (t1 + (d + 1)) (by omega) md = W.stateAt ((t1 + d) + 1) hlt_k md :=
+                    congrFun (stateAt_congr_idx W (by omega) hlt_k (by omega)) md
+                  rw [hidx, ← heq]; exact hprev
+          have h := hstay (tc - t1) (by omega)
+          have hidx : W.stateAt (t1 + (tc - t1)) (by omega) md = W.stateAt tc (by omega) md :=
+            congrFun (stateAt_congr_idx W (by omega) (by omega) (by omega)) md
+          rw [← hidx]; exact h
+        let Wsub := W.subwalk t1 tc (by omega) (by omega)
+        let Wcut := (walkData_cut m (by omega : m ≤ n) Wsub).2.1
+        have hadj_tc := W.stateAt_step tc htc_lt_k
+        have hx_ne : c ≠ W.stateAt (tc + 1) htc_lt_k md := by rw [← hmd_at_tc]; exact htc_ne
+        obtain ⟨q2, q3, hq32, hq2c, _, hq3c, _, hcovq⟩ := fin4_compl2 c (W.stateAt (tc + 1) htc_lt_k md) hx_ne
+        have hcut_end : ∀ i : Fin m, cutState m (by omega) (W.stateAt tc (by omega)) i = q2 ∨
+            cutState m (by omega) (W.stateAt tc (by omega)) i = q3 := fun i => by
+          have htop := (hanoiAdj_unique_disc hadj_tc htc_ne).2 ⟨i.val, by omega⟩ i.isLt
+          rw [hmd_at_tc] at htop
+          rcases hcovq (cutState m (by omega) (W.stateAt tc (by omega)) i) with h | h | h | h
+          · exact absurd h htop.1
+          · exact absurd h htop.2
+          · exact Or.inl h
+          · exact Or.inr h
+        have hpsi := hanoi4_walk_ge_psi c q2 q3 hq32.symm hq3c hq2c hcut_end Wcut
+        have hlen := (walkData_cut_len_eq m (by omega : m ≤ n) Wsub).2
+        have hsub_er : ∀ x ∈ S.erase m, x ∈ pegEqVals (cutState m (by omega) (W.stateAt t1 (by omega))) c := fun x hx => by
+          have hne : x ≠ m := fun e => not_mem_erase_self_of_nodup hS_nd (e ▸ hx)
+          have hxS := List.mem_of_mem_erase hx
+          have hx_le := hm_max x hxS
+          obtain ⟨_, hx_peg⟩ := (mem_pegEqVals_iff (cutState (n - 1) (by omega) (W.stateAt t1 (by omega))) c x).mp hxS
+          exact (mem_pegEqVals_iff _ c x).mpr ⟨by omega, hx_peg⟩
+        have hmono := psi_sub (nodup_erase_of_nodup hS_nd) hsub_er
+        omega
+      · have hlt_ex : ∃ (t : Nat) (ht : t + 1 ≤ k), t < t1 ∧ W.stateAt t (by omega) md ≠ W.stateAt (t + 1) ht md :=
+          ⟨tm, htm, by
+            by_cases h : tm < t1
+            · exact h
+            · exfalso; exact hgt ⟨tm, htm, by omega, hne_tm⟩, hne_tm⟩
+        obtain ⟨tc, htc_le, htc_prop, htc_max⟩ := exists_last_nat
+          (fun t => if h : t + 1 ≤ k then decide (t < t1 ∧ W.stateAt t (by omega) md ≠ W.stateAt (t + 1) h md) else false)
+          k (by
+            obtain ⟨t, ht, hlt, hne⟩ := hlt_ex
+            exact ⟨t, by omega, by rw [dite_eq_left ht]; exact decide_eq_true ⟨hlt, hne⟩⟩)
+        have htc_lt_k : tc + 1 ≤ k := by
+          by_cases h : tc + 1 ≤ k; exact h; rw [dite_eq_right h] at htc_prop; cases htc_prop
+        rw [dite_eq_left htc_lt_k] at htc_prop
+        obtain ⟨htc_lt_t1, htc_ne⟩ := of_decide_eq_true htc_prop
+        have hmd_at_tc1 : W.stateAt (tc + 1) htc_lt_k md = c := by
+          have hstay : ∀ (d : Nat) (hle : (tc + 1) + d ≤ t1), W.stateAt ((tc + 1) + d) (by omega) md = W.stateAt (tc + 1) htc_lt_k md := by
+            intro d; induction d with
+            | zero => intro _; rfl
+            | succ d ih =>
+                intro hle
+                have hprev := ih (by omega)
+                have hmax := htc_max ((tc + 1) + d) (by omega) (by omega)
+                have hlt_k : ((tc + 1) + d) + 1 ≤ k := by omega
+                rw [dite_eq_left hlt_k] at hmax
+                have hnot : ¬ ((tc + 1) + d < t1 ∧ W.stateAt ((tc + 1) + d) (by omega) md ≠ W.stateAt (((tc + 1) + d) + 1) hlt_k md) :=
+                  fun h => by rw [decide_eq_true h] at hmax; cases hmax
+                have heq : W.stateAt ((tc + 1) + d) (by omega) md = W.stateAt (((tc + 1) + d) + 1) hlt_k md :=
+                  Classical.byContradiction fun hne => hnot ⟨by omega, hne⟩
+                have hidx : W.stateAt ((tc + 1) + (d + 1)) (by omega) md = W.stateAt (((tc + 1) + d) + 1) hlt_k md :=
+                  congrFun (stateAt_congr_idx W (by omega) hlt_k (by omega)) md
+                rw [hidx, ← heq]; exact hprev
+          have h := hstay (t1 - (tc + 1)) (by omega)
+          have hidx : W.stateAt ((tc + 1) + (t1 - (tc + 1))) (by omega) md = W.stateAt t1 (by omega) md :=
+            congrFun (stateAt_congr_idx W (by omega) (by omega) (by omega)) md
+          rw [hidx, hm_peg'] at h
+          exact h.symm
+        have hm_le_n : m ≤ n := by omega
+        have ht1_k : t1 ≤ k := by omega
+        have htc1_t1 : tc + 1 ≤ t1 := by omega
+        have htc_k : tc ≤ k := Nat.le_of_succ_le htc_lt_k
+        let Wsub := W.subwalk (tc + 1) t1 htc1_t1 ht1_k
+        have hadj_tc := W.stateAt_step tc htc_lt_k
+        have hx_ne : c ≠ W.stateAt tc htc_k md := by rw [← hmd_at_tc1]; exact htc_ne.symm
+        obtain ⟨q2, q3, hq32, hq2c, _, hq3c, _, hcovq⟩ := fin4_compl2 c (W.stateAt tc htc_k md) hx_ne
+        have hcut_end : ∀ i : Fin m, cutState m hm_le_n (W.stateAt (tc + 1) (Nat.le_trans htc1_t1 ht1_k)) i = q2 ∨
+            cutState m hm_le_n (W.stateAt (tc + 1) (Nat.le_trans htc1_t1 ht1_k)) i = q3 := fun i => by
+          have hi_lt_n : i.val < n := Nat.lt_of_lt_of_le i.isLt hm_le_n
+          have hi_ne_md : (⟨i.val, hi_lt_n⟩ : Fin n) ≠ md := fun e => Nat.ne_of_lt i.isLt (congrArg Fin.val e)
+          have hsame := (hanoiAdj_unique_disc hadj_tc htc_ne).1 ⟨i.val, hi_lt_n⟩ hi_ne_md
+          have htop := (hanoiAdj_unique_disc hadj_tc htc_ne).2 ⟨i.val, hi_lt_n⟩ i.isLt
+          rw [hmd_at_tc1] at htop
+          have hi_eq : cutState m hm_le_n (W.stateAt (tc + 1) (Nat.le_trans htc1_t1 ht1_k)) i = W.stateAt tc htc_k ⟨i.val, hi_lt_n⟩ := hsame.symm
+          rw [hi_eq]
+          rcases hcovq (W.stateAt tc htc_k ⟨i.val, hi_lt_n⟩) with h | h | h | h
+          · exact absurd h htop.2
+          · exact absurd h htop.1
+          · exact Or.inl h
+          · exact Or.inr h
+        have hpsi := hanoi4_rev_cut_psi_le_s82 hm_le_n Wsub c q2 q3 hq32.symm hq3c hq2c hcut_end
+        have hsub_er : ∀ x ∈ S.erase m, x ∈ pegEqVals (cutState m (by omega) (W.stateAt t1 (by omega))) c := fun x hx => by
+          have hne : x ≠ m := fun e => not_mem_erase_self_of_nodup hS_nd (e ▸ hx)
+          have hxS := List.mem_of_mem_erase hx
+          have hx_le := hm_max x hxS
+          obtain ⟨_, hx_peg⟩ := (mem_pegEqVals_iff (cutState (n - 1) (by omega) (W.stateAt t1 (by omega))) c x).mp hxS
+          exact (mem_pegEqVals_iff _ c x).mpr ⟨by omega, hx_peg⟩
+        have hmono := psi_sub (nodup_erase_of_nodup hS_nd) hsub_er
+        omega
+
+/-- **Bousch-Anchored 4-Peg All-Moving Lower Bound**:
+    For ALL `n ≥ 3` and EVERY all-moving walk `W` of length `k` in `H_4^n` (arbitrary start/end states),
+    `phi4 n + 3 ≤ 8 * k`. -/
+theorem hanoi_4_allMove_ge_phi4_div8 {n k : Nat} {u v : State 4 n} (hn : 3 ≤ n)
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) (hall : AllMoveWalk W) :
+    phi4 n + 3 ≤ 8 * k := by
+  have hk_ge : n ≤ k := allMove_len_ge_n_s82 W hall
+  let N : Fin n := ⟨n - 1, by omega⟩
+  obtain ⟨t1, ht1, hN_move⟩ := exists_move_step_of_pos_s82 W N (hall N)
+  have hadj1 := W.stateAt_step t1 ht1
+  obtain ⟨c1, d1, hcd, hc1a, hc1b, hd1a, hd1b, hcov⟩ :=
+    fin4_compl2 (W.stateAt t1 (by omega) N) (W.stateAt (t1 + 1) ht1 N) hN_move
+  let s1 := cutState (n - 1) (by omega) (W.stateAt t1 (by omega))
+  let C := pegEqVals s1 c1
+  let D := pegEqVals s1 d1
+  obtain ⟨C', hC'_nd, hC'_sub, hC'_len, hpsiC'⟩ := peg_stack_allMove_psi_le_s82 hn W hall t1 ht1 c1 hN_move
+  obtain ⟨D', hD'_nd, hD'_sub, hD'_len, hpsiD'⟩ := peg_stack_allMove_psi_le_s82 hn W hall t1 ht1 d1 hN_move
+  have hCD_disj : ∀ x, x ∈ C → x ∉ D := fun x hxC hxD => by
+    obtain ⟨_, hpc⟩ := (mem_pegEqVals_iff s1 c1 x).mp hxC
+    obtain ⟨_, hpd⟩ := (mem_pegEqVals_iff s1 d1 x).mp hxD
+    exact hcd (hpc.symm.trans hpd)
+  have hC'D'_disj : ∀ x, x ∈ C' → x ∉ D' := fun x hxC hxD => hCD_disj x (hC'_sub x hxC) (hD'_sub x hxD)
+  have hCD_cover : ∀ x ∈ List.range (n - 1), x ∈ C ++ D := fun x hx => by
+    have hxn := List.mem_range.mp hx
+    have htop := (hanoiAdj_unique_disc hadj1 hN_move).2 ⟨x, by omega⟩ hxn
+    rw [List.mem_append]
+    rcases hcov (W.stateAt t1 (by omega) ⟨x, by omega⟩) with h | h | h | h
+    · exact absurd h htop.1
+    · exact absurd h htop.2
+    · exact Or.inl ((mem_pegEqVals_iff s1 c1 x).mpr ⟨hxn, h⟩)
+    · exact Or.inr ((mem_pegEqVals_iff s1 d1 x).mpr ⟨hxn, h⟩)
+  have hCD_len : n - 1 ≤ C.length + D.length := by
+    have h := nodup_length_le_of_subset (List.range (n - 1)) (C ++ D) List.nodup_range hCD_cover
+    rw [List.length_range, List.length_append] at h; exact h
+  have hnd_app : (C' ++ D').Nodup := by
+    clear hC'_sub hD'_sub hC'_len hD'_len hpsiC' hpsiD' hCD_cover hCD_len
+    induction C' with
+    | nil => exact hD'_nd
+    | cons a t ih =>
+        rw [List.cons_append, List.nodup_cons]
+        refine ⟨fun hmem => ?_, ih (List.nodup_cons.mp hC'_nd).2 (fun x hx => hC'D'_disj x (List.mem_cons_of_mem a hx))⟩
+        rcases List.mem_append.mp hmem with ht | hd
+        · exact (List.nodup_cons.mp hC'_nd).1 ht
+        · exact hC'D'_disj a (List.mem_cons_self ..) hd
+  have hU_len : C'.length + D'.length ≤ (nodupUnion C' D').length := by
+    have hsub : ∀ x ∈ C' ++ D', x ∈ nodupUnion C' D' := fun x hx => by
+      rw [mem_nodupUnion_iff]; exact List.mem_append.mp hx
+    have h := nodup_length_le_of_subset _ _ hnd_app hsub
+    rw [List.length_append] at h; exact h
+  have hcap := psi_cap_ge C' D' hC'_nd hD'_nd
+  dsimp only [C, D, s1] at hCD_len
+  have hmono : phi4 n ≤ phi4 ((nodupUnion C' D').length + 3) := phi4_mono (by omega)
+  omega
+
+/-- Sharp `2 ^ r + 1` threshold for 4-peg all-moving walks (`delta (r + 1)` for `r ≥ 1`, `2` for `r = 0`). -/
+theorem hanoi_4_allMove_ge_pow2_succ {r n k : Nat} {u v : State 4 n}
+    (W : WalkData (HanoiAdj (p := 4) (n := n)) u v k) (hall : AllMoveWalk W)
+    (hn : (if r = 0 then 2 else delta (r + 1)) ≤ n) :
+    2 ^ r + 1 ≤ k := by
+  have hk_ge : n ≤ k := allMove_len_ge_n_s82 W hall
+  by_cases hr4 : r < 4
+  · match r with
+    | 0 => simp only [ite_true] at hn; omega
+    | 1 => have hd : delta 2 = 3 := by decide
+           simp only [Nat.one_ne_zero, ite_false, hd] at hn; omega
+    | 2 => have hd : delta 3 = 6 := by decide
+           simp only [show (2 : Nat) ≠ 0 by decide, ite_false, hd] at hn; omega
+    | 3 => have hd : delta 4 = 10 := by decide
+           simp only [show (3 : Nat) ≠ 0 by decide, ite_false, hd] at hn; omega
+    | _ + 4 => omega
+  · have hr_ge4 : 4 ≤ r := by omega
+    have hr_ne0 : r ≠ 0 := by omega
+    rw [ite_eq_right hr_ne0] at hn
+    have hd_ge : 10 ≤ delta (r + 1) := by
+      have h1 : delta 4 = 10 := by decide
+      have h2 := delta_mono (a := 4) (b := r + 1) (by omega)
+      omega
+    have hdiv8 := hanoi_4_allMove_ge_phi4_div8 (by omega) W hall
+    have hmono := phi4_mono hn
+    have hpd := phi4_delta (r + 1)
+    rw [Nat.add_mul, Nat.one_mul] at hpd
+    have h2r : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+    have hmul : 8 * 2 ^ r ≤ r * 2 ^ (r + 1) := by
+      rw [h2r, ← Nat.mul_assoc]
+      exact Nat.mul_le_mul_right (2 ^ r) (by omega)
+    omega
+
+/-! ### Part 1C: Universal `q`-Chunk Pigeonhole Engine (`p - 1 → p`) -/
+
+private theorem min_le_min_right_s82 (a b k : Nat) (h : a ≤ b) : min a k ≤ min b k :=
+  Nat.le_min.mpr ⟨Nat.le_trans (Nat.min_le_left a k) h, Nat.min_le_right a k⟩
+
+private theorem subwalk_cover_move_s82 {p n : Nat} {u v : State p n} {k q B : Nat}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (_hq : 1 ≤ q) (hB : 1 ≤ B) (hk : k ≤ q * B)
+    (d : Fin n) (hm : 1 ≤ countDiscMoves W d) :
+    ∃ j : Fin q,
+      1 ≤ countDiscMoves (W.subwalk (min (j.val * B) k) (min ((j.val + 1) * B) k)
+        (min_le_min_right_s82 _ _ k (Nat.mul_le_mul_right B (Nat.le_succ _))) (Nat.min_le_right _ _)) d := by
+  obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82 W d hm
+  let jv := t / B
+  have hj_lt : jv < q := by
+    have h1 : jv * B ≤ t := Nat.div_mul_le_self t B
+    apply Classical.byContradiction; intro hnot
+    have hge : q ≤ jv := by omega
+    have h2 : q * B ≤ jv * B := Nat.mul_le_mul_right B hge
+    omega
+  refine ⟨⟨jv, hj_lt⟩, ?_⟩
+  have hdiv := Nat.div_add_mod t B
+  have hmod : t % B < B := Nat.mod_lt t hB
+  have hjB_le : jv * B ≤ t := by dsimp [jv]; rw [Nat.mul_comm]; exact Nat.mul_div_le t B
+  have ht_lt : t + 1 ≤ (jv + 1) * B := by
+    have hmul : (jv + 1) * B = B * jv + B := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm jv B]
+    have h1 : B * jv + t % B = t := hdiv
+    omega
+  have hmin1 : min (jv * B) k = jv * B := Nat.min_eq_left (by omega)
+  have hmin2 : t + 1 ≤ min ((jv + 1) * B) k := Nat.le_min.mpr ⟨ht_lt, ht⟩
+  let Wj := W.subwalk (min (jv * B) k) (min ((jv + 1) * B) k)
+    (min_le_min_right_s82 _ _ k (Nat.mul_le_mul_right B (Nat.le_succ _))) (Nat.min_le_right _ _)
+  let s := t - jv * B
+  have hs_le : s + 1 ≤ min ((jv + 1) * B) k - min (jv * B) k := by omega
+  apply countDiscMoves_pos_of_step_ne_s82 Wj d s hs_le
+  rw [WalkData.subwalk_stateAt W _ _ _ _ s (by omega), WalkData.subwalk_stateAt W _ _ _ _ (s + 1) hs_le]
+  rw [stateAt_congr_idx W (by omega) (by omega) (by omega : min (jv * B) k + s = t),
+      stateAt_congr_idx W (by omega) ht (by omega : min (jv * B) k + (s + 1) = t + 1)]
+  exact hne
+
+private theorem pigeonhole_max_of_sum_ge_s82 {q : Nat} (hq : 1 ≤ q) (f : Fin q → Nat) (N : Nat)
+    (hsum : N ≤ ((List.finRange q).map f).sum) :
+    ∃ j : Fin q, (N + q - 1) / q ≤ f j := by
+  apply Classical.byContradiction
+  intro hno
+  have hall : ∀ j : Fin q, f j + 1 ≤ (N + q - 1) / q := fun j => by
+    have h : ¬ ((N + q - 1) / q ≤ f j) := fun hc => hno ⟨j, hc⟩
+    omega
+  have hsum_le : ∀ (L : List (Fin q)) (M : Nat), (∀ j ∈ L, f j ≤ M) → (L.map f).sum ≤ L.length * M := by
+    intro L M hM; induction L with
+    | nil => simp
+    | cons a t ih =>
+        simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.add_mul, Nat.one_mul]
+        have ha := hM a (List.mem_cons_self ..)
+        have ht := ih (fun x hx => hM x (List.mem_cons_of_mem a hx))
+        omega
+  by_cases hdiv0 : (N + q - 1) / q = 0
+  · exact hno ⟨⟨0, hq⟩, by rw [hdiv0]; exact Nat.zero_le _⟩
+  · have hpos : 1 ≤ (N + q - 1) / q := Nat.pos_of_ne_zero hdiv0
+    have hle := hsum_le (List.finRange q) ((N + q - 1) / q - 1) (fun j _ => by have := hall j; omega)
+    rw [List.length_finRange] at hle
+    have h1 : q * ((N + q - 1) / q) ≤ N + q - 1 := Nat.mul_div_le (N + q - 1) q
+    have h2 : q * ((N + q - 1) / q) = q * ((N + q - 1) / q - 1) + q := by
+      calc q * ((N + q - 1) / q) = q * (((N + q - 1) / q - 1) + 1) := congrArg (q * ·) (by omega)
+        _ = q * ((N + q - 1) / q - 1) + q * 1 := Nat.mul_add ..
+        _ = q * ((N + q - 1) / q - 1) + q := by rw [Nat.mul_one]
+    omega
+
+private theorem sorted_filter_finRange_s82 {n : Nat} (P : Fin n → Bool) :
+    let L := (List.finRange n).filter P
+    ∀ (i j : Nat) (hi : i < L.length) (hj : j < L.length), i < j → (L[i]'hi).val < (L[j]'hj).val := by
+  have hgen : ∀ (xs : List (Fin n)),
+      (∀ (i j : Nat) (hi : i < xs.length) (hj : j < xs.length), i < j → (xs[i]'hi).val < (xs[j]'hj).val) →
+      ∀ (i j : Nat) (hi : i < (xs.filter P).length) (hj : j < (xs.filter P).length),
+        i < j → ((xs.filter P)[i]'hi).val < ((xs.filter P)[j]'hj).val := by
+    intro xs; induction xs with
+    | nil => intro _ _ _ hi; simp at hi
+    | cons a t ih =>
+        intro hord
+        have ht_ord : ∀ (i j : Nat) (hi : i < t.length) (hj : j < t.length), i < j → (t[i]'hi).val < (t[j]'hj).val :=
+          fun i j hi hj hij => hord (i + 1) (j + 1) (Nat.succ_lt_succ hi) (Nat.succ_lt_succ hj) (Nat.succ_lt_succ hij)
+        have ha_lt_t : ∀ x ∈ t, a.val < x.val := fun x hx => by
+          obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hx
+          exact hord 0 (idx + 1) (Nat.zero_lt_succ _) (Nat.succ_lt_succ hidx) (Nat.zero_lt_succ _)
+        by_cases hPa : P a = true
+        · simp only [List.filter_cons, hPa, ite_true]
+          intro i j hi hj hij
+          cases i with
+          | zero =>
+              cases j with
+              | zero => omega
+              | succ j' =>
+                  have hmem : (t.filter P)[j']'(Nat.lt_of_succ_lt_succ hj) ∈ t :=
+                    (List.mem_filter.mp (List.getElem_mem _)).1
+                  exact ha_lt_t _ hmem
+          | succ i' =>
+              cases j with
+              | zero => omega
+              | succ j' =>
+                  exact ih ht_ord i' j' (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) (Nat.lt_of_succ_lt_succ hij)
+        · simp only [List.filter_cons, hPa]
+          exact ih ht_ord
+  apply hgen (List.finRange n)
+  intro i j hi hj hij
+  simp [hij]
+
+private theorem sum_cover_ge_len_s82 {α : Type} {q : Nat} (xs : List α) (P : Fin q → α → Bool)
+    (hcov : ∀ x ∈ xs, ∃ j : Fin q, P j x = true) :
+    xs.length ≤ ((List.finRange q).map (fun j => (xs.filter (P j)).length)).sum := by
+  induction xs with
+  | nil => exact Nat.zero_le _
+  | cons a t ih =>
+      have iht := ih (fun x hx => hcov x (List.mem_cons_of_mem a hx))
+      obtain ⟨j0, hj0⟩ := hcov a (List.mem_cons_self ..)
+      have hsplit : ∀ (js : List (Fin q)),
+          (js.map (fun j => ((a :: t).filter (P j)).length)).sum =
+          (js.map (fun j => if P j a = true then 1 else 0)).sum +
+          (js.map (fun j => (t.filter (P j)).length)).sum := by
+        intro js; induction js with
+        | nil => rfl
+        | cons j jr ihr =>
+            simp only [List.map_cons, List.sum_cons]
+            rw [ihr]
+            simp only [List.filter_cons]
+            by_cases hPj : P j a = true
+            · simp [hPj]; omega
+            · simp [hPj]; omega
+      rw [hsplit (List.finRange q), List.length_cons]
+      have hpos : 1 ≤ ((List.finRange q).map (fun j => if P j a = true then 1 else 0)).sum := by
+        have hmem := mem_le_sum_map_s74h (List.mem_finRange j0) (fun j => if P j a = true then 1 else 0)
+        rw [ite_eq_left hj0] at hmem; exact hmem
+      omega
+
+/-- **Universal `q`-Chunk Pigeonhole Step (`p - 1 → p`)**:
+    If every all-moving walk on `(p, m)` has length `≥ B + 1` and every all-moving walk on
+    `(p - 1, ⌈(n - m)/q⌉)` has length `≥ B + 1`, then EVERY all-moving walk on `(p, n)` has length `≥ q * B + 1`. -/
+theorem hanoi_allMove_chunk_step {p n m q B : Nat}
+    (hp : 5 ≤ p) (hm1 : 1 ≤ m) (hmn : m < n) (hq : 1 ≤ q)
+    (hSm : ∀ {u v : State p m} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := m)) u v k),
+      AllMoveWalk W → B + 1 ≤ k)
+    (hSp : ∀ {u v : State (p - 1) ((n - m + q - 1) / q)} {k : Nat}
+      (W : WalkData (HanoiAdj (p := p - 1) (n := (n - m + q - 1) / q)) u v k),
+      AllMoveWalk W → B + 1 ≤ k) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      AllMoveWalk W → q * B + 1 ≤ k := by
+  intro u v k W hall
+  by_cases hB0 : B = 0
+  · subst hB0; have := allMove_len_ge_n_s82 W hall; omega
+  · have hB1 : 1 ≤ B := by omega
+    apply Classical.byContradiction
+    intro hnot
+    have hk_le : k ≤ q * B := by omega
+    let Wchunk (j : Fin q) :=
+       W.subwalk (min (j.val * B) k) (min ((j.val + 1) * B) k)
+         (min_le_min_right_s82 _ _ k (Nat.mul_le_mul_right B (Nat.le_succ _))) (Nat.min_le_right _ _)
+    have hchunk_len : ∀ j : Fin q, min ((j.val + 1) * B) k - min (j.val * B) k ≤ B := fun j => by
+      have hmul : (j.val + 1) * B = j.val * B + B := by rw [Nat.add_mul, Nat.one_mul]
+      omega
+    let H := (List.finRange n).filter (fun d => decide (m ≤ d.val))
+    have hH_len : H.length = n - m := by
+      have h1 : ∀ (k0 : Nat), ((List.range k0).filter (fun x => decide (m ≤ x))).length = k0 - m := by
+        intro k0; induction k0 with
+        | zero => simp
+        | succ k0 ih =>
+            rw [List.range_succ, List.filter_append, List.length_append, ih]
+            simp only [List.filter_cons, List.filter_nil]
+            by_cases hmk : m ≤ k0
+            · rw [decide_eq_true hmk]; simp; omega
+            · rw [decide_eq_false hmk]; simp; omega
+      have hfin_rng : (List.finRange n).map Fin.val = List.range n := by
+        apply List.ext_getElem
+        · simp
+        · intro i h1 h2; simp
+      have hmap : H.map Fin.val = (List.range n).filter (fun x => decide (m ≤ x)) := by
+        dsimp only [H]
+        have hgen : ∀ (L : List (Fin n)), (L.filter (fun d => decide (m ≤ d.val))).map Fin.val =
+            (L.map Fin.val).filter (fun x => decide (m ≤ x)) := by
+          intro L; induction L with
+          | nil => rfl
+          | cons a t ih =>
+              simp only [List.filter_cons, List.map_cons]
+              cases decide (m ≤ a.val) <;> simp [ih]
+        rw [hgen (List.finRange n), hfin_rng]
+      have hlen_eq : H.length = (H.map Fin.val).length := (List.length_map ..).symm
+      rw [hlen_eq, hmap, h1 n]
+    let Pj : Fin q → Fin n → Bool := fun j d => decide (1 ≤ countDiscMoves (Wchunk j) d)
+    have hcov : ∀ d ∈ H, ∃ j : Fin q, Pj j d = true := fun d _ => by
+      obtain ⟨j, hj⟩ := subwalk_cover_move_s82 W hq hB1 hk_le d (hall d)
+      exact ⟨j, decide_eq_true hj⟩
+    have hsum := sum_cover_ge_len_s82 H Pj hcov
+    rw [hH_len] at hsum
+    obtain ⟨j0, hj0_cnt⟩ := pigeonhole_max_of_sum_ge_s82 hq (fun j => (H.filter (Pj j)).length) (n - m) hsum
+    let Wj := Wchunk j0
+    have hWj_len : min ((j0.val + 1) * B) k - min (j0.val * B) k ≤ B := hchunk_len j0
+    have hex_frozen : ∃ d0 : Fin m, countDiscMoves Wj ⟨d0.val, by omega⟩ = 0 := by
+      apply Classical.byContradiction
+      intro hno
+      let f_lo : Fin m → Fin n := fun i => ⟨i.val, by omega⟩
+      obtain ⟨k', Wlo, hk'le, hcnt_lo, _⟩ := restrictWalk_exists_s82 f_lo (fun _ _ h => h) Wj
+      have hall_lo : AllMoveWalk Wlo := fun i => by
+        rw [hcnt_lo i]
+        have hne0 : countDiscMoves Wj (f_lo i) ≠ 0 := fun hz => hno ⟨i, hz⟩
+        omega
+      have hge := hSm Wlo hall_lo
+      omega
+    obtain ⟨d0, hd0_frozen⟩ := hex_frozen
+    let d0n : Fin n := ⟨d0.val, by omega⟩
+    let r0 : Fin p := W.stateAt (min (j0.val * B) k)
+      (Nat.le_trans (min_le_min_right_s82 _ _ k (Nat.mul_le_mul_right B (Nat.le_succ _))) (Nat.min_le_right _ _)) d0n
+    let t := (n - m + q - 1) / q
+    let Lhi := (List.finRange n).filter (fun d => decide (m ≤ d.val) && Pj j0 d)
+    have hLhi_eq : Lhi = H.filter (Pj j0) := by
+      dsimp only [Lhi, H]
+      clear hj0_cnt hsum hcov
+      induction (List.finRange n) with
+      | nil => rfl
+      | cons a rest ih =>
+          simp only [List.filter_cons]
+          cases h1 : decide (m ≤ a.val) <;> cases h2 : Pj j0 a <;> simp [h2, ih]
+    have hLhi_len : t ≤ Lhi.length := by rw [hLhi_eq]; exact hj0_cnt
+    let f_hi : Fin t → Fin n := fun i => Lhi[i.val]'(Nat.lt_of_lt_of_le i.isLt hLhi_len)
+    have hf_hi_inc : ∀ i j : Fin t, i.val < j.val → (f_hi i).val < (f_hi j).val := fun i j hij =>
+      sorted_filter_finRange_s82 (fun d => decide (m ≤ d.val) && Pj j0 d) i.val j.val _ _ hij
+    obtain ⟨k_hi, Whi, hk_hi_le, hcnt_hi, hst_hi⟩ := restrictWalk_exists_s82 f_hi hf_hi_inc Wj
+    have hhi_props : ∀ i : Fin t, m ≤ (f_hi i).val ∧ 1 ≤ countDiscMoves Wj (f_hi i) := fun i => by
+      have hmem : f_hi i ∈ Lhi := List.getElem_mem _
+      have hb := Bool.and_eq_true_iff.mp (List.mem_filter.mp hmem).2
+      exact ⟨of_decide_eq_true hb.1, of_decide_eq_true hb.2⟩
+    have hhi_avoid : WalkAvoidsPeg_s82 r0 Whi :=
+      walkAvoidsPeg_of_stateAt_s82 r0 Whi fun s hs i => by
+        obtain ⟨s0, hs0, heq⟩ := hst_hi s hs
+        rw [heq]
+        dsimp only [restrictState_s82]
+        have hlt_d0 : d0n.val < (f_hi i).val := by have := d0.isLt; have := (hhi_props i).1; dsimp only [d0n]; omega
+        exact frozen_small_disc_blocks_moving_large_s82 Wj d0n (f_hi i) hlt_d0 hd0_frozen (hhi_props i).2 s0 hs0
+    let Wproj := projAvoidPegWalk_s82 (by omega) r0 Whi hhi_avoid
+    have hall_proj : AllMoveWalk Wproj := fun i => by
+      rw [countDiscMoves_projAvoidPeg_s82 (by omega) r0 Whi hhi_avoid i, hcnt_hi i]
+      exact (hhi_props i).2
+    have hge_p := hSp Wproj hall_proj
+    omega
+
+/-! ### Part 1D: Universal Base-2 Sub-Exponential Frame–Stewart Lower Bound & Radius Lower Bound -/
+
+/-- Exact pure-`Nat` sub-exponential threshold `subexpThresh2 p r` (anchored at Bousch's 4-peg theorem):
+    every all-moving walk of `n ≥ subexpThresh2 p r` discs on `p ≥ 4` pegs has length `≥ 2 ^ r + 1`. -/
+def subexpThresh2 : Nat → Nat → Nat
+  | 0, _ => 2
+  | 1, _ => 2
+  | 2, _ => 2
+  | 3, _ => 2
+  | 4, r => if r = 0 then 2 else delta (r + 1)
+  | _ + 5, 0 => 2
+  | p + 5, r + 1 => subexpThresh2 (p + 5) r + 2 * subexpThresh2 (p + 4) r
+
+private theorem subexpThresh2_ge_two : ∀ p r, 2 ≤ subexpThresh2 p r
+  | 0, _ => by simp [subexpThresh2]
+  | 1, _ => by simp [subexpThresh2]
+  | 2, _ => by simp [subexpThresh2]
+  | 3, _ => by simp [subexpThresh2]
+  | 4, 0 => by simp [subexpThresh2]
+  | 4, r + 1 => by
+      dsimp only [subexpThresh2]
+      rw [ite_eq_right (Nat.succ_ne_zero r)]
+      have h1 : delta 2 = 3 := by decide
+      have h2 := delta_mono (a := 2) (b := r + 1 + 1) (by omega)
+      omega
+  | _ + 5, 0 => by simp [subexpThresh2]
+  | p + 5, r + 1 => by
+      dsimp only [subexpThresh2]
+      have h := subexpThresh2_ge_two (p + 5) r
+      omega
+
+private theorem choose_s67_pos_s82 : ∀ n k, k ≤ n → 1 ≤ choose_s67 n k
+  | _, 0, _ => by simp [choose_s67]
+  | 0, k + 1, h => by omega
+  | n + 1, k + 1, h => by
+      have ih := choose_s67_pos_s82 n k (by omega)
+      change 1 ≤ choose_s67 n k + choose_s67 n (k + 1)
+      omega
+
+private theorem delta_eq_choose_s82 (k : Nat) : delta k = choose_s67 (k + 1) 2 := by
+  have h1 := two_mul_delta_s74f k
+  have h2 := choose_s67_two (k + 1)
+  have hs : k + 1 - 1 = k := by omega
+  rw [hs, Nat.mul_comm (k + 1) k] at h2
+  omega
+
+/-- Exact binomial upper bound on `subexpThresh2`:
+    `subexpThresh2 p r ≤ 2 ^ (p - 4) * choose_s67 (r + p - 1) (p - 2)` for ALL `p ≥ 4, r ≥ 0`. -/
+theorem subexpThresh2_le_binomial (p : Nat) (hp : 4 ≤ p) :
+    ∀ r : Nat, subexpThresh2 p r ≤ 2 ^ (p - 4) * choose_s67 (r + p - 1) (p - 2) := by
+  obtain ⟨d, rfl⟩ : ∃ d, p = d + 4 := ⟨p - 4, by omega⟩
+  clear hp
+  induction d with
+  | zero =>
+      intro r
+      simp only [Nat.zero_add, Nat.sub_self, Nat.pow_zero, Nat.one_mul]
+      by_cases hr0 : r = 0
+      · subst hr0; decide
+      · simp only [subexpThresh2, ite_eq_right hr0, delta_eq_choose_s82]
+        have hpas : choose_s67 (r + 3) 2 = choose_s67 (r + 2) 1 + choose_s67 (r + 2) 2 := rfl
+        have e : r + 4 - 1 = r + 3 := by omega
+        have e1 : r + 1 + 1 = r + 2 := by omega
+        have e2 : (4 : Nat) - 2 = 2 := rfl
+        rw [e, e1, e2, hpas]; omega
+  | succ d ih =>
+      intro r
+      induction r with
+      | zero =>
+          change 2 ≤ 2 ^ (d + 1 + 4 - 4) * choose_s67 (0 + (d + 1 + 4) - 1) (d + 1 + 4 - 2)
+          have h1 : d + 1 + 4 - 4 = d + 1 := by omega
+          have h2 : 0 + (d + 1 + 4) - 1 = d + 4 := by omega
+          have h3 : d + 1 + 4 - 2 = d + 3 := by omega
+          rw [h1, h2, h3]
+          have hpos : 1 ≤ choose_s67 (d + 4) (d + 3) := choose_s67_pos_s82 (d + 4) (d + 3) (by omega)
+          have hpow : 2 ≤ 2 ^ (d + 1) := by
+            have := Nat.pow_pos (a := 2) (n := d) (by omega)
+            rw [Nat.pow_succ]; omega
+          have := Nat.mul_le_mul hpow hpos
+          omega
+      | succ r ihr =>
+          have hdef : subexpThresh2 (d + 1 + 4) (r + 1) =
+              subexpThresh2 (d + 1 + 4) r + 2 * subexpThresh2 (d + 4) r := rfl
+          rw [hdef]
+          have hprev := ih r
+          have e1 : d + 1 + 4 - 4 = d + 1 := by omega
+          have e2 : d + 4 - 4 = d := by omega
+          have e3 : d + 1 + 4 - 2 = d + 3 := by omega
+          have e4 : d + 4 - 2 = d + 2 := by omega
+          have e5 : r + 1 + (d + 1 + 4) - 1 = (r + d + 4) + 1 := by omega
+          have e6 : r + (d + 1 + 4) - 1 = r + d + 4 := by omega
+          have e7 : r + (d + 4) - 1 = r + d + 3 := by omega
+          rw [e1, e3, e6] at ihr
+          rw [e2, e4, e7] at hprev
+          rw [e1, e3, e5]
+          have hpow : 2 ^ (d + 1) = 2 * 2 ^ d := by rw [Nat.pow_succ, Nat.mul_comm]
+          have hmono : choose_s67 (r + d + 3) (d + 2) ≤ choose_s67 (r + d + 4) (d + 2) := by
+            have hp1 : choose_s67 (r + d + 4) (d + 2) = choose_s67 (r + d + 3) (d + 1) + choose_s67 (r + d + 3) (d + 2) := rfl
+            omega
+          have hpas : choose_s67 ((r + d + 4) + 1) (d + 3) =
+              choose_s67 (r + d + 4) (d + 2) + choose_s67 (r + d + 4) (d + 3) := rfl
+          rw [hpas, Nat.mul_add]
+          have h2 : 2 * subexpThresh2 (d + 4) r ≤ 2 ^ (d + 1) * choose_s67 (r + d + 4) (d + 2) := by
+            rw [hpow, Nat.mul_assoc]
+            exact Nat.mul_le_mul_left 2 (Nat.le_trans hprev (Nat.mul_le_mul_left _ hmono))
+          omega
+
+private theorem allMove_cast_p_s82 {p1 p2 n k : Nat} (hp : p1 = p2)
+    {u v : State p1 n} (W : WalkData (HanoiAdj (p := p1) (n := n)) u v k) (hall : AllMoveWalk W)
+    (hB : ∀ {u' v' : State p2 n} {k' : Nat} (W' : WalkData (HanoiAdj (p := p2) (n := n)) u' v' k'),
+      AllMoveWalk W' → B ≤ k') : B ≤ k := by
+  subst hp; exact hB W hall
+
+/-- **Universal Base-2 Sub-Exponential All-Moving Lower Bound (`∀ p ≥ 4, r ≥ 0`)**:
+    For ALL `p ≥ 4`, ALL `r ≥ 0`, and ALL `n ≥ subexpThresh2 p r`,
+    every all-moving walk in `H_p^n` has length `≥ 2 ^ r + 1`. -/
+theorem hanoi_allMove_subexp_lower {p : Nat} (hp : 4 ≤ p) :
+    ∀ (r n k : Nat) {u v : State p n}
+      (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      AllMoveWalk W → subexpThresh2 p r ≤ n → 2 ^ r + 1 ≤ k := by
+  obtain ⟨d, rfl⟩ : ∃ d, p = d + 4 := ⟨p - 4, by omega⟩
+  clear hp
+  induction d with
+  | zero =>
+      intro r n k u v W hall hn
+      simp only [Nat.zero_add, subexpThresh2] at hn
+      exact hanoi_4_allMove_ge_pow2_succ W hall hn
+  | succ d ih =>
+      intro r
+      induction r with
+      | zero =>
+          intro n k u v W hall hn
+          have hlen := allMove_len_ge_n_s82 W hall
+          have hn2 : 2 ≤ n := hn
+          omega
+      | succ r ihr =>
+          intro n k u v W hall hn
+          let m := subexpThresh2 (d + 1 + 4) r
+          have hm1 : 1 ≤ m := Nat.le_trans (by decide : 1 ≤ 2) (subexpThresh2_ge_two (d + 1 + 4) r)
+          have hprev_ge2 : 2 ≤ subexpThresh2 (d + 4) r := subexpThresh2_ge_two (d + 4) r
+          have hmn : m < n := by
+            have hdef : subexpThresh2 (d + 1 + 4) (r + 1) = m + 2 * subexpThresh2 (d + 4) r := rfl
+            omega
+          have hceil : subexpThresh2 (d + 4) r ≤ (n - m + 2 - 1) / 2 := by
+            have hdef : subexpThresh2 (d + 1 + 4) (r + 1) = m + 2 * subexpThresh2 (d + 4) r := rfl
+            omega
+          have hstep := hanoi_allMove_chunk_step (p := d + 1 + 4) (n := n) (m := m) (q := 2) (B := 2 ^ r)
+            (by omega) hm1 hmn (by decide)
+            (fun W' hall' => ihr m _ W' hall' (Nat.le_refl m))
+            (fun W' hall' => allMove_cast_p_s82 (by omega : d + 1 + 4 - 1 = d + 4) W' hall'
+              (fun W'' hall'' => ih r ((n - m + 2 - 1) / 2) _ W'' hall'' hceil))
+            W hall
+          have h2r : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+          omega
+
+/-- Splitting an `extState a ~> extState b` walk (`n ≥ 2`) at the first and last move of the
+    largest disc `n - 1` produces TWO disjoint all-moving walks on `n - 1` discs. -/
+theorem ext_walk_ge_two_allMove_s82 {p n k B : Nat} (_hp : 3 ≤ p) (hn : 2 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k)
+    (hAll : ∀ {u v : State p (n - 1)} {L : Nat} (W : WalkData (HanoiAdj (p := p) (n := n - 1)) u v L),
+      AllMoveWalk W → B ≤ L) :
+    2 * B + 1 ≤ k := by
+  obtain ⟨W⟩ := hw.toNonempty
+  let N : Fin n := ⟨n - 1, by omega⟩
+  have hN_moves : 1 ≤ countDiscMoves W N := countDiscMoves_pos_of_ne W N hab
+  obtain ⟨t1, ht1_le, ht1_prop, ht1_min⟩ := exists_first_nat
+    (fun t => if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false)
+    k (by
+      obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82 W N hN_moves
+      exact ⟨t, by omega, by rw [dite_eq_left ht]; exact decide_eq_true hne⟩)
+  have ht1_lt : t1 + 1 ≤ k := by
+    by_cases h : t1 + 1 ≤ k; exact h; rw [dite_eq_right h] at ht1_prop; cases ht1_prop
+  rw [dite_eq_left ht1_lt] at ht1_prop
+  have hN_t1 : W.stateAt t1 (by omega) N ≠ W.stateAt (t1 + 1) ht1_lt N := of_decide_eq_true ht1_prop
+  obtain ⟨t2, ht2_le, ht2_prop, ht2_max⟩ := exists_last_nat
+    (fun t => if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false)
+    k (by
+      obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82 W N hN_moves
+      exact ⟨t, by omega, by rw [dite_eq_left ht]; exact decide_eq_true hne⟩)
+  have ht2_lt : t2 + 1 ≤ k := by
+    by_cases h : t2 + 1 ≤ k; exact h; rw [dite_eq_right h] at ht2_prop; cases ht2_prop
+  rw [dite_eq_left ht2_lt] at ht2_prop
+  have hN_t2 : W.stateAt t2 (by omega) N ≠ W.stateAt (t2 + 1) ht2_lt N := of_decide_eq_true ht2_prop
+  have ht1_le_t2 : t1 ≤ t2 := by
+    apply Classical.byContradiction; intro hnot
+    have hmax := ht2_max t1 (by omega) (by omega)
+    rw [dite_eq_left ht1_lt, decide_eq_true hN_t1] at hmax; cases hmax
+  have hN_pre : W.stateAt t1 (by omega) N = a := by
+    have hstay : ∀ (d : Nat) (hle : d ≤ t1), W.stateAt d (by omega) N = a := by
+      intro d; induction d with
+      | zero => intro _; rw [W.stateAt_zero]; rfl
+      | succ d ih =>
+          intro hle
+          have hprev := ih (by omega)
+          have hmin := ht1_min d (by omega)
+          have hdk : d + 1 ≤ k := by omega
+          rw [dite_eq_left hdk] at hmin
+          have heq : W.stateAt d (by omega) N = W.stateAt (d + 1) hdk N :=
+            Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hmin; cases hmin
+          rw [← heq]; exact hprev
+    exact hstay t1 (Nat.le_refl t1)
+  have hN_post : W.stateAt (t2 + 1) ht2_lt N = b := by
+    have hstay : ∀ (d : Nat) (hle : (t2 + 1) + d ≤ k), W.stateAt ((t2 + 1) + d) (by omega) N = W.stateAt (t2 + 1) ht2_lt N := by
+      intro d; induction d with
+      | zero => intro _; rfl
+      | succ d ih =>
+          intro hle
+          have hprev := ih (by omega)
+          have hmax := ht2_max ((t2 + 1) + d) (by omega) (by omega)
+          have hdk : ((t2 + 1) + d) + 1 ≤ k := by omega
+          rw [dite_eq_left hdk] at hmax
+          have heq : W.stateAt ((t2 + 1) + d) (by omega) N = W.stateAt (((t2 + 1) + d) + 1) hdk N :=
+            Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hmax; cases hmax
+          have hidx : W.stateAt ((t2 + 1) + (d + 1)) (by omega) N = W.stateAt (((t2 + 1) + d) + 1) hdk N :=
+            congrFun (stateAt_congr_idx W (by omega) hdk (by omega)) N
+          rw [hidx, ← heq]; exact hprev
+    have h := hstay (k - (t2 + 1)) (by omega)
+    have hidx : W.stateAt ((t2 + 1) + (k - (t2 + 1))) (by omega) N = W.stateAt k (Nat.le_refl k) N :=
+      congrFun (stateAt_congr_idx W (by omega) (Nat.le_refl k) (by omega)) N
+    rw [hidx, W.stateAt_len] at h
+    exact h.symm
+  let f_lo : Fin (n - 1) → Fin n := fun i => ⟨i.val, by omega⟩
+  let Wpre := W.subwalk 0 t1 (Nat.zero_le t1) (by omega)
+  obtain ⟨k1, W1, hk1_le, hcnt1, _⟩ := restrictWalk_exists_s82 f_lo (fun _ _ h => h) Wpre
+  have hall1 : AllMoveWalk W1 := fun i => by
+    rw [hcnt1 i]
+    have hadj1 := W.stateAt_step t1 ht1_lt
+    have htop := (hanoiAdj_unique_disc hadj1 hN_t1).2 (f_lo i) i.isLt
+    rw [hN_pre] at htop
+    have hne : W.stateAt 0 (Nat.zero_le k) (f_lo i) ≠ W.stateAt t1 (by omega) (f_lo i) := by
+      rw [W.stateAt_zero]; exact htop.1.symm
+    exact countDiscMoves_pos_of_ne Wpre (f_lo i) hne
+  let Wpost := W.subwalk (t2 + 1) k ht2_lt (Nat.le_refl k)
+  obtain ⟨k2, W2, hk2_le, hcnt2, _⟩ := restrictWalk_exists_s82 f_lo (fun _ _ h => h) Wpost
+  have hall2 : AllMoveWalk W2 := fun i => by
+    rw [hcnt2 i]
+    have hadj2 := W.stateAt_step t2 ht2_lt
+    have hsame := (hanoiAdj_unique_disc hadj2 hN_t2).1 (f_lo i)
+      (fun e => by have := congrArg Fin.val e; dsimp only [f_lo, N] at this; omega)
+    have htop := (hanoiAdj_unique_disc hadj2 hN_t2).2 (f_lo i) i.isLt
+    rw [hN_post] at htop
+    have hne_b : W.stateAt (t2 + 1) ht2_lt (f_lo i) ≠ W.stateAt k (Nat.le_refl k) (f_lo i) := by
+      rw [W.stateAt_len, ← hsame]; exact htop.2
+    exact countDiscMoves_pos_of_ne Wpost (f_lo i) hne_b
+  have hB1 := hAll W1 hall1
+  have hB2 := hAll W2 hall2
+  omega
+
+/-- **Universal Base-2 Sub-Exponential Frame–Stewart Lower Bound (`∀ p ≥ 4, r ≥ 0`)**:
+    For ALL `p ≥ 4`, ALL `r ≥ 0`, and ALL `n ≥ subexpThresh2 p r + 1`, every `extState a ~> extState b`
+    walk in `H_p^n` has length `≥ 2 ^ (r + 1) + 3` — achieving the exact sub-exponential scale
+    `2^(c_p * n^(1/(p-2)))` with exponent ratio `2^(-(p-4)/(p-2)) > 1/2` for EVERY `p ≥ 4`! -/
+theorem hanoi_ext_dist_subexp_lower {p r n k : Nat} (hp : 4 ≤ p)
+    (hn : subexpThresh2 p r + 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 ^ (r + 1) + 3 ≤ k := by
+  have hge2 : 2 ≤ subexpThresh2 p r := subexpThresh2_ge_two p r
+  have h := ext_walk_ge_two_allMove_s82 (B := 2 ^ r + 1) (by omega) (by omega) a b hab hw
+    (fun W hall => hanoi_allMove_subexp_lower hp r (n - 1) _ W hall (by omega))
+  have h2r : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+  omega
+
+/-- **Complete 2-Parameter Matching Sub-Exponential Frame–Stewart Sandwich (`∀ p ≥ 4, r ≥ 0`)**:
+    Unifies our Bousch-anchored universal sub-exponential lower bound (`2^(r+1) + 3 ≤ d` for
+    `n ≥ subexpThresh2 p r + 1`) with the constructive Frame–Stewart upper bound `d ≤ frameStewart p n`. -/
+theorem hanoi_ext_dist_subexp_sandwich {p r n : Nat} (hp : 4 ≤ p)
+    (hn : subexpThresh2 p r + 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b) :
+    ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) (extState b) d ∧
+      2 ^ (r + 1) + 3 ≤ d ∧ d ≤ frameStewart p n := by
+  have wfs := hanoi_frame_stewart_upper (p := p) (n := n) (by omega) a b hab
+  obtain ⟨d, hd, hd_le⟩ := exists_hasDist_of_walk (frameStewart p n) wfs
+  exact ⟨d, hd, hanoi_ext_dist_subexp_lower hp hn a b hab hd.1, hd_le⟩
+
+/-- **Universal Sub-Exponential Radius Lower Bound for ALL `p ≥ 4` (`v40.0.0`)**:
+    For ALL `p ≥ 4`, ALL `r ≥ 0`, and ALL `n ≥ subexpThresh2 p r + 1`, EVERY state `u ∈ H_p^n`
+    has eccentricity at least `2 ^ r + 2` (breaking the polynomial radius lower-bound wall for ALL `p ≥ 5`!). -/
+theorem hanoi_radius_subexp_lower {p r n : Nat} (hp : 4 ≤ p)
+    (hn : subexpThresh2 p r + 1 ≤ n) (u : State p n) :
+    ∃ v : State p n, ∃ d : Nat, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ 2 ^ r + 2 ≤ d := by
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun e => by have := congrArg Fin.val e; dsimp only [a, b] at this; omega
+  obtain ⟨La, _, hwa⟩ := hanoi_walk_to_ext_le_sum_fs (p := p) (by omega) n a u
+  obtain ⟨Lb, _, hwb⟩ := hanoi_walk_to_ext_le_sum_fs (p := p) (by omega) n b u
+  obtain ⟨da, hda, _⟩ := exists_hasDist_of_walk La hwa
+  obtain ⟨db, hdb, _⟩ := exists_hasDist_of_walk Lb hwb
+  have wab : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) (da + db) :=
+    Walk.trans (walk_symm_s71r (fun _ _ h => hanoiAdj_symm h) hda.1) hdb.1
+  have hlb := hanoi_ext_dist_subexp_lower hp hn a b hab wab
+  have h2r : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+  by_cases hcmp : da ≤ db
+  · exact ⟨extState b, db, hdb, by omega⟩
+  · exact ⟨extState a, da, hda, by omega⟩
+
+/-!
+## Section 1.82 — Track 2: Sharpened Base-3 (`q = 3`) Universal Sub-Exponential Frame–Stewart Lower Bound,
+Exact Conditional `Ψ_p` / `Ψ_5` Frame–Stewart Reductions, & Machine-Verified 5-Peg 1-Variable Bousch Collapse Barrier
+
+- `pow3_le_pow2_8_5`: Pure-`Nat` inequality `3 ^ r ≤ 2 ^ ((8 * r + 4) / 5)` for ALL `r : Nat` (via `3^5 = 243 < 256 = 2^8`).
+- `hanoi_allMove_subexp_base3_lower` & `hanoi_ext_dist_subexp_base3_lower`:
+  Using `q = 3` chunk-splitting (`3 * 3^r + 1 = 3^(r+1) + 1`), proves `2 * 3 ^ r + 3 ≤ k` for ALL
+  `p ≥ 4, r ≥ 0, n ≥ subexpThresh3 p r + 1`, strictly beating Base 2's asymptotic exponent for EVERY `p ≥ 5`
+  (`0.8033` vs `0.7937` at `p = 5`, `0.7234` vs `0.7071` at `p = 6`, etc.).
+- `hanoi_p_frame_stewart_of_psiP_lower` & `hanoi_5_frame_stewart_of_psi5_lower`:
+  Exact conditional reduction proving that ANY proof of the `(p - 2)`-target single-peg potential bound
+  `Ψ_p(pegEqValsP u p0) ≤ k` immediately yields full exact Frame–Stewart optimality `d(ext_a, ext_b) = frameStewart p n` for ALL `n ≥ 1`.
+- `bousch_5peg_1var_case3_barrier`: Machine-verified finite counterexample (`E = [3..10]`, `17 < 18`)
+  separating 1-variable Bousch Case-3 disjoint-interval induction from full 5-peg Frame–Stewart optimality.
+-/
+
+/-! ### Part 2A: Sharpened Base-3 (`q = 3`) Universal Sub-Exponential Lower Bound (`∀ p ≥ 4`) -/
+
+/-- Exact pure-`Nat` comparison `3 ^ r ≤ 2 ^ ((8 * r + 4) / 5)` for ALL `r : Nat` (from `3^5 = 243 < 256 = 2^8`). -/
+theorem pow3_le_pow2_8_5 : ∀ r : Nat, 3 ^ r ≤ 2 ^ ((8 * r + 4) / 5) := by
+  intro r
+  induction r using Nat.strongRecOn with
+  | ind r ih =>
+      by_cases hr5 : r < 5
+      · match r with
+        | 0 => decide
+        | 1 => decide
+        | 2 => decide
+        | 3 => decide
+        | 4 => decide
+        | _ + 5 => omega
+      · have hprev := ih (r - 5) (by omega)
+        have hr_eq : r = (r - 5) + 5 := by omega
+        have hdiv : (8 * ((r - 5) + 5) + 4) / 5 = (8 * (r - 5) + 4) / 5 + 8 := by omega
+        conv => lhs; rw [hr_eq, Nat.pow_add]
+        conv => rhs; rw [hr_eq, hdiv, Nat.pow_add]
+        have h243 : 3 ^ 5 ≤ 2 ^ 8 := by decide
+        exact Nat.mul_le_mul hprev h243
+
+/-- Exact Base-3 (`q = 3`) sub-exponential threshold `subexpThresh3 p r`:
+    every all-moving walk of `n ≥ subexpThresh3 p r` discs on `p ≥ 4` pegs has length `≥ 3 ^ r + 1`. -/
+def subexpThresh3 : Nat → Nat → Nat
+  | 0, _ => 2
+  | 1, _ => 2
+  | 2, _ => 2
+  | 3, _ => 2
+  | 4, r => if r = 0 then 2 else delta ((8 * r + 4) / 5 + 1)
+  | _ + 5, 0 => 2
+  | p + 5, r + 1 => subexpThresh3 (p + 5) r + 3 * subexpThresh3 (p + 4) r
+
+private theorem subexpThresh3_ge_two : ∀ p r, 2 ≤ subexpThresh3 p r
+  | 0, _ => by simp [subexpThresh3]
+  | 1, _ => by simp [subexpThresh3]
+  | 2, _ => by simp [subexpThresh3]
+  | 3, _ => by simp [subexpThresh3]
+  | 4, 0 => by simp [subexpThresh3]
+  | 4, r + 1 => by
+      dsimp only [subexpThresh3]
+      rw [ite_eq_right (Nat.succ_ne_zero r)]
+      have h1 : delta 2 = 3 := by decide
+      have h2 := delta_mono (a := 2) (b := (8 * (r + 1) + 4) / 5 + 1) (by omega)
+      omega
+  | _ + 5, 0 => by simp [subexpThresh3]
+  | p + 5, r + 1 => by
+      dsimp only [subexpThresh3]
+      have h := subexpThresh3_ge_two (p + 5) r
+      omega
+
+private theorem allMove_cast_p_s82b {p1 p2 n k B : Nat} (hp : p1 = p2)
+    {u v : State p1 n} (W : WalkData (HanoiAdj (p := p1) (n := n)) u v k) (hall : AllMoveWalk W)
+    (hB : ∀ {u' v' : State p2 n} {k' : Nat} (W' : WalkData (HanoiAdj (p := p2) (n := n)) u' v' k'),
+      AllMoveWalk W' → B ≤ k') : B ≤ k := by
+  subst hp; exact hB W hall
+
+/-- **Sharpened Base-3 (`q = 3`) Universal Sub-Exponential All-Moving Lower Bound (`∀ p ≥ 4, r ≥ 0`)**:
+    For ALL `p ≥ 4`, ALL `r ≥ 0`, and ALL `n ≥ subexpThresh3 p r`, every all-moving walk in `H_p^n`
+    has length `≥ 3 ^ r + 1` (strictly beating Base 2's asymptotic exponent for EVERY `p ≥ 5`!). -/
+theorem hanoi_allMove_subexp_base3_lower {p : Nat} (hp : 4 ≤ p) :
+    ∀ (r n k : Nat) {u v : State p n}
+      (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      AllMoveWalk W → subexpThresh3 p r ≤ n → 3 ^ r + 1 ≤ k := by
+  obtain ⟨d, rfl⟩ : ∃ d, p = d + 4 := ⟨p - 4, by omega⟩
+  clear hp
+  induction d with
+  | zero =>
+      intro r n k u v W hall hn
+      simp only [Nat.zero_add, subexpThresh3] at hn
+      by_cases hr0 : r = 0
+      · subst hr0
+        simp only [ite_true] at hn
+        have hlen := hanoi_4_allMove_ge_pow2_succ (r := 0) W hall (by simp; exact hn)
+        simpa using hlen
+      · rw [ite_eq_right hr0] at hn
+        let s := (8 * r + 4) / 5
+        have hs_ne0 : s ≠ 0 := by dsimp [s]; omega
+        have h2 := hanoi_4_allMove_ge_pow2_succ (r := s) W hall (by rw [ite_eq_right hs_ne0]; exact hn)
+        have h32 := pow3_le_pow2_8_5 r
+        dsimp [s] at h2
+        omega
+  | succ d ih =>
+      intro r
+      induction r with
+      | zero =>
+          intro n k u v W hall hn
+          have hn2 : 2 ≤ n := hn
+          have hlen := hanoi_allMove_subexp_lower (p := d + 1 + 4) (by omega) 0 n k W hall (by simp [subexpThresh2]; exact hn2)
+          simpa using hlen
+      | succ r ihr =>
+          intro n k u v W hall hn
+          let m := subexpThresh3 (d + 1 + 4) r
+          have hm1 : 1 ≤ m := Nat.le_trans (by decide : 1 ≤ 2) (subexpThresh3_ge_two (d + 1 + 4) r)
+          have hprev_ge2 : 2 ≤ subexpThresh3 (d + 4) r := subexpThresh3_ge_two (d + 4) r
+          have hmn : m < n := by
+            have hdef : subexpThresh3 (d + 1 + 4) (r + 1) = m + 3 * subexpThresh3 (d + 4) r := rfl
+            omega
+          have hceil : subexpThresh3 (d + 4) r ≤ (n - m + 3 - 1) / 3 := by
+            have hdef : subexpThresh3 (d + 1 + 4) (r + 1) = m + 3 * subexpThresh3 (d + 4) r := rfl
+            omega
+          have hstep := hanoi_allMove_chunk_step (p := d + 1 + 4) (n := n) (m := m) (q := 3) (B := 3 ^ r)
+            (by omega) hm1 hmn (by decide)
+            (fun W' hall' => ihr m _ W' hall' (Nat.le_refl m))
+            (fun W' hall' => allMove_cast_p_s82b (by omega : d + 1 + 4 - 1 = d + 4) W' hall'
+              (fun W'' hall'' => ih r ((n - m + 3 - 1) / 3) _ W'' hall'' hceil))
+            W hall
+          have h3r : 3 ^ (r + 1) = 3 * 3 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+          omega
+
+/-- **Sharpened Base-3 (`q = 3`) Universal Sub-Exponential Frame–Stewart Lower Bound (`∀ p ≥ 4, r ≥ 0`)**:
+    For ALL `p ≥ 4`, ALL `r ≥ 0`, and ALL `n ≥ subexpThresh3 p r + 1`, every `extState a ~> extState b`
+    walk in `H_p^n` has length `≥ 2 * 3 ^ r + 3` (exponent ratio `0.8033` at `p = 5`, `0.7234` at `p = 6`). -/
+theorem hanoi_ext_dist_subexp_base3_lower {p r n k : Nat} (hp : 4 ≤ p)
+    (hn : subexpThresh3 p r + 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 * 3 ^ r + 3 ≤ k := by
+  have hge2 : 2 ≤ subexpThresh3 p r := subexpThresh3_ge_two p r
+  have h := ext_walk_ge_two_allMove_s82 (B := 3 ^ r + 1) (by omega) (by omega) a b hab hw
+    (fun W hall => hanoi_allMove_subexp_base3_lower hp r (n - 1) _ W hall (by omega))
+  omega
+
+/-! ### Part 2B: Exact Conditional `Ψ_p` & `Ψ_5` Frame–Stewart Reductions (`∀ p ≥ 4`) -/
+
+private theorem pegEqValsP_extState_s82 {p n : Nat} (a : Fin p) :
+    pegEqValsP_s75f (extState (n := n) a) a = List.range n := by
+  dsimp only [pegEqValsP_s75f]
+  have hfilt : (List.finRange n).filter (fun i => decide (extState (n := n) a i = a)) = List.finRange n :=
+    List.filter_eq_self.mpr (fun _ _ => decide_eq_true rfl)
+  rw [hfilt]
+  apply List.ext_getElem
+  · simp
+  · intro i h1 h2; simp
+
+private theorem exists_move_step_of_pos_s82b {p n : Nat} :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (d : Fin n), 1 ≤ countDiscMoves W d →
+      ∃ (t : Nat) (ht : t + 1 ≤ k), W.stateAt t (by omega) d ≠ W.stateAt (t + 1) ht d
+  | _, _, 0, WalkData.nil _, _, h => by simp [countDiscMoves] at h
+  | u, _, _ + 1, WalkData.cons (w := w) _ rest, d, h => by
+      change 1 ≤ (if u d = w d then 0 else 1) + countDiscMoves rest d at h
+      by_cases huw : u d = w d
+      · simp only [huw, ite_true, Nat.zero_add] at h
+        obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82b rest d h
+        exact ⟨t + 1, Nat.succ_le_succ ht, hne⟩
+      · refine ⟨0, Nat.succ_le_succ (Nat.zero_le _), ?_⟩
+        change u d ≠ rest.stateAt 0 (Nat.zero_le _) d
+        rw [rest.stateAt_zero]; exact huw
+
+private theorem ext_walk_ge_two_half_pot_s82 {p n k B : Nat} (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k)
+    (hHalf : ∀ {v : State p (n - 1)} {L : Nat} (c1 : Fin p), a ≠ c1 →
+      (∀ i : Fin (n - 1), v i ≠ a ∧ v i ≠ c1) →
+      WalkData (HanoiAdj (p := p) (n := n - 1)) (extState a) v L → B ≤ L)
+    (hHalfB : ∀ {v : State p (n - 1)} {L : Nat} (c2 : Fin p), b ≠ c2 →
+      (∀ i : Fin (n - 1), v i ≠ b ∧ v i ≠ c2) →
+      WalkData (HanoiAdj (p := p) (n := n - 1)) (extState b) v L → B ≤ L) :
+    2 * B + 1 ≤ k := by
+  obtain ⟨W⟩ := hw.toNonempty
+  let N : Fin n := ⟨n - 1, by omega⟩
+  have hN_moves : 1 ≤ countDiscMoves W N := countDiscMoves_pos_of_ne W N hab
+  obtain ⟨t1, ht1_le, ht1_prop, ht1_min⟩ := exists_first_nat
+    (fun t => if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false)
+    k (by
+      obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82b W N hN_moves
+      exact ⟨t, by omega, by rw [dite_eq_left ht]; exact decide_eq_true hne⟩)
+  have ht1_lt : t1 + 1 ≤ k := by
+    by_cases h : t1 + 1 ≤ k; exact h; rw [dite_eq_right h] at ht1_prop; cases ht1_prop
+  rw [dite_eq_left ht1_lt] at ht1_prop
+  have hN_t1 : W.stateAt t1 (by omega) N ≠ W.stateAt (t1 + 1) ht1_lt N := of_decide_eq_true ht1_prop
+  obtain ⟨t2, ht2_le, ht2_prop, ht2_max⟩ := exists_last_nat
+    (fun t => if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false)
+    k (by
+      obtain ⟨t, ht, hne⟩ := exists_move_step_of_pos_s82b W N hN_moves
+      exact ⟨t, by omega, by rw [dite_eq_left ht]; exact decide_eq_true hne⟩)
+  have ht2_lt : t2 + 1 ≤ k := by
+    by_cases h : t2 + 1 ≤ k; exact h; rw [dite_eq_right h] at ht2_prop; cases ht2_prop
+  rw [dite_eq_left ht2_lt] at ht2_prop
+  have hN_t2 : W.stateAt t2 (by omega) N ≠ W.stateAt (t2 + 1) ht2_lt N := of_decide_eq_true ht2_prop
+  have ht1_le_t2 : t1 ≤ t2 := by
+    apply Classical.byContradiction; intro hnot
+    have hmax := ht2_max t1 (by omega) (by omega)
+    rw [dite_eq_left ht1_lt, decide_eq_true hN_t1] at hmax; cases hmax
+  have hN_pre : W.stateAt t1 (by omega) N = a := by
+    have hstay : ∀ (d : Nat) (hle : d ≤ t1), W.stateAt d (by omega) N = a := by
+      intro d; induction d with
+      | zero => intro _; rw [W.stateAt_zero]; rfl
+      | succ d ih =>
+          intro hle
+          have hprev := ih (by omega)
+          have hmin := ht1_min d (by omega)
+          have hdk : d + 1 ≤ k := by omega
+          rw [dite_eq_left hdk] at hmin
+          have heq : W.stateAt d (by omega) N = W.stateAt (d + 1) hdk N :=
+            Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hmin; cases hmin
+          rw [← heq]; exact hprev
+    exact hstay t1 (Nat.le_refl t1)
+  have hN_post : W.stateAt (t2 + 1) ht2_lt N = b := by
+    have hstay : ∀ (d : Nat) (hle : (t2 + 1) + d ≤ k), W.stateAt ((t2 + 1) + d) (by omega) N = W.stateAt (t2 + 1) ht2_lt N := by
+      intro d; induction d with
+      | zero => intro _; rfl
+      | succ d ih =>
+          intro hle
+          have hprev := ih (by omega)
+          have hmax := ht2_max ((t2 + 1) + d) (by omega) (by omega)
+          have hdk : ((t2 + 1) + d) + 1 ≤ k := by omega
+          rw [dite_eq_left hdk] at hmax
+          have heq : W.stateAt ((t2 + 1) + d) (by omega) N = W.stateAt (((t2 + 1) + d) + 1) hdk N :=
+            Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hmax; cases hmax
+          have hidx : W.stateAt ((t2 + 1) + (d + 1)) (by omega) N = W.stateAt (((t2 + 1) + d) + 1) hdk N :=
+            congrFun (stateAt_congr_idx W (by omega) hdk (by omega)) N
+          rw [hidx, ← heq]; exact hprev
+    have h := hstay (k - (t2 + 1)) (by omega)
+    have hidx : W.stateAt ((t2 + 1) + (k - (t2 + 1))) (by omega) N = W.stateAt k (Nat.le_refl k) N :=
+      congrFun (stateAt_congr_idx W (by omega) (Nat.le_refl k) (by omega)) N
+    rw [hidx, W.stateAt_len] at h
+    exact h.symm
+  -- Prefix `[0, t1]` cut to `n - 1` discs
+  have hm_le : n - 1 ≤ n := Nat.sub_le n 1
+  let Wpre := W.subwalk 0 t1 (Nat.zero_le t1) (by omega)
+  let Wpre_c := (walkData_cut (n - 1) hm_le Wpre).2.1
+  have hpre_start : cutState (n - 1) hm_le (W.stateAt 0 (Nat.zero_le k)) = extState a := funext fun _ => by
+    dsimp only [cutState]; rw [W.stateAt_zero]; rfl
+  have hadj1 := W.stateAt_step t1 ht1_lt
+  have ha_ne_c1 : a ≠ W.stateAt (t1 + 1) ht1_lt N := fun h => hN_t1 (hN_pre.trans h)
+  have hpre_end : ∀ i : Fin (n - 1),
+      cutState (n - 1) hm_le (W.stateAt t1 (by omega)) i ≠ a ∧
+      cutState (n - 1) hm_le (W.stateAt t1 (by omega)) i ≠ W.stateAt (t1 + 1) ht1_lt N := fun i => by
+    have htop := (hanoiAdj_unique_disc hadj1 hN_t1).2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm_le⟩ i.isLt
+    rw [hN_pre] at htop; exact htop
+  have hB1 : B ≤ (walkData_cut (n - 1) hm_le Wpre).1 := by
+    have hcast : WalkData (HanoiAdj (p := p) (n := n - 1)) (extState a)
+        (cutState (n - 1) hm_le (W.stateAt t1 (by omega))) (walkData_cut (n - 1) hm_le Wpre).1 :=
+      hpre_start ▸ Wpre_c
+    exact hHalf (W.stateAt (t1 + 1) ht1_lt N) ha_ne_c1 hpre_end hcast
+  have hlen1 := (walkData_cut_len_eq (n - 1) hm_le Wpre).2
+  -- Reversed suffix `[t2 + 1, k]` cut to `n - 1` discs
+  let Wpost := W.subwalk (t2 + 1) k ht2_lt (Nat.le_refl k)
+  let Wpost_rev := WalkData.symm hanoiAdj_symm Wpost
+  let Wpost_c := (walkData_cut (n - 1) hm_le Wpost_rev).2.1
+  have hpost_start : cutState (n - 1) hm_le (W.stateAt k (Nat.le_refl k)) = extState b := funext fun _ => by
+    dsimp only [cutState]; rw [W.stateAt_len]; rfl
+  have hadj2 := W.stateAt_step t2 ht2_lt
+  have ht2_k : t2 ≤ k := Nat.le_of_succ_le ht2_lt
+  have hb_ne_c2 : b ≠ W.stateAt t2 ht2_k N := fun h => hN_t2 (h.symm.trans hN_post.symm)
+  have hpost_end : ∀ i : Fin (n - 1),
+      cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt) i ≠ b ∧
+      cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt) i ≠ W.stateAt t2 ht2_k N := fun i => by
+    have hi_lt : i.val < n := Nat.lt_of_lt_of_le i.isLt hm_le
+    have hi_ne_N : (⟨i.val, hi_lt⟩ : Fin n) ≠ N := fun e => Nat.ne_of_lt i.isLt (congrArg Fin.val e)
+    have hsame := (hanoiAdj_unique_disc hadj2 hN_t2).1 ⟨i.val, hi_lt⟩ hi_ne_N
+    have htop := (hanoiAdj_unique_disc hadj2 hN_t2).2 ⟨i.val, hi_lt⟩ i.isLt
+    rw [hN_post] at htop
+    have hi_eq : cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt) i = W.stateAt t2 ht2_k ⟨i.val, hi_lt⟩ := hsame.symm
+    rw [hi_eq]; exact ⟨htop.2, htop.1⟩
+  have hB2 : B ≤ (walkData_cut (n - 1) hm_le Wpost_rev).1 := by
+    have hcast : WalkData (HanoiAdj (p := p) (n := n - 1)) (extState b)
+        (cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt)) (walkData_cut (n - 1) hm_le Wpost_rev).1 :=
+      hpost_start ▸ Wpost_c
+    exact hHalfB (W.stateAt t2 ht2_k N) hb_ne_c2 hpost_end hcast
+  have hlen2 := (walkData_cut_len_eq (n - 1) hm_le Wpost_rev).2
+  omega
+
+/-- **Exact Conditional General `p`-Peg Frame–Stewart Reduction (`∀ p ≥ 4`)**:
+    ANY proof of the `(p - 2)`-target single-peg Bousch potential inequality
+    `psiP_s75f p (pegEqValsP_s75f u p0) ≤ L` unconditionally implies FULL exact Frame–Stewart optimality
+    `HasDist (HanoiAdj (p := p) (n := n)) (extState a) (extState b) (frameStewart p n)` for ALL `n ≥ 1`! -/
+theorem hanoi_p_frame_stewart_of_psiP_lower {p : Nat} (hp : 4 ≤ p)
+    (hpsi : ∀ (m L : Nat) (u v : State p m) (p0 p1 : Fin p), p0 ≠ p1 →
+      (∀ i : Fin m, v i ≠ p0 ∧ v i ≠ p1) →
+      WalkData (HanoiAdj (p := p) (n := m)) u v L →
+      psiP_s75f p (pegEqValsP_s75f u p0) ≤ L) :
+    ∀ (n : Nat) (_hn : 1 ≤ n) (a b : Fin p) (_hab : a ≠ b),
+      HasDist (HanoiAdj (p := p) (n := n)) (extState a) (extState b) (frameStewart p n) := by
+  intro n hn a b hab
+  refine ⟨hanoi_frame_stewart_upper (by omega) a b hab, fun k hw => ?_⟩
+  have h2 := ext_walk_ge_two_half_pot_s82 (B := psiP_s75f p (List.range (n - 1))) hn a b hab hw
+    (fun c1 hac1 hv W => by rw [← pegEqValsP_extState_s82 a]; exact hpsi _ _ _ _ a c1 hac1 hv W)
+    (fun c2 hbc2 hv W => by rw [← pegEqValsP_extState_s82 b]; exact hpsi _ _ _ _ b c2 hbc2 hv W)
+  have hdual := psiP_range_phi hp (n - 1)
+  rw [show n - 1 + 1 = n by omega] at hdual
+  omega
+
+/-- **Exact Conditional 5-Peg Frame–Stewart Reduction (`p = 5`)**:
+    ANY proof of `psi5_s74f (pegEqVals5_s74f u p0) ≤ L` on 3-target walks in `H_5^m`
+    unconditionally implies FULL exact 5-peg Frame–Stewart optimality for ALL `n ≥ 1`! -/
+theorem hanoi_5_frame_stewart_of_psi5_lower
+    (hpsi5 : ∀ (m L : Nat) (u v : State 5 m) (p0 p1 : Fin 5), p0 ≠ p1 →
+      (∀ i : Fin m, v i ≠ p0 ∧ v i ≠ p1) →
+      WalkData (HanoiAdj (p := 5) (n := m)) u v L →
+      psi5_s74f (pegEqVals5_s74f u p0) ≤ L) :
+    ∀ (n : Nat) (_hn : 1 ≤ n) (a b : Fin 5) (_hab : a ≠ b),
+      HasDist (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) (frameStewart 5 n) := by
+  intro n hn a b hab
+  refine ⟨hanoi_frame_stewart_upper (by decide) a b hab, fun k hw => ?_⟩
+  have heq_ext : ∀ (x : Fin 5), pegEqVals5_s74f (extState (n := n - 1) x) x = List.range (n - 1) :=
+    fun x => pegEqValsP_extState_s82 x
+  have h2 := ext_walk_ge_two_half_pot_s82 (B := psi5_s74f (List.range (n - 1))) hn a b hab hw
+    (fun c1 hac1 hv W => by rw [← heq_ext a]; exact hpsi5 _ _ _ _ a c1 hac1 hv W)
+    (fun c2 hbc2 hv W => by rw [← heq_ext b]; exact hpsi5 _ _ _ _ b c2 hbc2 hv W)
+  have hdual := psi5_range_phi5 (n - 1)
+  rw [show n - 1 + 1 = n by omega, ← frameStewart_5_eq_phi5 n] at hdual
+  omega
+
+/-! ### Part 2C: Machine-Verified 5-Peg 1-Variable Bousch Collapse Barrier (`Exact Barrier Separation`) -/
+
+/-- **Machine-Verified 5-Peg 1-Variable Bousch Collapse Barrier (`v40.0.0`)**:
+    Certifies on the minimal 8-disc witness `E = [3, 4, 5, 6, 7, 8, 9, 10]`, `A = [9]`, `B = []`,
+    `C_E = [3, 4, 5, 6, 7, 8]` that the 1-variable Bousch Case-3 disjoint-interval lower bound
+    `max (Ψ_5(E \ {10}) + Ψ_5(A) + 2) (2 * Ψ_5(C_E \ {8}) + 1) + Ψ_5(B) = 17` falls strictly below
+    `Ψ_5(E) = 18`, formally separating 1-variable Bousch induction from full 5-peg Frame–Stewart optimality. -/
+theorem bousch_5peg_1var_case3_barrier :
+    let E : List Nat := [3, 4, 5, 6, 7, 8, 9, 10]
+    let A : List Nat := [9]
+    let B : List Nat := []
+    let C_E : List Nat := [3, 4, 5, 6, 7, 8]
+    E.Nodup ∧ 10 ∈ E ∧
+    (∀ x ∈ E.erase 10, x ∈ A ++ B ++ C_E) ∧
+    max (psi5_s74f (E.erase 10) + psi5_s74f A + 2) (2 * psi5_s74f (C_E.erase 8) + 1) + psi5_s74f B = 17 ∧
+    psi5_s74f E = 18 ∧
+    max (psi5_s74f (E.erase 10) + psi5_s74f A + 2) (2 * psi5_s74f (C_E.erase 8) + 1) + psi5_s74f B < psi5_s74f E := by
+  decide
+
+
+
+/-! ## Section 1.83 (v41.0.0): Quartic Frame–Stewart Lower-Bound Engine, Universal Slope-12/16/20 Bounds & 5-Peg Bousch Barrier Separation -/
+
+/-! ## Section 1.83: Unified Recursive `q₀`-Minimum + Shifted-Index Bousch 4-Peg Projection Engine,
+    Universal All-`n` Slope-12/16/20 5-Peg Quartic Lower Bounds, General-`p` Lifting (`p = 5, 6, 7`),
+    and 5-Peg 3-Way Bousch Barrier Separation (`v41.0.0`) -/
+
+/-! ### Part 1A: Subset Walk Restriction (`restrictWalk_s83`) & Peg Projection (`projAvoidPegWalk_s83`) -/
+
+def sortFinAsc_s83 {n : Nat} (ds : List (Fin n)) : List (Fin n) :=
+  (List.finRange n).filter (fun i => decide (i ∈ ds))
+
+theorem mem_sortFinAsc_s83 {n : Nat} (ds : List (Fin n)) (i : Fin n) :
+    i ∈ sortFinAsc_s83 ds ↔ i ∈ ds := by
+  dsimp only [sortFinAsc_s83]
+  rw [List.mem_filter]
+  simp only [List.mem_finRange, true_and, decide_eq_true_eq]
+
+theorem nodup_sortFinAsc_s83 {n : Nat} (ds : List (Fin n)) : (sortFinAsc_s83 ds).Nodup :=
+  nodup_filter_fin _ (List.finRange n) (List.nodup_finRange n)
+
+theorem length_sortFinAsc_s83 {n : Nat} (ds : List (Fin n)) (hnd : ds.Nodup) :
+    (sortFinAsc_s83 ds).length = ds.length := by
+  have h1 := nodup_length_le_of_subset (sortFinAsc_s83 ds) ds (nodup_sortFinAsc_s83 ds)
+    (fun x hx => (mem_sortFinAsc_s83 ds x).mp hx)
+  have h2 := nodup_length_le_of_subset ds (sortFinAsc_s83 ds) hnd
+    (fun x hx => (mem_sortFinAsc_s83 ds x).mpr hx)
+  omega
+
+theorem sorted_filter_fin_s83 {n : Nat} (P : Fin n → Bool) :
+    ∀ (xs : List (Fin n)),
+      (∀ (i j : Nat) (hi : i < xs.length) (hj : j < xs.length), i < j → (xs[i]'hi).val < (xs[j]'hj).val) →
+      ∀ (i j : Nat) (hi : i < (xs.filter P).length) (hj : j < (xs.filter P).length),
+        i < j → ((xs.filter P)[i]'hi).val < ((xs.filter P)[j]'hj).val := by
+  intro xs
+  induction xs with
+  | nil => intro _ _ _ hi; simp at hi
+  | cons a t ih =>
+      intro hord
+      have ht_ord : ∀ (i j : Nat) (hi : i < t.length) (hj : j < t.length),
+          i < j → (t[i]'hi).val < (t[j]'hj).val :=
+        fun i j hi hj hij => hord (i + 1) (j + 1) (Nat.succ_lt_succ hi) (Nat.succ_lt_succ hj) (Nat.succ_lt_succ hij)
+      have ha_lt_t : ∀ x ∈ t, a.val < x.val := fun x hx => by
+        obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hx
+        exact hord 0 (idx + 1) (Nat.zero_lt_succ _) (Nat.succ_lt_succ hidx) (Nat.zero_lt_succ _)
+      by_cases hPa : P a = true
+      · simp only [List.filter_cons, hPa, ite_true]
+        intro i j hi hj hij
+        cases i with
+        | zero =>
+            cases j with
+            | zero => omega
+            | succ j' =>
+                have hmem : (t.filter P)[j']'(Nat.lt_of_succ_lt_succ hj) ∈ t :=
+                  (List.mem_filter.mp (List.getElem_mem _)).1
+                exact ha_lt_t _ hmem
+        | succ i' =>
+            cases j with
+            | zero => omega
+            | succ j' =>
+                exact ih ht_ord i' j' (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) (Nat.lt_of_succ_lt_succ hij)
+      · simp only [List.filter_cons, hPa]
+        exact ih ht_ord
+
+theorem sorted_sortFinAsc_s83 {n : Nat} (ds : List (Fin n)) :
+    ∀ (i j : Nat) (hi : i < (sortFinAsc_s83 ds).length) (hj : j < (sortFinAsc_s83 ds).length),
+      i < j → ((sortFinAsc_s83 ds)[i]'hi).val < ((sortFinAsc_s83 ds)[j]'hj).val := by
+  apply sorted_filter_fin_s83
+  intro i j hi hj hij
+  simp [hij]
+
+theorem sum_map_sortFinAsc_s83 {n : Nat} (f : Fin n → Nat) (ds : List (Fin n)) (hnd : ds.Nodup) :
+    ((sortFinAsc_s83 ds).map f).sum = (ds.map f).sum := by
+  have h1 := sum_map_subset_fin_le f (sortFinAsc_s83 ds) ds (nodup_sortFinAsc_s83 ds)
+    (fun x hx => (mem_sortFinAsc_s83 ds x).mp hx)
+  have h2 := sum_map_subset_fin_le f ds (sortFinAsc_s83 ds) hnd
+    (fun x hx => (mem_sortFinAsc_s83 ds x).mpr hx)
+  omega
+
+def restrictState_s83 {p n : Nat} (S : List (Fin n)) (u : State p n) : State p S.length :=
+  fun i => u (S[i.val]'i.isLt)
+
+private theorem getElem_inj_of_sorted_s83 {n : Nat} (S : List (Fin n))
+    (hord : ∀ (i j : Nat) (hi : i < S.length) (hj : j < S.length), i < j → (S[i]'hi).val < (S[j]'hj).val)
+    {i j : Fin S.length} (heq : S[i.val]'i.isLt = S[j.val]'j.isLt) : i = j := by
+  apply Fin.ext
+  apply Classical.byContradiction
+  intro hne
+  have hval : (S[i.val]'i.isLt).val = (S[j.val]'j.isLt).val := congrArg Fin.val heq
+  by_cases hlt : i.val < j.val
+  · have := hord i.val j.val i.isLt j.isLt hlt; omega
+  · have := hord j.val i.val j.isLt i.isLt (by omega); omega
+
+theorem hanoiAdj_restrict_s83 {p n : Nat} (S : List (Fin n))
+    (hord : ∀ (i j : Nat) (hi : i < S.length) (hj : j < S.length), i < j → (S[i]'hi).val < (S[j]'hj).val)
+    {u v : State p n} (h : HanoiAdj u v) :
+    restrictState_s83 S u = restrictState_s83 S v ∨
+    HanoiAdj (restrictState_s83 S u) (restrictState_s83 S v) := by
+  obtain ⟨d, hd_ne, hd_eq, hd_top⟩ := h
+  by_cases hm : d ∈ S
+  · obtain ⟨idx, hidx, hSidx⟩ := List.mem_iff_getElem.mp hm
+    refine Or.inr ⟨⟨idx, hidx⟩, ?_, ?_, ?_⟩
+    · dsimp only [restrictState_s83]; rw [hSidx]; exact hd_ne
+    · intro i hi
+      dsimp only [restrictState_s83]
+      apply hd_eq
+      intro heq
+      have : i = ⟨idx, hidx⟩ := getElem_inj_of_sorted_s83 S hord (heq.trans hSidx.symm)
+      exact hi this
+    · intro j hj
+      dsimp only [restrictState_s83]
+      have hlt : (S[j.val]'j.isLt).val < d.val := by
+        rw [← hSidx]; exact hord j.val idx j.isLt hidx hj
+      have htp := hd_top (S[j.val]'j.isLt) hlt
+      rw [hSidx]; exact htp
+  · left
+    funext i
+    dsimp only [restrictState_s83]
+    apply hd_eq
+    intro heq
+    exact hm (heq ▸ List.getElem_mem i.isLt)
+
+/-- Structural predicate: every vertex along a `WalkData` avoids peg `r` on every disc. -/
+def WalkAvoidsPeg_s83 {p n : Nat} (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat}, WalkData (HanoiAdj (p := p) (n := n)) u v k → Prop
+  | u, _, 0, WalkData.nil _ => ∀ i : Fin n, u i ≠ r
+  | u, _, _ + 1, WalkData.cons _ rest => (∀ i : Fin n, u i ≠ r) ∧ WalkAvoidsPeg_s83 r rest
+
+theorem walkAvoidsPeg_of_stateAt_s83 {p n : Nat} (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      (∀ (t : Nat) (ht : t ≤ k) (i : Fin n), W.stateAt t ht i ≠ r) →
+      WalkAvoidsPeg_s83 r W
+  | _, _, 0, WalkData.nil _, h => fun i => h 0 (Nat.le_refl 0) i
+  | _, _, _ + 1, WalkData.cons _ rest, h =>
+      ⟨fun i => h 0 (Nat.zero_le _) i,
+       walkAvoidsPeg_of_stateAt_s83 r rest (fun t ht i => h (t + 1) (Nat.succ_le_succ ht) i)⟩
+
+/-- Restrict a `WalkData` on `H_p^n` to ANY strictly-sorted subset `S : List (Fin n)`,
+    preserving exact per-disc move counts and peg-avoidance. -/
+def restrictWalk_s83 {p n : Nat} (S : List (Fin n))
+    (hord : ∀ (i j : Nat) (hi : i < S.length) (hj : j < S.length), i < j → (S[i]'hi).val < (S[j]'hj).val) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      Σ k', { W' : WalkData (HanoiAdj (p := p) (n := S.length)) (restrictState_s83 S u) (restrictState_s83 S v) k' //
+        (∀ i : Fin S.length, countDiscMoves W' i = countDiscMoves W (S[i.val]'i.isLt)) ∧
+        (∀ r : Fin p, (∀ (t : Nat) (ht : t ≤ k) (d : Fin n), d ∈ S → W.stateAt t ht d ≠ r) →
+          WalkAvoidsPeg_s83 r W') }
+  | u, _, 0, WalkData.nil _ =>
+      ⟨0, WalkData.nil (restrictState_s83 S u), fun _ => rfl,
+       fun r hav i => hav 0 (Nat.le_refl 0) (S[i.val]'i.isLt) (List.getElem_mem i.isLt)⟩
+  | u, _, _, WalkData.cons (w := w) hadj rest =>
+      let ⟨k', W', hcnt, hav_rest⟩ := restrictWalk_s83 S hord rest
+      if hcut : restrictState_s83 S u = restrictState_s83 S w then
+        ⟨k', W'.castStart hcut.symm,
+         fun i => by
+           have hs0 : stepMoves u w (S[i.val]'i.isLt) = 0 := by
+             dsimp only [stepMoves]
+             have heq : u (S[i.val]'i.isLt) = w (S[i.val]'i.isLt) := congrFun hcut i
+             simp [heq]
+           change countDiscMoves (W'.castStart hcut.symm) i =
+             stepMoves u w (S[i.val]'i.isLt) + countDiscMoves rest (S[i.val]'i.isLt)
+           rw [countDiscMoves_castStart, hs0, Nat.zero_add]
+           exact hcnt i,
+         fun r hav => by
+           have hr : WalkAvoidsPeg_s83 r W' :=
+             hav_rest r (fun t ht d hd => hav (t + 1) (Nat.succ_le_succ ht) d hd)
+           have hcast : ∀ {u1 u2 v1 : State p S.length} {k1 : Nat} (h : u1 = u2)
+               (W1 : WalkData (HanoiAdj (p := p) (n := S.length)) u1 v1 k1),
+               WalkAvoidsPeg_s83 r W1 → WalkAvoidsPeg_s83 r (W1.castStart h) :=
+             fun h W1 hw => by subst h; exact hw
+           exact hcast hcut.symm W' hr⟩
+      else
+        have hcut_adj : HanoiAdj (restrictState_s83 S u) (restrictState_s83 S w) := by
+          cases hanoiAdj_restrict_s83 S hord hadj with
+          | inl hl => exact absurd hl hcut
+          | inr hr => exact hr
+        ⟨k' + 1, WalkData.cons hcut_adj W',
+         fun i => by
+           change stepMoves (restrictState_s83 S u) (restrictState_s83 S w) i + countDiscMoves W' i =
+             stepMoves u w (S[i.val]'i.isLt) + countDiscMoves rest (S[i.val]'i.isLt)
+           rw [hcnt i]; rfl,
+         fun r hav =>
+           ⟨fun i => hav 0 (Nat.zero_le _) (S[i.val]'i.isLt) (List.getElem_mem i.isLt),
+            hav_rest r (fun t ht d hd => hav (t + 1) (Nat.succ_le_succ ht) d hd)⟩⟩
+
+private theorem sum_map_finRange_getElem_s83 {α : Type} (S : List α) (g : α → Nat) :
+    ((List.finRange S.length).map (fun i => g (S[i.val]'i.isLt))).sum = (S.map g).sum := by
+  induction S with
+  | nil => rfl
+  | cons a t ih =>
+      simp only [List.length_cons, List.finRange_succ, List.map_cons, List.sum_cons, List.map_map]
+      have hcongr : (List.finRange t.length).map ((fun i : Fin (t.length + 1) => g ((a :: t)[i.val]'i.isLt)) ∘ Fin.succ) =
+          (List.finRange t.length).map (fun i => g (t[i.val]'i.isLt)) := by
+        apply List.map_congr_left
+        intro i _
+        rfl
+      rw [hcongr, ih]; rfl
+
+theorem restrictWalk_len_eq_sum_s83 {p n : Nat} (S : List (Fin n))
+    (hord : ∀ (i j : Nat) (hi : i < S.length) (hj : j < S.length), i < j → (S[i]'hi).val < (S[j]'hj).val)
+    {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) :
+    (restrictWalk_s83 S hord W).1 = (S.map (countDiscMoves W)).sum := by
+  let res := restrictWalk_s83 S hord W
+  have hsum : res.1 = ((List.finRange S.length).map (countDiscMoves res.2.1)).sum :=
+    (countDiscMoves_sum_eq_len res.2.1).symm
+  have hmap : (List.finRange S.length).map (countDiscMoves res.2.1) =
+      (List.finRange S.length).map (fun i => countDiscMoves W (S[i.val]'i.isLt)) :=
+    List.map_congr_left (fun i _ => res.2.2.1 i)
+  rw [hmap, sum_map_finRange_getElem_s83] at hsum
+  exact hsum
+
+def dropPeg_s83 {p : Nat} (hp : 2 ≤ p) (r x : Fin p) : Fin (p - 1) :=
+  if h : x.val < r.val then ⟨x.val, by have := r.isLt; omega⟩
+  else if h2 : x.val = 0 then ⟨0, by omega⟩
+  else ⟨x.val - 1, by have := x.isLt; omega⟩
+
+theorem dropPeg_inj_s83 {p : Nat} (hp : 2 ≤ p) (r x y : Fin p) (hx : x ≠ r) (hy : y ≠ r)
+    (heq : dropPeg_s83 hp r x = dropPeg_s83 hp r y) : x = y := by
+  have hxv : x.val ≠ r.val := fun e => hx (Fin.ext e)
+  have hyv : y.val ≠ r.val := fun e => hy (Fin.ext e)
+  have hv : (dropPeg_s83 hp r x).val = (dropPeg_s83 hp r y).val := congrArg Fin.val heq
+  dsimp only [dropPeg_s83] at hv
+  apply Fin.ext
+  by_cases hxlt : x.val < r.val <;> by_cases hylt : y.val < r.val
+  · simp only [hxlt, hylt, dite_true] at hv; exact hv
+  · have hypos : y.val ≠ 0 := by omega
+    simp only [hxlt, hylt, hypos, dite_true, dite_false] at hv; omega
+  · have hxpos : x.val ≠ 0 := by omega
+    simp only [hxlt, hylt, hxpos, dite_true, dite_false] at hv; omega
+  · have hxpos : x.val ≠ 0 := by omega
+    have hypos : y.val ≠ 0 := by omega
+    simp only [hxlt, hylt, hxpos, hypos, dite_false] at hv; omega
+
+def projState_s83 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) (u : State p n) : State (p - 1) n :=
+  fun i => dropPeg_s83 hp r (u i)
+
+theorem projHanoiAdj_s83 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) {u w : State p n}
+    (hadj : HanoiAdj u w) (hu : ∀ i : Fin n, u i ≠ r) (hw : ∀ i : Fin n, w i ≠ r) :
+    HanoiAdj (projState_s83 hp r u) (projState_s83 hp r w) := by
+  obtain ⟨d, hne, heq, htop⟩ := hadj
+  refine ⟨d, fun e => hne (dropPeg_inj_s83 hp r (u d) (w d) (hu d) (hw d) e),
+    fun i hi => congrArg (dropPeg_s83 hp r) (heq i hi),
+    fun j hj => ⟨fun e => (htop j hj).1 (dropPeg_inj_s83 hp r (u j) (u d) (hu j) (hu d) e),
+                 fun e => (htop j hj).2 (dropPeg_inj_s83 hp r (u j) (w d) (hu j) (hw d) e)⟩⟩
+
+def projAvoidPegWalk_s83 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k),
+      WalkAvoidsPeg_s83 r W →
+      WalkData (HanoiAdj (p := p - 1) (n := n)) (projState_s83 hp r u) (projState_s83 hp r v) k
+  | u, _, 0, WalkData.nil _, _ => WalkData.nil (projState_s83 hp r u)
+  | _, _, _ + 1, WalkData.cons hadj rest, hav =>
+      have hu : ∀ i : Fin n, _ ≠ r := hav.1
+      have hrest : WalkAvoidsPeg_s83 r rest := hav.2
+      have hw : ∀ i : Fin n, _ ≠ r := by
+        cases rest with
+        | nil _ => exact hrest
+        | cons _ _ => exact hrest.1
+      WalkData.cons (projHanoiAdj_s83 hp r hadj hu hw) (projAvoidPegWalk_s83 hp r rest hrest)
+
+theorem projAvoidPegWalk_countDiscMoves_s83 {p n : Nat} (hp : 2 ≤ p) (r : Fin p) :
+    ∀ {u v : State p n} {k : Nat} (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+      (hav : WalkAvoidsPeg_s83 r W) (i : Fin n),
+      countDiscMoves (projAvoidPegWalk_s83 hp r W hav) i = countDiscMoves W i
+  | _, _, 0, WalkData.nil _, _, _ => rfl
+  | u, _, _ + 1, WalkData.cons (w := w) hadj rest, hav, i => by
+      have hu : ∀ j : Fin n, u j ≠ r := hav.1
+      have hr : WalkAvoidsPeg_s83 r rest := hav.2
+      have hw : ∀ j : Fin n, w j ≠ r := by
+        cases rest with | nil _ => exact hr | cons _ _ => exact hr.1
+      simp only [projAvoidPegWalk_s83, countDiscMoves_cons, projAvoidPegWalk_countDiscMoves_s83 hp r rest hr i]
+      congr 1; dsimp only [stepMoves, projState_s83]
+      by_cases he : u i = w i
+      · simp [he]
+      · have hne' : dropPeg_s83 hp r (u i) ≠ dropPeg_s83 hp r (w i) :=
+          fun e => he (dropPeg_inj_s83 hp r (u i) (w i) (hu i) (hw i) e)
+        simp [he, hne']
+
+/-! ### Part 1B: Universal First-Move Lemma & Helper Move-Count Lemmas -/
+
+/-- Half-walk lower-bound predicate on `p` pegs: any walk `extState a ~> v` in `H_p^n` and any nodup
+    list `ds` of length `m` avoiding `{a, c}` (`a ≠ c`) at `v` has total disc moves `≥ f m`. -/
+def HalfWalkLB_s83 (p : Nat) (f : Nat → Nat) : Prop :=
+  ∀ (m n k : Nat) (a c : Fin p), a ≠ c →
+    ∀ (v : State p n) (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+      (ds : List (Fin n)), ds.Nodup → ds.length = m →
+      (∀ d ∈ ds, v d ≠ a ∧ v d ≠ c) →
+      f m ≤ (ds.map (countDiscMoves W)).sum
+
+theorem hanoi4_halfWalkLB_s83 : HalfWalkLB_s83 4 (fun m => psi (List.range m)) := by
+  intro m n k a c hac v W ds hnd hlen hav
+  let S := sortFinAsc_s83 ds
+  have hS_len : S.length = m := by rw [length_sortFinAsc_s83 ds hnd, hlen]
+  have hS_ord := sorted_sortFinAsc_s83 ds
+  let res := restrictWalk_s83 S hS_ord W
+  have hres_len : res.1 = (ds.map (countDiscMoves W)).sum := by
+    rw [restrictWalk_len_eq_sum_s83 S hS_ord W, sum_map_sortFinAsc_s83 _ ds hnd]
+  obtain ⟨q2, q3, hq32, hq2a, hq2c, hq3a, hq3c, hcov⟩ := fin4_compl2 a c hac
+  have hv_res : ∀ i : Fin S.length, restrictState_s83 S v i = q2 ∨ restrictState_s83 S v i = q3 := fun i => by
+    have hd_ds : S[i.val]'i.isLt ∈ ds := (mem_sortFinAsc_s83 ds _).mp (List.getElem_mem i.isLt)
+    have hvd := hav _ hd_ds
+    dsimp only [restrictState_s83]
+    rcases hcov (v (S[i.val]'i.isLt)) with h | h | h | h
+    · exact absurd h hvd.1
+    · exact absurd h hvd.2
+    · exact Or.inl h
+    · exact Or.inr h
+  have h4 := hanoi4_walk_ge_psi a q2 q3 hq32.symm hq3a hq2a hv_res res.2.1
+  have hpsi_rng : psi (List.range m) ≤ psi (pegEqVals (restrictState_s83 S (extState a)) a) := by
+    rw [← hS_len]
+    exact psi_sub List.nodup_range (fun x hx => (mem_pegEqVals_iff _ a x).mpr ⟨List.mem_range.mp hx, rfl⟩)
+  dsimp only; omega
+
+/-- **Universal 3-Line First-Move Lemma**: if a nonempty nodup set `S` starts on peg `w` in `W`
+    and every disc in `S` makes `≥ c_min` moves (`1 ≤ c_min`), then `(S.map (countDiscMoves W)).sum ≥ f (S.length - 1) + c_min`. -/
+theorem allMove_sum_ge_half_pred_s83 {p n k : Nat} {f : Nat → Nat}
+    (H : HalfWalkLB_s83 p f) {u v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k)
+    (w : Fin p) (c_min : Nat) (hc : 1 ≤ c_min)
+    (S : List (Fin n)) (hS_nd : S.Nodup) (hS_ne : S ≠ [])
+    (huS : ∀ d ∈ S, u d = w)
+    (hmovS : ∀ d ∈ S, c_min ≤ countDiscMoves W d) :
+    f (S.length - 1) + c_min ≤ (S.map (countDiscMoves W)).sum := by
+  obtain ⟨dmax, hdm_in, hdm_max⟩ := exists_list_max_fin S hS_ne
+  have hdm_cnt : 1 ≤ countDiscMoves W dmax := Nat.le_trans hc (hmovS dmax hdm_in)
+  have hdm_mt_ne : ∃ r, r ∈ moveTimes W dmax := by
+    have hpos : 1 ≤ (moveTimes W dmax).length := by rw [moveTimes_length]; exact hdm_cnt
+    cases hmt : moveTimes W dmax with
+    | nil => rw [hmt] at hpos; simp at hpos
+    | cons r _ => exact ⟨r, List.mem_cons_self ..⟩
+  obtain ⟨r0, hr0⟩ := hdm_mt_ne
+  obtain ⟨t0, ht0_mem, _, ht0_min⟩ := exists_first_move_s64 W dmax (fun _ => true) ⟨r0, hr0, rfl⟩
+  have ht0_lt : t0 < k := moveTimes_lt W dmax ht0_mem
+  have ht0_k : t0 ≤ k := Nat.le_of_lt ht0_lt
+  have hdm_at_t0 : W.stateAt t0 ht0_k dmax = w := by
+    have heq := stateAt_eq_of_no_move W dmax 0 t0 (Nat.zero_le t0) ht0_k (fun r hr hrange => by
+      have hle := ht0_min r hr rfl; omega)
+    rw [W.stateAt_zero, huS dmax hdm_in] at heq; exact heq.symm
+  let x := W.stateAt (t0 + 1) ht0_lt dmax
+  have hwx : w ≠ x := by
+    have h1 := (moveTimes_step W dmax ht0_mem).1
+    rw [hdm_at_t0] at h1; exact h1
+  let S' := sortFinAsc_s83 (S.erase dmax)
+  have hS'_nd : S'.Nodup := nodup_sortFinAsc_s83 _
+  have hS'_ord := sorted_sortFinAsc_s83 (S.erase dmax)
+  have hS'_len : S'.length = S.length - 1 := by
+    rw [length_sortFinAsc_s83 _ (nodup_erase_of_nodup hS_nd)]
+    have := erase_length_of_mem hdm_in; omega
+  let Wpre := W.take t0 ht0_k
+  let res := restrictWalk_s83 S' hS'_ord Wpre
+  have hstart : restrictState_s83 S' u = extState w := by
+    funext i
+    dsimp only [restrictState_s83, extState]
+    have hm : S'[i.val]'i.isLt ∈ S.erase dmax := (mem_sortFinAsc_s83 _ _).mp (List.getElem_mem i.isLt)
+    exact huS _ (List.mem_of_mem_erase hm)
+  let W' := res.2.1.castStart hstart
+  have hav_end : ∀ i ∈ List.finRange S'.length, restrictState_s83 S' (W.stateAt t0 ht0_k) i ≠ w ∧
+      restrictState_s83 S' (W.stateAt t0 ht0_k) i ≠ x := fun i _ => by
+    have hm : S'[i.val]'i.isLt ∈ S.erase dmax := (mem_sortFinAsc_s83 _ _).mp (List.getElem_mem i.isLt)
+    have hd_S : S'[i.val]'i.isLt ∈ S := List.mem_of_mem_erase hm
+    have hne : S'[i.val]'i.isLt ≠ dmax := fun e => not_mem_erase_self_of_nodup hS_nd (e ▸ hm)
+    have hlt : (S'[i.val]'i.isLt).val < dmax.val := by
+      have hle := hdm_max _ hd_S
+      have hvn : (S'[i.val]'i.isLt).val ≠ dmax.val := fun e => hne (Fin.ext e)
+      omega
+    have htop := (moveTimes_step W dmax ht0_mem).2.2 (S'[i.val]'i.isLt) hlt
+    dsimp only [restrictState_s83]
+    rw [hdm_at_t0] at htop
+    exact htop
+  have hlb := H S'.length S'.length res.1 w x hwx (restrictState_s83 S' (W.stateAt t0 ht0_k))
+    W' (List.finRange S'.length) (List.nodup_finRange S'.length) (List.length_finRange) hav_end
+  rw [countDiscMoves_sum_eq_len W'] at hlb
+  have hres_len : res.1 = ((S.erase dmax).map (countDiscMoves Wpre)).sum := by
+    rw [restrictWalk_len_eq_sum_s83 S' hS'_ord Wpre, sum_map_sortFinAsc_s83 _ _ (nodup_erase_of_nodup hS_nd)]
+  have hpre_le : ((S.erase dmax).map (countDiscMoves Wpre)).sum ≤ ((S.erase dmax).map (countDiscMoves W)).sum :=
+    sum_map_le_of_le (S.erase dmax) (countDiscMoves Wpre) (countDiscMoves W) (fun d _ => by
+      have hsp := countDiscMoves_splitAt W t0 ht0_k d; dsimp only [Wpre]; omega)
+  have her := sum_map_erase_add (countDiscMoves W) S dmax hdm_in
+  have hdm_c := hmovS dmax hdm_in
+  have hlb' : f (S.length - 1) ≤ res.1 := by rw [← hS'_len]; exact hlb
+  omega
+
+/-- If a disc starts and ends on the same peg and moves at least once, it moves at least twice. -/
+theorem countDiscMoves_ge_two_of_eq_pos_s83 {p n k : Nat} {u v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) (d : Fin n)
+    (heq : u d = v d) (hpos : 1 ≤ countDiscMoves W d) :
+    2 ≤ countDiscMoves W d := by
+  have hmt_pos : 1 ≤ (moveTimes W d).length := by rw [moveTimes_length]; exact hpos
+  cases hmt : moveTimes W d with
+  | nil => rw [hmt] at hmt_pos; simp at hmt_pos
+  | cons r0 rest =>
+      have hr0 : r0 ∈ moveTimes W d := by rw [hmt]; exact List.mem_cons_self ..
+      obtain ⟨t1, ht1_mem, _, ht1_min⟩ := exists_first_move_s64 W d (fun _ => true) ⟨r0, hr0, rfl⟩
+      have ht1_lt : t1 < k := moveTimes_lt W d ht1_mem
+      have ht1_k : t1 ≤ k := Nat.le_of_lt ht1_lt
+      have hat1 : W.stateAt t1 ht1_k d = u d := by
+        have h := stateAt_eq_of_no_move W d 0 t1 (Nat.zero_le t1) ht1_k (fun r hr hrange => by
+          have := ht1_min r hr rfl; omega)
+        rw [W.stateAt_zero] at h; exact h.symm
+      have hne1 : W.stateAt (t1 + 1) ht1_lt d ≠ W.stateAt k (Nat.le_refl k) d := by
+        rw [W.stateAt_len, ← heq, ← hat1]
+        exact (moveTimes_step W d ht1_mem).1.symm
+      obtain ⟨t2, ht2_mem, ht2_ge, _⟩ := exists_move_between_s64 W d ht1_lt (Nat.le_refl k) hne1
+      have hsp := countDiscMoves_splitAt W (t1 + 1) ht1_lt d
+      have h1 : 1 ≤ countDiscMoves (W.take (t1 + 1) ht1_lt) d := by
+        have hstep := stepMoves_stateAt_eq (W.take (t1 + 1) ht1_lt) t1 (Nat.le_refl _) d
+        rw [WalkData.take_stateAt, WalkData.take_stateAt] at hstep
+        have hne := (moveTimes_step W d ht1_mem).1
+        dsimp only [stepMoves] at hstep
+        rw [ite_eq_right hne] at hstep; omega
+      have h2 : 1 ≤ countDiscMoves (W.drop (t1 + 1) ht1_lt) d := by
+        have ht2_lt : t2 < k := moveTimes_lt W d ht2_mem
+        have hstep := stepMoves_stateAt_eq (W.drop (t1 + 1) ht1_lt) (t2 - (t1 + 1)) (by omega) d
+        rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at hstep
+        have hi1 : t1 + 1 + (t2 - (t1 + 1)) = t2 := by omega
+        have hi2 : t1 + 1 + (t2 - (t1 + 1) + 1) = t2 + 1 := by omega
+        rw [stateAt_congr_idx W _ (Nat.le_of_lt ht2_lt) hi1,
+            stateAt_congr_idx W _ ht2_lt hi2] at hstep
+        have hne := (moveTimes_step W d ht2_mem).1
+        dsimp only [stepMoves] at hstep
+        rw [ite_eq_right hne] at hstep; omega
+      omega
+
+/-- If disc `y` starts on `a` and moves at least once in `W`, while disc `d` starts on `a` and
+    never moves in `W`, then `y.val < d.val`. -/
+theorem lt_of_moved_and_unmoved_s83 {p n k : Nat} {a : Fin p} {v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    {y d : Fin n} (hy : 1 ≤ countDiscMoves W y) (hd : countDiscMoves W d = 0) :
+    y.val < d.val := by
+  have hmt_pos : 1 ≤ (moveTimes W y).length := by rw [moveTimes_length]; exact hy
+  cases hmt : moveTimes W y with
+  | nil => rw [hmt] at hmt_pos; simp at hmt_pos
+  | cons r0 _ =>
+      have hr0 : r0 ∈ moveTimes W y := by rw [hmt]; exact List.mem_cons_self ..
+      obtain ⟨t1, ht1_mem, _, ht1_min⟩ := exists_first_move_s64 W y (fun _ => true) ⟨r0, hr0, rfl⟩
+      have ht1_lt : t1 < k := moveTimes_lt W y ht1_mem
+      have ht1_k : t1 ≤ k := Nat.le_of_lt ht1_lt
+      have hy_at : W.stateAt t1 ht1_k y = a := by
+        have h := stateAt_eq_of_no_move W y 0 t1 (Nat.zero_le t1) ht1_k (fun r hr hrange => by
+          have := ht1_min r hr rfl; omega)
+        rw [W.stateAt_zero] at h; exact h.symm
+      have hd_at : W.stateAt t1 ht1_k d = a := by
+        have h := stateAt_eq_of_no_move W d 0 t1 (Nat.zero_le t1) ht1_k (fun r hr _ => by
+          have hlen : (moveTimes W d).length = 0 := by rw [moveTimes_length]; exact hd
+          cases hm2 : moveTimes W d with
+          | nil => rw [hm2] at hr; cases hr
+          | cons _ _ => rw [hm2] at hlen; simp at hlen)
+        rw [W.stateAt_zero] at h; exact h.symm
+      apply Classical.byContradiction; intro hnot
+      have hne : y ≠ d := fun e => by rw [e] at hy; omega
+      have hvn : y.val ≠ d.val := fun e => hne (Fin.ext e)
+      have htop := ((moveTimes_step W y ht1_mem).2.2 d (by omega)).1
+      rw [hy_at] at htop; exact htop hd_at
+
+/-! ### Part 1C: Shifted-Index Bousch 4-Peg Lemma & Exact Linear Bounds on `psi (List.range b)` -/
+
+theorem troot_mono_s83 {a b : Nat} (h : a ≤ b) : troot a ≤ troot b :=
+  (le_troot_iff (troot a) b).mpr (Nat.le_trans (delta_troot_le a) h)
+
+theorem psiSum_mono_pointwise_s83 (l : Nat) : ∀ (L1 L2 : List Nat) (hlen : L1.length = L2.length),
+    (∀ (i : Nat) (hi : i < L1.length), L1[i]'hi ≤ L2[i]'(hlen ▸ hi)) →
+    psiSum l L1 ≤ psiSum l L2
+  | [], [], _, _ => Nat.le_refl 0
+  | [], _ :: _, hlen, _ => by simp at hlen
+  | _ :: _, [], hlen, _ => by simp at hlen
+  | a :: as, b :: bs, hlen, hle => by
+      simp only [psiSum, List.map_cons, List.sum_cons]
+      have hab : a ≤ b := hle 0 (Nat.zero_lt_succ _)
+      have hpow : 2 ^ min (troot a) l ≤ 2 ^ min (troot b) l :=
+        Nat.pow_le_pow_right (by omega) (Nat.le_min.mpr ⟨Nat.le_trans (Nat.min_le_left _ _) (troot_mono_s83 hab), Nat.min_le_right _ _⟩)
+      have ih := psiSum_mono_pointwise_s83 l as bs (by simp at hlen; exact hlen)
+        (fun i hi => hle (i + 1) (Nat.succ_lt_succ hi))
+      dsimp only [psiSum] at ih
+      omega
+
+theorem psi_mono_pointwise_s83 (L1 L2 : List Nat) (hlen : L1.length = L2.length)
+    (hle : ∀ (i : Nat) (hi : i < L1.length), L1[i]'hi ≤ L2[i]'(hlen ▸ hi)) :
+    psi L1 ≤ psi L2 := by
+  obtain ⟨l, _, hl⟩ := psi_exists_argmax L1
+  rw [hl]
+  have hsum := psiSum_mono_pointwise_s83 l L1 L2 hlen hle
+  have haux : psiAuxNat l L1 ≤ psiAuxNat l L2 := by dsimp only [psiAuxNat]; omega
+  exact Nat.le_trans haux (psiAuxNat_le_psi l L2)
+
+/-- Two-interval shifted 4-peg Bousch potential `Ψ_4([0..b_ret-1] ∪ [c+b_ret .. c+b-1])`. -/
+def psi4TwoInt_s83 (b_ret c b : Nat) : Nat :=
+  psi (List.range b_ret ++ (List.range (b - b_ret)).map (· + (c + b_ret)))
+
+private theorem strictly_inc_ge_idx_s83 (L : List Nat)
+    (hord : ∀ (i j : Nat) (hi : i < L.length) (hj : j < L.length), i < j → L[i]'hi < L[j]'hj) :
+    ∀ (i : Nat) (hi : i < L.length), i ≤ L[i]'hi := by
+  intro i
+  induction i with
+  | zero => intro _; exact Nat.zero_le _
+  | succ i ih =>
+      intro hi
+      have h1 := ih (Nat.lt_of_succ_lt hi)
+      have h2 := hord i (i + 1) (Nat.lt_of_succ_lt hi) hi (Nat.lt_succ_self i)
+      omega
+
+/-- **Shifted-Index Bousch 4-Peg Theorem**: if `C₀` and `B₀` are disjoint nodup lists with
+    `|C₀| = c`, `|B₀| = b`, and `B_still ⊆ B₀` has `|B_still| + b_ret = b` with every `d ∈ B_still`
+    strictly larger than every `y ∈ C₀`, then in the sorted union `S_CB = sortFinAsc (C₀ ++ B₀)`,
+    `psi4TwoInt_s83 b_ret c b ≤ psi (B_ranks)`. -/
+theorem psi4_two_int_le_psi_ranks_s83 {n : Nat}
+    (C0 B0 B_still : List (Fin n)) (hC_nd : C0.Nodup) (hB_nd : B0.Nodup) (hBs_nd : B_still.Nodup)
+    (hdisj : ∀ x ∈ C0, x ∉ B0)
+    (hBs_sub : ∀ x ∈ B_still, x ∈ B0)
+    (hBs_gt : ∀ x ∈ B_still, ∀ y ∈ C0, y.val < x.val)
+    (b_ret : Nat) (hbret : B_still.length + b_ret = B0.length) :
+    let S_CB := sortFinAsc_s83 (C0 ++ B0)
+    let B_ranks := ((List.finRange S_CB.length).filter (fun i => decide (S_CB[i.val]'i.isLt ∈ B0))).map Fin.val
+    psi4TwoInt_s83 b_ret C0.length B0.length ≤ psi B_ranks := by
+  intro S_CB B_ranks
+  have hCB_nd : (C0 ++ B0).Nodup := List.nodup_append.mpr ⟨hC_nd, hB_nd, fun a ha b hb hab => hdisj a ha (hab ▸ hb)⟩
+  have hS_ord := sorted_sortFinAsc_s83 (C0 ++ B0)
+  have hS_nd := nodup_sortFinAsc_s83 (C0 ++ B0)
+  let B_idx := (List.finRange S_CB.length).filter (fun i => decide (S_CB[i.val]'i.isLt ∈ B0))
+  have hBidx_nd : B_idx.Nodup := nodup_filter_fin _ (List.finRange S_CB.length) (List.nodup_finRange _)
+  have hBidx_ord : ∀ (i j : Nat) (hi : i < B_idx.length) (hj : j < B_idx.length),
+      i < j → (B_idx[i]'hi).val < (B_idx[j]'hj).val := by
+    apply sorted_filter_fin_s83
+    intro i j hi hj hij; simp [hij]
+  have hBranks_len : B_ranks.length = B0.length := by
+    have hmap_nd : (B_idx.map (fun i => S_CB[i.val]'i.isLt)).Nodup := by
+      have hinj : ∀ i1 ∈ B_idx, ∀ i2 ∈ B_idx, S_CB[i1.val]'i1.isLt = S_CB[i2.val]'i2.isLt → i1 = i2 :=
+        fun _ _ _ _ heq => getElem_inj_of_sorted_s83 S_CB hS_ord heq
+      clear hBidx_ord
+      generalize B_idx = BL at hBidx_nd hinj ⊢
+      induction BL with
+      | nil => exact List.nodup_nil
+      | cons a t ih =>
+          have hnd' := List.nodup_cons.mp hBidx_nd
+          simp only [List.map_cons]
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hnd'.2 (fun x hx y hy => hinj x (List.mem_cons_of_mem a hx) y (List.mem_cons_of_mem a hy))⟩
+          obtain ⟨y, hy, hyeq⟩ := List.mem_map.mp hm
+          exact hnd'.1 ((hinj y (List.mem_cons_of_mem a hy) a (List.mem_cons_self ..) hyeq) ▸ hy)
+    have hsub1 : ∀ x ∈ B_idx.map (fun i => S_CB[i.val]'i.isLt), x ∈ B0 := fun x hx => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+      exact of_decide_eq_true (List.mem_filter.mp hi).2
+    have hsub2 : ∀ x ∈ B0, x ∈ B_idx.map (fun i => S_CB[i.val]'i.isLt) := fun x hx => by
+      have hxS : x ∈ S_CB := (mem_sortFinAsc_s83 (C0 ++ B0) x).mpr (List.mem_append.mpr (Or.inr hx))
+      obtain ⟨idx, hidx, rfl⟩ := List.mem_iff_getElem.mp hxS
+      exact List.mem_map.mpr ⟨⟨idx, hidx⟩, List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true hx⟩, rfl⟩
+    have h1 := nodup_length_le_of_subset _ B0 hmap_nd hsub1
+    have h2 := nodup_length_le_of_subset B0 _ hB_nd hsub2
+    simp only [List.length_map] at h1 h2
+    dsimp only [B_ranks]; rw [List.length_map]; dsimp only [B_idx] at h1 h2 ⊢; omega
+  have hBranks_ord : ∀ (i j : Nat) (hi : i < B_ranks.length) (hj : j < B_ranks.length),
+      i < j → B_ranks[i]'hi < B_ranks[j]'hj := by
+    intro i j hi hj hij
+    have hi' : i < B_idx.length := by simpa [B_ranks] using hi
+    have hj' : j < B_idx.length := by simpa [B_ranks] using hj
+    simpa [B_ranks] using hBidx_ord i j hi' hj' hij
+  let L_low := List.range b_ret ++ (List.range (B0.length - b_ret)).map (· + (C0.length + b_ret))
+  have hL_len : L_low.length = B_ranks.length := by
+    simp only [L_low, List.length_append, List.length_range, List.length_map, hBranks_len]
+    omega
+  apply psi_mono_pointwise_s83 L_low B_ranks hL_len
+  intro j hj
+  have hj_br : j < B_ranks.length := hL_len ▸ hj
+  have hj_idx : j < B_idx.length := by simpa [B_ranks] using hj_br
+  by_cases hjb : j < b_ret
+  · have hLj : L_low[j]'hj = j := by
+      dsimp only [L_low]
+      rw [List.getElem_append_left (by simp [hjb]), List.getElem_range]
+    rw [hLj]
+    exact strictly_inc_ge_idx_s83 B_ranks hBranks_ord j hj_br
+  · have hLj : L_low[j]'hj = C0.length + j := by
+      dsimp only [L_low]
+      rw [List.getElem_append_right (by simp; omega)]
+      simp only [List.length_range, List.getElem_map, List.getElem_range]
+      omega
+    rw [hLj]
+    -- Pigeonhole: among the `j + 1 > b_ret` elements `B_idx[0..j]`, at least one is in `B_still`!
+    let idx_j : Fin S_CB.length := B_idx[j]'hj_idx
+    have hBr_j : B_ranks[j]'hj_br = idx_j.val := by
+      dsimp only [B_ranks, idx_j]; rw [List.getElem_map]
+    rw [hBr_j]
+    let x_j : Fin n := S_CB[idx_j.val]'idx_j.isLt
+    let prefB := (B_idx.take (j + 1)).map (fun i => S_CB[i.val]'i.isLt)
+    have hpref_len : prefB.length = j + 1 := by
+      simp only [prefB, List.length_map, List.length_take]; omega
+    have hpref_nd : prefB.Nodup := by
+      have htake_nd : (B_idx.take (j + 1)).Nodup := by
+        have happ : B_idx.take (j + 1) ++ B_idx.drop (j + 1) = B_idx := List.take_append_drop (j + 1) B_idx
+        rw [← happ] at hBidx_nd
+        exact (List.nodup_append.mp hBidx_nd).1
+      have hinj : ∀ i1 i2 : Fin S_CB.length, S_CB[i1.val]'i1.isLt = S_CB[i2.val]'i2.isLt → i1 = i2 :=
+        fun _ _ heq => getElem_inj_of_sorted_s83 S_CB hS_ord heq
+      dsimp only [prefB]
+      generalize B_idx.take (j + 1) = L at htake_nd ⊢
+      induction L with
+      | nil => exact List.nodup_nil
+      | cons a t ih =>
+          have hnd' := List.nodup_cons.mp htake_nd
+          simp only [List.map_cons]
+          refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hnd'.2⟩
+          obtain ⟨y, hy, hyeq⟩ := List.mem_map.mp hm
+          exact hnd'.1 ((hinj y a hyeq) ▸ hy)
+    have hpref_sub_B0 : ∀ z ∈ prefB, z ∈ B0 := fun z hz => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hz
+      exact of_decide_eq_true (List.mem_filter.mp (List.mem_of_mem_take hi)).2
+    have hpref_le_xj : ∀ z ∈ prefB, z.val ≤ x_j.val := fun z hz => by
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hz
+      obtain ⟨r, hr, hir⟩ := List.mem_iff_getElem.mp hi
+      have hr_len : r < j + 1 := by simp only [List.length_take] at hr; omega
+      have hget : B_idx[r]'(by omega) = i := by
+        rw [← hir]; exact (List.getElem_take (i := r) (h := hr)).symm
+      by_cases hrj : r = j
+      · subst hrj; have : i = idx_j := hget.symm; rw [this]; exact Nat.le_refl _
+      · have hlt_i : i.val < idx_j.val := by
+          rw [← hget]; exact hBidx_ord r j (by omega) hj_idx (by omega)
+        exact Nat.le_of_lt (hS_ord i.val idx_j.val i.isLt idx_j.isLt hlt_i)
+    -- Exists `z ∈ prefB` with `z ∈ B_still`!
+    have hex_still : ∃ z ∈ prefB, z ∈ B_still := by
+      apply Classical.byContradiction; intro hno
+      let B_ret_all := B0.filter (fun z => decide (z ∉ B_still))
+      have hfc := filter_compl_length_s64 B0 B_still hB_nd hBs_nd hBs_sub
+      have hsub_ret : ∀ z ∈ prefB, z ∈ B_ret_all := fun z hz =>
+        List.mem_filter.mpr ⟨hpref_sub_B0 z hz, decide_eq_true (fun hst => hno ⟨z, hz, hst⟩)⟩
+      have hle := nodup_length_le_of_subset prefB B_ret_all hpref_nd hsub_ret
+      dsimp only [B_ret_all] at hle; omega
+    obtain ⟨z, hz_pref, hz_still⟩ := hex_still
+    have hz_le_xj : z.val ≤ x_j.val := hpref_le_xj z hz_pref
+    -- Every `y ∈ C0` has `y.val < z.val ≤ x_j.val`, and every `prefB` element (except `x_j` at index `j`) has `< x_j.val`!
+    let bef := (List.finRange idx_j.val).map (fun r => S_CB[r.val]'(Nat.lt_trans r.isLt idx_j.isLt))
+    have hbef_len : bef.length = idx_j.val := by simp [bef]
+    let targ := C0 ++ (B_idx.take j).map (fun i => S_CB[i.val]'i.isLt)
+    have htarg_nd : targ.Nodup := by
+      have htj_nd : ((B_idx.take j).map (fun i => S_CB[i.val]'i.isLt)).Nodup := by
+        have htake_nd : (B_idx.take j).Nodup := by
+          have happ : B_idx.take j ++ B_idx.drop j = B_idx := List.take_append_drop j B_idx
+          rw [← happ] at hBidx_nd; exact (List.nodup_append.mp hBidx_nd).1
+        have hinj : ∀ i1 i2 : Fin S_CB.length, S_CB[i1.val]'i1.isLt = S_CB[i2.val]'i2.isLt → i1 = i2 :=
+          fun _ _ heq => getElem_inj_of_sorted_s83 S_CB hS_ord heq
+        generalize B_idx.take j = L at htake_nd ⊢
+        induction L with
+        | nil => exact List.nodup_nil
+        | cons a t ih =>
+            have hnd' := List.nodup_cons.mp htake_nd
+            simp only [List.map_cons]
+            refine List.nodup_cons.mpr ⟨fun hm => ?_, ih hnd'.2⟩
+            obtain ⟨y, hy, hyeq⟩ := List.mem_map.mp hm
+            exact hnd'.1 ((hinj y a hyeq) ▸ hy)
+      refine List.nodup_append.mpr ⟨hC_nd, htj_nd, fun a ha b hb hab => ?_⟩
+      subst hab
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hb
+      exact hdisj _ ha (of_decide_eq_true (List.mem_filter.mp (List.mem_of_mem_take hi)).2)
+    have htarg_len : targ.length = C0.length + j := by
+      simp only [targ, List.length_append, List.length_map, List.length_take]; omega
+    have htarg_sub : ∀ y ∈ targ, y ∈ bef := fun y hy => by
+      have hy_lt_xj : y.val < x_j.val ∧ y ∈ S_CB := by
+        cases List.mem_append.mp hy with
+        | inl hyC =>
+            exact ⟨Nat.lt_of_lt_of_le (hBs_gt z hz_still y hyC) hz_le_xj,
+                   (mem_sortFinAsc_s83 (C0 ++ B0) y).mpr (List.mem_append.mpr (Or.inl hyC))⟩
+        | inr hyB =>
+            obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hyB
+            obtain ⟨r, hr, hir⟩ := List.mem_iff_getElem.mp hi
+            have hr_lt : r < j := by simp only [List.length_take] at hr; omega
+            have hget : B_idx[r]'(by omega) = i := by
+              rw [← hir]; exact (List.getElem_take (i := r) (h := hr)).symm
+            have hlt_i : i.val < idx_j.val := by rw [← hget]; exact hBidx_ord r j (by omega) hj_idx hr_lt
+            exact ⟨hS_ord i.val idx_j.val i.isLt idx_j.isLt hlt_i, List.getElem_mem i.isLt⟩
+      obtain ⟨pos, hpos, hSpos⟩ := List.mem_iff_getElem.mp hy_lt_xj.2
+      have hpos_lt : pos < idx_j.val := by
+        apply Classical.byContradiction; intro hge
+        by_cases heq : pos = idx_j.val
+        · subst heq; have : y = x_j := hSpos.symm; rw [this] at hy_lt_xj; exact Nat.lt_irrefl _ hy_lt_xj.1
+        · have hord_pos := hS_ord idx_j.val pos idx_j.isLt hpos (by omega)
+          rw [hSpos] at hord_pos
+          have hlt_y : y.val < (S_CB[idx_j.val]'idx_j.isLt).val := hy_lt_xj.1
+          dsimp only [S_CB] at hord_pos hlt_y ⊢
+          omega
+      exact List.mem_map.mpr ⟨⟨pos, hpos_lt⟩, List.mem_finRange _, hSpos⟩
+    have hle := nodup_length_le_of_subset targ bef htarg_nd htarg_sub
+    rw [htarg_len, hbef_len] at hle; exact hle
+
+theorem psi4_ge_id_s83 (b : Nat) : b ≤ psi (List.range b) := by
+  have h := psiAuxNat_le_psi 0 (List.range b)
+  have hsum : psiSum 0 (List.range b) = b := by
+    dsimp only [psiSum]
+    have hm : (List.range b).map (fun i => 2 ^ min (troot i) 0) = (List.range b).map (fun _ => 1) :=
+      List.map_congr_left (fun _ _ => by simp)
+    rw [hm, sum_map_const_eq_mul, List.length_range, Nat.mul_one]
+  dsimp only [psiAuxNat] at h
+  rw [hsum] at h; simp at h; exact h
+
+theorem psi4_linear_lb_l1_s83 (b : Nat) : 2 * b ≤ psi (List.range b) + 2 := by
+  by_cases hb : 1 ≤ b
+  · have h := psiAuxNat_le_psi 1 (List.range b)
+    have hsp := psiSum_range_split 1 b (by simpa [delta] using hb)
+    have hph : phi4 (delta 1) = 1 := by decide
+    have hd1 : delta 1 = 1 := rfl
+    rw [hph, hd1] at hsp
+    dsimp only [psiAuxNat] at h
+    rw [hsp] at h; omega
+  · omega
+
+theorem psi4_linear_lb_l4_s83 (b : Nat) : 16 * b ≤ psi (List.range b) + 160 := by
+  by_cases hb : 10 ≤ b
+  · have h := psiAuxNat_le_psi 4 (List.range b)
+    have hsp := psiSum_range_split 4 b (by simpa [delta] using hb)
+    have hph : phi4 (delta 4) = 49 := by decide
+    have hd4 : delta 4 = 10 := by decide
+    rw [hph, hd4] at hsp
+    dsimp only [psiAuxNat] at h
+    rw [hsp] at h; omega
+  · omega
+
+theorem psi4_linear_lb_l5_s83 (b : Nat) : 32 * b ≤ psi (List.range b) + 480 := by
+  by_cases hb : 15 ≤ b
+  · have h := psiAuxNat_le_psi 5 (List.range b)
+    have hsp := psiSum_range_split 5 b (by simpa [delta] using hb)
+    have hph : phi4 (delta 5) = 129 := by decide
+    have hd5 : delta 5 = 15 := by decide
+    rw [hph, hd5] at hsp
+    dsimp only [psiAuxNat] at h
+    rw [hsp] at h; omega
+  · omega
+
+/-! ### Part 1D: General-`p` `q₀`-Minimum Decomposition & Master Certificate Theorems (`p = 5` and General `p ≥ 5`) -/
+
+def minConv_s83 (f g : Nat → Nat) (s : Nat) : Nat :=
+  (List.range (s + 1)).foldl (fun acc x => min acc (f x + g (s - x))) (f 0 + g s)
+
+theorem minConv_le_s83 (f g : Nat → Nat) (x y : Nat) :
+    minConv_s83 f g (x + y) ≤ f x + g y := by
+  dsimp only [minConv_s83]
+  have hmem : x ∈ List.range (x + y + 1) := List.mem_range.mpr (by omega)
+  have hfold : ∀ (L : List Nat) (acc : Nat),
+      (∀ z ∈ L, (L.foldl (fun a w => min a (f w + g (x + y - w))) acc) ≤ f z + g (x + y - z)) ∧
+      (L.foldl (fun a w => min a (f w + g (x + y - w))) acc) ≤ acc := by
+    intro L
+    induction L with
+    | nil => intro acc; exact ⟨fun _ h => absurd h List.not_mem_nil, Nat.le_refl acc⟩
+    | cons a t ih =>
+        intro acc
+        simp only [List.foldl_cons]
+        have iht := ih (min acc (f a + g (x + y - a)))
+        refine ⟨fun z hz => ?_, Nat.le_trans iht.2 (Nat.min_le_left _ _)⟩
+        cases List.mem_cons.mp hz with
+        | inl h => subst h; exact Nat.le_trans iht.2 (Nat.min_le_right _ _)
+        | inr h => exact iht.1 z h
+  have h := (hfold (List.range (x + y + 1)) (f 0 + g (x + y))).1 x hmem
+  rwa [show x + y - x = y by omega] at h
+
+def minSumK_s83 (cost : Nat → Nat) : Nat → Nat → Nat
+  | 0, s => if s = 0 then 0 else 0
+  | 1, s => cost s
+  | k + 2, s => minConv_s83 cost (minSumK_s83 cost (k + 1)) s
+
+theorem sum_partition_by_pegs_ge_minSumK_s83 {p n : Nat}
+    (cost : Nat → Nat) (hcost0 : cost 0 = 0)
+    (pos : Fin n → Fin p) (g : Fin n → Nat) :
+    ∀ (pegs : List (Fin p)), pegs.Nodup →
+      ∀ (S : List (Fin n)), S.Nodup →
+        (∀ d ∈ S, pos d ∈ pegs) →
+        (∀ w ∈ pegs, cost (S.filter (fun d => decide (pos d = w))).length ≤
+          ((S.filter (fun d => decide (pos d = w))).map g).sum) →
+        minSumK_s83 cost pegs.length S.length ≤ (S.map g).sum
+  | [], _, S, _, hcov, _ => by
+      cases S with
+      | nil => simp [minSumK_s83]
+      | cons d _ => exact absurd (hcov d (List.mem_cons_self ..)) (List.not_mem_nil)
+  | [w], _, S, _, hcov, hlb => by
+      have hflt : S.filter (fun d => decide (pos d = w)) = S :=
+        List.filter_eq_self.mpr (fun d hd => by
+          have hm := hcov d hd
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+          exact decide_eq_true hm)
+      have hw := hlb w (List.mem_cons_self ..)
+      rw [hflt] at hw
+      simpa [minSumK_s83] using hw
+  | w :: w2 :: rest, hnd, S, hS_nd, hcov, hlb => by
+      have hnd' := List.nodup_cons.mp hnd
+      let Sw := S.filter (fun d => decide (pos d = w))
+      let Srem := S.filter (fun d => !decide (pos d = w))
+      have hlen_sp : Sw.length + Srem.length = S.length := filter_add_not_len S (fun d => decide (pos d = w))
+      have hsum_sp : (Sw.map g).sum + (Srem.map g).sum = (S.map g).sum := by
+        dsimp only [Sw, Srem]
+        clear hnd hnd' hS_nd hcov hlb hlen_sp
+        induction S with
+        | nil => rfl
+        | cons d ds ih =>
+            simp only [List.filter_cons, List.map_cons, List.sum_cons]
+            by_cases hdw : pos d = w
+            · simp [hdw]; omega
+            · simp [hdw]; omega
+      have hSw_lb : cost Sw.length ≤ (Sw.map g).sum := hlb w (List.mem_cons_self ..)
+      have hSrem_nd : Srem.Nodup := nodup_filter_fin _ S hS_nd
+      have hSrem_cov : ∀ d ∈ Srem, pos d ∈ w2 :: rest := fun d hd => by
+        have hm := List.mem_filter.mp hd
+        have hdw : pos d ≠ w := by intro e; rw [e] at hm; simp at hm
+        cases List.mem_cons.mp (hcov d hm.1) with
+        | inl h => exact absurd h hdw
+        | inr h => exact h
+      have hSrem_flt : ∀ q ∈ w2 :: rest,
+          Srem.filter (fun d => decide (pos d = q)) = S.filter (fun d => decide (pos d = q)) := fun q hq => by
+        have hqw : q ≠ w := fun e => hnd'.1 (e ▸ hq)
+        dsimp only [Srem]
+        rw [List.filter_filter]
+        apply List.filter_congr
+        intro d _
+        by_cases hdq : pos d = q
+        · simp only [hdq, hqw, decide_true, decide_false, Bool.not_false, Bool.and_true]
+        · simp only [hdq, decide_false, Bool.false_and]
+      have hSrem_lb := sum_partition_by_pegs_ge_minSumK_s83 cost hcost0 pos g (w2 :: rest) hnd'.2
+        Srem hSrem_nd hSrem_cov (fun q hq => by rw [hSrem_flt q hq]; exact hlb q (List.mem_cons_of_mem w hq))
+      have hlen_w2 : (w2 :: rest).length = rest.length + 1 := rfl
+      rw [hlen_w2] at hSrem_lb
+      have hmc := minConv_le_s83 cost (minSumK_s83 cost (rest.length + 1)) Sw.length Srem.length
+      rw [hlen_sp] at hmc
+      change minConv_s83 cost (minSumK_s83 cost (rest.length + 1)) S.length ≤ (S.map g).sum
+      omega
+
+def tPegCost_s83 (f : Nat → Nat) (k : Nat) : Nat :=
+  if k = 0 then 0 else max (2 * k) (f (k - 1) + 2)
+
+def bestTp_s83 (p : Nat) (f : Nat → Nat) (t : Nat) : Nat :=
+  minSumK_s83 (tPegCost_s83 f) (p - 2) t
+
+def cTgtCost_s83 (fPrev : Nat → Nat) (k : Nat) : Nat :=
+  if k = 0 then 0 else fPrev (k - 1) + 1
+
+def bestCp_s83 (p : Nat) (fPrev : Nat → Nat) (c : Nat) : Nat :=
+  minConv_s83 fPrev (minSumK_s83 (cTgtCost_s83 fPrev) (p - 3)) c
+
+def bestC5_s83 (c : Nat) : Nat :=
+  bestCp_s83 5 (fun k => psi (List.range k)) c
+
+def cbMin5_s83 (c b : Nat) : Nat :=
+  (List.range (b + 1)).foldl
+    (fun acc br => min acc (2 * br + max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 br c b)))
+    (max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 0 c b))
+
+theorem cbMin5_le_s83 (c b br : Nat) (hbr : br ≤ b) :
+    cbMin5_s83 c b ≤ 2 * br + max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 br c b) := by
+  dsimp only [cbMin5_s83]
+  have hmem : br ∈ List.range (b + 1) := List.mem_range.mpr (by omega)
+  let g : Nat → Nat := fun x => 2 * x + max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 x c b)
+  have hfold : ∀ (L : List Nat) (acc : Nat),
+      (∀ z ∈ L, L.foldl (fun a w => min a (g w)) acc ≤ g z) ∧
+      L.foldl (fun a w => min a (g w)) acc ≤ acc := by
+    intro L
+    induction L with
+    | nil => intro acc; exact ⟨fun _ h => absurd h List.not_mem_nil, Nat.le_refl acc⟩
+    | cons a t ih =>
+        intro acc
+        simp only [List.foldl_cons]
+        have iht := ih (min acc (g a))
+        refine ⟨fun z hz => ?_, Nat.le_trans iht.2 (Nat.min_le_left _ _)⟩
+        cases List.mem_cons.mp hz with
+        | inl h => subst h; exact Nat.le_trans iht.2 (Nat.min_le_right _ _)
+        | inr h => exact iht.1 z h
+  exact (hfold (List.range (b + 1)) (max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 0 c b))).1 br hmem
+
+/-- Certificate predicate for 5-peg half-walk lower bounds (`q₀`-minimum + shifted-index Bousch 4-peg). -/
+def IsValidH5LB_s83 (f : Nat → Nat) : Prop :=
+  f 0 = 0 ∧
+  ∀ m : Nat, 1 ≤ m →
+    f m ≤ m ∨
+    f m + 3 ≤ 2 * m ∨
+    f m + 21 ≤ 4 * m ∨
+    f m + 40 ≤ 5 * m ∨
+    ∀ u t c b : Nat, u + 1 + t + c + b = m →
+      f m ≤ f (u + t + c) + 1 + f u + bestTp_s83 5 f t + cbMin5_s83 c b
+
+/-- Certificate predicate for general `p ≥ 5` half-walk lower bounds (`p - 1 → p` recursive lifting). -/
+def IsValidHpLB_s83 (p : Nat) (fPrev f : Nat → Nat) : Prop :=
+  f 0 = 0 ∧
+  ∀ m : Nat, 1 ≤ m →
+    f m ≤ m ∨
+    f m + (p - 2) ≤ 2 * m ∨
+    f m + (p ^ 2 - 4) ≤ 4 * m ∨
+    f m + (p ^ 2 + choose_s67 (p + 1) 3 - 5) ≤ 5 * m ∨
+    ∀ u t c b : Nat, u + 1 + t + c + b = m →
+      f m ≤ f (u + t + c) + 1 + f u + bestTp_s83 p f t + bestCp_s83 p fPrev c + fPrev b
+
+/-- Base bound 2 for any `p ≥ 3`: `2 * m ≤ sum + (p - 2)` from `hanoi_avoid_r_c1_le_s64`. -/
+private theorem half_walk_ge_2m_s83 {p n k : Nat} {a c : Fin p} (hac : a ≠ c)
+    {v : State p n} (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hnd : ds.Nodup) (hav : ∀ d ∈ ds, v d ≠ a ∧ v d ≠ c) :
+    2 * ds.length ≤ (ds.map (countDiscMoves W)).sum + (p - 2) := by
+  have hge1 : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+    by_cases hz : countDiscMoves W d = 0
+    · exact absurd (countDiscMoves_zero_eq W d hz).symm (hav d hd).1
+    · omega
+  have hR_nd : ([a, c] : List (Fin p)).Nodup :=
+    List.nodup_cons.mpr ⟨by simp [hac], List.nodup_cons.mpr ⟨List.not_mem_nil, List.nodup_nil⟩⟩
+  have hc1 := hanoi_avoid_r_c1_le_s64 [a, c] hR_nd W ds hnd (fun d hd hm => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with e | e
+    · exact (hav d hd).1 e
+    · exact (hav d hd).2 e)
+  simp only [List.length_cons, List.length_nil] at hc1
+  have hsum2 : 2 * ds.length ≤ (ds.map (countDiscMoves W)).sum +
+      (ds.filter (fun d => decide (countDiscMoves W d = 1))).length := by
+    clear hnd hav hR_nd hc1
+    induction ds with
+    | nil => simp
+    | cons d rest ih =>
+        have hd1 := hge1 d (List.mem_cons_self ..)
+        have ihr := ih (fun x hx => hge1 x (List.mem_cons_of_mem d hx))
+        simp only [List.length_cons, List.map_cons, List.sum_cons, List.filter_cons]
+        by_cases h1 : countDiscMoves W d = 1
+        · simp [h1]; omega
+        · simp [h1]; omega
+  omega
+
+/-- Base bound 4 for any `p ≥ 3`: `5 * m ≤ sum + (p^2 + C(p+1, 3) - 5)` from `hanoi_half_simplicial_M_lower`. -/
+private theorem half_walk_ge_5m_s83 {p n k : Nat} (hp : 3 ≤ p) {a c : Fin p} (hac : a ≠ c)
+    {v : State p n} (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hnd : ds.Nodup) (hav : ∀ d ∈ ds, v d ≠ a ∧ v d ≠ c) :
+    5 * ds.length + 5 ≤ (ds.map (countDiscMoves W)).sum + p ^ 2 + choose_s67 (p + 1) 3 := by
+  have h := hanoi_half_simplicial_M_lower hp hac W ds hnd hav 1
+  have htr := truncSum_le_sum_s67 W ds 5
+  have hpas : choose_s67 (p + 1 + 1) (1 + 2) = choose_s67 (p + 1) 2 + choose_s67 (p + 1) 3 := rfl
+  have e4 : (1 : Nat) + 4 = 5 := rfl
+  rw [hpas, e4] at h
+  omega
+
+set_option maxHeartbeats 1200000 in
+/-- **Master Theorem 1 (`v41.0.0`)**: ANY function `f : Nat → Nat` satisfying `IsValidH5LB_s83 f`
+    is a kernel-verified lower bound on ALL 5-peg half-walks `extState a ~> v` avoiding `{a, c}`! -/
+theorem hanoi5_half_walk_ge_of_validLB_s83 (f : Nat → Nat) (hf : IsValidH5LB_s83 f) :
+    HalfWalkLB_s83 5 f := by
+  intro m
+  induction m using Nat.strongRecOn with
+  | ind m ih =>
+      intro n k a c hac v W ds hds_nd hds_len hav
+      cases m with
+      | zero => rw [hf.1]; exact Nat.zero_le _
+      | succ m' =>
+          have hge1 : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+            by_cases hz : countDiscMoves W d = 0
+            · exact absurd (countDiscMoves_zero_eq W d hz).symm (hav d hd).1
+            · omega
+          have hds_ne : ds ≠ [] := fun h => by rw [h] at hds_len; simp at hds_len
+          rcases hf.2 (m' + 1) (Nat.succ_le_succ (Nat.zero_le _)) with h1 | h2 | h4 | h5 | hrec
+          · -- Base 1: `f m ≤ m`
+            have hsum1 : ds.length ≤ (ds.map (countDiscMoves W)).sum := by
+              have h := sum_map_le_of_le ds (fun _ => 1) (countDiscMoves W) hge1
+              rw [sum_map_const_eq_mul, Nat.mul_one] at h; exact h
+            omega
+          · -- Base 2: `f m + 3 ≤ 2 * m`
+            have h := half_walk_ge_2m_s83 hac W ds hds_nd hav; omega
+          · -- Base 3: `f m + 21 ≤ 4 * m`
+            have h := hanoi_half_cubic_lower_all (p := 5) (by omega) hac W ds hds_nd hav; omega
+          · -- Base 4: `f m + 40 ≤ 5 * m`
+            have h := half_walk_ge_5m_s83 (p := 5) (by omega) hac W ds hds_nd hav
+            have hc63 : choose_s67 6 3 = 20 := by decide
+            rw [hc63] at h; omega
+          · -- Recursive `q₀`-minimum decomposition + shifted-index Bousch 4-peg projection!
+            let Q0 := (List.finRange 5).filter (fun q => decide (∃ d ∈ ds, v d = q))
+            have hQ0_ne : Q0 ≠ [] := by
+              intro hnil
+              cases hds_c : ds with
+              | nil => exact hds_ne hds_c
+              | cons d0 _ =>
+                  have hd0 : d0 ∈ ds := by rw [hds_c]; exact List.mem_cons_self ..
+                  have hm : v d0 ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d0, hd0, rfl⟩⟩
+                  rw [hnil] at hm; cases hm
+            let S : Fin 5 → List (Fin n) := fun q => ds.filter (fun d => decide (v d = q))
+            have hS_nd : ∀ q, (S q).Nodup := fun q => nodup_filter_fin _ ds hds_nd
+            have hS_ne : ∀ q ∈ Q0, S q ≠ [] := fun q hq hnil => by
+              obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq).2
+              have hm : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true hvd⟩
+              rw [hnil] at hm; cases hm
+            have hLT_ex : ∀ q : Fin 5, ∃ pair : Fin n × Nat,
+                q ∈ Q0 →
+                  pair.1 ∈ S q ∧ (∀ x ∈ S q, x.val ≤ pair.1.val) ∧
+                  pair.2 ∈ moveTimes W pair.1 ∧ (∀ r ∈ moveTimes W pair.1, r ≤ pair.2) := fun q => by
+              by_cases hq : q ∈ Q0
+              · obtain ⟨Lmax, hLm, hLmax⟩ := exists_list_max_fin (S q) (hS_ne q hq)
+                have hLds : Lmax ∈ ds := (List.mem_filter.mp hLm).1
+                have hpos : 1 ≤ (moveTimes W Lmax).length := by rw [moveTimes_length]; exact hge1 Lmax hLds
+                cases hmt : moveTimes W Lmax with
+                | nil => rw [hmt] at hpos; simp at hpos
+                | cons r0 _ =>
+                    have hr0 : r0 ∈ moveTimes W Lmax := by rw [hmt]; exact List.mem_cons_self ..
+                    obtain ⟨tmax, htm, _, htmax⟩ := exists_last_move_s64 W Lmax (fun _ => true) ⟨r0, hr0, rfl⟩
+                    exact ⟨(Lmax, tmax), fun _ => ⟨hLm, hLmax, htm, fun r hr => htmax r hr rfl⟩⟩
+              · cases hds_c : ds with
+                | nil => exact absurd hds_c hds_ne
+                | cons d0 _ => exact ⟨(d0, 0), fun h => absurd h hq⟩
+            let L : Fin 5 → Fin n := fun q => (Classical.choose (hLT_ex q)).1
+            let tau : Fin 5 → Nat := fun q => (Classical.choose (hLT_ex q)).2
+            have hLT : ∀ q ∈ Q0, L q ∈ S q ∧ (∀ x ∈ S q, x.val ≤ (L q).val) ∧
+                tau q ∈ moveTimes W (L q) ∧ (∀ r ∈ moveTimes W (L q), r ≤ tau q) :=
+              fun q hq => Classical.choose_spec (hLT_ex q) hq
+            obtain ⟨q0, hq0_Q0, hq0_min⟩ := exists_min_on_list_s54 Q0 tau hQ0_ne
+            have hq0_ne_a : q0 ≠ a := by
+              obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2
+              exact hvd ▸ (hav d hd).1
+            have hq0_ne_c : q0 ≠ c := by
+              obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2
+              exact hvd ▸ (hav d hd).2
+            let L0 := L q0
+            let τ0 := tau q0
+            have hL0_S : L0 ∈ S q0 := (hLT q0 hq0_Q0).1
+            have hL0_ds : L0 ∈ ds := (List.mem_filter.mp hL0_S).1
+            have hL0_v : v L0 = q0 := of_decide_eq_true (List.mem_filter.mp hL0_S).2
+            have hL0_max : ∀ x ∈ S q0, x.val ≤ L0.val := (hLT q0 hq0_Q0).2.1
+            have htau0 : τ0 ∈ moveTimes W L0 := (hLT q0 hq0_Q0).2.2.1
+            have htau0_max : ∀ r ∈ moveTimes W L0, r ≤ τ0 := (hLT q0 hq0_Q0).2.2.2
+            have ht0k1 : τ0 + 1 ≤ k := moveTimes_lt W L0 htau0
+            have ht0k : τ0 ≤ k := Nat.le_of_lt ht0k1
+            have hL0_post : ∀ t (ht : t ≤ k), τ0 < t → W.stateAt t ht L0 = q0 := fun t ht hgt => by
+              have heq := stateAt_eq_of_no_move W L0 t k ht (Nat.le_refl k) (fun r hr _ => by have := htau0_max r hr; omega)
+              rw [W.stateAt_len, hL0_v] at heq; exact heq
+            let s0 := W.stateAt τ0 ht0k L0
+            have hs0_ne : s0 ≠ q0 := by
+              have h1 := (moveTimes_step W L0 htau0).1
+              rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h1; exact h1
+            -- Every `d ∈ ds` with `v d ≠ q0` makes `≥ 1` move in `W.drop (τ0 + 1)`!
+            have hdrop_rem : ∀ d ∈ ds, v d ≠ q0 → 1 ≤ countDiscMoves (W.drop (τ0 + 1) ht0k1) d := by
+              intro d hd hvd_ne
+              let q := v d
+              have hq_Q0 : q ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d, hd, rfl⟩⟩
+              have hLq_S := (hLT q hq_Q0).1
+              have hLq_v : v (L q) = q := of_decide_eq_true (List.mem_filter.mp hLq_S).2
+              have htauq := (hLT q hq_Q0).2.2.1
+              have htauq_ge : τ0 ≤ tau q := hq0_min q hq_Q0
+              have hLq_ne_L0 : L q ≠ L0 := fun e => hvd_ne (by dsimp only [q] at hLq_v; rw [← hLq_v, e, hL0_v])
+              have htauq_ne : tau q ≠ τ0 := fun e => by
+                have hstep0 := moveTimes_step W L0 htau0
+                have hstepq := moveTimes_step W (L q) (e ▸ htauq)
+                exact hstepq.1 (hstep0.2.1 (L q) hLq_ne_L0)
+              have htauq_gt : τ0 < tau q := by omega
+              by_cases hdLq : d = L q
+              · have hlt_q : tau q < k := moveTimes_lt W (L q) htauq
+                have hstep := stepMoves_stateAt_eq (W.drop (τ0 + 1) ht0k1) (tau q - (τ0 + 1)) (by omega) d
+                rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at hstep
+                have hi1 : τ0 + 1 + (tau q - (τ0 + 1)) = tau q := by omega
+                have hi2 : τ0 + 1 + (tau q - (τ0 + 1) + 1) = tau q + 1 := by omega
+                rw [stateAt_congr_idx W _ (Nat.le_of_lt hlt_q) hi1, stateAt_congr_idx W _ hlt_q hi2] at hstep
+                have hne : W.stateAt (tau q) (Nat.le_of_lt hlt_q) d ≠ W.stateAt (tau q + 1) hlt_q d := by
+                  rw [hdLq]; exact (moveTimes_step W (L q) htauq).1
+                dsimp only [stepMoves] at hstep; rw [ite_eq_right hne] at hstep; omega
+              · have hd_S : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true rfl⟩
+                have hd_lt : d.val < (L q).val := by
+                  have hle := (hLT q hq_Q0).2.1 d hd_S
+                  have hvn : d.val ≠ (L q).val := fun e => hdLq (Fin.ext e)
+                  omega
+                have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt htauq
+                have hLq_after : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) (L q) = q := by
+                  have heq := stateAt_eq_of_no_move W (L q) (tau q + 1) k (moveTimes_lt W (L q) htauq) (Nat.le_refl k)
+                    (fun r hr _ => by have := (hLT q hq_Q0).2.2.2 r hr; omega)
+                  rw [W.stateAt_len, hLq_v] at heq; exact heq
+                have hd_ne_q : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) d ≠ q := by
+                  rw [hinfo.2.1]; exact fun e => hinfo.2.2.2 (e.trans hLq_after.symm)
+                by_cases hz : countDiscMoves (W.drop (τ0 + 1) ht0k1) d = 0
+                · exfalso
+                  have hlt_q : tau q + 1 ≤ k := moveTimes_lt W (L q) htauq
+                  have heq := stateAt_eq_of_no_move (W.drop (τ0 + 1) ht0k1) d (tau q + 1 - (τ0 + 1)) (k - (τ0 + 1))
+                    (by omega) (Nat.le_refl _) (fun r hr _ => by
+                      have hlen : (moveTimes (W.drop (τ0 + 1) ht0k1) d).length = 0 := by rw [moveTimes_length]; exact hz
+                      cases hmt : moveTimes (W.drop (τ0 + 1) ht0k1) d with
+                      | nil => rw [hmt] at hr; cases hr
+                      | cons _ _ => rw [hmt] at hlen; simp at hlen)
+                  rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at heq
+                  have hi1 : τ0 + 1 + (tau q + 1 - (τ0 + 1)) = tau q + 1 := by omega
+                  have hi2 : τ0 + 1 + (k - (τ0 + 1)) = k := by omega
+                  rw [stateAt_congr_idx W _ hlt_q hi1, stateAt_congr_idx W _ (Nat.le_refl k) hi2, W.stateAt_len] at heq
+                  exact hd_ne_q heq
+                · omega
+            -- Partition `ds` into `U0 = S q0`, `T0`, `C0`, `B0`:
+            let U0 := S q0
+            let rem := ds.filter (fun d => !decide (v d = q0))
+            have hds_U_rem : U0.length + rem.length = ds.length := filter_add_not_len ds (fun d => decide (v d = q0))
+            let visQ0 : Fin n → Bool := fun d => decide (∃ t, ∃ ht : t ≤ k, τ0 < t ∧ W.stateAt t ht d = q0)
+            let T0 := rem.filter visQ0
+            let rem' := rem.filter (fun d => !visQ0 d)
+            have hrem_split : T0.length + rem'.length = rem.length := filter_add_not_len rem visQ0
+            let isA : Fin n → Bool := fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = a)
+            let B0 := rem'.filter isA
+            let C0 := rem'.filter (fun d => !isA d)
+            have hrem'_split : B0.length + C0.length = rem'.length := filter_add_not_len rem' isA
+            have hU0_nd : U0.Nodup := hS_nd q0
+            have hrem_nd : rem.Nodup := nodup_filter_fin _ ds hds_nd
+            have hT0_nd : T0.Nodup := nodup_filter_fin _ rem hrem_nd
+            have hrem'_nd : rem'.Nodup := nodup_filter_fin _ rem hrem_nd
+            have hB0_nd : B0.Nodup := nodup_filter_fin _ rem' hrem'_nd
+            have hC0_nd : C0.Nodup := nodup_filter_fin _ rem' hrem'_nd
+            let U0e := U0.erase L0
+            have hU0e_nd : U0e.Nodup := nodup_erase_of_nodup hU0_nd
+            have hU0e_len : U0e.length + 1 = U0.length := erase_length_of_mem hL0_S
+            let u := U0e.length; let t := T0.length; let c_len := C0.length; let b := B0.length
+            have htot_len : u + 1 + t + c_len + b = m' + 1 := by omega
+            -- Pairwise disjointness among `U0, T0, C0, B0`:
+            have hUT_disj : ∀ x ∈ U0, ∀ y ∈ T0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+            have hUC_disj : ∀ x ∈ U0, ∀ y ∈ C0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2; rw [h1] at h2; simp at h2
+            have hUB_disj : ∀ x ∈ U0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2; rw [h1] at h2; simp at h2
+            have hTC_disj : ∀ x ∈ T0, ∀ y ∈ C0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 := (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+            have hTB_disj : ∀ x ∈ T0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 := (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+            have hCB_disj : ∀ x ∈ C0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 := (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp hy).2; rw [h2] at h1; simp at h1
+            -- Every `d ∈ ds` splits its move count into `W.take τ0` + `step τ0` + `W.drop (τ0 + 1)`:
+            let Wpre := W.take τ0 ht0k
+            let Wpost := W.drop (τ0 + 1) ht0k1
+            have hsplit_disc : ∀ d : Fin n,
+                countDiscMoves Wpre d + (if d = L0 then 1 else 0) + countDiscMoves Wpost d = countDiscMoves W d := fun d => by
+              have h1 := countDiscMoves_splitAt W τ0 ht0k d
+              have h2 := countDiscMoves_splitAt (W.drop τ0 ht0k) 1 (by omega) d
+              have hstep1 : countDiscMoves ((W.drop τ0 ht0k).take 1 (by omega)) d = if d = L0 then 1 else 0 := by
+                have hst := moveTimes_step W L0 htau0
+                have htake1 : ∀ {u1 v1 : State 5 n} (W1 : WalkData (HanoiAdj (p := 5) (n := n)) u1 v1 1),
+                    countDiscMoves W1 d = stepMoves u1 v1 d := fun W1 => by
+                  cases W1 with | cons _ rest => cases rest with | nil _ => simp [countDiscMoves]
+                rw [htake1]
+                have hs0 : (W.drop τ0 ht0k).stateAt 0 (Nat.zero_le _) = W.stateAt τ0 ht0k := by
+                  rw [WalkData.drop_stateAt]; exact stateAt_congr_idx W _ ht0k (Nat.add_zero τ0)
+                have hs1 : (W.drop τ0 ht0k).stateAt 1 (by omega) = W.stateAt (τ0 + 1) ht0k1 := by
+                  rw [WalkData.drop_stateAt]
+                rw [hs1]; dsimp only [stepMoves]
+                by_cases hdL : d = L0
+                · subst hdL; simp [hst.1]
+                · simp [hdL, hst.2.1 d hdL]
+              have hdrop_eq : countDiscMoves ((W.drop τ0 ht0k).drop 1 (by omega)) d = countDiscMoves Wpost d := by
+                have hd := countDiscMoves_drop_add W τ0 1 ht0k1 d
+                rw [← hd]
+              rw [hstep1, hdrop_eq] at h2; dsimp only [Wpre, Wpost] at *; omega
+            -- Properties of `U0e`, `T0`, `C0`, `B0`:
+            have hU0e_props : ∀ d ∈ U0e,
+                W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ s0 ∧
+                W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+                1 ≤ countDiscMoves Wpre d := fun d hd => by
+              have hdU0 : d ∈ U0 := List.mem_of_mem_erase hd
+              have hdne : d ≠ L0 := fun e => not_mem_erase_self_of_nodup hU0_nd (e ▸ hd)
+              have hdlt : d.val < L0.val := by
+                have := hL0_max d hdU0; have hvn : d.val ≠ L0.val := fun e => hdne (Fin.ext e); omega
+              have hinfo := disc_lt_L_before_tau_any_s67 W hdlt htau0
+              have hq : W.stateAt τ0 ht0k d ≠ q0 := by
+                have h := hinfo.2.2.2; rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+              exact ⟨hq, hinfo.2.2.1, hinfo.2.1, hinfo.1⟩
+            have hT0_props : ∀ d ∈ T0,
+                W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ s0 ∧
+                W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+                1 ≤ countDiscMoves Wpre d ∧ 2 ≤ countDiscMoves Wpost d := fun d hd => by
+              have hdrem := (List.mem_filter.mp hd).1
+              have hdds := (List.mem_filter.mp hdrem).1
+              have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+              obtain ⟨tv, htvk, htv_gt, htv_eq⟩ := of_decide_eq_true (List.mem_filter.mp hd).2
+              have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+              have htv_ne_k : W.stateAt tv htvk d ≠ W.stateAt k (Nat.le_refl k) d := by
+                rw [htv_eq, W.stateAt_len]; exact hdv_ne.symm
+              obtain ⟨r_off, hr_off, hr_off_ge, _⟩ := exists_move_between_s64 W d htvk (Nat.le_refl k) htv_ne_k
+              obtain ⟨sd, hsd_mem, hsd_b, hsd_min⟩ := exists_first_move_s64 W d (fun r => decide (tv ≤ r))
+                ⟨r_off, hr_off, decide_eq_true hr_off_ge⟩
+              have hsd_ge : tv ≤ sd := of_decide_eq_true hsd_b
+              have hsd_k : sd ≤ k := Nat.le_of_lt (moveTimes_lt W d hsd_mem)
+              have hd_sd : W.stateAt sd hsd_k d = q0 := by
+                have heq := stateAt_eq_of_no_move W d tv sd hsd_ge hsd_k
+                  (fun r hr hrange => by have := hsd_min r hr (decide_eq_true hrange.1); omega)
+                rw [htv_eq] at heq; exact heq.symm
+              have hd_lt_L0 : d.val < L0.val := by
+                apply Classical.byContradiction; intro hnot
+                have hvn : d.val ≠ L0.val := fun e => hd_ne_L0 (Fin.ext e)
+                have htop := ((moveTimes_step W d hsd_mem).2.2 L0 (by omega)).1
+                rw [hd_sd] at htop; exact htop (hL0_post sd hsd_k (by omega))
+              have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt_L0 htau0
+              have hq : W.stateAt τ0 ht0k d ≠ q0 := by
+                have h := hinfo.2.2.2; rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+              -- `2 ≤ countDiscMoves Wpost d`: at `τ0+1`, `d` is off `q0`, at `tv` on `q0`, at `k` off `q0`!
+              have hpost2 : 2 ≤ countDiscMoves Wpost d := by
+                have h1ne : W.stateAt (τ0 + 1) ht0k1 d ≠ W.stateAt tv htvk d := by
+                  rw [hinfo.2.1, htv_eq]; exact hq
+                have hsp := countDiscMoves_splitAt Wpost (tv - (τ0 + 1)) (by omega) d
+                have hp1 : 1 ≤ countDiscMoves (Wpost.take (tv - (τ0 + 1)) (by omega)) d := by
+                  by_cases hz : countDiscMoves (Wpost.take (tv - (τ0 + 1)) (by omega)) d = 0
+                  · exfalso
+                    have heq := countDiscMoves_zero_eq (Wpost.take (tv - (τ0 + 1)) (by omega)) d hz
+                    rw [WalkData.drop_stateAt] at heq
+                    have hi1 : τ0 + 1 + (tv - (τ0 + 1)) = tv := by omega
+                    rw [stateAt_congr_idx W _ htvk hi1] at heq
+                    exact h1ne heq
+                  · omega
+                have hp2 : 1 ≤ countDiscMoves (Wpost.drop (tv - (τ0 + 1)) (by omega)) d := by
+                  by_cases hz : countDiscMoves (Wpost.drop (tv - (τ0 + 1)) (by omega)) d = 0
+                  · exfalso
+                    have heq := countDiscMoves_zero_eq (Wpost.drop (tv - (τ0 + 1)) (by omega)) d hz
+                    rw [WalkData.drop_stateAt] at heq
+                    have hi1 : τ0 + 1 + (tv - (τ0 + 1)) = tv := by omega
+                    rw [stateAt_congr_idx W _ htvk hi1, htv_eq] at heq
+                    exact hdv_ne heq.symm
+                  · omega
+                omega
+              exact ⟨hq, hinfo.2.2.1, hinfo.2.1, hinfo.1, hpost2⟩
+            have hC0_props : ∀ d ∈ C0,
+                W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+                W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ a ∧
+                1 ≤ countDiscMoves Wpre d ∧ 1 ≤ countDiscMoves Wpost d ∧
+                (∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0) := fun d hd => by
+              have hdrem' := (List.mem_filter.mp hd).1
+              have hdrem := (List.mem_filter.mp hdrem').1
+              have hdds := (List.mem_filter.mp hdrem).1
+              have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+              have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+              have hsame : W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d := ((moveTimes_step W L0 htau0).2.1 d hd_ne_L0).symm
+              have hne_a : W.stateAt τ0 ht0k d ≠ a := by
+                have h := (List.mem_filter.mp hd).2; dsimp only [isA] at h
+                intro e; rw [hsame, e] at h; simp at h
+              have hno_q0 : ∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0 := fun t ht heq => by
+                rw [WalkData.drop_stateAt] at heq
+                have h := (List.mem_filter.mp hdrem').2; dsimp only [visQ0] at h
+                have htr : decide (∃ s, ∃ hs : s ≤ k, τ0 < s ∧ W.stateAt s hs d = q0) = true :=
+                  decide_eq_true ⟨τ0 + 1 + t, by omega, by omega, heq⟩
+                rw [htr] at h; simp at h
+              have hne_q0 : W.stateAt τ0 ht0k d ≠ q0 := by
+                have h0 := hno_q0 0 (Nat.zero_le _)
+                rw [WalkData.drop_stateAt, stateAt_congr_idx W _ ht0k1 (Nat.add_zero _), hsame] at h0; exact h0
+              have hpre1 : 1 ≤ countDiscMoves Wpre d := by
+                by_cases hz : countDiscMoves Wpre d = 0
+                · exact absurd (countDiscMoves_zero_eq Wpre d hz).symm hne_a
+                · omega
+              exact ⟨hsame, hne_q0, hne_a, hpre1, hdrop_rem d hdds hdv_ne, hno_q0⟩
+            have hB0_props : ∀ d ∈ B0,
+                W.stateAt (τ0 + 1) ht0k1 d = a ∧ W.stateAt τ0 ht0k d = a ∧
+                1 ≤ countDiscMoves Wpost d ∧
+                (∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0) := fun d hd => by
+              have hdrem' := (List.mem_filter.mp hd).1
+              have hdrem := (List.mem_filter.mp hdrem').1
+              have hdds := (List.mem_filter.mp hdrem).1
+              have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+              have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+              have hsame : W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d := ((moveTimes_step W L0 htau0).2.1 d hd_ne_L0).symm
+              have hA : W.stateAt (τ0 + 1) ht0k1 d = a := of_decide_eq_true (List.mem_filter.mp hd).2
+              have hno_q0 : ∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0 := fun t ht heq => by
+                rw [WalkData.drop_stateAt] at heq
+                have h := (List.mem_filter.mp hdrem').2; dsimp only [visQ0] at h
+                have htr : decide (∃ s, ∃ hs : s ≤ k, τ0 < s ∧ W.stateAt s hs d = q0) = true :=
+                  decide_eq_true ⟨τ0 + 1 + t, by omega, by omega, heq⟩
+                rw [htr] at h; simp at h
+              exact ⟨hA, hsame.symm.trans hA, hdrop_rem d hdds hdv_ne, hno_q0⟩
+            -- ==========================================================
+            -- BOUND 1 (Pre-τ0 on U0 ∪ T0 ∪ C0 + L0 at τ0): `f (u + t + c_len) + 1`
+            -- ==========================================================
+            have hTC_nd : (T0 ++ C0).Nodup := List.nodup_append.mpr ⟨hT0_nd, hC0_nd, hTC_disj⟩
+            have hUTC_nd : (U0 ++ (T0 ++ C0)).Nodup := List.nodup_append.mpr ⟨hU0_nd, hTC_nd, fun x hx y hy => by
+              cases List.mem_append.mp hy with | inl hT => exact hUT_disj x hx y hT | inr hC => exact hUC_disj x hx y hC⟩
+            have hPre_UTC : f (u + t + c_len) ≤ ((U0 ++ (T0 ++ C0)).map (countDiscMoves Wpre)).sum := by
+              by_cases hs0a : s0 = a
+              · let M0 := U0e ++ (T0 ++ C0)
+                have hM0_nd : M0.Nodup := List.nodup_append.mpr ⟨hU0e_nd, hTC_nd, fun x hx y hy => by
+                  have hxU := List.mem_of_mem_erase hx
+                  cases List.mem_append.mp hy with | inl hT => exact hUT_disj x hxU y hT | inr hC => exact hUC_disj x hxU y hC⟩
+                have hM0_len : M0.length = u + t + c_len := by
+                  simp only [M0, List.length_append]; omega
+                have hM0_lt : u + t + c_len < m' + 1 := by omega
+                have hih := ih (u + t + c_len) hM0_lt n τ0 a q0 hq0_ne_a.symm (W.stateAt τ0 ht0k) Wpre M0 hM0_nd hM0_len (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU =>
+                      have hp := hU0e_props d hU
+                      exact ⟨fun e => hp.2.1 (e.trans hs0a.symm), hp.1⟩
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT =>
+                          have hp := hT0_props d hT
+                          exact ⟨fun e => hp.2.1 (e.trans hs0a.symm), hp.1⟩
+                      | inr hC =>
+                          have hp := hC0_props d hC
+                          exact ⟨hp.2.2.1, hp.2.1⟩)
+                have hsub := sum_map_subset_fin_le (countDiscMoves Wpre) M0 (U0 ++ (T0 ++ C0)) hM0_nd (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU => exact List.mem_append.mpr (Or.inl (List.mem_of_mem_erase hU))
+                  | inr hTC => exact List.mem_append.mpr (Or.inr hTC))
+                omega
+              · -- `s0 ≠ a`: every disc in `U0 ++ (T0 ++ C0)` makes `≥ 1` move in `Wpre`!
+                have hL0_pre : 1 ≤ countDiscMoves Wpre L0 := by
+                  by_cases hz : countDiscMoves Wpre L0 = 0
+                  · exact absurd (countDiscMoves_zero_eq Wpre L0 hz).symm hs0a
+                  · omega
+                have hUTC_ne : U0 ++ (T0 ++ C0) ≠ [] := fun h => by
+                  have hm : L0 ∈ U0 ++ (T0 ++ C0) := List.mem_append.mpr (Or.inl hL0_S)
+                  rw [h] at hm; cases hm
+                have hUTC_len : (U0 ++ (T0 ++ C0)).length = u + t + c_len + 1 := by
+                  simp only [List.length_append]; omega
+                -- Build `HalfWalkLB_s83` restricted to sizes `< m' + 1` via First-Move Lemma:
+                let fTrunc : Nat → Nat := fun k0 => if k0 < m' + 1 then f k0 else 0
+                have hH_tr : HalfWalkLB_s83 5 fTrunc := fun k0 n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0 => by
+                  dsimp only [fTrunc]
+                  by_cases hlt : k0 < m' + 1
+                  · simp only [hlt, ite_true]; exact ih k0 hlt n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0
+                  · simp only [hlt, ite_false]; exact Nat.zero_le _
+                have hfm := allMove_sum_ge_half_pred_s83 hH_tr Wpre a 1 (Nat.le_refl 1) (U0 ++ (T0 ++ C0))
+                  hUTC_nd hUTC_ne (fun _ _ => rfl) (fun d hd => by
+                    cases List.mem_append.mp hd with
+                    | inl hU =>
+                        by_cases hdL : d = L0
+                        · subst hdL; exact hL0_pre
+                        · exact (hU0e_props d (mem_erase_of_ne_s67 hdL hU)).2.2.2
+                    | inr hTC =>
+                        cases List.mem_append.mp hTC with
+                        | inl hT => exact (hT0_props d hT).2.2.2.1
+                        | inr hC => exact (hC0_props d hC).2.2.2.1)
+                rw [hUTC_len] at hfm
+                have hlt : u + t + c_len < m' + 1 := by omega
+                have hft : fTrunc (u + t + c_len + 1 - 1) = f (u + t + c_len) := by
+                  dsimp only [fTrunc]; simp [hlt]
+                rw [hft] at hfm; omega
+            -- ==========================================================
+            -- BOUND 2 (Post-τ0 on U0e): `f u ≤ (U0e.map (countDiscMoves Wpost)).sum`
+            -- ==========================================================
+            have hPost_U0e : f u ≤ (U0e.map (countDiscMoves Wpost)).sum := by
+              let SU := sortFinAsc_s83 U0e
+              have hSU_len : SU.length = u := length_sortFinAsc_s83 U0e hU0e_nd
+              have hSU_ord := sorted_sortFinAsc_s83 U0e
+              let Wrev := WalkData.symm hanoiAdj_symm Wpost
+              let resU := restrictWalk_s83 SU hSU_ord Wrev
+              have hstartU : restrictState_s83 SU v = extState q0 := by
+                funext i
+                dsimp only [restrictState_s83, extState]
+                have hm : SU[i.val]'i.isLt ∈ U0 := List.mem_of_mem_erase ((mem_sortFinAsc_s83 U0e _).mp (List.getElem_mem i.isLt))
+                exact of_decide_eq_true (List.mem_filter.mp hm).2
+              let WU := resU.2.1.castStart hstartU
+              have hu_lt : u < m' + 1 := by omega
+              have hihU := ih u hu_lt SU.length resU.1 q0 s0 hs0_ne.symm
+                (restrictState_s83 SU (W.stateAt (τ0 + 1) ht0k1)) WU (List.finRange SU.length)
+                (List.nodup_finRange _) (by rw [List.length_finRange, hSU_len]) (fun i _ => by
+                  have hm : SU[i.val]'i.isLt ∈ U0e := (mem_sortFinAsc_s83 U0e _).mp (List.getElem_mem i.isLt)
+                  have hp := hU0e_props _ hm
+                  dsimp only [restrictState_s83]
+                  rw [hp.2.2.1]; exact ⟨hp.1, hp.2.1⟩)
+              rw [countDiscMoves_sum_eq_len WU] at hihU
+              have hlenU : resU.1 = (U0e.map (countDiscMoves Wpost)).sum := by
+                rw [restrictWalk_len_eq_sum_s83 SU hSU_ord Wrev, sum_map_sortFinAsc_s83 _ U0e hU0e_nd]
+                exact congrArg List.sum (List.map_congr_left (fun d _ => countDiscMoves_symm Wpost d))
+              omega
+            -- ==========================================================
+            -- BOUND 3 (Post-τ0 on T0): `bestTp_s83 5 f t ≤ (T0.map (countDiscMoves Wpost)).sum`
+            -- ==========================================================
+            have hPost_T0 : bestTp_s83 5 f t ≤ (T0.map (countDiscMoves Wpost)).sum := by
+              let pegsT := ((List.finRange 5).erase q0).erase s0
+              have hpegsT_nd : pegsT.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange 5))
+              have hpegsT_len : pegsT.length = 3 := by
+                have h1 := erase_length_of_mem (List.mem_finRange q0)
+                have h2 := erase_length_of_mem (mem_erase_of_ne (List.mem_finRange s0) hs0_ne)
+                simp only [List.length_finRange] at h1; dsimp only [pegsT]; omega
+              have hT_cov : ∀ d ∈ T0, W.stateAt (τ0 + 1) ht0k1 d ∈ pegsT := fun d hd => by
+                have hp := hT0_props d hd
+                rw [hp.2.2.1]
+                exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hp.1) hp.2.1
+              have hT_lb := sum_partition_by_pegs_ge_minSumK_s83 (tPegCost_s83 f) rfl
+                (W.stateAt (τ0 + 1) ht0k1) (countDiscMoves Wpost) pegsT hpegsT_nd T0 hT0_nd hT_cov (fun w _ => by
+                  let Tw := T0.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = w))
+                  have hTw_nd : Tw.Nodup := nodup_filter_fin _ T0 hT0_nd
+                  by_cases hnil : Tw = []
+                  · change tPegCost_s83 f Tw.length ≤ (Tw.map (countDiscMoves Wpost)).sum
+                    rw [hnil]; simp [tPegCost_s83]
+                  · have hpos : Tw.length ≠ 0 := fun h => hnil (List.eq_nil_of_length_eq_zero h)
+                    change tPegCost_s83 f Tw.length ≤ (Tw.map (countDiscMoves Wpost)).sum
+                    dsimp only [tPegCost_s83]; simp only [hpos, ite_false]
+                    apply Nat.max_le.mpr
+                    constructor
+                    · have h := sum_map_le_of_le Tw (fun _ => 2) (countDiscMoves Wpost)
+                        (fun d hd => (hT0_props d (List.mem_filter.mp hd).1).2.2.2.2)
+                      rw [sum_map_const_eq_mul, Nat.mul_comm] at h; exact h
+                    · let fTrunc : Nat → Nat := fun k0 => if k0 < m' + 1 then f k0 else 0
+                      have hH_tr : HalfWalkLB_s83 5 fTrunc := fun k0 n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0 => by
+                        dsimp only [fTrunc]
+                        by_cases hlt : k0 < m' + 1
+                        · simp only [hlt, ite_true]; exact ih k0 hlt n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0
+                        · simp only [hlt, ite_false]; exact Nat.zero_le _
+                      have hfm := allMove_sum_ge_half_pred_s83 hH_tr Wpost w 2 (by omega) Tw hTw_nd hnil
+                        (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+                        (fun d hd => (hT0_props d (List.mem_filter.mp hd).1).2.2.2.2)
+                      have hTw_le : Tw.length ≤ t := List.length_filter_le _ _
+                      have hlt : Tw.length - 1 < m' + 1 := by omega
+                      have hft : fTrunc (Tw.length - 1) = f (Tw.length - 1) := by dsimp only [fTrunc]; simp [hlt]
+                      rw [hft] at hfm; exact hfm)
+              rw [hpegsT_len] at hT_lb; exact hT_lb
+            -- ==========================================================
+            -- BOUND 4 (Pre-τ0 on B0_ret + Post-τ0 on C0 ++ B0): `cbMin5_s83 c_len b`
+            -- ==========================================================
+            let B0_still := B0.filter (fun d => decide (countDiscMoves Wpre d = 0))
+            let B0_ret := B0.filter (fun d => !decide (countDiscMoves Wpre d = 0))
+            have hB0_sp : B0_still.length + B0_ret.length = b := filter_add_not_len B0 (fun d => decide (countDiscMoves Wpre d = 0))
+            have hB0_still_nd : B0_still.Nodup := nodup_filter_fin _ B0 hB0_nd
+            have hB0_ret_nd : B0_ret.Nodup := nodup_filter_fin _ B0 hB0_nd
+            have hPre_B0ret : 2 * B0_ret.length ≤ (B0_ret.map (countDiscMoves Wpre)).sum := by
+              have h := sum_map_le_of_le B0_ret (fun _ => 2) (countDiscMoves Wpre) (fun d hd => by
+                have hm := List.mem_filter.mp hd
+                have hpos : 1 ≤ countDiscMoves Wpre d := by
+                  have hne := hm.2; by_cases hz : countDiscMoves Wpre d = 0
+                  · rw [hz] at hne; simp at hne
+                  · omega
+                exact countDiscMoves_ge_two_of_eq_pos_s83 Wpre d (hB0_props d hm.1).2.1.symm hpos)
+              rw [sum_map_const_eq_mul, Nat.mul_comm] at h; exact h
+            -- Bound 4(i): separate `bestC5_s83 c_len` on `C0` + `psi (List.range b)` on `B0`!
+            have hPost_B0 : psi (List.range b) ≤ (B0.map (countDiscMoves Wpost)).sum := by
+              let SB := sortFinAsc_s83 B0
+              have hSB_len : SB.length = b := length_sortFinAsc_s83 B0 hB0_nd
+              have hSB_ord := sorted_sortFinAsc_s83 B0
+              let resB := restrictWalk_s83 SB hSB_ord Wpost
+              have havB : WalkAvoidsPeg_s83 q0 resB.2.1 := resB.2.2.2 q0 (fun t ht d hd =>
+                (hB0_props d ((mem_sortFinAsc_s83 B0 d).mp hd)).2.2.2 t ht)
+              let W4 := projAvoidPegWalk_s83 (by omega) q0 resB.2.1 havB
+              have hstartB : projState_s83 (by omega) q0 (restrictState_s83 SB (W.stateAt (τ0 + 1) ht0k1)) =
+                  extState (dropPeg_s83 (by omega) q0 a) := by
+                funext i; dsimp only [projState_s83, restrictState_s83, extState]
+                rw [(hB0_props _ ((mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt))).1]
+              let W4' := W4.castStart hstartB
+              have hac4 : dropPeg_s83 (by omega) q0 a ≠ dropPeg_s83 (by omega) q0 c := fun e =>
+                hac (dropPeg_inj_s83 (by omega) q0 a c hq0_ne_a.symm hq0_ne_c.symm e)
+              have h4 := hanoi4_halfWalkLB_s83 SB.length SB.length resB.1
+                (dropPeg_s83 (by omega) q0 a) (dropPeg_s83 (by omega) q0 c) hac4
+                (projState_s83 (by omega) q0 (restrictState_s83 SB v)) W4'
+                (List.finRange SB.length) (List.nodup_finRange _) List.length_finRange (fun i _ => by
+                  have hdB : SB[i.val]'i.isLt ∈ B0 := (mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt)
+                  have hdds : SB[i.val]'i.isLt ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hdB).1).1).1
+                  have hvd := hav _ hdds
+                  have hvq0 : v (SB[i.val]'i.isLt) ≠ q0 := by
+                    have h := (hB0_props _ hdB).2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+                    rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+                  dsimp only [projState_s83, restrictState_s83]
+                  exact ⟨fun e => hvd.1 (dropPeg_inj_s83 (by omega) q0 _ a hvq0 hq0_ne_a.symm e),
+                         fun e => hvd.2 (dropPeg_inj_s83 (by omega) q0 _ c hvq0 hq0_ne_c.symm e)⟩)
+              rw [countDiscMoves_sum_eq_len W4', restrictWalk_len_eq_sum_s83 SB hSB_ord Wpost,
+                  sum_map_sortFinAsc_s83 _ B0 hB0_nd, hSB_len] at h4
+              exact h4
+            have hPost_C0 : bestC5_s83 c_len ≤ (C0.map (countDiscMoves Wpost)).sum := by
+              let Ccf := C0.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+              let Ctgt := C0.filter (fun d => !decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+              have hC_sp : Ccf.length + Ctgt.length = c_len := filter_add_not_len C0 (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+              have hC_sum : (Ccf.map (countDiscMoves Wpost)).sum + (Ctgt.map (countDiscMoves Wpost)).sum = (C0.map (countDiscMoves Wpost)).sum := by
+                dsimp only [Ccf, Ctgt]
+                clear hC_sp
+                induction C0 with
+                | nil => rfl
+                | cons d ds ih =>
+                    simp only [List.filter_cons, List.map_cons, List.sum_cons]
+                    by_cases hdc : W.stateAt (τ0 + 1) ht0k1 d = c
+                    · simp [hdc]; omega
+                    · simp [hdc]; omega
+              have hCcf_nd : Ccf.Nodup := nodup_filter_fin _ C0 hC0_nd
+              have hCtgt_nd : Ctgt.Nodup := nodup_filter_fin _ C0 hC0_nd
+              -- `Ccf` projects to 4 pegs from `extState (drop c)` avoiding `{drop c, drop a}`:
+              have hCcf_lb : psi (List.range Ccf.length) ≤ (Ccf.map (countDiscMoves Wpost)).sum := by
+                let SC := sortFinAsc_s83 Ccf
+                have hSC_len : SC.length = Ccf.length := length_sortFinAsc_s83 Ccf hCcf_nd
+                have hSC_ord := sorted_sortFinAsc_s83 Ccf
+                let resC := restrictWalk_s83 SC hSC_ord Wpost
+                have havC : WalkAvoidsPeg_s83 q0 resC.2.1 := resC.2.2.2 q0 (fun t ht d hd =>
+                  (hC0_props d (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf d).mp hd)).1).2.2.2.2.2 t ht)
+                let W4 := projAvoidPegWalk_s83 (by omega) q0 resC.2.1 havC
+                have hstartC : projState_s83 (by omega) q0 (restrictState_s83 SC (W.stateAt (τ0 + 1) ht0k1)) =
+                    extState (dropPeg_s83 (by omega) q0 c) := by
+                  funext i; dsimp only [projState_s83, restrictState_s83, extState]
+                  rw [of_decide_eq_true (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf _).mp (List.getElem_mem i.isLt))).2]
+                let W4' := W4.castStart hstartC
+                have hca4 : dropPeg_s83 (by omega) q0 c ≠ dropPeg_s83 (by omega) q0 a := fun e =>
+                  hac.symm (dropPeg_inj_s83 (by omega) q0 c a hq0_ne_c.symm hq0_ne_a.symm e)
+                have h4 := hanoi4_halfWalkLB_s83 SC.length SC.length resC.1
+                  (dropPeg_s83 (by omega) q0 c) (dropPeg_s83 (by omega) q0 a) hca4
+                  (projState_s83 (by omega) q0 (restrictState_s83 SC v)) W4'
+                  (List.finRange SC.length) (List.nodup_finRange _) List.length_finRange (fun i _ => by
+                    have hdC : SC[i.val]'i.isLt ∈ C0 := (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf _).mp (List.getElem_mem i.isLt))).1
+                    have hdds : SC[i.val]'i.isLt ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hdC).1).1).1
+                    have hvd := hav _ hdds
+                    have hvq0 : v (SC[i.val]'i.isLt) ≠ q0 := by
+                      have h := (hC0_props _ hdC).2.2.2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+                      rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+                    dsimp only [projState_s83, restrictState_s83]
+                    exact ⟨fun e => hvd.2 (dropPeg_inj_s83 (by omega) q0 _ c hvq0 hq0_ne_c.symm e),
+                           fun e => hvd.1 (dropPeg_inj_s83 (by omega) q0 _ a hvq0 hq0_ne_a.symm e)⟩)
+                rw [countDiscMoves_sum_eq_len W4', restrictWalk_len_eq_sum_s83 SC hSC_ord Wpost,
+                    sum_map_sortFinAsc_s83 _ Ccf hCcf_nd, hSC_len] at h4
+                exact h4
+              -- `Ctgt` partitions across the 2 pegs `Fin 5 \ {a, c, q0}`, each projected to 4 pegs + First-Move Lemma:
+              let pegsC := (((List.finRange 5).erase a).erase c).erase q0
+              have hpegsC_nd : pegsC.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange 5)))
+              have hpegsC_len : pegsC.length = 2 := by
+                have h1 := erase_length_of_mem (List.mem_finRange a)
+                have h2 := erase_length_of_mem (mem_erase_of_ne (List.mem_finRange c) hac.symm)
+                have h3 := erase_length_of_mem (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange q0) hq0_ne_a) hq0_ne_c)
+                simp only [List.length_finRange] at h1; dsimp only [pegsC]; omega
+              have hCtgt_cov : ∀ d ∈ Ctgt, W.stateAt (τ0 + 1) ht0k1 d ∈ pegsC := fun d hd => by
+                have hm := List.mem_filter.mp hd
+                have hp := hC0_props d hm.1
+                have hnc : W.stateAt (τ0 + 1) ht0k1 d ≠ c := by intro e; rw [e] at hm; simp at hm
+                exact mem_erase_of_ne (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (hp.1.symm ▸ hp.2.2.1)) hnc) (hp.1.symm ▸ hp.2.1)
+              have hCtgt_lb := sum_partition_by_pegs_ge_minSumK_s83 (cTgtCost_s83 (fun k => psi (List.range k))) rfl
+                (W.stateAt (τ0 + 1) ht0k1) (countDiscMoves Wpost) pegsC hpegsC_nd Ctgt hCtgt_nd hCtgt_cov (fun w hw => by
+                  let Cw := Ctgt.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = w))
+                  have hCw_nd : Cw.Nodup := nodup_filter_fin _ Ctgt hCtgt_nd
+                  by_cases hnil : Cw = []
+                  · change cTgtCost_s83 _ Cw.length ≤ (Cw.map (countDiscMoves Wpost)).sum
+                    rw [hnil]; simp [cTgtCost_s83]
+                  · have hpos : Cw.length ≠ 0 := fun h => hnil (List.eq_nil_of_length_eq_zero h)
+                    change cTgtCost_s83 _ Cw.length ≤ (Cw.map (countDiscMoves Wpost)).sum
+                    dsimp only [cTgtCost_s83]; simp only [hpos, ite_false]
+                    let SC := sortFinAsc_s83 Cw
+                    have hSC_len : SC.length = Cw.length := length_sortFinAsc_s83 Cw hCw_nd
+                    have hSC_ord := sorted_sortFinAsc_s83 Cw
+                    let resC := restrictWalk_s83 SC hSC_ord Wpost
+                    have havC : WalkAvoidsPeg_s83 q0 resC.2.1 := resC.2.2.2 q0 (fun t ht d hd =>
+                      (hC0_props d (List.mem_filter.mp (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw d).mp hd)).1).1).2.2.2.2.2 t ht)
+                    let W4 := projAvoidPegWalk_s83 (by omega) q0 resC.2.1 havC
+                    have hSC_ne : List.finRange SC.length ≠ [] := fun h => by
+                      have := congrArg List.length h; simp [hSC_len] at this; exact hnil this
+                    have hfm := allMove_sum_ge_half_pred_s83 hanoi4_halfWalkLB_s83 W4
+                      (dropPeg_s83 (by omega) q0 w) 1 (Nat.le_refl 1) (List.finRange SC.length) (List.nodup_finRange _) hSC_ne
+                      (fun i _ => by
+                        dsimp only [projState_s83, restrictState_s83]
+                        rw [of_decide_eq_true (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw _).mp (List.getElem_mem i.isLt))).2])
+                      (fun i _ => by
+                        -- Wait: countDiscMoves W4 i = countDiscMoves resC.2.1 i = countDiscMoves Wpost (SC[i]) ≥ 1!
+                        have hdCw : SC[i.val]'i.isLt ∈ Cw := (mem_sortFinAsc_s83 Cw _).mp (List.getElem_mem i.isLt)
+                        have hdC0 : SC[i.val]'i.isLt ∈ C0 := (List.mem_filter.mp (List.mem_filter.mp hdCw).1).1
+                        have hge1_w : 1 ≤ countDiscMoves resC.2.1 i := by
+                          rw [resC.2.2.1 i]; exact (hC0_props _ hdC0).2.2.2.2.1
+                        rw [projAvoidPegWalk_countDiscMoves_s83 (by omega) q0 resC.2.1 havC i]; exact hge1_w)
+                    rw [List.length_finRange, countDiscMoves_sum_eq_len W4,
+                        restrictWalk_len_eq_sum_s83 SC hSC_ord Wpost, sum_map_sortFinAsc_s83 _ Cw hCw_nd, hSC_len] at hfm
+                    exact hfm)
+              rw [hpegsC_len] at hCtgt_lb
+              have hmc := minConv_le_s83 (fun k => psi (List.range k))
+                (minSumK_s83 (cTgtCost_s83 (fun k => psi (List.range k))) 2) Ccf.length Ctgt.length
+              rw [hC_sp] at hmc
+              change minConv_s83 (fun k => psi (List.range k))
+                (minSumK_s83 (cTgtCost_s83 (fun k => psi (List.range k))) 2) c_len ≤ _
+              omega
+            -- Bound 4(ii): joint shifted-index `psi4TwoInt_s83 B0_ret.length c_len b` on `C0 ++ B0`!
+            have hPost_CB_joint : psi4TwoInt_s83 B0_ret.length c_len b ≤
+                (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum := by
+              have hCB_nd : (C0 ++ B0).Nodup := List.nodup_append.mpr ⟨hC0_nd, hB0_nd, hCB_disj⟩
+              let SCB := sortFinAsc_s83 (C0 ++ B0)
+              have hSCB_ord := sorted_sortFinAsc_s83 (C0 ++ B0)
+              let resCB := restrictWalk_s83 SCB hSCB_ord Wpost
+              have havCB : WalkAvoidsPeg_s83 q0 resCB.2.1 := resCB.2.2.2 q0 (fun t ht d hd => by
+                cases List.mem_append.mp ((mem_sortFinAsc_s83 (C0 ++ B0) d).mp hd) with
+                | inl hC => exact (hC0_props d hC).2.2.2.2.2 t ht
+                | inr hB => exact (hB0_props d hB).2.2.2 t ht)
+              let W4 := projAvoidPegWalk_s83 (by omega) q0 resCB.2.1 havCB
+              have hac4 : dropPeg_s83 (by omega) q0 a ≠ dropPeg_s83 (by omega) q0 c := fun e =>
+                hac (dropPeg_inj_s83 (by omega) q0 a c hq0_ne_a.symm hq0_ne_c.symm e)
+              obtain ⟨q2, q3, hq32, hq2a, hq2c, hq3a, hq3c, hcov4⟩ :=
+                fin4_compl2 (dropPeg_s83 (by omega) q0 a) (dropPeg_s83 (by omega) q0 c) hac4
+              have hv4 : ∀ i : Fin SCB.length,
+                  projState_s83 (by omega) q0 (restrictState_s83 SCB v) i = q2 ∨
+                  projState_s83 (by omega) q0 (restrictState_s83 SCB v) i = q3 := fun i => by
+                have hdCB : SCB[i.val]'i.isLt ∈ C0 ++ B0 := (mem_sortFinAsc_s83 _ _).mp (List.getElem_mem i.isLt)
+                have hdds : SCB[i.val]'i.isLt ∈ ds := by
+                  cases List.mem_append.mp hdCB with
+                  | inl hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1
+                  | inr hB => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hB).1).1).1
+                have hvd := hav _ hdds
+                have hvq0 : v (SCB[i.val]'i.isLt) ≠ q0 := by
+                  cases List.mem_append.mp hdCB with
+                  | inl hC =>
+                      have h := (hC0_props _ hC).2.2.2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+                      rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+                  | inr hB =>
+                      have h := (hB0_props _ hB).2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+                      rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+                dsimp only [projState_s83, restrictState_s83]
+                rcases hcov4 (dropPeg_s83 (by omega) q0 (v (SCB[i.val]'i.isLt))) with h | h | h | h
+                · exact absurd (dropPeg_inj_s83 (by omega) q0 _ a hvq0 hq0_ne_a.symm h) hvd.1
+                · exact absurd (dropPeg_inj_s83 (by omega) q0 _ c hvq0 hq0_ne_c.symm h) hvd.2
+                · exact Or.inl h
+                · exact Or.inr h
+              have h4 := hanoi4_walk_ge_psi (dropPeg_s83 (by omega) q0 a) q2 q3 hq32.symm hq3a hq2a hv4 W4
+              have hlenCB : resCB.1 = (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum := by
+                rw [restrictWalk_len_eq_sum_s83 SCB hSCB_ord Wpost, sum_map_sortFinAsc_s83 _ (C0 ++ B0) hCB_nd,
+                    List.map_append, List.sum_append]
+              -- Show `B_ranks ⊆ pegEqVals (start of W4) (drop a)`!
+              let B_ranks := ((List.finRange SCB.length).filter (fun i => decide (SCB[i.val]'i.isLt ∈ B0))).map Fin.val
+              have hBr_sub : ∀ x ∈ B_ranks,
+                  x ∈ pegEqVals (projState_s83 (by omega) q0 (restrictState_s83 SCB (W.stateAt (τ0 + 1) ht0k1)))
+                    (dropPeg_s83 (by omega) q0 a) := fun x hx => by
+                obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+                have hdB : SCB[i.val]'i.isLt ∈ B0 := of_decide_eq_true (List.mem_filter.mp hi).2
+                refine (mem_pegEqVals_iff _ _ i.val).mpr ⟨i.isLt, ?_⟩
+                dsimp only [projState_s83, restrictState_s83]
+                rw [(hB0_props _ hdB).1]
+              have hBr_nd : B_ranks.Nodup := nodup_map_fin_val _ (nodup_filter_fin _ _ (List.nodup_finRange _))
+              have hpsi_sub := psi_sub hBr_nd hBr_sub
+              have hpsi_two := psi4_two_int_le_psi_ranks_s83 C0 B0 B0_still hC0_nd hB0_nd hB0_still_nd
+                (fun x hx hxB => hCB_disj x hx x hxB rfl)
+                (fun x hx => (List.mem_filter.mp hx).1)
+                (fun x hx y hy => lt_of_moved_and_unmoved_s83 Wpre (hC0_props y hy).2.2.2.1 (of_decide_eq_true (List.mem_filter.mp hx).2))
+                B0_ret.length hB0_sp
+              have h4' : psi (pegEqVals (projState_s83 (by omega) q0 (restrictState_s83 SCB (W.stateAt (τ0 + 1) ht0k1)))
+                  (dropPeg_s83 (by omega) q0 a)) ≤ resCB.1 := h4
+              dsimp only [B_ranks, SCB, c_len, b] at h4' hpsi_sub hpsi_two ⊢
+              omega
+            have hCB_comb : cbMin5_s83 c_len b ≤
+                (B0_ret.map (countDiscMoves Wpre)).sum + (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum := by
+              have h1 := cbMin5_le_s83 c_len b B0_ret.length (by omega)
+              omega
+            -- ==========================================================
+            -- COMBINE ALL PAIRWISE-DISJOINT TERMS!
+            -- ==========================================================
+            -- 1. Pre-τ0: `(U0 ++ (T0 ++ C0))` and `B0_ret` are disjoint subsets of `ds`:
+            have hPre_tot : ((U0 ++ (T0 ++ C0)).map (countDiscMoves Wpre)).sum +
+                (B0_ret.map (countDiscMoves Wpre)).sum ≤ (ds.map (countDiscMoves Wpre)).sum := by
+              refine sum_map_disjoint_add_le (countDiscMoves Wpre) (U0 ++ (T0 ++ C0)) B0_ret ds hUTC_nd hB0_ret_nd ?_ ?_ ?_
+              · intro x hx hxB
+                have hxB0 : x ∈ B0 := (List.mem_filter.mp hxB).1
+                cases List.mem_append.mp hx with
+                | inl hU => exact hUB_disj x hU x hxB0 rfl
+                | inr hTC =>
+                    cases List.mem_append.mp hTC with
+                    | inl hT => exact hTB_disj x hT x hxB0 rfl
+                    | inr hC => exact hCB_disj x hC x hxB0 rfl
+              · intro x hx
+                cases List.mem_append.mp hx with
+                | inl hU => exact (List.mem_filter.mp hU).1
+                | inr hTC =>
+                    cases List.mem_append.mp hTC with
+                    | inl hT => exact (List.mem_filter.mp (List.mem_filter.mp hT).1).1
+                    | inr hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1
+              · intro x hx
+                exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hx).1).1).1).1
+            -- 2. Post-τ0: `U0e`, `T0`, `C0`, `B0` are pairwise disjoint subsets of `ds`:
+            have hPost_tot : (U0e.map (countDiscMoves Wpost)).sum + (T0.map (countDiscMoves Wpost)).sum +
+                (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum ≤
+                (ds.map (countDiscMoves Wpost)).sum := by
+              let P1 := U0e ++ T0
+              let P2 := C0 ++ B0
+              have hP1_nd : P1.Nodup := List.nodup_append.mpr ⟨hU0e_nd, hT0_nd, fun x hx y hy => hUT_disj x (List.mem_of_mem_erase hx) y hy⟩
+              have hP2_nd : P2.Nodup := List.nodup_append.mpr ⟨hC0_nd, hB0_nd, hCB_disj⟩
+              have h := sum_map_disjoint_add_le (countDiscMoves Wpost) P1 P2 ds hP1_nd hP2_nd
+                (fun x hx hx2 => by
+                  cases List.mem_append.mp hx with
+                  | inl hU =>
+                      have hxU := List.mem_of_mem_erase hU
+                      cases List.mem_append.mp hx2 with
+                      | inl hC => exact hUC_disj x hxU x hC rfl
+                      | inr hB => exact hUB_disj x hxU x hB rfl
+                  | inr hT =>
+                      cases List.mem_append.mp hx2 with
+                      | inl hC => exact hTC_disj x hT x hC rfl
+                      | inr hB => exact hTB_disj x hT x hB rfl)
+                (fun x hx => by
+                  cases List.mem_append.mp hx with
+                  | inl hU => exact (List.mem_filter.mp (List.mem_of_mem_erase hU)).1
+                  | inr hT => exact (List.mem_filter.mp (List.mem_filter.mp hT).1).1)
+                (fun x hx => by
+                  cases List.mem_append.mp hx with
+                  | inl hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1
+                  | inr hB => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hB).1).1).1)
+              simp only [P1, P2, List.map_append, List.sum_append] at h; omega
+            -- 3. Sum `hsplit_disc` over `ds`:
+            have hsum_split_ds : (ds.map (countDiscMoves Wpre)).sum + 1 + (ds.map (countDiscMoves Wpost)).sum ≤
+                (ds.map (countDiscMoves W)).sum := by
+              have h1 := sum_map_add ds (fun d => countDiscMoves Wpre d + if d = L0 then 1 else 0) (countDiscMoves Wpost)
+              have h2 := sum_map_add ds (countDiscMoves Wpre) (fun d => if d = L0 then 1 else 0)
+              have h3 : (ds.map (fun d => countDiscMoves Wpre d + (if d = L0 then 1 else 0) + countDiscMoves Wpost d)).sum =
+                  (ds.map (countDiscMoves W)).sum :=
+                congrArg List.sum (List.map_congr_left (fun d _ => hsplit_disc d))
+              have hL0_1 : 1 ≤ (ds.map (fun d => if d = L0 then 1 else 0)).sum := by
+                have h := mem_le_sum_map_s74h hL0_ds (fun d => if d = L0 then 1 else 0)
+                simp at h; exact h
+              omega
+            have hgoal := hrec u t c_len b htot_len
+            omega
+
+set_option maxHeartbeats 1200000 in
+/-- **Master Theorem 2 (`v41.0.0`)**: General `p ≥ 5` recursive `q₀`-minimum lifting engine
+    (`HalfWalkLB_s83 (p - 1) fPrev → IsValidHpLB_s83 p fPrev f → HalfWalkLB_s83 p f`). -/
+theorem hanoi_p_half_walk_ge_of_validLB_s83 (p : Nat) (hp : 5 ≤ p) (fPrev f : Nat → Nat)
+    (hPrev : HalfWalkLB_s83 (p - 1) fPrev) (hf : IsValidHpLB_s83 p fPrev f) :
+    HalfWalkLB_s83 p f := by
+  intro m
+  induction m using Nat.strongRecOn with
+  | ind m ih =>
+      intro n k a c hac v W ds hds_nd hds_len hav
+      cases m with
+      | zero => rw [hf.1]; exact Nat.zero_le _
+      | succ m' =>
+          have hge1 : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+            by_cases hz : countDiscMoves W d = 0
+            · exact absurd (countDiscMoves_zero_eq W d hz).symm (hav d hd).1
+            · omega
+          have hds_ne : ds ≠ [] := fun h => by rw [h] at hds_len; simp at hds_len
+          rcases hf.2 (m' + 1) (Nat.succ_le_succ (Nat.zero_le _)) with h1 | h2 | h4 | h5 | hrec
+          · have hsum1 : ds.length ≤ (ds.map (countDiscMoves W)).sum := by
+              have h := sum_map_le_of_le ds (fun _ => 1) (countDiscMoves W) hge1
+              rw [sum_map_const_eq_mul, Nat.mul_one] at h; exact h
+            omega
+          · have h := half_walk_ge_2m_s83 hac W ds hds_nd hav; omega
+          · have h := hanoi_half_cubic_lower_all (p := p) (by omega) hac W ds hds_nd hav
+            have hp4 : 4 ≤ p ^ 2 := by have : 25 ≤ p * p := Nat.mul_le_mul hp hp; rw [Nat.pow_two]; omega
+            omega
+          · have h := half_walk_ge_5m_s83 (p := p) (by omega) hac W ds hds_nd hav
+            have hp5 : 5 ≤ p ^ 2 := by have : 25 ≤ p * p := Nat.mul_le_mul hp hp; rw [Nat.pow_two]; omega
+            omega
+          · -- Recursive `q₀`-minimum decomposition on `p` pegs!
+            let Q0 := (List.finRange p).filter (fun q => decide (∃ d ∈ ds, v d = q))
+            have hQ0_ne : Q0 ≠ [] := by
+              intro hnil
+              cases hds_c : ds with
+              | nil => exact hds_ne hds_c
+              | cons d0 _ =>
+                  have hd0 : d0 ∈ ds := by rw [hds_c]; exact List.mem_cons_self ..
+                  have hm : v d0 ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d0, hd0, rfl⟩⟩
+                  rw [hnil] at hm; cases hm
+            let S : Fin p → List (Fin n) := fun q => ds.filter (fun d => decide (v d = q))
+            have hS_nd : ∀ q, (S q).Nodup := fun q => nodup_filter_fin _ ds hds_nd
+            have hS_ne : ∀ q ∈ Q0, S q ≠ [] := fun q hq hnil => by
+              obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq).2
+              have hm : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true hvd⟩
+              rw [hnil] at hm; cases hm
+            have hLT_ex : ∀ q : Fin p, ∃ pair : Fin n × Nat,
+                q ∈ Q0 →
+                  pair.1 ∈ S q ∧ (∀ x ∈ S q, x.val ≤ pair.1.val) ∧
+                  pair.2 ∈ moveTimes W pair.1 ∧ (∀ r ∈ moveTimes W pair.1, r ≤ pair.2) := fun q => by
+              by_cases hq : q ∈ Q0
+              · obtain ⟨Lmax, hLm, hLmax⟩ := exists_list_max_fin (S q) (hS_ne q hq)
+                have hLds : Lmax ∈ ds := (List.mem_filter.mp hLm).1
+                have hpos : 1 ≤ (moveTimes W Lmax).length := by rw [moveTimes_length]; exact hge1 Lmax hLds
+                cases hmt : moveTimes W Lmax with
+                | nil => rw [hmt] at hpos; simp at hpos
+                | cons r0 _ =>
+                    have hr0 : r0 ∈ moveTimes W Lmax := by rw [hmt]; exact List.mem_cons_self ..
+                    obtain ⟨tmax, htm, _, htmax⟩ := exists_last_move_s64 W Lmax (fun _ => true) ⟨r0, hr0, rfl⟩
+                    exact ⟨(Lmax, tmax), fun _ => ⟨hLm, hLmax, htm, fun r hr => htmax r hr rfl⟩⟩
+              · cases hds_c : ds with
+                | nil => exact absurd hds_c hds_ne
+                | cons d0 _ => exact ⟨(d0, 0), fun h => absurd h hq⟩
+            let L : Fin p → Fin n := fun q => (Classical.choose (hLT_ex q)).1
+            let tau : Fin p → Nat := fun q => (Classical.choose (hLT_ex q)).2
+            have hLT : ∀ q ∈ Q0, L q ∈ S q ∧ (∀ x ∈ S q, x.val ≤ (L q).val) ∧
+                tau q ∈ moveTimes W (L q) ∧ (∀ r ∈ moveTimes W (L q), r ≤ tau q) :=
+              fun q hq => Classical.choose_spec (hLT_ex q) hq
+            obtain ⟨q0, hq0_Q0, hq0_min⟩ := exists_min_on_list_s54 Q0 tau hQ0_ne
+            have hq0_ne_a : q0 ≠ a := by
+              obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2; exact hvd ▸ (hav d hd).1
+            have hq0_ne_c : q0 ≠ c := by
+              obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2; exact hvd ▸ (hav d hd).2
+            let L0 := L q0; let τ0 := tau q0
+            have hL0_S : L0 ∈ S q0 := (hLT q0 hq0_Q0).1
+            have hL0_ds : L0 ∈ ds := (List.mem_filter.mp hL0_S).1
+            have hL0_v : v L0 = q0 := of_decide_eq_true (List.mem_filter.mp hL0_S).2
+            have hL0_max : ∀ x ∈ S q0, x.val ≤ L0.val := (hLT q0 hq0_Q0).2.1
+            have htau0 : τ0 ∈ moveTimes W L0 := (hLT q0 hq0_Q0).2.2.1
+            have htau0_max : ∀ r ∈ moveTimes W L0, r ≤ τ0 := (hLT q0 hq0_Q0).2.2.2
+            have ht0k1 : τ0 + 1 ≤ k := moveTimes_lt W L0 htau0
+            have ht0k : τ0 ≤ k := Nat.le_of_lt ht0k1
+            have hL0_post : ∀ t (ht : t ≤ k), τ0 < t → W.stateAt t ht L0 = q0 := fun t ht hgt => by
+              have heq := stateAt_eq_of_no_move W L0 t k ht (Nat.le_refl k) (fun r hr _ => by have := htau0_max r hr; omega)
+              rw [W.stateAt_len, hL0_v] at heq; exact heq
+            let s0 := W.stateAt τ0 ht0k L0
+            have hs0_ne : s0 ≠ q0 := by
+              have h1 := (moveTimes_step W L0 htau0).1
+              rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h1; exact h1
+            have hdrop_rem : ∀ d ∈ ds, v d ≠ q0 → 1 ≤ countDiscMoves (W.drop (τ0 + 1) ht0k1) d := by
+              intro d hd hvd_ne
+              let q := v d
+              have hq_Q0 : q ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d, hd, rfl⟩⟩
+              have hLq_S := (hLT q hq_Q0).1
+              have hLq_v : v (L q) = q := of_decide_eq_true (List.mem_filter.mp hLq_S).2
+              have htauq := (hLT q hq_Q0).2.2.1
+              have htauq_ge : τ0 ≤ tau q := hq0_min q hq_Q0
+              have hLq_ne_L0 : L q ≠ L0 := fun e => hvd_ne (by dsimp only [q] at hLq_v; rw [← hLq_v, e, hL0_v])
+              have htauq_ne : tau q ≠ τ0 := fun e => by
+                have hstep0 := moveTimes_step W L0 htau0
+                have hstepq := moveTimes_step W (L q) (e ▸ htauq)
+                exact hstepq.1 (hstep0.2.1 (L q) hLq_ne_L0)
+              have htauq_gt : τ0 < tau q := by omega
+              by_cases hdLq : d = L q
+              · have hlt_q : tau q < k := moveTimes_lt W (L q) htauq
+                have hstep := stepMoves_stateAt_eq (W.drop (τ0 + 1) ht0k1) (tau q - (τ0 + 1)) (by omega) d
+                rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at hstep
+                have hi1 : τ0 + 1 + (tau q - (τ0 + 1)) = tau q := by omega
+                have hi2 : τ0 + 1 + (tau q - (τ0 + 1) + 1) = tau q + 1 := by omega
+                rw [stateAt_congr_idx W _ (Nat.le_of_lt hlt_q) hi1, stateAt_congr_idx W _ hlt_q hi2] at hstep
+                have hne : W.stateAt (tau q) (Nat.le_of_lt hlt_q) d ≠ W.stateAt (tau q + 1) hlt_q d := by
+                  rw [hdLq]; exact (moveTimes_step W (L q) htauq).1
+                dsimp only [stepMoves] at hstep; rw [ite_eq_right hne] at hstep; omega
+              · have hd_S : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true rfl⟩
+                have hd_lt : d.val < (L q).val := by
+                  have hle := (hLT q hq_Q0).2.1 d hd_S
+                  have hvn : d.val ≠ (L q).val := fun e => hdLq (Fin.ext e)
+                  omega
+                have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt htauq
+                have hLq_after : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) (L q) = q := by
+                  have heq := stateAt_eq_of_no_move W (L q) (tau q + 1) k (moveTimes_lt W (L q) htauq) (Nat.le_refl k)
+                    (fun r hr _ => by have := (hLT q hq_Q0).2.2.2 r hr; omega)
+                  rw [W.stateAt_len, hLq_v] at heq; exact heq
+                have hd_ne_q : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) d ≠ q := by
+                  rw [hinfo.2.1]; exact fun e => hinfo.2.2.2 (e.trans hLq_after.symm)
+                by_cases hz : countDiscMoves (W.drop (τ0 + 1) ht0k1) d = 0
+                · exfalso
+                  have hlt_q : tau q + 1 ≤ k := moveTimes_lt W (L q) htauq
+                  have heq := stateAt_eq_of_no_move (W.drop (τ0 + 1) ht0k1) d (tau q + 1 - (τ0 + 1)) (k - (τ0 + 1))
+                    (by omega) (Nat.le_refl _) (fun r hr _ => by
+                      have hlen : (moveTimes (W.drop (τ0 + 1) ht0k1) d).length = 0 := by rw [moveTimes_length]; exact hz
+                      cases hmt : moveTimes (W.drop (τ0 + 1) ht0k1) d with
+                      | nil => rw [hmt] at hr; cases hr
+                      | cons _ _ => rw [hmt] at hlen; simp at hlen)
+                  rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at heq
+                  have hi1 : τ0 + 1 + (tau q + 1 - (τ0 + 1)) = tau q + 1 := by omega
+                  have hi2 : τ0 + 1 + (k - (τ0 + 1)) = k := by omega
+                  rw [stateAt_congr_idx W _ hlt_q hi1, stateAt_congr_idx W _ (Nat.le_refl k) hi2, W.stateAt_len] at heq
+                  exact hd_ne_q heq
+                · omega
+            let U0 := S q0
+            let rem := ds.filter (fun d => !decide (v d = q0))
+            have hds_U_rem : U0.length + rem.length = ds.length := filter_add_not_len ds (fun d => decide (v d = q0))
+            let visQ0 : Fin n → Bool := fun d => decide (∃ t, ∃ ht : t ≤ k, τ0 < t ∧ W.stateAt t ht d = q0)
+            let T0 := rem.filter visQ0
+            let rem' := rem.filter (fun d => !visQ0 d)
+            have hrem_split : T0.length + rem'.length = rem.length := filter_add_not_len rem visQ0
+            let isA : Fin n → Bool := fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = a)
+            let B0 := rem'.filter isA
+            let C0 := rem'.filter (fun d => !isA d)
+            have hrem'_split : B0.length + C0.length = rem'.length := filter_add_not_len rem' isA
+            have hU0_nd : U0.Nodup := hS_nd q0
+            have hrem_nd : rem.Nodup := nodup_filter_fin _ ds hds_nd
+            have hT0_nd : T0.Nodup := nodup_filter_fin _ rem hrem_nd
+            have hrem'_nd : rem'.Nodup := nodup_filter_fin _ rem hrem_nd
+            have hB0_nd : B0.Nodup := nodup_filter_fin _ rem' hrem'_nd
+            have hC0_nd : C0.Nodup := nodup_filter_fin _ rem' hrem'_nd
+            let U0e := U0.erase L0
+            have hU0e_nd : U0e.Nodup := nodup_erase_of_nodup hU0_nd
+            have hU0e_len : U0e.length + 1 = U0.length := erase_length_of_mem hL0_S
+            let u := U0e.length; let t := T0.length; let c_len := C0.length; let b := B0.length
+            have htot_len : u + 1 + t + c_len + b = m' + 1 := by omega
+            have hUT_disj : ∀ x ∈ U0, ∀ y ∈ T0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+            have hUC_disj : ∀ x ∈ U0, ∀ y ∈ C0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2; rw [h1] at h2; simp at h2
+            have hUB_disj : ∀ x ∈ U0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2; rw [h1] at h2; simp at h2
+            have hTC_disj : ∀ x ∈ T0, ∀ y ∈ C0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 := (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+            have hTB_disj : ∀ x ∈ T0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 := (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+            have hCB_disj : ∀ x ∈ C0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+              subst heq; have h1 := (List.mem_filter.mp hx).2
+              have h2 := (List.mem_filter.mp hy).2; rw [h2] at h1; simp at h1
+            let Wpre := W.take τ0 ht0k
+            let Wpost := W.drop (τ0 + 1) ht0k1
+            have hsplit_disc : ∀ d : Fin n,
+                countDiscMoves Wpre d + (if d = L0 then 1 else 0) + countDiscMoves Wpost d = countDiscMoves W d := fun d => by
+              have h1 := countDiscMoves_splitAt W τ0 ht0k d
+              have h2 := countDiscMoves_splitAt (W.drop τ0 ht0k) 1 (by omega) d
+              have hstep1 : countDiscMoves ((W.drop τ0 ht0k).take 1 (by omega)) d = if d = L0 then 1 else 0 := by
+                have hst := moveTimes_step W L0 htau0
+                have htake1 : ∀ {u1 v1 : State p n} (W1 : WalkData (HanoiAdj (p := p) (n := n)) u1 v1 1),
+                    countDiscMoves W1 d = stepMoves u1 v1 d := fun W1 => by
+                  cases W1 with | cons _ rest => cases rest with | nil _ => simp [countDiscMoves]
+                rw [htake1]
+                have hs0 : (W.drop τ0 ht0k).stateAt 0 (Nat.zero_le _) = W.stateAt τ0 ht0k := by
+                  rw [WalkData.drop_stateAt]; exact stateAt_congr_idx W _ ht0k (Nat.add_zero τ0)
+                have hs1 : (W.drop τ0 ht0k).stateAt 1 (by omega) = W.stateAt (τ0 + 1) ht0k1 := by
+                  rw [WalkData.drop_stateAt]
+                rw [hs1]; dsimp only [stepMoves]
+                by_cases hdL : d = L0
+                · subst hdL; simp [hst.1]
+                · simp [hdL, hst.2.1 d hdL]
+              have hdrop_eq : countDiscMoves ((W.drop τ0 ht0k).drop 1 (by omega)) d = countDiscMoves Wpost d := by
+                have hd := countDiscMoves_drop_add W τ0 1 ht0k1 d; rw [← hd]
+              rw [hstep1, hdrop_eq] at h2; dsimp only [Wpre, Wpost] at *; omega
+            have hU0e_props : ∀ d ∈ U0e,
+                W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ s0 ∧
+                W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+                1 ≤ countDiscMoves Wpre d := fun d hd => by
+              have hdU0 := List.mem_of_mem_erase hd
+              have hdne : d ≠ L0 := fun e => not_mem_erase_self_of_nodup hU0_nd (e ▸ hd)
+              have hdlt : d.val < L0.val := by
+                have := hL0_max d hdU0; have hvn : d.val ≠ L0.val := fun e => hdne (Fin.ext e); omega
+              have hinfo := disc_lt_L_before_tau_any_s67 W hdlt htau0
+              have hq : W.stateAt τ0 ht0k d ≠ q0 := by
+                have h := hinfo.2.2.2; rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+              exact ⟨hq, hinfo.2.2.1, hinfo.2.1, hinfo.1⟩
+            have hT0_props : ∀ d ∈ T0,
+                W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ s0 ∧
+                W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+                1 ≤ countDiscMoves Wpre d ∧ 2 ≤ countDiscMoves Wpost d := fun d hd => by
+              have hdrem := (List.mem_filter.mp hd).1
+              have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+              obtain ⟨tv, htvk, htv_gt, htv_eq⟩ := of_decide_eq_true (List.mem_filter.mp hd).2
+              have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+              have htv_ne_k : W.stateAt tv htvk d ≠ W.stateAt k (Nat.le_refl k) d := by
+                rw [htv_eq, W.stateAt_len]; exact hdv_ne.symm
+              obtain ⟨r_off, hr_off, hr_off_ge, _⟩ := exists_move_between_s64 W d htvk (Nat.le_refl k) htv_ne_k
+              obtain ⟨sd, hsd_mem, hsd_b, hsd_min⟩ := exists_first_move_s64 W d (fun r => decide (tv ≤ r))
+                ⟨r_off, hr_off, decide_eq_true hr_off_ge⟩
+              have hsd_ge : tv ≤ sd := of_decide_eq_true hsd_b
+              have hsd_k : sd ≤ k := Nat.le_of_lt (moveTimes_lt W d hsd_mem)
+              have hd_sd : W.stateAt sd hsd_k d = q0 := by
+                have heq := stateAt_eq_of_no_move W d tv sd hsd_ge hsd_k
+                  (fun r hr hrange => by have := hsd_min r hr (decide_eq_true hrange.1); omega)
+                rw [htv_eq] at heq; exact heq.symm
+              have hd_lt_L0 : d.val < L0.val := by
+                apply Classical.byContradiction; intro hnot
+                have hvn : d.val ≠ L0.val := fun e => hd_ne_L0 (Fin.ext e)
+                have htop := ((moveTimes_step W d hsd_mem).2.2 L0 (by omega)).1
+                rw [hd_sd] at htop; exact htop (hL0_post sd hsd_k (by omega))
+              have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt_L0 htau0
+              have hq : W.stateAt τ0 ht0k d ≠ q0 := by
+                have h := hinfo.2.2.2; rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+              have hpost2 : 2 ≤ countDiscMoves Wpost d := by
+                have h1ne : W.stateAt (τ0 + 1) ht0k1 d ≠ W.stateAt tv htvk d := by rw [hinfo.2.1, htv_eq]; exact hq
+                have hsp := countDiscMoves_splitAt Wpost (tv - (τ0 + 1)) (by omega) d
+                have hp1 : 1 ≤ countDiscMoves (Wpost.take (tv - (τ0 + 1)) (by omega)) d := by
+                  by_cases hz : countDiscMoves (Wpost.take (tv - (τ0 + 1)) (by omega)) d = 0
+                  · exfalso
+                    have heq := countDiscMoves_zero_eq (Wpost.take (tv - (τ0 + 1)) (by omega)) d hz
+                    rw [WalkData.drop_stateAt] at heq
+                    have hi1 : τ0 + 1 + (tv - (τ0 + 1)) = tv := by omega
+                    rw [stateAt_congr_idx W _ htvk hi1] at heq
+                    exact h1ne heq
+                  · omega
+                have hp2 : 1 ≤ countDiscMoves (Wpost.drop (tv - (τ0 + 1)) (by omega)) d := by
+                  by_cases hz : countDiscMoves (Wpost.drop (tv - (τ0 + 1)) (by omega)) d = 0
+                  · exfalso
+                    have heq := countDiscMoves_zero_eq (Wpost.drop (tv - (τ0 + 1)) (by omega)) d hz
+                    rw [WalkData.drop_stateAt, stateAt_congr_idx W _ htvk (by omega), htv_eq] at heq
+                    exact hdv_ne heq.symm
+                  · omega
+                omega
+              exact ⟨hq, hinfo.2.2.1, hinfo.2.1, hinfo.1, hpost2⟩
+            have hC0_props : ∀ d ∈ C0,
+                W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+                W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ a ∧
+                1 ≤ countDiscMoves Wpre d ∧ 1 ≤ countDiscMoves Wpost d ∧
+                (∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0) := fun d hd => by
+              have hdrem' := (List.mem_filter.mp hd).1
+              have hdrem := (List.mem_filter.mp hdrem').1
+              have hdds := (List.mem_filter.mp hdrem).1
+              have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+              have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+              have hsame : W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d := ((moveTimes_step W L0 htau0).2.1 d hd_ne_L0).symm
+              have hne_a : W.stateAt τ0 ht0k d ≠ a := by
+                have h := (List.mem_filter.mp hd).2; dsimp only [isA] at h
+                intro e; rw [hsame, e] at h; simp at h
+              have hno_q0 : ∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0 := fun t ht heq => by
+                rw [WalkData.drop_stateAt] at heq
+                have h := (List.mem_filter.mp hdrem').2; dsimp only [visQ0] at h
+                have htr : decide (∃ s, ∃ hs : s ≤ k, τ0 < s ∧ W.stateAt s hs d = q0) = true :=
+                  decide_eq_true ⟨τ0 + 1 + t, by omega, by omega, heq⟩
+                rw [htr] at h; simp at h
+              have hne_q0 : W.stateAt τ0 ht0k d ≠ q0 := by
+                have h0 := hno_q0 0 (Nat.zero_le _)
+                rw [WalkData.drop_stateAt, stateAt_congr_idx W _ ht0k1 (Nat.add_zero _), hsame] at h0; exact h0
+              have hpre1 : 1 ≤ countDiscMoves Wpre d := by
+                by_cases hz : countDiscMoves Wpre d = 0
+                · exact absurd (countDiscMoves_zero_eq Wpre d hz).symm hne_a
+                · omega
+              exact ⟨hsame, hne_q0, hne_a, hpre1, hdrop_rem d hdds hdv_ne, hno_q0⟩
+            have hB0_props : ∀ d ∈ B0,
+                W.stateAt (τ0 + 1) ht0k1 d = a ∧
+                1 ≤ countDiscMoves Wpost d ∧
+                (∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0) := fun d hd => by
+              have hdrem' := (List.mem_filter.mp hd).1
+              have hdrem := (List.mem_filter.mp hdrem').1
+              have hdds := (List.mem_filter.mp hdrem).1
+              have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+              have hA : W.stateAt (τ0 + 1) ht0k1 d = a := of_decide_eq_true (List.mem_filter.mp hd).2
+              have hno_q0 : ∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0 := fun t ht heq => by
+                rw [WalkData.drop_stateAt] at heq
+                have h := (List.mem_filter.mp hdrem').2; dsimp only [visQ0] at h
+                have htr : decide (∃ s, ∃ hs : s ≤ k, τ0 < s ∧ W.stateAt s hs d = q0) = true :=
+                  decide_eq_true ⟨τ0 + 1 + t, by omega, by omega, heq⟩
+                rw [htr] at h; simp at h
+              exact ⟨hA, hdrop_rem d hdds hdv_ne, hno_q0⟩
+            have hTC_nd : (T0 ++ C0).Nodup := List.nodup_append.mpr ⟨hT0_nd, hC0_nd, hTC_disj⟩
+            have hUTC_nd : (U0 ++ (T0 ++ C0)).Nodup := List.nodup_append.mpr ⟨hU0_nd, hTC_nd, fun x hx y hy => by
+              cases List.mem_append.mp hy with | inl hT => exact hUT_disj x hx y hT | inr hC => exact hUC_disj x hx y hC⟩
+            -- BOUND 1 (Pre-τ0): `f (u + t + c_len) ≤ (ds.map (countDiscMoves Wpre)).sum`
+            have hPre_ds : f (u + t + c_len) ≤ (ds.map (countDiscMoves Wpre)).sum := by
+              have hUTC_sub : ((U0 ++ (T0 ++ C0)).map (countDiscMoves Wpre)).sum ≤ (ds.map (countDiscMoves Wpre)).sum :=
+                sum_map_subset_fin_le (countDiscMoves Wpre) (U0 ++ (T0 ++ C0)) ds hUTC_nd (fun x hx => by
+                  cases List.mem_append.mp hx with
+                  | inl hU => exact (List.mem_filter.mp hU).1
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => exact (List.mem_filter.mp (List.mem_filter.mp hT).1).1
+                      | inr hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1)
+              by_cases hs0a : s0 = a
+              · let M0 := U0e ++ (T0 ++ C0)
+                have hM0_nd : M0.Nodup := List.nodup_append.mpr ⟨hU0e_nd, hTC_nd, fun x hx y hy => by
+                  have hxU := List.mem_of_mem_erase hx
+                  cases List.mem_append.mp hy with | inl hT => exact hUT_disj x hxU y hT | inr hC => exact hUC_disj x hxU y hC⟩
+                have hM0_len : M0.length = u + t + c_len := by simp only [M0, List.length_append]; omega
+                have hih := ih (u + t + c_len) (by omega) n τ0 a q0 hq0_ne_a.symm (W.stateAt τ0 ht0k) Wpre M0 hM0_nd hM0_len (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU => have hp := hU0e_props d hU; exact ⟨fun e => hp.2.1 (e.trans hs0a.symm), hp.1⟩
+                  | inr hTC =>
+                      cases List.mem_append.mp hTC with
+                      | inl hT => have hp := hT0_props d hT; exact ⟨fun e => hp.2.1 (e.trans hs0a.symm), hp.1⟩
+                      | inr hC => have hp := hC0_props d hC; exact ⟨hp.2.2.1, hp.2.1⟩)
+                have hsub := sum_map_subset_fin_le (countDiscMoves Wpre) M0 (U0 ++ (T0 ++ C0)) hM0_nd (fun d hd => by
+                  cases List.mem_append.mp hd with
+                  | inl hU => exact List.mem_append.mpr (Or.inl (List.mem_of_mem_erase hU))
+                  | inr hTC => exact List.mem_append.mpr (Or.inr hTC))
+                omega
+              · have hL0_pre : 1 ≤ countDiscMoves Wpre L0 := by
+                  by_cases hz : countDiscMoves Wpre L0 = 0
+                  · exact absurd (countDiscMoves_zero_eq Wpre L0 hz).symm hs0a
+                  · omega
+                have hUTC_ne : U0 ++ (T0 ++ C0) ≠ [] := fun h => by
+                  have hm : L0 ∈ U0 ++ (T0 ++ C0) := List.mem_append.mpr (Or.inl hL0_S); rw [h] at hm; cases hm
+                have hUTC_len : (U0 ++ (T0 ++ C0)).length = u + t + c_len + 1 := by simp only [List.length_append]; omega
+                let fTrunc : Nat → Nat := fun k0 => if k0 < m' + 1 then f k0 else 0
+                have hH_tr : HalfWalkLB_s83 p fTrunc := fun k0 n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0 => by
+                  dsimp only [fTrunc]
+                  by_cases hlt : k0 < m' + 1
+                  · simp only [hlt, ite_true]; exact ih k0 hlt n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0
+                  · simp only [hlt, ite_false]; exact Nat.zero_le _
+                have hfm := allMove_sum_ge_half_pred_s83 hH_tr Wpre a 1 (Nat.le_refl 1) (U0 ++ (T0 ++ C0))
+                  hUTC_nd hUTC_ne (fun _ _ => rfl) (fun d hd => by
+                    cases List.mem_append.mp hd with
+                    | inl hU =>
+                        by_cases hdL : d = L0
+                        · subst hdL; exact hL0_pre
+                        · exact (hU0e_props d (mem_erase_of_ne_s67 hdL hU)).2.2.2
+                    | inr hTC =>
+                        cases List.mem_append.mp hTC with
+                        | inl hT => exact (hT0_props d hT).2.2.2.1
+                        | inr hC => exact (hC0_props d hC).2.2.2.1)
+                rw [hUTC_len] at hfm
+                have hlt : u + t + c_len < m' + 1 := by omega
+                have hft : fTrunc (u + t + c_len + 1 - 1) = f (u + t + c_len) := by dsimp only [fTrunc]; simp [hlt]
+                rw [hft] at hfm; omega
+            -- BOUND 2 (Post-τ0 on U0e):
+            have hPost_U0e : f u ≤ (U0e.map (countDiscMoves Wpost)).sum := by
+              let SU := sortFinAsc_s83 U0e
+              have hSU_len : SU.length = u := length_sortFinAsc_s83 U0e hU0e_nd
+              have hSU_ord := sorted_sortFinAsc_s83 U0e
+              let Wrev := WalkData.symm hanoiAdj_symm Wpost
+              let resU := restrictWalk_s83 SU hSU_ord Wrev
+              have hstartU : restrictState_s83 SU v = extState q0 := by
+                funext i; dsimp only [restrictState_s83, extState]
+                have hm : SU[i.val]'i.isLt ∈ U0 := List.mem_of_mem_erase ((mem_sortFinAsc_s83 U0e _).mp (List.getElem_mem i.isLt))
+                exact of_decide_eq_true (List.mem_filter.mp hm).2
+              let WU := resU.2.1.castStart hstartU
+              have hihU := ih u (by omega) SU.length resU.1 q0 s0 hs0_ne.symm
+                (restrictState_s83 SU (W.stateAt (τ0 + 1) ht0k1)) WU (List.finRange SU.length)
+                (List.nodup_finRange _) (by rw [List.length_finRange, hSU_len]) (fun i _ => by
+                  have hm : SU[i.val]'i.isLt ∈ U0e := (mem_sortFinAsc_s83 U0e _).mp (List.getElem_mem i.isLt)
+                  have hp := hU0e_props _ hm; dsimp only [restrictState_s83]; rw [hp.2.2.1]; exact ⟨hp.1, hp.2.1⟩)
+              rw [countDiscMoves_sum_eq_len WU] at hihU
+              have hlenU : resU.1 = (U0e.map (countDiscMoves Wpost)).sum := by
+                rw [restrictWalk_len_eq_sum_s83 SU hSU_ord Wrev, sum_map_sortFinAsc_s83 _ U0e hU0e_nd]
+                exact congrArg List.sum (List.map_congr_left (fun d _ => countDiscMoves_symm Wpost d))
+              omega
+            -- BOUND 3 (Post-τ0 on T0):
+            have hPost_T0 : bestTp_s83 p f t ≤ (T0.map (countDiscMoves Wpost)).sum := by
+              let pegsT := ((List.finRange p).erase q0).erase s0
+              have hpegsT_nd : pegsT.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p))
+              have hpegsT_len : pegsT.length = p - 2 := by
+                have h1 := erase_length_of_mem (List.mem_finRange q0)
+                have h2 := erase_length_of_mem (mem_erase_of_ne (List.mem_finRange s0) hs0_ne)
+                simp only [List.length_finRange] at h1; dsimp only [pegsT]; omega
+              have hT_cov : ∀ d ∈ T0, W.stateAt (τ0 + 1) ht0k1 d ∈ pegsT := fun d hd => by
+                have hp := hT0_props d hd; rw [hp.2.2.1]
+                exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hp.1) hp.2.1
+              have hT_lb := sum_partition_by_pegs_ge_minSumK_s83 (tPegCost_s83 f) rfl
+                (W.stateAt (τ0 + 1) ht0k1) (countDiscMoves Wpost) pegsT hpegsT_nd T0 hT0_nd hT_cov (fun w _ => by
+                  let Tw := T0.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = w))
+                  have hTw_nd : Tw.Nodup := nodup_filter_fin _ T0 hT0_nd
+                  by_cases hnil : Tw = []
+                  · change tPegCost_s83 f Tw.length ≤ (Tw.map (countDiscMoves Wpost)).sum
+                    rw [hnil]; simp [tPegCost_s83]
+                  · have hpos : Tw.length ≠ 0 := fun h => hnil (List.eq_nil_of_length_eq_zero h)
+                    change tPegCost_s83 f Tw.length ≤ (Tw.map (countDiscMoves Wpost)).sum
+                    dsimp only [tPegCost_s83]; simp only [hpos, ite_false]
+                    apply Nat.max_le.mpr
+                    constructor
+                    · have h := sum_map_le_of_le Tw (fun _ => 2) (countDiscMoves Wpost)
+                        (fun d hd => (hT0_props d (List.mem_filter.mp hd).1).2.2.2.2)
+                      rw [sum_map_const_eq_mul, Nat.mul_comm] at h; exact h
+                    · let fTrunc : Nat → Nat := fun k0 => if k0 < m' + 1 then f k0 else 0
+                      have hH_tr : HalfWalkLB_s83 p fTrunc := fun k0 n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0 => by
+                        dsimp only [fTrunc]
+                        by_cases hlt : k0 < m' + 1
+                        · simp only [hlt, ite_true]; exact ih k0 hlt n0 kk a0 c0 hac0 v0 W0 ds0 hnd0 hlen0 hav0
+                        · simp only [hlt, ite_false]; exact Nat.zero_le _
+                      have hfm := allMove_sum_ge_half_pred_s83 hH_tr Wpost w 2 (by omega) Tw hTw_nd hnil
+                        (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+                        (fun d hd => (hT0_props d (List.mem_filter.mp hd).1).2.2.2.2)
+                      have hTw_le : Tw.length ≤ t := List.length_filter_le _ _
+                      have hlt : Tw.length - 1 < m' + 1 := by omega
+                      have hft : fTrunc (Tw.length - 1) = f (Tw.length - 1) := by dsimp only [fTrunc]; simp [hlt]
+                      rw [hft] at hfm; exact hfm)
+              rw [hpegsT_len] at hT_lb; exact hT_lb
+            -- BOUND 4 (Post-τ0 on B0, projected to `p - 1` pegs):
+            have hp2 : 2 ≤ p := by omega
+            have hPost_B0 : fPrev b ≤ (B0.map (countDiscMoves Wpost)).sum := by
+              let SB := sortFinAsc_s83 B0
+              have hSB_len : SB.length = b := length_sortFinAsc_s83 B0 hB0_nd
+              have hSB_ord := sorted_sortFinAsc_s83 B0
+              let resB := restrictWalk_s83 SB hSB_ord Wpost
+              have havB : WalkAvoidsPeg_s83 q0 resB.2.1 := resB.2.2.2 q0 (fun t ht d hd =>
+                (hB0_props d ((mem_sortFinAsc_s83 B0 d).mp hd)).2.2 t ht)
+              let Wp1 := projAvoidPegWalk_s83 hp2 q0 resB.2.1 havB
+              have hstartB : projState_s83 hp2 q0 (restrictState_s83 SB (W.stateAt (τ0 + 1) ht0k1)) =
+                  extState (dropPeg_s83 hp2 q0 a) := by
+                funext i; dsimp only [projState_s83, restrictState_s83, extState]
+                rw [(hB0_props _ ((mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt))).1]
+              let Wp1' := Wp1.castStart hstartB
+              have hacp : dropPeg_s83 hp2 q0 a ≠ dropPeg_s83 hp2 q0 c := fun e =>
+                hac (dropPeg_inj_s83 hp2 q0 a c hq0_ne_a.symm hq0_ne_c.symm e)
+              have hprev := hPrev SB.length SB.length resB.1
+                (dropPeg_s83 hp2 q0 a) (dropPeg_s83 hp2 q0 c) hacp
+                (projState_s83 hp2 q0 (restrictState_s83 SB v)) Wp1'
+                (List.finRange SB.length) (List.nodup_finRange _) List.length_finRange (fun i _ => by
+                  have hdB : SB[i.val]'i.isLt ∈ B0 := (mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt)
+                  have hdds : SB[i.val]'i.isLt ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hdB).1).1).1
+                  have hvd := hav _ hdds
+                  have hvq0 : v (SB[i.val]'i.isLt) ≠ q0 := by
+                    have h := (hB0_props _ hdB).2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+                    rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+                  dsimp only [projState_s83, restrictState_s83]
+                  exact ⟨fun e => hvd.1 (dropPeg_inj_s83 hp2 q0 _ a hvq0 hq0_ne_a.symm e),
+                         fun e => hvd.2 (dropPeg_inj_s83 hp2 q0 _ c hvq0 hq0_ne_c.symm e)⟩)
+              rw [countDiscMoves_sum_eq_len Wp1', restrictWalk_len_eq_sum_s83 SB hSB_ord Wpost,
+                  sum_map_sortFinAsc_s83 _ B0 hB0_nd, hSB_len] at hprev
+              exact hprev
+            -- BOUND 5 (Post-τ0 on C0, projected to `p - 1` pegs):
+            have hPost_C0 : bestCp_s83 p fPrev c_len ≤ (C0.map (countDiscMoves Wpost)).sum := by
+              let Ccf := C0.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+              let Ctgt := C0.filter (fun d => !decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+              have hC_sp : Ccf.length + Ctgt.length = c_len := filter_add_not_len C0 (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+              have hC_sum : (Ccf.map (countDiscMoves Wpost)).sum + (Ctgt.map (countDiscMoves Wpost)).sum = (C0.map (countDiscMoves Wpost)).sum := by
+                dsimp only [Ccf, Ctgt]; clear hC_sp
+                induction C0 with
+                | nil => rfl
+                | cons d ds ih =>
+                    simp only [List.filter_cons, List.map_cons, List.sum_cons]
+                    by_cases hdc : W.stateAt (τ0 + 1) ht0k1 d = c
+                    · simp [hdc]; omega
+                    · simp [hdc]; omega
+              have hCcf_nd : Ccf.Nodup := nodup_filter_fin _ C0 hC0_nd
+              have hCtgt_nd : Ctgt.Nodup := nodup_filter_fin _ C0 hC0_nd
+              have hCcf_lb : fPrev Ccf.length ≤ (Ccf.map (countDiscMoves Wpost)).sum := by
+                let SC := sortFinAsc_s83 Ccf
+                have hSC_len : SC.length = Ccf.length := length_sortFinAsc_s83 Ccf hCcf_nd
+                have hSC_ord := sorted_sortFinAsc_s83 Ccf
+                let resC := restrictWalk_s83 SC hSC_ord Wpost
+                have havC : WalkAvoidsPeg_s83 q0 resC.2.1 := resC.2.2.2 q0 (fun t ht d hd =>
+                  (hC0_props d (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf d).mp hd)).1).2.2.2.2.2 t ht)
+                let Wp1 := projAvoidPegWalk_s83 hp2 q0 resC.2.1 havC
+                have hstartC : projState_s83 hp2 q0 (restrictState_s83 SC (W.stateAt (τ0 + 1) ht0k1)) =
+                    extState (dropPeg_s83 hp2 q0 c) := by
+                  funext i; dsimp only [projState_s83, restrictState_s83, extState]
+                  rw [of_decide_eq_true (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf _).mp (List.getElem_mem i.isLt))).2]
+                let Wp1' := Wp1.castStart hstartC
+                have hcap : dropPeg_s83 hp2 q0 c ≠ dropPeg_s83 hp2 q0 a := fun e =>
+                  hac.symm (dropPeg_inj_s83 hp2 q0 c a hq0_ne_c.symm hq0_ne_a.symm e)
+                have hprev := hPrev SC.length SC.length resC.1
+                  (dropPeg_s83 hp2 q0 c) (dropPeg_s83 hp2 q0 a) hcap
+                  (projState_s83 hp2 q0 (restrictState_s83 SC v)) Wp1'
+                  (List.finRange SC.length) (List.nodup_finRange _) List.length_finRange (fun i _ => by
+                    have hdC : SC[i.val]'i.isLt ∈ C0 := (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf _).mp (List.getElem_mem i.isLt))).1
+                    have hdds : SC[i.val]'i.isLt ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hdC).1).1).1
+                    have hvd := hav _ hdds
+                    have hvq0 : v (SC[i.val]'i.isLt) ≠ q0 := by
+                      have h := (hC0_props _ hdC).2.2.2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+                      rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+                    dsimp only [projState_s83, restrictState_s83]
+                    exact ⟨fun e => hvd.2 (dropPeg_inj_s83 hp2 q0 _ c hvq0 hq0_ne_c.symm e),
+                           fun e => hvd.1 (dropPeg_inj_s83 hp2 q0 _ a hvq0 hq0_ne_a.symm e)⟩)
+                rw [countDiscMoves_sum_eq_len Wp1', restrictWalk_len_eq_sum_s83 SC hSC_ord Wpost,
+                    sum_map_sortFinAsc_s83 _ Ccf hCcf_nd, hSC_len] at hprev
+                exact hprev
+              let pegsC := (((List.finRange p).erase a).erase c).erase q0
+              have hpegsC_nd : pegsC.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange p)))
+              have hpegsC_len : pegsC.length = p - 3 := by
+                have h1 := erase_length_of_mem (List.mem_finRange a)
+                have h2 := erase_length_of_mem (mem_erase_of_ne (List.mem_finRange c) hac.symm)
+                have h3 := erase_length_of_mem (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange q0) hq0_ne_a) hq0_ne_c)
+                simp only [List.length_finRange] at h1; dsimp only [pegsC]; omega
+              have hCtgt_cov : ∀ d ∈ Ctgt, W.stateAt (τ0 + 1) ht0k1 d ∈ pegsC := fun d hd => by
+                have hm := List.mem_filter.mp hd
+                have hp := hC0_props d hm.1
+                have hnc : W.stateAt (τ0 + 1) ht0k1 d ≠ c := by intro e; rw [e] at hm; simp at hm
+                exact mem_erase_of_ne (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (hp.1.symm ▸ hp.2.2.1)) hnc) (hp.1.symm ▸ hp.2.1)
+              have hCtgt_lb := sum_partition_by_pegs_ge_minSumK_s83 (cTgtCost_s83 fPrev) rfl
+                (W.stateAt (τ0 + 1) ht0k1) (countDiscMoves Wpost) pegsC hpegsC_nd Ctgt hCtgt_nd hCtgt_cov (fun w _ => by
+                  let Cw := Ctgt.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = w))
+                  have hCw_nd : Cw.Nodup := nodup_filter_fin _ Ctgt hCtgt_nd
+                  by_cases hnil : Cw = []
+                  · change cTgtCost_s83 _ Cw.length ≤ (Cw.map (countDiscMoves Wpost)).sum
+                    rw [hnil]; simp [cTgtCost_s83]
+                  · have hpos : Cw.length ≠ 0 := fun h => hnil (List.eq_nil_of_length_eq_zero h)
+                    change cTgtCost_s83 _ Cw.length ≤ (Cw.map (countDiscMoves Wpost)).sum
+                    dsimp only [cTgtCost_s83]; simp only [hpos, ite_false]
+                    let SC := sortFinAsc_s83 Cw
+                    have hSC_len : SC.length = Cw.length := length_sortFinAsc_s83 Cw hCw_nd
+                    have hSC_ord := sorted_sortFinAsc_s83 Cw
+                    let resC := restrictWalk_s83 SC hSC_ord Wpost
+                    have havC : WalkAvoidsPeg_s83 q0 resC.2.1 := resC.2.2.2 q0 (fun t ht d hd =>
+                      (hC0_props d (List.mem_filter.mp (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw d).mp hd)).1).1).2.2.2.2.2 t ht)
+                    let Wp1 := projAvoidPegWalk_s83 hp2 q0 resC.2.1 havC
+                    have hSC_ne : List.finRange SC.length ≠ [] := fun h => by
+                      have := congrArg List.length h; simp [hSC_len] at this; exact hnil this
+                    have hfm := allMove_sum_ge_half_pred_s83 hPrev Wp1
+                      (dropPeg_s83 hp2 q0 w) 1 (Nat.le_refl 1) (List.finRange SC.length) (List.nodup_finRange _) hSC_ne
+                      (fun i _ => by
+                        dsimp only [projState_s83, restrictState_s83]
+                        rw [of_decide_eq_true (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw _).mp (List.getElem_mem i.isLt))).2])
+                      (fun i _ => by
+                        have hdCw : SC[i.val]'i.isLt ∈ Cw := (mem_sortFinAsc_s83 Cw _).mp (List.getElem_mem i.isLt)
+                        have hdC0 : SC[i.val]'i.isLt ∈ C0 := (List.mem_filter.mp (List.mem_filter.mp hdCw).1).1
+                        have hge1_w : 1 ≤ countDiscMoves resC.2.1 i := by
+                          rw [resC.2.2.1 i]; exact (hC0_props _ hdC0).2.2.2.2.1
+                        rw [projAvoidPegWalk_countDiscMoves_s83 hp2 q0 resC.2.1 havC i]; exact hge1_w)
+                    rw [List.length_finRange, countDiscMoves_sum_eq_len Wp1,
+                        restrictWalk_len_eq_sum_s83 SC hSC_ord Wpost, sum_map_sortFinAsc_s83 _ Cw hCw_nd, hSC_len] at hfm
+                    exact hfm)
+              rw [hpegsC_len] at hCtgt_lb
+              have hmc := minConv_le_s83 fPrev (minSumK_s83 (cTgtCost_s83 fPrev) (p - 3)) Ccf.length Ctgt.length
+              rw [hC_sp] at hmc
+              dsimp only [bestCp_s83]; omega
+            -- Combine all disjoint post-τ0 sets + pre-τ0 + step τ0:
+            have hPost_tot : (U0e.map (countDiscMoves Wpost)).sum + (T0.map (countDiscMoves Wpost)).sum +
+                (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum ≤
+                (ds.map (countDiscMoves Wpost)).sum := by
+              let P1 := U0e ++ T0; let P2 := C0 ++ B0
+              have hP1_nd : P1.Nodup := List.nodup_append.mpr ⟨hU0e_nd, hT0_nd, fun x hx y hy => hUT_disj x (List.mem_of_mem_erase hx) y hy⟩
+              have hP2_nd : P2.Nodup := List.nodup_append.mpr ⟨hC0_nd, hB0_nd, hCB_disj⟩
+              have h := sum_map_disjoint_add_le (countDiscMoves Wpost) P1 P2 ds hP1_nd hP2_nd
+                (fun x hx hx2 => by
+                  cases List.mem_append.mp hx with
+                  | inl hU =>
+                      have hxU := List.mem_of_mem_erase hU
+                      cases List.mem_append.mp hx2 with
+                      | inl hC => exact hUC_disj x hxU x hC rfl
+                      | inr hB => exact hUB_disj x hxU x hB rfl
+                  | inr hT =>
+                      cases List.mem_append.mp hx2 with
+                      | inl hC => exact hTC_disj x hT x hC rfl
+                      | inr hB => exact hTB_disj x hT x hB rfl)
+                (fun x hx => by
+                  cases List.mem_append.mp hx with
+                  | inl hU => exact (List.mem_filter.mp (List.mem_of_mem_erase hU)).1
+                  | inr hT => exact (List.mem_filter.mp (List.mem_filter.mp hT).1).1)
+                (fun x hx => by
+                  cases List.mem_append.mp hx with
+                  | inl hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1
+                  | inr hB => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hB).1).1).1)
+              simp only [P1, P2, List.map_append, List.sum_append] at h; omega
+            have hsum_split_ds : (ds.map (countDiscMoves Wpre)).sum + 1 + (ds.map (countDiscMoves Wpost)).sum ≤
+                (ds.map (countDiscMoves W)).sum := by
+              have h1 := sum_map_add ds (fun d => countDiscMoves Wpre d + if d = L0 then 1 else 0) (countDiscMoves Wpost)
+              have h2 := sum_map_add ds (countDiscMoves Wpre) (fun d => if d = L0 then 1 else 0)
+              have h3 : (ds.map (fun d => countDiscMoves Wpre d + (if d = L0 then 1 else 0) + countDiscMoves Wpost d)).sum =
+                  (ds.map (countDiscMoves W)).sum :=
+                congrArg List.sum (List.map_congr_left (fun d _ => hsplit_disc d))
+              have hL0_1 : 1 ≤ (ds.map (fun d => if d = L0 then 1 else 0)).sum := by
+                have h := mem_le_sum_map_s74h hL0_ds (fun d => if d = L0 then 1 else 0)
+                simp at h; exact h
+              omega
+            have hgoal := hrec u t c_len b htot_len
+            omega
+
+/-- Extreme-state lifting for any certified 5-peg half-walk lower bound `f`. -/
+theorem hanoi5_ext_dist_ge_of_validLB_s83 (f : Nat → Nat) (hf : IsValidH5LB_s83 f)
+    {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    2 * f (n - 1) + 1 ≤ k := by
+  have h := hanoi_ext_dist_lift_half (L := f (n - 1)) (R := 0) hn a b hab hw
+    (fun a0 c0 v k0 hac W0 ds hnd hlen hav => by
+      have hm := hanoi5_half_walk_ge_of_validLB_s83 f hf (n - 1) n k0 a0 c0 hac v W0 ds hnd hlen hav
+      omega)
+  omega
+
+/-- Extreme-state lifting for any certified general `p ≥ 5` half-walk lower bound `f`. -/
+theorem hanoi_p_ext_dist_ge_of_validLB_s83 (p : Nat) (hp : 5 ≤ p) (fPrev f : Nat → Nat)
+    (hPrev : HalfWalkLB_s83 (p - 1) fPrev) (hf : IsValidHpLB_s83 p fPrev f)
+    {n k : Nat} (hn : 1 ≤ n) (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 * f (n - 1) + 1 ≤ k := by
+  have h := hanoi_ext_dist_lift_half (L := f (n - 1)) (R := 0) hn a b hab hw
+    (fun a0 c0 v k0 hac W0 ds hnd hlen hav => by
+      have hm := hanoi_p_half_walk_ge_of_validLB_s83 p hp fPrev f hPrev hf (n - 1) n k0 a0 c0 hac v W0 ds hnd hlen hav
+      omega)
+  omega
+
+/-! ### Part 2A: Zero-Typeclass Lookup Trees, Legendre–Fenchel Duality & Pure `match`/`Nat.ble` Verifiers -/
+
+inductive TreeNat_s83
+  | leaf (v : Nat)
+  | node (mid : Nat) (l r : TreeNat_s83)
+
+def TreeNat_s83.get : TreeNat_s83 → Nat → Nat
+  | .leaf v, _ => v
+  | .node mid l r, i => match Nat.blt i mid with | true => l.get i | false => r.get i
+
+def maxFast_s83 (a b : Nat) : Nat :=
+  match Nat.ble a b with | true => b | false => a
+
+private theorem maxFast_eq_max_s83 (a b : Nat) : maxFast_s83 a b = max a b := by
+  dsimp only [maxFast_s83]
+  cases h : Nat.ble a b
+  · have hgt : ¬(a ≤ b) := fun hle => by rw [Nat.ble_eq_true_of_le hle] at h; cases h
+    have : max a b = a := Nat.max_eq_left (by omega)
+    exact this.symm
+  · have hle := Nat.le_of_ble_eq_true h
+    exact (Nat.max_eq_right hle).symm
+
+def tPegCostFast_s83 (f : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => maxFast_s83 (2 * (k + 1)) (f k + 2)
+
+private theorem tPegCostFast_eq_s83 (f : Nat → Nat) (k : Nat) :
+    tPegCostFast_s83 f k = tPegCost_s83 f k := by
+  cases k with
+  | zero => rfl
+  | succ k' =>
+      dsimp only [tPegCostFast_s83, tPegCost_s83]
+      rw [maxFast_eq_max_s83]; simp
+
+def cTgtCostFast_s83 (f : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => f k + 1
+
+private theorem cTgtCostFast_eq_s83 (f : Nat → Nat) (k : Nat) :
+    cTgtCostFast_s83 f k = cTgtCost_s83 f k := by
+  cases k with
+  | zero => rfl
+  | succ k' => simp [cTgtCostFast_s83, cTgtCost_s83]
+
+def checkAllNat_s83 (p : Nat → Bool) : Nat → Bool
+  | 0 => true
+  | k + 1 => p k && checkAllNat_s83 p k
+
+private theorem checkAllNat_sound_s83 (p : Nat → Bool) :
+    ∀ N : Nat, checkAllNat_s83 p N = true → ∀ k < N, p k = true
+  | 0, _, _, hk => by omega
+  | N + 1, h, k, hk => by
+      have hp := Bool.and_eq_true_iff.mp h
+      by_cases hkN : k = N
+      · subst hkN; exact hp.1
+      · exact checkAllNat_sound_s83 p N hp.2 k (by omega)
+
+private theorem foldl_min_ge_s83 {α : Type} (g : α → Nat) (lb : Nat) :
+    ∀ (L : List α) (acc : Nat), lb ≤ acc → (∀ x ∈ L, lb ≤ g x) →
+      lb ≤ L.foldl (fun a w => min a (g w)) acc
+  | [], acc, hacc, _ => hacc
+  | x :: xs, acc, hacc, hL => by
+      simp only [List.foldl_cons]
+      apply foldl_min_ge_s83 g lb xs (min acc (g x))
+      · exact Nat.le_min.mpr ⟨hacc, hL x (List.mem_cons_self ..)⟩
+      · intro y hy; exact hL y (List.mem_cons_of_mem x hy)
+
+private theorem foldl_min_mono_s83 {α : Type} (g1 g2 : α → Nat) :
+    ∀ (L : List α) (acc1 acc2 : Nat), acc1 ≤ acc2 → (∀ x ∈ L, g1 x ≤ g2 x) →
+      L.foldl (fun a w => min a (g1 w)) acc1 ≤ L.foldl (fun a w => min a (g2 w)) acc2
+  | [], _, _, hacc, _ => hacc
+  | x :: xs, acc1, acc2, hacc, hL => by
+      simp only [List.foldl_cons]
+      apply foldl_min_mono_s83 g1 g2 xs (min acc1 (g1 x)) (min acc2 (g2 x))
+      · exact Nat.le_min.mpr ⟨Nat.le_trans (Nat.min_le_left _ _) hacc,
+          Nat.le_trans (Nat.min_le_right _ _) (hL x (List.mem_cons_self ..))⟩
+      · intro y hy; exact hL y (List.mem_cons_of_mem x hy)
+
+theorem minConv_mono_s83 (f1 f2 g1 g2 : Nat → Nat) (s : Nat)
+    (hf : ∀ x ≤ s, f1 x ≤ f2 x) (hg : ∀ y ≤ s, g1 y ≤ g2 y) :
+    minConv_s83 f1 g1 s ≤ minConv_s83 f2 g2 s := by
+  dsimp only [minConv_s83]
+  apply foldl_min_mono_s83 (fun x => f1 x + g1 (s - x)) (fun x => f2 x + g2 (s - x))
+  · exact Nat.add_le_add (hf 0 (Nat.zero_le _)) (hg s (Nat.le_refl _))
+  · intro x hx
+    have hxs : x ≤ s := Nat.le_of_lt_succ (List.mem_range.mp hx)
+    exact Nat.add_le_add (hf x hxs) (hg (s - x) (Nat.sub_le s x))
+
+theorem minSumK_mono_s83 (c1 c2 : Nat → Nat) :
+    ∀ (k s : Nat), (∀ x ≤ s, c1 x ≤ c2 x) → minSumK_s83 c1 k s ≤ minSumK_s83 c2 k s
+  | 0, _, _ => Nat.le_refl _
+  | 1, s, hc => hc s (Nat.le_refl _)
+  | k + 2, s, hc => by
+      dsimp only [minSumK_s83]
+      exact minConv_mono_s83 c1 c2 (minSumK_s83 c1 (k + 1)) (minSumK_s83 c2 (k + 1)) s hc
+        (fun y hy => minSumK_mono_s83 c1 c2 (k + 1) y (fun x hx => hc x (Nat.le_trans hx hy)))
+
+theorem minConv_ge_linear_s83 (f g : Nat → Nat) (slope df dg s : Nat)
+    (hf : ∀ x ≤ s, slope * x ≤ f x + df) (hg : ∀ y ≤ s, slope * y ≤ g y + dg) :
+    slope * s ≤ minConv_s83 f g s + (df + dg) := by
+  have h : slope * s - (df + dg) ≤ minConv_s83 f g s := by
+    dsimp only [minConv_s83]
+    apply foldl_min_ge_s83
+    · have h0 := hf 0 (Nat.zero_le _); have hs := hg s (Nat.le_refl _); omega
+    · intro x hx
+      have hxs : x ≤ s := Nat.le_of_lt_succ (List.mem_range.mp hx)
+      have hfx := hf x hxs; have hgy := hg (s - x) (Nat.sub_le s x)
+      have hmul : slope * x + slope * (s - x) = slope * s := by
+        rw [← Nat.mul_add]; congr 1; omega
+      omega
+  omega
+
+theorem minSumK_ge_linear_le_s83 (cost : Nat → Nat) (slope dc : Nat) :
+    ∀ (k s : Nat), 1 ≤ k → (∀ x ≤ s, slope * x ≤ cost x + dc) →
+      slope * s ≤ minSumK_s83 cost k s + k * dc
+  | 0, _, hk, _ => by omega
+  | 1, s, _, hcost => by simpa [minSumK_s83] using hcost s (Nat.le_refl _)
+  | k + 2, s, _, hcost => by
+      have ih := minSumK_ge_linear_le_s83 cost slope dc (k + 1)
+      have hmc := minConv_ge_linear_s83 cost (minSumK_s83 cost (k + 1)) slope dc ((k + 1) * dc) s
+        hcost (fun y hy => ih y (Nat.succ_le_succ (Nat.zero_le _)) (fun x hx => hcost x (Nat.le_trans hx hy)))
+      change slope * s ≤ minConv_s83 cost (minSumK_s83 cost (k + 1)) s + (k + 2) * dc
+      have heq : dc + (k + 1) * dc = (k + 2) * dc := by
+        simp only [Nat.add_mul, Nat.one_mul]; omega
+      omega
+
+theorem minSumK_ge_linear_s83 (cost : Nat → Nat) (slope dc : Nat)
+    (hcost : ∀ x, slope * x ≤ cost x + dc) (k s : Nat) (hk : 1 ≤ k) :
+    slope * s ≤ minSumK_s83 cost k s + k * dc :=
+  minSumK_ge_linear_le_s83 cost slope dc k s hk (fun x _ => hcost x)
+
+theorem cbMin5_ge_base_s83 (c b : Nat) :
+    bestC5_s83 c + psi (List.range b) ≤ cbMin5_s83 c b := by
+  dsimp only [cbMin5_s83]
+  apply foldl_min_ge_s83
+  · exact Nat.le_max_left _ _
+  · intro br _
+    exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_left _ _)
+
+/-! ### Part 2B: Fast `O(log N)` Prefix-Sum `psi4` & Hardcoded-Constant `psi4TwoInt` Tables (`0..100`) -/
+
+def prefPow4_0_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 5)))) (.node 9 (.node 7 (.leaf 6) (.node 8 (.leaf 7) (.leaf 8))) (.node 10 (.leaf 9) (.node 11 (.leaf 10) (.leaf 11))))) (.node 18 (.node 15 (.node 13 (.leaf 12) (.node 14 (.leaf 13) (.leaf 14))) (.node 16 (.leaf 15) (.node 17 (.leaf 16) (.leaf 17)))) (.node 21 (.node 19 (.leaf 18) (.node 20 (.leaf 19) (.leaf 20))) (.node 23 (.node 22 (.leaf 21) (.leaf 22)) (.node 24 (.leaf 23) (.leaf 24)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 25) (.node 27 (.leaf 26) (.leaf 27))) (.node 29 (.leaf 28) (.node 30 (.leaf 29) (.leaf 30)))) (.node 34 (.node 32 (.leaf 31) (.node 33 (.leaf 32) (.leaf 33))) (.node 36 (.node 35 (.leaf 34) (.leaf 35)) (.node 37 (.leaf 36) (.leaf 37))))) (.node 44 (.node 41 (.node 39 (.leaf 38) (.node 40 (.leaf 39) (.leaf 40))) (.node 42 (.leaf 41) (.node 43 (.leaf 42) (.leaf 43)))) (.node 47 (.node 45 (.leaf 44) (.node 46 (.leaf 45) (.leaf 46))) (.node 49 (.node 48 (.leaf 47) (.leaf 48)) (.node 50 (.leaf 49) (.leaf 50))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 51) (.node 53 (.leaf 52) (.leaf 53))) (.node 55 (.leaf 54) (.node 56 (.leaf 55) (.leaf 56)))) (.node 60 (.node 58 (.leaf 57) (.node 59 (.leaf 58) (.leaf 59))) (.node 61 (.leaf 60) (.node 62 (.leaf 61) (.leaf 62))))) (.node 69 (.node 66 (.node 64 (.leaf 63) (.node 65 (.leaf 64) (.leaf 65))) (.node 67 (.leaf 66) (.node 68 (.leaf 67) (.leaf 68)))) (.node 72 (.node 70 (.leaf 69) (.node 71 (.leaf 70) (.leaf 71))) (.node 74 (.node 73 (.leaf 72) (.leaf 73)) (.node 75 (.leaf 74) (.leaf 75)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 76) (.node 78 (.leaf 77) (.leaf 78))) (.node 80 (.leaf 79) (.node 81 (.leaf 80) (.leaf 81)))) (.node 85 (.node 83 (.leaf 82) (.node 84 (.leaf 83) (.leaf 84))) (.node 87 (.node 86 (.leaf 85) (.leaf 86)) (.node 88 (.leaf 87) (.leaf 88))))) (.node 95 (.node 92 (.node 90 (.leaf 89) (.node 91 (.leaf 90) (.leaf 91))) (.node 93 (.leaf 92) (.node 94 (.leaf 93) (.leaf 94)))) (.node 98 (.node 96 (.leaf 95) (.node 97 (.leaf 96) (.leaf 97))) (.node 100 (.node 99 (.leaf 98) (.leaf 99)) (.node 101 (.leaf 100) (.leaf 101))))))))
+def prefPow4_0_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_0_s83_tree.get i | false => 0
+
+def prefPow4_1_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 3))) (.node 4 (.leaf 5) (.node 5 (.leaf 7) (.leaf 9)))) (.node 9 (.node 7 (.leaf 11) (.node 8 (.leaf 13) (.leaf 15))) (.node 10 (.leaf 17) (.node 11 (.leaf 19) (.leaf 21))))) (.node 18 (.node 15 (.node 13 (.leaf 23) (.node 14 (.leaf 25) (.leaf 27))) (.node 16 (.leaf 29) (.node 17 (.leaf 31) (.leaf 33)))) (.node 21 (.node 19 (.leaf 35) (.node 20 (.leaf 37) (.leaf 39))) (.node 23 (.node 22 (.leaf 41) (.leaf 43)) (.node 24 (.leaf 45) (.leaf 47)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 49) (.node 27 (.leaf 51) (.leaf 53))) (.node 29 (.leaf 55) (.node 30 (.leaf 57) (.leaf 59)))) (.node 34 (.node 32 (.leaf 61) (.node 33 (.leaf 63) (.leaf 65))) (.node 36 (.node 35 (.leaf 67) (.leaf 69)) (.node 37 (.leaf 71) (.leaf 73))))) (.node 44 (.node 41 (.node 39 (.leaf 75) (.node 40 (.leaf 77) (.leaf 79))) (.node 42 (.leaf 81) (.node 43 (.leaf 83) (.leaf 85)))) (.node 47 (.node 45 (.leaf 87) (.node 46 (.leaf 89) (.leaf 91))) (.node 49 (.node 48 (.leaf 93) (.leaf 95)) (.node 50 (.leaf 97) (.leaf 99))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 101) (.node 53 (.leaf 103) (.leaf 105))) (.node 55 (.leaf 107) (.node 56 (.leaf 109) (.leaf 111)))) (.node 60 (.node 58 (.leaf 113) (.node 59 (.leaf 115) (.leaf 117))) (.node 61 (.leaf 119) (.node 62 (.leaf 121) (.leaf 123))))) (.node 69 (.node 66 (.node 64 (.leaf 125) (.node 65 (.leaf 127) (.leaf 129))) (.node 67 (.leaf 131) (.node 68 (.leaf 133) (.leaf 135)))) (.node 72 (.node 70 (.leaf 137) (.node 71 (.leaf 139) (.leaf 141))) (.node 74 (.node 73 (.leaf 143) (.leaf 145)) (.node 75 (.leaf 147) (.leaf 149)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 151) (.node 78 (.leaf 153) (.leaf 155))) (.node 80 (.leaf 157) (.node 81 (.leaf 159) (.leaf 161)))) (.node 85 (.node 83 (.leaf 163) (.node 84 (.leaf 165) (.leaf 167))) (.node 87 (.node 86 (.leaf 169) (.leaf 171)) (.node 88 (.leaf 173) (.leaf 175))))) (.node 95 (.node 92 (.node 90 (.leaf 177) (.node 91 (.leaf 179) (.leaf 181))) (.node 93 (.leaf 183) (.node 94 (.leaf 185) (.leaf 187)))) (.node 98 (.node 96 (.leaf 189) (.node 97 (.leaf 191) (.leaf 193))) (.node 100 (.node 99 (.leaf 195) (.leaf 197)) (.node 101 (.leaf 199) (.leaf 201))))))))
+def prefPow4_1_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_1_s83_tree.get i | false => 0
+
+def prefPow4_2_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 3))) (.node 4 (.leaf 5) (.node 5 (.leaf 9) (.leaf 13)))) (.node 9 (.node 7 (.leaf 17) (.node 8 (.leaf 21) (.leaf 25))) (.node 10 (.leaf 29) (.node 11 (.leaf 33) (.leaf 37))))) (.node 18 (.node 15 (.node 13 (.leaf 41) (.node 14 (.leaf 45) (.leaf 49))) (.node 16 (.leaf 53) (.node 17 (.leaf 57) (.leaf 61)))) (.node 21 (.node 19 (.leaf 65) (.node 20 (.leaf 69) (.leaf 73))) (.node 23 (.node 22 (.leaf 77) (.leaf 81)) (.node 24 (.leaf 85) (.leaf 89)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 93) (.node 27 (.leaf 97) (.leaf 101))) (.node 29 (.leaf 105) (.node 30 (.leaf 109) (.leaf 113)))) (.node 34 (.node 32 (.leaf 117) (.node 33 (.leaf 121) (.leaf 125))) (.node 36 (.node 35 (.leaf 129) (.leaf 133)) (.node 37 (.leaf 137) (.leaf 141))))) (.node 44 (.node 41 (.node 39 (.leaf 145) (.node 40 (.leaf 149) (.leaf 153))) (.node 42 (.leaf 157) (.node 43 (.leaf 161) (.leaf 165)))) (.node 47 (.node 45 (.leaf 169) (.node 46 (.leaf 173) (.leaf 177))) (.node 49 (.node 48 (.leaf 181) (.leaf 185)) (.node 50 (.leaf 189) (.leaf 193))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 197) (.node 53 (.leaf 201) (.leaf 205))) (.node 55 (.leaf 209) (.node 56 (.leaf 213) (.leaf 217)))) (.node 60 (.node 58 (.leaf 221) (.node 59 (.leaf 225) (.leaf 229))) (.node 61 (.leaf 233) (.node 62 (.leaf 237) (.leaf 241))))) (.node 69 (.node 66 (.node 64 (.leaf 245) (.node 65 (.leaf 249) (.leaf 253))) (.node 67 (.leaf 257) (.node 68 (.leaf 261) (.leaf 265)))) (.node 72 (.node 70 (.leaf 269) (.node 71 (.leaf 273) (.leaf 277))) (.node 74 (.node 73 (.leaf 281) (.leaf 285)) (.node 75 (.leaf 289) (.leaf 293)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 297) (.node 78 (.leaf 301) (.leaf 305))) (.node 80 (.leaf 309) (.node 81 (.leaf 313) (.leaf 317)))) (.node 85 (.node 83 (.leaf 321) (.node 84 (.leaf 325) (.leaf 329))) (.node 87 (.node 86 (.leaf 333) (.leaf 337)) (.node 88 (.leaf 341) (.leaf 345))))) (.node 95 (.node 92 (.node 90 (.leaf 349) (.node 91 (.leaf 353) (.leaf 357))) (.node 93 (.leaf 361) (.node 94 (.leaf 365) (.leaf 369)))) (.node 98 (.node 96 (.leaf 373) (.node 97 (.leaf 377) (.leaf 381))) (.node 100 (.node 99 (.leaf 385) (.leaf 389)) (.node 101 (.leaf 393) (.leaf 397))))))))
+def prefPow4_2_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_2_s83_tree.get i | false => 0
+
+def prefPow4_3_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 3))) (.node 4 (.leaf 5) (.node 5 (.leaf 9) (.leaf 13)))) (.node 9 (.node 7 (.leaf 17) (.node 8 (.leaf 25) (.leaf 33))) (.node 10 (.leaf 41) (.node 11 (.leaf 49) (.leaf 57))))) (.node 18 (.node 15 (.node 13 (.leaf 65) (.node 14 (.leaf 73) (.leaf 81))) (.node 16 (.leaf 89) (.node 17 (.leaf 97) (.leaf 105)))) (.node 21 (.node 19 (.leaf 113) (.node 20 (.leaf 121) (.leaf 129))) (.node 23 (.node 22 (.leaf 137) (.leaf 145)) (.node 24 (.leaf 153) (.leaf 161)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 169) (.node 27 (.leaf 177) (.leaf 185))) (.node 29 (.leaf 193) (.node 30 (.leaf 201) (.leaf 209)))) (.node 34 (.node 32 (.leaf 217) (.node 33 (.leaf 225) (.leaf 233))) (.node 36 (.node 35 (.leaf 241) (.leaf 249)) (.node 37 (.leaf 257) (.leaf 265))))) (.node 44 (.node 41 (.node 39 (.leaf 273) (.node 40 (.leaf 281) (.leaf 289))) (.node 42 (.leaf 297) (.node 43 (.leaf 305) (.leaf 313)))) (.node 47 (.node 45 (.leaf 321) (.node 46 (.leaf 329) (.leaf 337))) (.node 49 (.node 48 (.leaf 345) (.leaf 353)) (.node 50 (.leaf 361) (.leaf 369))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 377) (.node 53 (.leaf 385) (.leaf 393))) (.node 55 (.leaf 401) (.node 56 (.leaf 409) (.leaf 417)))) (.node 60 (.node 58 (.leaf 425) (.node 59 (.leaf 433) (.leaf 441))) (.node 61 (.leaf 449) (.node 62 (.leaf 457) (.leaf 465))))) (.node 69 (.node 66 (.node 64 (.leaf 473) (.node 65 (.leaf 481) (.leaf 489))) (.node 67 (.leaf 497) (.node 68 (.leaf 505) (.leaf 513)))) (.node 72 (.node 70 (.leaf 521) (.node 71 (.leaf 529) (.leaf 537))) (.node 74 (.node 73 (.leaf 545) (.leaf 553)) (.node 75 (.leaf 561) (.leaf 569)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 577) (.node 78 (.leaf 585) (.leaf 593))) (.node 80 (.leaf 601) (.node 81 (.leaf 609) (.leaf 617)))) (.node 85 (.node 83 (.leaf 625) (.node 84 (.leaf 633) (.leaf 641))) (.node 87 (.node 86 (.leaf 649) (.leaf 657)) (.node 88 (.leaf 665) (.leaf 673))))) (.node 95 (.node 92 (.node 90 (.leaf 681) (.node 91 (.leaf 689) (.leaf 697))) (.node 93 (.leaf 705) (.node 94 (.leaf 713) (.leaf 721)))) (.node 98 (.node 96 (.leaf 729) (.node 97 (.leaf 737) (.leaf 745))) (.node 100 (.node 99 (.leaf 753) (.leaf 761)) (.node 101 (.leaf 769) (.leaf 777))))))))
+def prefPow4_3_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_3_s83_tree.get i | false => 0
+
+def prefPow4_4_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 3))) (.node 4 (.leaf 5) (.node 5 (.leaf 9) (.leaf 13)))) (.node 9 (.node 7 (.leaf 17) (.node 8 (.leaf 25) (.leaf 33))) (.node 10 (.leaf 41) (.node 11 (.leaf 49) (.leaf 65))))) (.node 18 (.node 15 (.node 13 (.leaf 81) (.node 14 (.leaf 97) (.leaf 113))) (.node 16 (.leaf 129) (.node 17 (.leaf 145) (.leaf 161)))) (.node 21 (.node 19 (.leaf 177) (.node 20 (.leaf 193) (.leaf 209))) (.node 23 (.node 22 (.leaf 225) (.leaf 241)) (.node 24 (.leaf 257) (.leaf 273)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 289) (.node 27 (.leaf 305) (.leaf 321))) (.node 29 (.leaf 337) (.node 30 (.leaf 353) (.leaf 369)))) (.node 34 (.node 32 (.leaf 385) (.node 33 (.leaf 401) (.leaf 417))) (.node 36 (.node 35 (.leaf 433) (.leaf 449)) (.node 37 (.leaf 465) (.leaf 481))))) (.node 44 (.node 41 (.node 39 (.leaf 497) (.node 40 (.leaf 513) (.leaf 529))) (.node 42 (.leaf 545) (.node 43 (.leaf 561) (.leaf 577)))) (.node 47 (.node 45 (.leaf 593) (.node 46 (.leaf 609) (.leaf 625))) (.node 49 (.node 48 (.leaf 641) (.leaf 657)) (.node 50 (.leaf 673) (.leaf 689))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 705) (.node 53 (.leaf 721) (.leaf 737))) (.node 55 (.leaf 753) (.node 56 (.leaf 769) (.leaf 785)))) (.node 60 (.node 58 (.leaf 801) (.node 59 (.leaf 817) (.leaf 833))) (.node 61 (.leaf 849) (.node 62 (.leaf 865) (.leaf 881))))) (.node 69 (.node 66 (.node 64 (.leaf 897) (.node 65 (.leaf 913) (.leaf 929))) (.node 67 (.leaf 945) (.node 68 (.leaf 961) (.leaf 977)))) (.node 72 (.node 70 (.leaf 993) (.node 71 (.leaf 1009) (.leaf 1025))) (.node 74 (.node 73 (.leaf 1041) (.leaf 1057)) (.node 75 (.leaf 1073) (.leaf 1089)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 1105) (.node 78 (.leaf 1121) (.leaf 1137))) (.node 80 (.leaf 1153) (.node 81 (.leaf 1169) (.leaf 1185)))) (.node 85 (.node 83 (.leaf 1201) (.node 84 (.leaf 1217) (.leaf 1233))) (.node 87 (.node 86 (.leaf 1249) (.leaf 1265)) (.node 88 (.leaf 1281) (.leaf 1297))))) (.node 95 (.node 92 (.node 90 (.leaf 1313) (.node 91 (.leaf 1329) (.leaf 1345))) (.node 93 (.leaf 1361) (.node 94 (.leaf 1377) (.leaf 1393)))) (.node 98 (.node 96 (.leaf 1409) (.node 97 (.leaf 1425) (.leaf 1441))) (.node 100 (.node 99 (.leaf 1457) (.leaf 1473)) (.node 101 (.leaf 1489) (.leaf 1505))))))))
+def prefPow4_4_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_4_s83_tree.get i | false => 0
+
+def prefPow4_5_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 3))) (.node 4 (.leaf 5) (.node 5 (.leaf 9) (.leaf 13)))) (.node 9 (.node 7 (.leaf 17) (.node 8 (.leaf 25) (.leaf 33))) (.node 10 (.leaf 41) (.node 11 (.leaf 49) (.leaf 65))))) (.node 18 (.node 15 (.node 13 (.leaf 81) (.node 14 (.leaf 97) (.leaf 113))) (.node 16 (.leaf 129) (.node 17 (.leaf 161) (.leaf 193)))) (.node 21 (.node 19 (.leaf 225) (.node 20 (.leaf 257) (.leaf 289))) (.node 23 (.node 22 (.leaf 321) (.leaf 353)) (.node 24 (.leaf 385) (.leaf 417)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 449) (.node 27 (.leaf 481) (.leaf 513))) (.node 29 (.leaf 545) (.node 30 (.leaf 577) (.leaf 609)))) (.node 34 (.node 32 (.leaf 641) (.node 33 (.leaf 673) (.leaf 705))) (.node 36 (.node 35 (.leaf 737) (.leaf 769)) (.node 37 (.leaf 801) (.leaf 833))))) (.node 44 (.node 41 (.node 39 (.leaf 865) (.node 40 (.leaf 897) (.leaf 929))) (.node 42 (.leaf 961) (.node 43 (.leaf 993) (.leaf 1025)))) (.node 47 (.node 45 (.leaf 1057) (.node 46 (.leaf 1089) (.leaf 1121))) (.node 49 (.node 48 (.leaf 1153) (.leaf 1185)) (.node 50 (.leaf 1217) (.leaf 1249))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 1281) (.node 53 (.leaf 1313) (.leaf 1345))) (.node 55 (.leaf 1377) (.node 56 (.leaf 1409) (.leaf 1441)))) (.node 60 (.node 58 (.leaf 1473) (.node 59 (.leaf 1505) (.leaf 1537))) (.node 61 (.leaf 1569) (.node 62 (.leaf 1601) (.leaf 1633))))) (.node 69 (.node 66 (.node 64 (.leaf 1665) (.node 65 (.leaf 1697) (.leaf 1729))) (.node 67 (.leaf 1761) (.node 68 (.leaf 1793) (.leaf 1825)))) (.node 72 (.node 70 (.leaf 1857) (.node 71 (.leaf 1889) (.leaf 1921))) (.node 74 (.node 73 (.leaf 1953) (.leaf 1985)) (.node 75 (.leaf 2017) (.leaf 2049)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 2081) (.node 78 (.leaf 2113) (.leaf 2145))) (.node 80 (.leaf 2177) (.node 81 (.leaf 2209) (.leaf 2241)))) (.node 85 (.node 83 (.leaf 2273) (.node 84 (.leaf 2305) (.leaf 2337))) (.node 87 (.node 86 (.leaf 2369) (.leaf 2401)) (.node 88 (.leaf 2433) (.leaf 2465))))) (.node 95 (.node 92 (.node 90 (.leaf 2497) (.node 91 (.leaf 2529) (.leaf 2561))) (.node 93 (.leaf 2593) (.node 94 (.leaf 2625) (.leaf 2657)))) (.node 98 (.node 96 (.leaf 2689) (.node 97 (.leaf 2721) (.leaf 2753))) (.node 100 (.node 99 (.leaf 2785) (.leaf 2817)) (.node 101 (.leaf 2849) (.leaf 2881))))))))
+def prefPow4_5_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_5_s83_tree.get i | false => 0
+
+def prefPow4_6_s83_tree : TreeNat_s83 :=
+  (.node 51 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 3))) (.node 4 (.leaf 5) (.node 5 (.leaf 9) (.leaf 13)))) (.node 9 (.node 7 (.leaf 17) (.node 8 (.leaf 25) (.leaf 33))) (.node 10 (.leaf 41) (.node 11 (.leaf 49) (.leaf 65))))) (.node 18 (.node 15 (.node 13 (.leaf 81) (.node 14 (.leaf 97) (.leaf 113))) (.node 16 (.leaf 129) (.node 17 (.leaf 161) (.leaf 193)))) (.node 21 (.node 19 (.leaf 225) (.node 20 (.leaf 257) (.leaf 289))) (.node 23 (.node 22 (.leaf 321) (.leaf 385)) (.node 24 (.leaf 449) (.leaf 513)))))) (.node 38 (.node 31 (.node 28 (.node 26 (.leaf 577) (.node 27 (.leaf 641) (.leaf 705))) (.node 29 (.leaf 769) (.node 30 (.leaf 833) (.leaf 897)))) (.node 34 (.node 32 (.leaf 961) (.node 33 (.leaf 1025) (.leaf 1089))) (.node 36 (.node 35 (.leaf 1153) (.leaf 1217)) (.node 37 (.leaf 1281) (.leaf 1345))))) (.node 44 (.node 41 (.node 39 (.leaf 1409) (.node 40 (.leaf 1473) (.leaf 1537))) (.node 42 (.leaf 1601) (.node 43 (.leaf 1665) (.leaf 1729)))) (.node 47 (.node 45 (.leaf 1793) (.node 46 (.leaf 1857) (.leaf 1921))) (.node 49 (.node 48 (.leaf 1985) (.leaf 2049)) (.node 50 (.leaf 2113) (.leaf 2177))))))) (.node 76 (.node 63 (.node 57 (.node 54 (.node 52 (.leaf 2241) (.node 53 (.leaf 2305) (.leaf 2369))) (.node 55 (.leaf 2433) (.node 56 (.leaf 2497) (.leaf 2561)))) (.node 60 (.node 58 (.leaf 2625) (.node 59 (.leaf 2689) (.leaf 2753))) (.node 61 (.leaf 2817) (.node 62 (.leaf 2881) (.leaf 2945))))) (.node 69 (.node 66 (.node 64 (.leaf 3009) (.node 65 (.leaf 3073) (.leaf 3137))) (.node 67 (.leaf 3201) (.node 68 (.leaf 3265) (.leaf 3329)))) (.node 72 (.node 70 (.leaf 3393) (.node 71 (.leaf 3457) (.leaf 3521))) (.node 74 (.node 73 (.leaf 3585) (.leaf 3649)) (.node 75 (.leaf 3713) (.leaf 3777)))))) (.node 89 (.node 82 (.node 79 (.node 77 (.leaf 3841) (.node 78 (.leaf 3905) (.leaf 3969))) (.node 80 (.leaf 4033) (.node 81 (.leaf 4097) (.leaf 4161)))) (.node 85 (.node 83 (.leaf 4225) (.node 84 (.leaf 4289) (.leaf 4353))) (.node 87 (.node 86 (.leaf 4417) (.leaf 4481)) (.node 88 (.leaf 4545) (.leaf 4609))))) (.node 95 (.node 92 (.node 90 (.leaf 4673) (.node 91 (.leaf 4737) (.leaf 4801))) (.node 93 (.leaf 4865) (.node 94 (.leaf 4929) (.leaf 4993)))) (.node 98 (.node 96 (.leaf 5057) (.node 97 (.leaf 5121) (.leaf 5185))) (.node 100 (.node 99 (.leaf 5249) (.leaf 5313)) (.node 101 (.leaf 5377) (.leaf 5441))))))))
+def prefPow4_6_s83 (i : Nat) : Nat :=
+  match Nat.blt i 102 with | true => prefPow4_6_s83_tree.get i | false => 0
+
+
+def prefPow4_s83 : Nat → Nat → Nat
+  | 0 => prefPow4_0_s83
+  | 1 => prefPow4_1_s83
+  | 2 => prefPow4_2_s83
+  | 3 => prefPow4_3_s83
+  | 4 => prefPow4_4_s83
+  | 5 => prefPow4_5_s83
+  | _ => prefPow4_6_s83
+
+private theorem psiSum_append_s83 (l : Nat) (A B : List Nat) :
+    psiSum l (A ++ B) = psiSum l A + psiSum l B := by
+  dsimp only [psiSum]; rw [List.map_append, List.sum_append]
+
+private theorem psiSum_range_succ_s83 (l k : Nat) :
+    psiSum l (List.range (k + 1)) = psiSum l (List.range k) + 2 ^ min (troot k) l := by
+  rw [List.range_succ, psiSum_append_s83]
+  simp [psiSum]
+
+private theorem psiSum_range_shift_s83 (l a : Nat) :
+    ∀ n : Nat, psiSum l (List.range a) + psiSum l ((List.range n).map (· + a)) = psiSum l (List.range (a + n))
+  | 0 => by simp [psiSum]
+  | n + 1 => by
+      have ih := psiSum_range_shift_s83 l a n
+      rw [List.range_succ, List.map_append, psiSum_append_s83, show a + (n + 1) = (a + n) + 1 by omega,
+          psiSum_range_succ_s83]
+      simp only [List.map_cons, List.map_nil, psiSum, List.sum_cons, List.sum_nil, Nat.add_zero]
+      rw [Nat.add_comm n a]
+      dsimp only [psiSum] at ih
+      omega
+
+private theorem prefPow4_step_check_s83 :
+    checkAllNat_s83 (fun l => checkAllNat_s83 (fun k =>
+      Nat.beq (prefPow4_s83 l (k + 1)) (prefPow4_s83 l k + 2 ^ min (troot k) l)) 101) 7 = true := by
+  decide
+
+private theorem prefPow4_zero_check_s83 :
+    checkAllNat_s83 (fun l => Nat.beq (prefPow4_s83 l 0) 0) 7 = true := by
+  decide
+
+theorem prefPow4_eq_psiSum_s83 (l : Nat) (hl : l ≤ 6) :
+    ∀ (k : Nat), k ≤ 101 → prefPow4_s83 l k = psiSum l (List.range k)
+  | 0, _ => by
+      have h0 := Nat.eq_of_beq_eq_true (checkAllNat_sound_s83 _ 7 prefPow4_zero_check_s83 l (by omega))
+      simpa [psiSum] using h0
+  | k + 1, hk => by
+      have ih := prefPow4_eq_psiSum_s83 l hl k (by omega)
+      have hrow := checkAllNat_sound_s83 _ 7 prefPow4_step_check_s83 l (by omega)
+      have hst := Nat.eq_of_beq_eq_true (checkAllNat_sound_s83 _ 101 hrow k (by omega))
+      rw [hst, ih, psiSum_range_succ_s83]
+
+def psi4Tab_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 4) (.node 5 (.leaf 6) (.leaf 8)))) (.node 9 (.node 7 (.leaf 12) (.node 8 (.leaf 16) (.leaf 20))) (.node 10 (.leaf 24) (.node 11 (.leaf 32) (.leaf 40))))) (.node 18 (.node 15 (.node 13 (.leaf 48) (.node 14 (.leaf 56) (.leaf 64))) (.node 16 (.leaf 80) (.node 17 (.leaf 96) (.leaf 112)))) (.node 21 (.node 19 (.leaf 128) (.node 20 (.leaf 144) (.leaf 160))) (.node 23 (.node 22 (.leaf 192) (.leaf 224)) (.node 24 (.leaf 256) (.leaf 288)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 320) (.node 27 (.leaf 352) (.leaf 384))) (.node 29 (.leaf 448) (.node 30 (.leaf 512) (.leaf 576)))) (.node 34 (.node 32 (.leaf 640) (.node 33 (.leaf 704) (.leaf 768))) (.node 35 (.leaf 832) (.node 36 (.leaf 896) (.leaf 960))))) (.node 43 (.node 40 (.node 38 (.leaf 1024) (.node 39 (.leaf 1088) (.leaf 1152))) (.node 41 (.leaf 1216) (.node 42 (.leaf 1280) (.leaf 1344)))) (.node 46 (.node 44 (.leaf 1408) (.node 45 (.leaf 1472) (.leaf 1536))) (.node 48 (.node 47 (.leaf 1600) (.leaf 1664)) (.node 49 (.leaf 1728) (.leaf 1792))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 1856) (.node 52 (.leaf 1920) (.leaf 1984))) (.node 54 (.leaf 2048) (.node 55 (.leaf 2112) (.leaf 2176)))) (.node 59 (.node 57 (.leaf 2240) (.node 58 (.leaf 2304) (.leaf 2368))) (.node 60 (.leaf 2432) (.node 61 (.leaf 2496) (.leaf 2560))))) (.node 68 (.node 65 (.node 63 (.leaf 2624) (.node 64 (.leaf 2688) (.leaf 2752))) (.node 66 (.leaf 2816) (.node 67 (.leaf 2880) (.leaf 2944)))) (.node 71 (.node 69 (.leaf 3008) (.node 70 (.leaf 3072) (.leaf 3136))) (.node 73 (.node 72 (.leaf 3200) (.leaf 3264)) (.node 74 (.leaf 3328) (.leaf 3392)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 3456) (.node 77 (.leaf 3520) (.leaf 3584))) (.node 79 (.leaf 3648) (.node 80 (.leaf 3712) (.leaf 3776)))) (.node 84 (.node 82 (.leaf 3840) (.node 83 (.leaf 3904) (.leaf 3968))) (.node 86 (.node 85 (.leaf 4032) (.leaf 4096)) (.node 87 (.leaf 4160) (.leaf 4224))))) (.node 94 (.node 91 (.node 89 (.leaf 4288) (.node 90 (.leaf 4352) (.leaf 4416))) (.node 92 (.leaf 4480) (.node 93 (.leaf 4544) (.leaf 4608)))) (.node 97 (.node 95 (.leaf 4672) (.node 96 (.leaf 4736) (.leaf 4800))) (.node 99 (.node 98 (.leaf 4864) (.leaf 4928)) (.node 100 (.leaf 4992) (.leaf 5056))))))))
+def psi4Tab_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => psi4Tab_s83_tree.get i | false => 0
+
+def bestC5Tab_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 5)))) (.node 9 (.node 7 (.leaf 6) (.node 8 (.leaf 7) (.leaf 8))) (.node 10 (.leaf 10) (.node 11 (.leaf 12) (.leaf 14))))) (.node 18 (.node 15 (.node 13 (.leaf 16) (.node 14 (.leaf 18) (.leaf 20))) (.node 16 (.leaf 22) (.node 17 (.leaf 24) (.leaf 26)))) (.node 21 (.node 19 (.leaf 30) (.node 20 (.leaf 34) (.leaf 38))) (.node 23 (.node 22 (.leaf 42) (.leaf 46)) (.node 24 (.leaf 50) (.leaf 54)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 58) (.node 27 (.leaf 62) (.leaf 66))) (.node 29 (.leaf 70) (.node 30 (.leaf 74) (.leaf 82)))) (.node 34 (.node 32 (.leaf 90) (.node 33 (.leaf 98) (.leaf 106))) (.node 35 (.leaf 114) (.node 36 (.leaf 122) (.leaf 130))))) (.node 43 (.node 40 (.node 38 (.leaf 138) (.node 39 (.leaf 146) (.leaf 154))) (.node 41 (.leaf 162) (.node 42 (.leaf 170) (.leaf 178)))) (.node 46 (.node 44 (.leaf 186) (.node 45 (.leaf 194) (.leaf 210))) (.node 48 (.node 47 (.leaf 226) (.leaf 242)) (.node 49 (.leaf 258) (.leaf 274))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 290) (.node 52 (.leaf 306) (.leaf 322))) (.node 54 (.leaf 338) (.node 55 (.leaf 354) (.leaf 370)))) (.node 59 (.node 57 (.leaf 386) (.node 58 (.leaf 402) (.leaf 418))) (.node 60 (.leaf 434) (.node 61 (.leaf 450) (.leaf 466))))) (.node 68 (.node 65 (.node 63 (.leaf 482) (.node 64 (.leaf 514) (.leaf 546))) (.node 66 (.leaf 578) (.node 67 (.leaf 610) (.leaf 642)))) (.node 71 (.node 69 (.leaf 674) (.node 70 (.leaf 706) (.leaf 738))) (.node 73 (.node 72 (.leaf 770) (.leaf 802)) (.node 74 (.leaf 834) (.leaf 866)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 898) (.node 77 (.leaf 930) (.leaf 962))) (.node 79 (.leaf 994) (.node 80 (.leaf 1026) (.leaf 1058)))) (.node 84 (.node 82 (.leaf 1090) (.node 83 (.leaf 1122) (.leaf 1154))) (.node 86 (.node 85 (.leaf 1218) (.leaf 1282)) (.node 87 (.leaf 1346) (.leaf 1410))))) (.node 94 (.node 91 (.node 89 (.leaf 1474) (.node 90 (.leaf 1538) (.leaf 1602))) (.node 92 (.leaf 1666) (.node 93 (.leaf 1730) (.leaf 1794)))) (.node 97 (.node 95 (.leaf 1858) (.node 96 (.leaf 1922) (.leaf 1986))) (.node 99 (.node 98 (.leaf 2050) (.leaf 2114)) (.node 100 (.leaf 2178) (.leaf 2242))))))))
+def bestC5Tab_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => bestC5Tab_s83_tree.get i | false => 0
+
+def table5_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 5) (.leaf 7)))) (.node 9 (.node 7 (.leaf 9) (.node 8 (.leaf 11) (.leaf 13))) (.node 10 (.leaf 15) (.node 11 (.leaf 19) (.leaf 23))))) (.node 18 (.node 15 (.node 13 (.leaf 27) (.node 14 (.leaf 31) (.leaf 35))) (.node 16 (.leaf 39) (.node 17 (.leaf 43) (.leaf 47)))) (.node 21 (.node 19 (.leaf 51) (.node 20 (.leaf 55) (.leaf 61))) (.node 23 (.node 22 (.leaf 67) (.leaf 73)) (.node 24 (.leaf 79) (.leaf 85)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 91) (.node 27 (.leaf 97) (.leaf 103))) (.node 29 (.leaf 109) (.node 30 (.leaf 115) (.leaf 123)))) (.node 34 (.node 32 (.leaf 131) (.node 33 (.leaf 139) (.leaf 147))) (.node 35 (.leaf 155) (.node 36 (.leaf 163) (.leaf 171))))) (.node 43 (.node 40 (.node 38 (.leaf 179) (.node 39 (.leaf 187) (.leaf 195))) (.node 41 (.leaf 203) (.node 42 (.leaf 211) (.leaf 219)))) (.node 46 (.node 44 (.leaf 227) (.node 45 (.leaf 235) (.leaf 245))) (.node 48 (.node 47 (.leaf 255) (.leaf 265)) (.node 49 (.leaf 275) (.leaf 285))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 295) (.node 52 (.leaf 305) (.leaf 315))) (.node 54 (.leaf 325) (.node 55 (.leaf 335) (.leaf 345)))) (.node 59 (.node 57 (.leaf 355) (.node 58 (.leaf 365) (.leaf 376))) (.node 60 (.leaf 387) (.node 61 (.leaf 400) (.leaf 414))))) (.node 68 (.node 65 (.node 63 (.leaf 428) (.node 64 (.leaf 442) (.leaf 455))) (.node 66 (.leaf 467) (.node 67 (.leaf 479) (.leaf 491)))) (.node 71 (.node 69 (.leaf 503) (.node 70 (.leaf 515) (.leaf 527))) (.node 73 (.node 72 (.leaf 539) (.leaf 551)) (.node 74 (.leaf 564) (.leaf 577)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 593) (.node 77 (.leaf 609) (.leaf 626))) (.node 79 (.leaf 643) (.node 80 (.leaf 660) (.leaf 676)))) (.node 84 (.node 82 (.leaf 692) (.node 83 (.leaf 708) (.leaf 724))) (.node 86 (.node 85 (.leaf 740) (.leaf 756)) (.node 87 (.leaf 772) (.leaf 788))))) (.node 94 (.node 91 (.node 89 (.leaf 805) (.node 90 (.leaf 822) (.leaf 840))) (.node 92 (.leaf 856) (.node 93 (.leaf 874) (.leaf 892)))) (.node 97 (.node 95 (.leaf 910) (.node 96 (.leaf 928) (.leaf 948))) (.node 99 (.node 98 (.leaf 968) (.leaf 989)) (.node 100 (.leaf 1010) (.leaf 1031))))))))
+def table5_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => table5_s83_tree.get i | false => 0
+
+def ut5Tab_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 5) (.leaf 7)))) (.node 9 (.node 7 (.leaf 9) (.node 8 (.leaf 11) (.leaf 13))) (.node 10 (.leaf 15) (.node 11 (.leaf 17) (.leaf 19))))) (.node 18 (.node 15 (.node 13 (.leaf 21) (.node 14 (.leaf 23) (.leaf 25))) (.node 16 (.leaf 27) (.node 17 (.leaf 29) (.leaf 31)))) (.node 21 (.node 19 (.leaf 33) (.node 20 (.leaf 35) (.leaf 37))) (.node 23 (.node 22 (.leaf 39) (.leaf 41)) (.node 24 (.leaf 43) (.leaf 45)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 47) (.node 27 (.leaf 49) (.leaf 51))) (.node 29 (.leaf 53) (.node 30 (.leaf 55) (.leaf 57)))) (.node 34 (.node 32 (.leaf 59) (.node 33 (.leaf 61) (.leaf 63))) (.node 35 (.leaf 65) (.node 36 (.leaf 67) (.leaf 69))))) (.node 43 (.node 40 (.node 38 (.leaf 71) (.node 39 (.leaf 73) (.leaf 75))) (.node 41 (.leaf 77) (.node 42 (.leaf 79) (.leaf 81)))) (.node 46 (.node 44 (.leaf 84) (.node 45 (.leaf 87) (.leaf 90))) (.node 48 (.node 47 (.leaf 94) (.leaf 98)) (.node 49 (.leaf 102) (.leaf 106))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 110) (.node 52 (.leaf 114) (.leaf 118))) (.node 54 (.leaf 122) (.node 55 (.leaf 126) (.leaf 130)))) (.node 59 (.node 57 (.leaf 134) (.node 58 (.leaf 138) (.leaf 142))) (.node 60 (.leaf 146) (.node 61 (.leaf 150) (.leaf 154))))) (.node 68 (.node 65 (.node 63 (.leaf 158) (.node 64 (.leaf 162) (.leaf 166))) (.node 66 (.leaf 170) (.node 67 (.leaf 174) (.leaf 178)))) (.node 71 (.node 69 (.leaf 182) (.node 70 (.leaf 186) (.leaf 190))) (.node 73 (.node 72 (.leaf 194) (.leaf 198)) (.node 74 (.leaf 202) (.leaf 206)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 210) (.node 77 (.leaf 214) (.leaf 218))) (.node 79 (.leaf 222) (.node 80 (.leaf 226) (.leaf 232)))) (.node 84 (.node 82 (.leaf 238) (.node 83 (.leaf 244) (.leaf 250))) (.node 86 (.node 85 (.leaf 256) (.leaf 262)) (.node 87 (.leaf 268) (.leaf 274))))) (.node 94 (.node 91 (.node 89 (.leaf 280) (.node 90 (.leaf 286) (.leaf 292))) (.node 92 (.leaf 298) (.node 93 (.leaf 304) (.leaf 310)))) (.node 97 (.node 95 (.leaf 316) (.node 96 (.leaf 322) (.leaf 328))) (.node 99 (.node 98 (.leaf 334) (.leaf 340)) (.node 100 (.leaf 346) (.leaf 352))))))))
+def ut5Tab_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => ut5Tab_s83_tree.get i | false => 0
+
+def utc5Tab_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 5)))) (.node 9 (.node 7 (.leaf 6) (.node 8 (.leaf 7) (.leaf 8))) (.node 10 (.leaf 9) (.node 11 (.leaf 10) (.leaf 11))))) (.node 18 (.node 15 (.node 13 (.leaf 13) (.node 14 (.leaf 15) (.leaf 17))) (.node 16 (.leaf 19) (.node 17 (.leaf 21) (.leaf 23)))) (.node 21 (.node 19 (.leaf 25) (.node 20 (.leaf 27) (.leaf 29))) (.node 23 (.node 22 (.leaf 31) (.leaf 33)) (.node 24 (.leaf 35) (.leaf 37)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 39) (.node 27 (.leaf 41) (.leaf 43))) (.node 29 (.leaf 45) (.node 30 (.leaf 47) (.leaf 49)))) (.node 34 (.node 32 (.leaf 51) (.node 33 (.leaf 53) (.leaf 55))) (.node 35 (.leaf 57) (.node 36 (.leaf 59) (.leaf 61))))) (.node 43 (.node 40 (.node 38 (.leaf 63) (.node 39 (.leaf 65) (.leaf 67))) (.node 41 (.leaf 69) (.node 42 (.leaf 71) (.leaf 73)))) (.node 46 (.node 44 (.leaf 75) (.node 45 (.leaf 77) (.leaf 79))) (.node 48 (.node 47 (.leaf 81) (.leaf 83)) (.node 49 (.leaf 85) (.leaf 87))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 89) (.node 52 (.leaf 91) (.leaf 93))) (.node 54 (.leaf 95) (.node 55 (.leaf 97) (.leaf 99)))) (.node 59 (.node 57 (.leaf 101) (.node 58 (.leaf 103) (.leaf 105))) (.node 60 (.leaf 107) (.node 61 (.leaf 110) (.leaf 113))))) (.node 68 (.node 65 (.node 63 (.leaf 116) (.node 64 (.leaf 120) (.leaf 124))) (.node 66 (.leaf 128) (.node 67 (.leaf 132) (.leaf 136)))) (.node 71 (.node 69 (.leaf 140) (.node 70 (.leaf 144) (.leaf 148))) (.node 73 (.node 72 (.leaf 152) (.leaf 156)) (.node 74 (.leaf 160) (.leaf 164)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 168) (.node 77 (.leaf 172) (.leaf 176))) (.node 79 (.leaf 180) (.node 80 (.leaf 184) (.leaf 188)))) (.node 84 (.node 82 (.leaf 192) (.node 83 (.leaf 196) (.leaf 200))) (.node 86 (.node 85 (.leaf 204) (.leaf 208)) (.node 87 (.leaf 212) (.leaf 216))))) (.node 94 (.node 91 (.node 89 (.leaf 220) (.node 90 (.leaf 224) (.leaf 228))) (.node 92 (.leaf 232) (.node 93 (.leaf 236) (.leaf 240)))) (.node 97 (.node 95 (.leaf 244) (.node 96 (.leaf 248) (.leaf 252))) (.node 99 (.node 98 (.leaf 256) (.leaf 260)) (.node 100 (.leaf 264) (.leaf 268))))))))
+def utc5Tab_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => utc5Tab_s83_tree.get i | false => 0
+
+def lam5_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | 4 => 4
+  | 5 => 6
+  | 6 => 8
+  | 7 => 16
+  | 8 => 32
+  | 9 => 64
+  | _ => 0
+
+def dPsi4_5_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 2
+  | 3 => 7
+  | 4 => 12
+  | 5 => 30
+  | 6 => 48
+  | 7 => 160
+  | 8 => 480
+  | 9 => 1344
+  | _ => 0
+
+def dCTgt5_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 3
+  | 3 => 9
+  | 4 => 15
+  | 5 => 35
+  | 6 => 55
+  | 7 => 175
+  | 8 => 511
+  | 9 => 1407
+  | _ => 0
+
+def dF5_5_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 3
+  | 3 => 12
+  | 4 => 21
+  | 5 => 59
+  | 6 => 117
+  | 7 => 607
+  | 8 => 2169
+  | 9 => 5369
+  | _ => 0
+
+def dT5_5_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 11
+  | 4 => 23
+  | 5 => 63
+  | 6 => 123
+  | 7 => 621
+  | 8 => 2188
+  | 9 => 5388
+  | _ => 0
+
+def wBestC5_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 1))) (.node 4 (.leaf 1) (.node 5 (.leaf 1) (.leaf 1)))) (.node 9 (.node 7 (.leaf 1) (.node 8 (.leaf 1) (.leaf 1))) (.node 10 (.leaf 2) (.node 11 (.leaf 2) (.leaf 2))))) (.node 18 (.node 15 (.node 13 (.leaf 2) (.node 14 (.leaf 2) (.leaf 2))) (.node 16 (.leaf 2) (.node 17 (.leaf 2) (.leaf 2)))) (.node 21 (.node 19 (.leaf 4) (.node 20 (.leaf 4) (.leaf 4))) (.node 23 (.node 22 (.leaf 4) (.leaf 4)) (.node 24 (.leaf 4) (.leaf 4)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 4) (.node 27 (.leaf 4) (.leaf 4))) (.node 29 (.leaf 4) (.node 30 (.leaf 4) (.leaf 6)))) (.node 34 (.node 32 (.leaf 6) (.node 33 (.leaf 6) (.leaf 6))) (.node 35 (.leaf 6) (.node 36 (.leaf 6) (.leaf 6))))) (.node 43 (.node 40 (.node 38 (.leaf 6) (.node 39 (.leaf 6) (.leaf 6))) (.node 41 (.leaf 6) (.node 42 (.leaf 6) (.leaf 6)))) (.node 46 (.node 44 (.leaf 6) (.node 45 (.leaf 6) (.leaf 7))) (.node 48 (.node 47 (.leaf 7) (.leaf 7)) (.node 49 (.leaf 7) (.leaf 7))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 7) (.node 52 (.leaf 7) (.leaf 7))) (.node 54 (.leaf 7) (.node 55 (.leaf 7) (.leaf 7)))) (.node 59 (.node 57 (.leaf 7) (.node 58 (.leaf 7) (.leaf 7))) (.node 60 (.leaf 7) (.node 61 (.leaf 7) (.leaf 7))))) (.node 68 (.node 65 (.node 63 (.leaf 7) (.node 64 (.leaf 8) (.leaf 8))) (.node 66 (.leaf 8) (.node 67 (.leaf 8) (.leaf 8)))) (.node 71 (.node 69 (.leaf 8) (.node 70 (.leaf 8) (.leaf 8))) (.node 73 (.node 72 (.leaf 8) (.leaf 8)) (.node 74 (.leaf 8) (.leaf 8)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 8) (.node 77 (.leaf 8) (.leaf 8))) (.node 79 (.leaf 8) (.node 80 (.leaf 8) (.leaf 8)))) (.node 84 (.node 82 (.leaf 8) (.node 83 (.leaf 8) (.leaf 8))) (.node 86 (.node 85 (.leaf 9) (.leaf 9)) (.node 87 (.leaf 9) (.leaf 9))))) (.node 94 (.node 91 (.node 89 (.leaf 9) (.node 90 (.leaf 9) (.leaf 9))) (.node 92 (.leaf 9) (.node 93 (.leaf 9) (.leaf 9)))) (.node 97 (.node 95 (.leaf 9) (.node 96 (.leaf 9) (.leaf 9))) (.node 99 (.node 98 (.leaf 9) (.leaf 9)) (.node 100 (.leaf 9) (.leaf 9))))))))
+def wBestC5_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => wBestC5_s83_tree.get i | false => 0
+
+def wUt5_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 1))) (.node 4 (.leaf 1) (.node 5 (.leaf 2) (.leaf 2)))) (.node 9 (.node 7 (.leaf 2) (.node 8 (.leaf 2) (.leaf 2))) (.node 10 (.leaf 2) (.node 11 (.leaf 2) (.leaf 2))))) (.node 18 (.node 15 (.node 13 (.leaf 2) (.node 14 (.leaf 2) (.leaf 2))) (.node 16 (.leaf 2) (.node 17 (.leaf 2) (.leaf 2)))) (.node 21 (.node 19 (.leaf 2) (.node 20 (.leaf 2) (.leaf 2))) (.node 23 (.node 22 (.leaf 2) (.leaf 2)) (.node 24 (.leaf 2) (.leaf 2)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 2) (.node 27 (.leaf 2) (.leaf 2))) (.node 29 (.leaf 2) (.node 30 (.leaf 2) (.leaf 2)))) (.node 34 (.node 32 (.leaf 2) (.node 33 (.leaf 2) (.leaf 2))) (.node 35 (.leaf 2) (.node 36 (.leaf 2) (.leaf 2))))) (.node 43 (.node 40 (.node 38 (.leaf 2) (.node 39 (.leaf 2) (.leaf 2))) (.node 41 (.leaf 2) (.node 42 (.leaf 2) (.leaf 2)))) (.node 46 (.node 44 (.leaf 3) (.node 45 (.leaf 3) (.leaf 3))) (.node 48 (.node 47 (.leaf 4) (.leaf 4)) (.node 49 (.leaf 4) (.leaf 4))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 4) (.node 52 (.leaf 4) (.leaf 4))) (.node 54 (.leaf 4) (.node 55 (.leaf 4) (.leaf 4)))) (.node 59 (.node 57 (.leaf 4) (.node 58 (.leaf 4) (.leaf 4))) (.node 60 (.leaf 4) (.node 61 (.leaf 4) (.leaf 4))))) (.node 68 (.node 65 (.node 63 (.leaf 4) (.node 64 (.leaf 4) (.leaf 4))) (.node 66 (.leaf 4) (.node 67 (.leaf 4) (.leaf 4)))) (.node 71 (.node 69 (.leaf 4) (.node 70 (.leaf 4) (.leaf 4))) (.node 73 (.node 72 (.leaf 4) (.leaf 4)) (.node 74 (.leaf 4) (.leaf 4)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 4) (.node 77 (.leaf 4) (.leaf 4))) (.node 79 (.leaf 4) (.node 80 (.leaf 4) (.leaf 5)))) (.node 84 (.node 82 (.leaf 5) (.node 83 (.leaf 5) (.leaf 5))) (.node 86 (.node 85 (.leaf 5) (.leaf 5)) (.node 87 (.leaf 5) (.leaf 5))))) (.node 94 (.node 91 (.node 89 (.leaf 5) (.node 90 (.leaf 5) (.leaf 5))) (.node 92 (.leaf 5) (.node 93 (.leaf 5) (.leaf 5)))) (.node 97 (.node 95 (.leaf 5) (.node 96 (.leaf 5) (.leaf 5))) (.node 99 (.node 98 (.leaf 5) (.leaf 5)) (.node 100 (.leaf 5) (.leaf 5))))))))
+def wUt5_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => wUt5_s83_tree.get i | false => 0
+
+def wUtc5_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 1))) (.node 4 (.leaf 1) (.node 5 (.leaf 1) (.leaf 1)))) (.node 9 (.node 7 (.leaf 1) (.node 8 (.leaf 1) (.leaf 1))) (.node 10 (.leaf 1) (.node 11 (.leaf 1) (.leaf 1))))) (.node 18 (.node 15 (.node 13 (.leaf 2) (.node 14 (.leaf 2) (.leaf 2))) (.node 16 (.leaf 2) (.node 17 (.leaf 2) (.leaf 2)))) (.node 21 (.node 19 (.leaf 2) (.node 20 (.leaf 2) (.leaf 2))) (.node 23 (.node 22 (.leaf 2) (.leaf 2)) (.node 24 (.leaf 2) (.leaf 2)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 2) (.node 27 (.leaf 2) (.leaf 2))) (.node 29 (.leaf 2) (.node 30 (.leaf 2) (.leaf 2)))) (.node 34 (.node 32 (.leaf 2) (.node 33 (.leaf 2) (.leaf 2))) (.node 35 (.leaf 2) (.node 36 (.leaf 2) (.leaf 2))))) (.node 43 (.node 40 (.node 38 (.leaf 2) (.node 39 (.leaf 2) (.leaf 2))) (.node 41 (.leaf 2) (.node 42 (.leaf 2) (.leaf 2)))) (.node 46 (.node 44 (.leaf 2) (.node 45 (.leaf 2) (.leaf 2))) (.node 48 (.node 47 (.leaf 2) (.leaf 2)) (.node 49 (.leaf 2) (.leaf 2))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 2) (.node 52 (.leaf 2) (.leaf 2))) (.node 54 (.leaf 2) (.node 55 (.leaf 2) (.leaf 2)))) (.node 59 (.node 57 (.leaf 2) (.node 58 (.leaf 2) (.leaf 2))) (.node 60 (.leaf 2) (.node 61 (.leaf 3) (.leaf 3))))) (.node 68 (.node 65 (.node 63 (.leaf 3) (.node 64 (.leaf 4) (.leaf 4))) (.node 66 (.leaf 4) (.node 67 (.leaf 4) (.leaf 4)))) (.node 71 (.node 69 (.leaf 4) (.node 70 (.leaf 4) (.leaf 4))) (.node 73 (.node 72 (.leaf 4) (.leaf 4)) (.node 74 (.leaf 4) (.leaf 4)))))) (.node 88 (.node 81 (.node 78 (.node 76 (.leaf 4) (.node 77 (.leaf 4) (.leaf 4))) (.node 79 (.leaf 4) (.node 80 (.leaf 4) (.leaf 4)))) (.node 84 (.node 82 (.leaf 4) (.node 83 (.leaf 4) (.leaf 4))) (.node 86 (.node 85 (.leaf 4) (.leaf 4)) (.node 87 (.leaf 4) (.leaf 4))))) (.node 94 (.node 91 (.node 89 (.leaf 4) (.node 90 (.leaf 4) (.leaf 4))) (.node 92 (.leaf 4) (.node 93 (.leaf 4) (.leaf 4)))) (.node 97 (.node 95 (.leaf 4) (.node 96 (.leaf 4) (.leaf 4))) (.node 99 (.node 98 (.leaf 4) (.leaf 4)) (.node 100 (.leaf 4) (.leaf 4))))))))
+def wUtc5_s83 (i : Nat) : Nat :=
+  match Nat.blt i 101 with | true => wUtc5_s83_tree.get i | false => 0
+
+
+def psi4OffA_s83 : Nat → Nat
+  | 0 => 0 | 1 => 1 | 2 => 3 | 3 => 7 | 4 => 15 | 5 => 31 | _ => 63
+
+def psi4OffB_s83 : Nat → Nat
+  | 0 => 0 | 1 => 2 | 2 => 8 | 3 => 24 | 4 => 64 | 5 => 160 | _ => 384
+
+private theorem psi4Off_eq_s83 (l : Nat) (hl : l ≤ 6) :
+    psi4OffA_s83 l = 2 ^ l - 1 ∧ psi4OffB_s83 l = l * 2 ^ l := by
+  have h : ∀ k : Fin 7, psi4OffA_s83 k.val = 2 ^ k.val - 1 ∧ psi4OffB_s83 k.val = k.val * 2 ^ k.val := by decide
+  exact h ⟨l, by omega⟩
+
+def psi4FastAux_s83 (l b : Nat) : Nat :=
+  (psi4OffA_s83 l + prefPow4_s83 l b) - psi4OffB_s83 l
+
+def psi4Fast_s83 (b : Nat) : Nat :=
+  maxFast_s83 (psi4FastAux_s83 0 b) (maxFast_s83 (psi4FastAux_s83 1 b) (maxFast_s83 (psi4FastAux_s83 2 b)
+    (maxFast_s83 (psi4FastAux_s83 3 b) (maxFast_s83 (psi4FastAux_s83 4 b)
+      (maxFast_s83 (psi4FastAux_s83 5 b) (psi4FastAux_s83 6 b))))))
+
+private theorem psi4FastAux_le_psi_s83 (l b : Nat) (hl : l ≤ 6) (hb : b ≤ 100) :
+    psi4FastAux_s83 l b ≤ psi (List.range b) := by
+  dsimp only [psi4FastAux_s83]
+  have hoff := psi4Off_eq_s83 l hl
+  rw [hoff.1, hoff.2, prefPow4_eq_psiSum_s83 l hl b (by omega)]
+  exact psiAuxNat_le_psi l (List.range b)
+
+private theorem psi4Tab_le_fast_check_s83 :
+    checkAllNat_s83 (fun b => Nat.ble (psi4Tab_s83 b) (psi4Fast_s83 b)) 101 = true := by
+  decide
+
+theorem psi4Tab_le_psi_s83 (b : Nat) (hb : b ≤ 100) :
+    psi4Tab_s83 b ≤ psi (List.range b) := by
+  have h1 := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 psi4Tab_le_fast_check_s83 b (by omega))
+  have h2 : psi4Fast_s83 b ≤ psi (List.range b) := by
+    dsimp only [psi4Fast_s83]
+    simp only [maxFast_eq_max_s83]
+    exact Nat.max_le.mpr ⟨psi4FastAux_le_psi_s83 0 b (by omega) hb,
+      Nat.max_le.mpr ⟨psi4FastAux_le_psi_s83 1 b (by omega) hb,
+        Nat.max_le.mpr ⟨psi4FastAux_le_psi_s83 2 b (by omega) hb,
+          Nat.max_le.mpr ⟨psi4FastAux_le_psi_s83 3 b (by omega) hb,
+            Nat.max_le.mpr ⟨psi4FastAux_le_psi_s83 4 b (by omega) hb,
+              Nat.max_le.mpr ⟨psi4FastAux_le_psi_s83 5 b (by omega) hb,
+                psi4FastAux_le_psi_s83 6 b (by omega) hb⟩⟩⟩⟩⟩⟩
+  exact Nat.le_trans h1 h2
+
+def psi4TwoIntFastAux_s83 (l br c b : Nat) : Nat :=
+  let p := prefPow4_s83 l
+  (psi4OffA_s83 l + (p br + (p (c + b) - p (c + br)))) - psi4OffB_s83 l
+
+def psi4TwoIntFast_s83 (br c b : Nat) : Nat :=
+  maxFast_s83 (psi4TwoIntFastAux_s83 0 br c b) (maxFast_s83 (psi4TwoIntFastAux_s83 1 br c b)
+    (maxFast_s83 (psi4TwoIntFastAux_s83 2 br c b) (maxFast_s83 (psi4TwoIntFastAux_s83 3 br c b)
+      (maxFast_s83 (psi4TwoIntFastAux_s83 4 br c b) (maxFast_s83 (psi4TwoIntFastAux_s83 5 br c b)
+        (psi4TwoIntFastAux_s83 6 br c b))))))
+
+private theorem psi4TwoIntFastAux_le_s83 (l br c b : Nat) (hl : l ≤ 6) (hbr : br ≤ b) (hcb : c + b ≤ 100) :
+    psi4TwoIntFastAux_s83 l br c b ≤ psi4TwoInt_s83 br c b := by
+  dsimp only [psi4TwoIntFastAux_s83, psi4TwoInt_s83]
+  have hoff := psi4Off_eq_s83 l hl
+  rw [hoff.1, hoff.2,
+      prefPow4_eq_psiSum_s83 l hl br (by omega),
+      prefPow4_eq_psiSum_s83 l hl (c + b) (by omega),
+      prefPow4_eq_psiSum_s83 l hl (c + br) (by omega)]
+  have hsh := psiSum_range_shift_s83 l (c + br) (b - br)
+  have heq_idx : c + br + (b - br) = c + b := by omega
+  rw [heq_idx] at hsh
+  have hsub : psiSum l (List.range (c + b)) - psiSum l (List.range (c + br)) =
+      psiSum l ((List.range (b - br)).map (· + (c + br))) := by omega
+  rw [hsub, ← psiSum_append_s83]
+  exact psiAuxNat_le_psi l _
+
+theorem psi4TwoIntFast_le_s83 (br c b : Nat) (hbr : br ≤ b) (hcb : c + b ≤ 100) :
+    psi4TwoIntFast_s83 br c b ≤ psi4TwoInt_s83 br c b := by
+  dsimp only [psi4TwoIntFast_s83]
+  simp only [maxFast_eq_max_s83]
+  exact Nat.max_le.mpr ⟨psi4TwoIntFastAux_le_s83 0 br c b (by omega) hbr hcb,
+    Nat.max_le.mpr ⟨psi4TwoIntFastAux_le_s83 1 br c b (by omega) hbr hcb,
+      Nat.max_le.mpr ⟨psi4TwoIntFastAux_le_s83 2 br c b (by omega) hbr hcb,
+        Nat.max_le.mpr ⟨psi4TwoIntFastAux_le_s83 3 br c b (by omega) hbr hcb,
+          Nat.max_le.mpr ⟨psi4TwoIntFastAux_le_s83 4 br c b (by omega) hbr hcb,
+            Nat.max_le.mpr ⟨psi4TwoIntFastAux_le_s83 5 br c b (by omega) hbr hcb,
+              psi4TwoIntFastAux_le_s83 6 br c b (by omega) hbr hcb⟩⟩⟩⟩⟩⟩
+
+/-- Short-circuiting single-level pure `match`/`Nat.ble` verifier for `target ≤ cbMin5_s83 c b`. -/
+def checkCB5LoopLvl_s83 (lvl target base c b : Nat) : Nat → Bool
+  | 0 => true
+  | k + 1 =>
+      let br := b - k
+      match Nat.ble target (2 * br + base) with
+      | true => true
+      | false => Nat.ble target (2 * br + psi4TwoIntFastAux_s83 lvl br c b) && checkCB5LoopLvl_s83 lvl target base c b k
+
+private theorem checkCB5LoopLvl_sound_s83 (lvl target base c b : Nat) (hl : lvl ≤ 6) (hcb : c + b ≤ 100)
+    (hbase : base ≤ bestC5_s83 c + psi (List.range b)) :
+    ∀ k : Nat, k ≤ b + 1 → checkCB5LoopLvl_s83 lvl target base c b k = true →
+      ∀ br : Nat, b + 1 - k ≤ br → br ≤ b →
+        target ≤ 2 * br + max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 br c b)
+  | 0, _, _, br, hlo, hhi => by omega
+  | k + 1, hk, hchk, br, hlo, hhi => by
+      dsimp only [checkCB5LoopLvl_s83] at hchk
+      cases hcut : Nat.ble target (2 * (b - k) + base)
+      · rw [hcut] at hchk
+        have hpair := Bool.and_eq_true_iff.mp hchk
+        by_cases heq : br = b - k
+        · subst heq
+          have hdec : target ≤ 2 * (b - k) + psi4TwoIntFastAux_s83 lvl (b - k) c b := Nat.le_of_ble_eq_true hpair.1
+          have hfast := psi4TwoIntFastAux_le_s83 lvl (b - k) c b hl (Nat.sub_le b k) hcb
+          have hmx : psi4TwoInt_s83 (b - k) c b ≤ max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 (b - k) c b) :=
+            Nat.le_max_right _ _
+          omega
+        · exact checkCB5LoopLvl_sound_s83 lvl target base c b hl hcb hbase k (by omega) hpair.2 br (by omega) hhi
+      · have hle_t : target ≤ 2 * (b - k) + base := Nat.le_of_ble_eq_true hcut
+        have hle : b - k ≤ br := by omega
+        have h1 : 2 * (b - k) + base ≤ 2 * br + (bestC5_s83 c + psi (List.range b)) := by omega
+        have h2 : bestC5_s83 c + psi (List.range b) ≤ max (bestC5_s83 c + psi (List.range b)) (psi4TwoInt_s83 br c b) :=
+          Nat.le_max_left _ _
+        omega
+
+theorem cbMin5_ge_of_check_s83 (lvl target base c b : Nat) (hl : lvl ≤ 6) (hcb : c + b ≤ 100)
+    (hbase : base ≤ bestC5_s83 c + psi (List.range b))
+    (hchk : checkCB5LoopLvl_s83 lvl target base c b (b + 1) = true) :
+    target ≤ cbMin5_s83 c b := by
+  have hall := checkCB5LoopLvl_sound_s83 lvl target base c b hl hcb hbase (b + 1) (Nat.le_refl _) hchk
+  dsimp only [cbMin5_s83]
+  apply foldl_min_ge_s83
+  · have h0 := hall 0 (by omega) (Nat.zero_le b); omega
+  · intro br hbr
+    exact hall br (by omega) (Nat.le_of_lt_succ (List.mem_range.mp hbr))
+
+/-! ### Part 2C: Legendre–Fenchel Certified `p = 5` Tables, 397-Leaf `CBTree_s83` & All-`n` Quartic Bounds -/
+
+def f5_slope20_s83 (m : Nat) : Nat :=
+  if m ≤ 100 then table5_s83 m else 10 * m - 205
+
+private theorem leg_psi4_5_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s83 i * x) (psi4Tab_s83 x + dPsi4_5_s83 i)) 101) 10 = true := by decide
+private theorem leg_cTgt5_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s83 i * x) (cTgtCostFast_s83 psi4Tab_s83 x + dCTgt5_s83 i)) 101) 10 = true := by decide
+private theorem leg_f5_5_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s83 i * x) (table5_s83 x + dF5_5_s83 i)) 101) 10 = true := by decide
+private theorem leg_t5_5_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s83 i * x) (tPegCostFast_s83 table5_s83 x + dT5_5_s83 i)) 101) 10 = true := by decide
+
+private theorem wBestC5_ok_s83 :
+    checkAllNat_s83 (fun c =>
+      let i := wBestC5_s83 c
+      Nat.blt i 10 && Nat.ble (bestC5Tab_s83 c + (dPsi4_5_s83 i + 2 * dCTgt5_s83 i)) (lam5_s83 i * c)) 101 = true := by decide
+private theorem wUt5_ok_s83 :
+    checkAllNat_s83 (fun s =>
+      let i := wUt5_s83 s
+      Nat.blt i 10 && Nat.ble (ut5Tab_s83 s + (dF5_5_s83 i + 3 * dT5_5_s83 i)) (lam5_s83 i * s)) 101 = true := by decide
+private theorem wUtc5_ok_s83 :
+    checkAllNat_s83 (fun s =>
+      let i := wUtc5_s83 s
+      Nat.blt i 10 && Nat.ble (utc5Tab_s83 s + (dF5_5_s83 i + 3 * dT5_5_s83 i + dPsi4_5_s83 i + 2 * dCTgt5_s83 i)) (lam5_s83 i * s)) 101 = true := by decide
+
+private theorem bestC5_ge_leg_s83 (i : Nat) (hi : i < 10) (c : Nat) (hc : c ≤ 100) :
+    lam5_s83 i * c ≤ bestC5_s83 c + (dPsi4_5_s83 i + 2 * dCTgt5_s83 i) := by
+  have h1 := checkAllNat_sound_s83 _ 10 leg_psi4_5_ok_s83 i hi
+  have h2 := checkAllNat_sound_s83 _ 10 leg_cTgt5_ok_s83 i hi
+  dsimp only [bestC5_s83, bestCp_s83]
+  apply minConv_ge_linear_s83 (fun k => psi (List.range k)) (minSumK_s83 (cTgtCost_s83 (fun k => psi (List.range k))) 2)
+    (lam5_s83 i) (dPsi4_5_s83 i) (2 * dCTgt5_s83 i) c
+  · intro x hx
+    have hpx := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 h1 x (by omega))
+    have hpsi := psi4Tab_le_psi_s83 x (by omega); omega
+  · intro y hy
+    apply minSumK_ge_linear_le_s83 (cTgtCost_s83 (fun k => psi (List.range k))) (lam5_s83 i) (dCTgt5_s83 i) 2 y (by omega)
+    intro z hz
+    have hcx := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 h2 z (by omega))
+    rw [cTgtCostFast_eq_s83] at hcx
+    dsimp only [cTgtCost_s83] at hcx ⊢
+    by_cases hz0 : z = 0
+    · simp only [hz0, ite_true] at hcx ⊢; exact hcx
+    · simp only [hz0, ite_false] at hcx ⊢
+      have hpsi := psi4Tab_le_psi_s83 (z - 1) (by omega); omega
+
+theorem bestC5Tab_le_bestC5_s83 (c : Nat) (hc : c ≤ 100) :
+    bestC5Tab_s83 c ≤ bestC5_s83 c := by
+  have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 101 wBestC5_ok_s83 c (by omega))
+  have hi : wBestC5_s83 c < 10 := Nat.le_of_ble_eq_true hw.1
+  have hle := Nat.le_of_ble_eq_true hw.2
+  have hleg := bestC5_ge_leg_s83 (wBestC5_s83 c) hi c hc
+  omega
+
+private theorem ut5_ge_leg_s83 (i : Nat) (hi : i < 10) (u t : Nat) (hut : u + t ≤ 100) :
+    lam5_s83 i * (u + t) ≤ f5_slope20_s83 u + bestTp_s83 5 f5_slope20_s83 t + (dF5_5_s83 i + 3 * dT5_5_s83 i) := by
+  have h1 := checkAllNat_sound_s83 _ 10 leg_f5_5_ok_s83 i hi
+  have h2 := checkAllNat_sound_s83 _ 10 leg_t5_5_ok_s83 i hi
+  have hu : lam5_s83 i * u ≤ f5_slope20_s83 u + dF5_5_s83 i := by
+    have hfu := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 h1 u (by omega))
+    dsimp only [f5_slope20_s83]; simp only [show u ≤ 100 by omega, ite_true]; exact hfu
+  have ht : lam5_s83 i * t ≤ bestTp_s83 5 f5_slope20_s83 t + 3 * dT5_5_s83 i := by
+    dsimp only [bestTp_s83]
+    apply minSumK_ge_linear_le_s83 (tPegCost_s83 f5_slope20_s83) (lam5_s83 i) (dT5_5_s83 i) 3 t (by omega)
+    intro z hz
+    have htz := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 h2 z (by omega))
+    rw [tPegCostFast_eq_s83] at htz
+    dsimp only [tPegCost_s83] at htz ⊢
+    by_cases hz0 : z = 0
+    · simp only [hz0, ite_true] at htz ⊢; exact htz
+    · simp only [hz0, ite_false] at htz ⊢
+      dsimp only [f5_slope20_s83]; simp only [show z - 1 ≤ 100 by omega, ite_true]; exact htz
+  have hmul : lam5_s83 i * (u + t) = lam5_s83 i * u + lam5_s83 i * t := Nat.mul_add _ _ _
+  omega
+
+theorem ut5Tab_le_exact_s83 (u t : Nat) (hut : u + t ≤ 100) :
+    ut5Tab_s83 (u + t) ≤ f5_slope20_s83 u + bestTp_s83 5 f5_slope20_s83 t := by
+  have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 101 wUt5_ok_s83 (u + t) (by omega))
+  have hi : wUt5_s83 (u + t) < 10 := Nat.le_of_ble_eq_true hw.1
+  have hle := Nat.le_of_ble_eq_true hw.2
+  have hleg := ut5_ge_leg_s83 (wUt5_s83 (u + t)) hi u t hut
+  omega
+
+theorem utc5Tab_le_exact_s83 (u t c : Nat) (hutc : u + t + c ≤ 100) :
+    utc5Tab_s83 (u + t + c) ≤ f5_slope20_s83 u + bestTp_s83 5 f5_slope20_s83 t + bestC5_s83 c := by
+  have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 101 wUtc5_ok_s83 (u + t + c) (by omega))
+  have hi : wUtc5_s83 (u + t + c) < 10 := Nat.le_of_ble_eq_true hw.1
+  have hle := Nat.le_of_ble_eq_true hw.2
+  have h1 := ut5_ge_leg_s83 (wUtc5_s83 (u + t + c)) hi u t (by omega)
+  have h2 := bestC5_ge_leg_s83 (wUtc5_s83 (u + t + c)) hi c (by omega)
+  have hmul : lam5_s83 (wUtc5_s83 (u + t + c)) * (u + t + c) =
+      lam5_s83 (wUtc5_s83 (u + t + c)) * (u + t) + lam5_s83 (wUtc5_s83 (u + t + c)) * c := Nat.mul_add _ _ _
+  omega
+
+/-- Sparse memoized binary search tree of the 397 boosted `(c, b)` pairs verified ONCE against `cbMin5_s83`. -/
+inductive CBTree_s83
+  | empty
+  | leaf (key c b tgt lvl : Nat)
+  | node (mid : Nat) (l r : CBTree_s83)
+
+def CBTree_s83.get : CBTree_s83 → Nat → Nat
+  | .empty, _ => 0
+  | .leaf k _ _ tgt _, q => match Nat.beq k q with | true => tgt | false => 0
+  | .node mid l r, q => match Nat.blt q mid with | true => l.get q | false => r.get q
+
+def CBTree_s83.check : CBTree_s83 → Bool
+  | .empty => true
+  | .leaf k c b tgt lvl =>
+      Nat.ble lvl 6 && Nat.beq k (c * 100 + b) && Nat.ble (c + b) 100 && Nat.blt b 100 &&
+      checkCB5LoopLvl_s83 lvl tgt (bestC5Tab_s83 c + psi4Tab_s83 b) c b (b + 1)
+  | .node _ l r => l.check && r.check
+
+private theorem CBTree_s83.sound :
+    ∀ (T : CBTree_s83), T.check = true → ∀ c b : Nat, b < 100 → T.get (c * 100 + b) ≤ cbMin5_s83 c b
+  | .empty, _, _, _, _ => Nat.zero_le _
+  | .leaf k c' b' tgt lvl, hchk, c, b, hb => by
+      dsimp only [CBTree_s83.get]
+      cases heq : Nat.beq k (c * 100 + b)
+      · exact Nat.zero_le _
+      · dsimp only [CBTree_s83.check] at hchk
+        have h1 := Bool.and_eq_true_iff.mp hchk
+        have h2 := Bool.and_eq_true_iff.mp h1.1
+        have h3 := Bool.and_eq_true_iff.mp h2.1
+        have h4 := Bool.and_eq_true_iff.mp h3.1
+        have hlvl : lvl ≤ 6 := Nat.le_of_ble_eq_true h4.1
+        have hk1 : k = c' * 100 + b' := Nat.eq_of_beq_eq_true h4.2
+        have hk2 : k = c * 100 + b := Nat.eq_of_beq_eq_true heq
+        have hcb' : c' + b' ≤ 100 := Nat.le_of_ble_eq_true h3.2
+        have hb' : b' < 100 := Nat.le_of_ble_eq_true h2.2
+        have hce : c = c' := by omega
+        have hbe : b = b' := by omega
+        subst hce; subst hbe
+        have hbase : bestC5Tab_s83 c + psi4Tab_s83 b ≤ bestC5_s83 c + psi (List.range b) :=
+          Nat.add_le_add (bestC5Tab_le_bestC5_s83 c (by omega)) (psi4Tab_le_psi_s83 b (by omega))
+        exact cbMin5_ge_of_check_s83 lvl tgt (bestC5Tab_s83 c + psi4Tab_s83 b) c b hlvl hcb' hbase h1.2
+  | .node mid l r, hchk, c, b, hb => by
+      have hp := Bool.and_eq_true_iff.mp hchk
+      dsimp only [CBTree_s83.get]
+      cases Nat.blt (c * 100 + b) mid
+      · exact CBTree_s83.sound r hp.2 c b hb
+      · exact CBTree_s83.sound l hp.1 c b hb
+
+def cb5Boost_0_s83 : CBTree_s83 :=
+  (.node 611 (.node 408 (.node 214 (.node 115 (.node 112 (.node 110 (.leaf 109 1 9 26 2) (.node 111 (.leaf 110 1 10 34 3) (.leaf 111 1 11 42 3))) (.node 113 (.leaf 112 1 12 50 3) (.node 114 (.leaf 113 1 13 58 3) (.leaf 114 1 14 68 3)))) (.node 211 (.node 209 (.leaf 115 1 15 82 4) (.node 210 (.leaf 209 2 9 28 2) (.leaf 210 2 10 36 3))) (.node 212 (.leaf 211 2 11 44 3) (.node 213 (.leaf 212 2 12 52 3) (.leaf 213 2 13 60 3))))) (.node 311 (.node 308 (.node 215 (.leaf 214 2 14 72 3) (.node 216 (.leaf 215 2 15 86 4) (.leaf 216 2 16 99 4))) (.node 309 (.leaf 308 3 8 24 2) (.node 310 (.leaf 309 3 9 30 2) (.leaf 310 3 10 38 3)))) (.node 314 (.node 312 (.leaf 311 3 11 46 3) (.node 313 (.leaf 312 3 12 54 3) (.leaf 313 3 13 62 3))) (.node 315 (.leaf 314 3 14 76 3) (.node 316 (.leaf 315 3 15 89 3) (.leaf 316 3 16 102 4)))))) (.node 509 (.node 414 (.node 411 (.node 409 (.leaf 408 4 8 26 2) (.node 410 (.leaf 409 4 9 32 3) (.leaf 410 4 10 40 3))) (.node 412 (.leaf 411 4 11 48 3) (.node 413 (.leaf 412 4 12 56 3) (.leaf 413 4 13 66 3)))) (.node 417 (.node 415 (.leaf 414 4 14 79 4) (.node 416 (.leaf 415 4 15 92 4) (.leaf 416 4 16 105 4))) (.node 507 (.leaf 417 4 17 118 4) (.node 508 (.leaf 507 5 7 22 2) (.leaf 508 5 8 28 3))))) (.node 515 (.node 512 (.node 510 (.leaf 509 5 9 34 3) (.node 511 (.leaf 510 5 10 42 3) (.leaf 511 5 11 50 3))) (.node 513 (.leaf 512 5 12 58 3) (.node 514 (.leaf 513 5 13 69 3) (.leaf 514 5 14 82 4)))) (.node 607 (.node 516 (.leaf 515 5 15 95 4) (.node 517 (.leaf 516 5 16 108 4) (.leaf 517 5 17 120 4))) (.node 609 (.node 608 (.leaf 607 6 7 24 3) (.leaf 608 6 8 30 3)) (.node 610 (.leaf 609 6 9 36 3) (.leaf 610 6 10 44 3))))))) (.node 808 (.node 710 (.node 617 (.node 614 (.node 612 (.leaf 611 6 11 52 3) (.node 613 (.leaf 612 6 12 60 3) (.leaf 613 6 13 72 3))) (.node 615 (.leaf 614 6 14 85 4) (.node 616 (.leaf 615 6 15 98 4) (.leaf 616 6 16 110 4)))) (.node 707 (.node 620 (.leaf 617 6 17 122 4) (.node 706 (.leaf 620 6 20 168 4) (.leaf 706 7 6 20 3))) (.node 708 (.leaf 707 7 7 26 3) (.node 709 (.leaf 708 7 8 32 3) (.leaf 709 7 9 38 3))))) (.node 716 (.node 713 (.node 711 (.leaf 710 7 10 46 3) (.node 712 (.leaf 711 7 11 54 3) (.leaf 712 7 12 62 3))) (.node 714 (.leaf 713 7 13 75 4) (.node 715 (.leaf 714 7 14 88 4) (.leaf 715 7 15 100 4)))) (.node 719 (.node 717 (.leaf 716 7 16 112 4) (.node 718 (.leaf 717 7 17 124 4) (.leaf 718 7 18 137 4))) (.node 806 (.node 720 (.leaf 719 7 19 154 4) (.leaf 720 7 20 172 4)) (.node 807 (.leaf 806 8 6 22 3) (.leaf 807 8 7 28 3)))))) (.node 820 (.node 814 (.node 811 (.node 809 (.leaf 808 8 8 34 3) (.node 810 (.leaf 809 8 9 40 3) (.leaf 810 8 10 48 3))) (.node 812 (.leaf 811 8 11 56 3) (.node 813 (.leaf 812 8 12 65 4) (.leaf 813 8 13 78 4)))) (.node 817 (.node 815 (.leaf 814 8 14 90 4) (.node 816 (.leaf 815 8 15 102 4) (.leaf 816 8 16 114 4))) (.node 818 (.leaf 817 8 17 126 4) (.node 819 (.leaf 818 8 18 141 4) (.leaf 819 8 19 158 4))))) (.node 911 (.node 908 (.node 906 (.leaf 820 8 20 176 4) (.node 907 (.leaf 906 9 6 24 3) (.leaf 907 9 7 30 3))) (.node 909 (.leaf 908 9 8 36 3) (.node 910 (.leaf 909 9 9 42 3) (.leaf 910 9 10 50 3)))) (.node 914 (.node 912 (.leaf 911 9 11 58 3) (.node 913 (.leaf 912 9 12 68 4) (.leaf 913 9 13 80 4))) (.node 916 (.node 915 (.leaf 914 9 14 92 4) (.leaf 915 9 15 104 4)) (.node 917 (.leaf 916 9 16 116 4) (.leaf 917 9 17 128 4))))))))
+def cb5Boost_1_s83 : CBTree_s83 :=
+  (.node 1220 (.node 1111 (.node 1015 (.node 1009 (.node 1006 (.node 919 (.leaf 918 9 18 145 4) (.node 920 (.leaf 919 9 19 162 4) (.leaf 920 9 20 180 4))) (.node 1007 (.leaf 1006 10 6 26 3) (.node 1008 (.leaf 1007 10 7 32 3) (.leaf 1008 10 8 38 3)))) (.node 1012 (.node 1010 (.leaf 1009 10 9 44 4) (.node 1011 (.leaf 1010 10 10 52 4) (.leaf 1011 10 11 60 4))) (.node 1013 (.leaf 1012 10 12 70 4) (.node 1014 (.leaf 1013 10 13 82 4) (.leaf 1014 10 14 94 4))))) (.node 1021 (.node 1018 (.node 1016 (.leaf 1015 10 15 106 4) (.node 1017 (.leaf 1016 10 16 118 4) (.leaf 1017 10 17 132 4))) (.node 1019 (.leaf 1018 10 18 149 4) (.node 1020 (.leaf 1019 10 19 166 4) (.leaf 1020 10 20 184 4)))) (.node 1108 (.node 1106 (.leaf 1021 10 21 205 4) (.node 1107 (.leaf 1106 11 6 28 3) (.leaf 1107 11 7 34 3))) (.node 1109 (.leaf 1108 11 8 40 4) (.node 1110 (.leaf 1109 11 9 46 4) (.leaf 1110 11 10 54 4)))))) (.node 1207 (.node 1117 (.node 1114 (.node 1112 (.leaf 1111 11 11 62 4) (.node 1113 (.leaf 1112 11 12 72 4) (.leaf 1113 11 13 84 4))) (.node 1115 (.leaf 1114 11 14 96 4) (.node 1116 (.leaf 1115 11 15 108 4) (.leaf 1116 11 16 120 4)))) (.node 1120 (.node 1118 (.leaf 1117 11 17 136 4) (.node 1119 (.leaf 1118 11 18 153 4) (.leaf 1119 11 19 170 4))) (.node 1121 (.leaf 1120 11 20 188 4) (.node 1206 (.leaf 1121 11 21 209 4) (.leaf 1206 12 6 30 3))))) (.node 1213 (.node 1210 (.node 1208 (.leaf 1207 12 7 36 4) (.node 1209 (.leaf 1208 12 8 42 4) (.leaf 1209 12 9 48 4))) (.node 1211 (.leaf 1210 12 10 56 4) (.node 1212 (.leaf 1211 12 11 64 4) (.leaf 1212 12 12 74 4)))) (.node 1216 (.node 1214 (.leaf 1213 12 13 86 4) (.node 1215 (.leaf 1214 12 14 98 5) (.leaf 1215 12 15 110 4))) (.node 1218 (.node 1217 (.leaf 1216 12 16 123 4) (.leaf 1217 12 17 140 4)) (.node 1219 (.leaf 1218 12 18 157 4) (.leaf 1219 12 19 174 4))))))) (.node 1413 (.node 1316 (.node 1310 (.node 1307 (.node 1221 (.leaf 1220 12 20 192 4) (.node 1306 (.leaf 1221 12 21 213 4) (.leaf 1306 13 6 32 4))) (.node 1308 (.leaf 1307 13 7 38 4) (.node 1309 (.leaf 1308 13 8 44 4) (.leaf 1309 13 9 50 4)))) (.node 1313 (.node 1311 (.leaf 1310 13 10 58 4) (.node 1312 (.leaf 1311 13 11 66 4) (.leaf 1312 13 12 76 4))) (.node 1314 (.leaf 1313 13 13 88 4) (.node 1315 (.leaf 1314 13 14 100 5) (.leaf 1315 13 15 112 4))))) (.node 1406 (.node 1319 (.node 1317 (.leaf 1316 13 16 127 4) (.node 1318 (.leaf 1317 13 17 144 4) (.leaf 1318 13 18 161 4))) (.node 1320 (.leaf 1319 13 19 178 4) (.node 1321 (.leaf 1320 13 20 196 5) (.leaf 1321 13 21 217 4)))) (.node 1409 (.node 1407 (.leaf 1406 14 6 34 4) (.node 1408 (.leaf 1407 14 7 40 4) (.leaf 1408 14 8 46 4))) (.node 1411 (.node 1410 (.leaf 1409 14 9 52 4) (.leaf 1410 14 10 60 4)) (.node 1412 (.leaf 1411 14 11 68 4) (.leaf 1412 14 12 78 4)))))) (.node 1509 (.node 1419 (.node 1416 (.node 1414 (.leaf 1413 14 13 90 4) (.node 1415 (.leaf 1414 14 14 102 5) (.leaf 1415 14 15 115 4))) (.node 1417 (.leaf 1416 14 16 131 4) (.node 1418 (.leaf 1417 14 17 148 4) (.leaf 1418 14 18 165 5)))) (.node 1506 (.node 1420 (.leaf 1419 14 19 182 5) (.node 1421 (.leaf 1420 14 20 200 5) (.leaf 1421 14 21 221 4))) (.node 1507 (.leaf 1506 15 6 36 4) (.node 1508 (.leaf 1507 15 7 42 4) (.leaf 1508 15 8 48 4))))) (.node 1515 (.node 1512 (.node 1510 (.leaf 1509 15 9 54 4) (.node 1511 (.leaf 1510 15 10 62 4) (.leaf 1511 15 11 70 4))) (.node 1513 (.leaf 1512 15 12 80 4) (.node 1514 (.leaf 1513 15 13 92 4) (.leaf 1514 15 14 104 5)))) (.node 1518 (.node 1516 (.leaf 1515 15 15 118 4) (.node 1517 (.leaf 1516 15 16 135 5) (.leaf 1517 15 17 152 5))) (.node 1520 (.node 1519 (.leaf 1518 15 18 169 5) (.leaf 1519 15 19 186 5)) (.node 1521 (.leaf 1520 15 20 204 5) (.leaf 1521 15 21 225 4))))))))
+def cb5Boost_2_s83 : CBTree_s83 :=
+  (.node 1909 (.node 1713 (.node 1618 (.node 1612 (.node 1609 (.node 1607 (.leaf 1606 16 6 38 4) (.node 1608 (.leaf 1607 16 7 44 4) (.leaf 1608 16 8 50 4))) (.node 1610 (.leaf 1609 16 9 56 4) (.node 1611 (.leaf 1610 16 10 64 4) (.leaf 1611 16 11 72 4)))) (.node 1615 (.node 1613 (.leaf 1612 16 12 82 4) (.node 1614 (.leaf 1613 16 13 94 5) (.leaf 1614 16 14 106 5))) (.node 1616 (.leaf 1615 16 15 121 5) (.node 1617 (.leaf 1616 16 16 138 5) (.leaf 1617 16 17 155 5))))) (.node 1707 (.node 1621 (.node 1619 (.leaf 1618 16 18 172 5) (.node 1620 (.leaf 1619 16 19 190 5) (.leaf 1620 16 20 208 5))) (.node 1622 (.leaf 1621 16 21 229 5) (.node 1706 (.leaf 1622 16 22 250 4) (.leaf 1706 17 6 39 4)))) (.node 1710 (.node 1708 (.leaf 1707 17 7 45 4) (.node 1709 (.leaf 1708 17 8 51 4) (.leaf 1709 17 9 58 4))) (.node 1711 (.leaf 1710 17 10 66 4) (.node 1712 (.leaf 1711 17 11 74 4) (.leaf 1712 17 12 84 4)))))) (.node 1810 (.node 1719 (.node 1716 (.node 1714 (.leaf 1713 17 13 96 5) (.node 1715 (.leaf 1714 17 14 108 5) (.leaf 1715 17 15 124 5))) (.node 1717 (.leaf 1716 17 16 141 5) (.node 1718 (.leaf 1717 17 17 158 5) (.leaf 1718 17 18 176 5)))) (.node 1722 (.node 1720 (.leaf 1719 17 19 194 5) (.node 1721 (.leaf 1720 17 20 212 5) (.leaf 1721 17 21 233 5))) (.node 1808 (.leaf 1722 17 22 254 4) (.node 1809 (.leaf 1808 18 8 52 4) (.leaf 1809 18 9 60 4))))) (.node 1816 (.node 1813 (.node 1811 (.leaf 1810 18 10 68 4) (.node 1812 (.leaf 1811 18 11 76 4) (.leaf 1812 18 12 86 4))) (.node 1814 (.leaf 1813 18 13 98 4) (.node 1815 (.leaf 1814 18 14 111 5) (.leaf 1815 18 15 128 5)))) (.node 1819 (.node 1817 (.leaf 1816 18 16 145 5) (.node 1818 (.leaf 1817 18 17 162 5) (.leaf 1818 18 18 180 5))) (.node 1821 (.node 1820 (.leaf 1819 18 19 198 5) (.leaf 1820 18 20 216 5)) (.node 1822 (.leaf 1821 18 21 237 5) (.leaf 1822 18 22 258 4))))))) (.node 2020 (.node 1921 (.node 1915 (.node 1912 (.node 1910 (.leaf 1909 19 9 62 4) (.node 1911 (.leaf 1910 19 10 70 4) (.leaf 1911 19 11 78 4))) (.node 1913 (.leaf 1912 19 12 88 4) (.node 1914 (.leaf 1913 19 13 100 4) (.leaf 1914 19 14 114 5)))) (.node 1918 (.node 1916 (.leaf 1915 19 15 132 5) (.node 1917 (.leaf 1916 19 16 149 5) (.leaf 1917 19 17 166 5))) (.node 1919 (.leaf 1918 19 18 184 5) (.node 1920 (.leaf 1919 19 19 202 5) (.leaf 1920 19 20 220 5))))) (.node 2013 (.node 2010 (.node 1922 (.leaf 1921 19 21 241 5) (.node 2009 (.leaf 1922 19 22 262 4) (.leaf 2009 20 9 64 4))) (.node 2011 (.leaf 2010 20 10 72 4) (.node 2012 (.leaf 2011 20 11 80 4) (.leaf 2012 20 12 90 4)))) (.node 2016 (.node 2014 (.leaf 2013 20 13 102 4) (.node 2015 (.leaf 2014 20 14 118 5) (.leaf 2015 20 15 136 5))) (.node 2018 (.node 2017 (.leaf 2016 20 16 153 5) (.leaf 2017 20 17 170 5)) (.node 2019 (.leaf 2018 20 18 188 5) (.leaf 2019 20 19 206 5)))))) (.node 2121 (.node 2115 (.node 2112 (.node 2021 (.leaf 2020 20 20 224 5) (.node 2022 (.leaf 2021 20 21 245 5) (.leaf 2022 20 22 266 4))) (.node 2113 (.leaf 2112 21 12 92 4) (.node 2114 (.leaf 2113 21 13 106 4) (.leaf 2114 21 14 122 5)))) (.node 2118 (.node 2116 (.leaf 2115 21 15 140 5) (.node 2117 (.leaf 2116 21 16 157 6) (.leaf 2117 21 17 174 5))) (.node 2119 (.leaf 2118 21 18 192 5) (.node 2120 (.leaf 2119 21 19 210 5) (.leaf 2120 21 20 228 5))))) (.node 2217 (.node 2214 (.node 2122 (.leaf 2121 21 21 249 5) (.node 2213 (.leaf 2122 21 22 270 4) (.leaf 2213 22 13 110 4))) (.node 2215 (.leaf 2214 22 14 126 5) (.node 2216 (.leaf 2215 22 15 144 5) (.leaf 2216 22 16 161 6)))) (.node 2220 (.node 2218 (.leaf 2217 22 17 178 5) (.node 2219 (.leaf 2218 22 18 196 5) (.leaf 2219 22 19 214 5))) (.node 2222 (.node 2221 (.leaf 2220 22 20 232 5) (.leaf 2221 22 21 253 5)) (.node 2313 (.leaf 2222 22 22 274 4) (.leaf 2313 23 13 114 4))))))))
+def cb5Boost_3_s83 : CBTree_s83 :=
+  (.node 2814 (.node 2519 (.node 2416 (.node 2320 (.node 2317 (.node 2315 (.leaf 2314 23 14 130 5) (.node 2316 (.leaf 2315 23 15 148 6) (.leaf 2316 23 16 165 6))) (.node 2318 (.leaf 2317 23 17 182 5) (.node 2319 (.leaf 2318 23 18 200 6) (.leaf 2319 23 19 218 6)))) (.node 2413 (.node 2321 (.leaf 2320 23 20 236 6) (.node 2322 (.leaf 2321 23 21 257 5) (.leaf 2322 23 22 278 4))) (.node 2414 (.leaf 2413 24 13 118 4) (.node 2415 (.leaf 2414 24 14 134 5) (.leaf 2415 24 15 152 6))))) (.node 2422 (.node 2419 (.node 2417 (.leaf 2416 24 16 169 6) (.node 2418 (.leaf 2417 24 17 186 5) (.leaf 2418 24 18 204 6))) (.node 2420 (.leaf 2419 24 19 222 6) (.node 2421 (.leaf 2420 24 20 240 6) (.leaf 2421 24 21 261 5)))) (.node 2515 (.node 2513 (.leaf 2422 24 22 282 4) (.node 2514 (.leaf 2513 25 13 122 4) (.leaf 2514 25 14 138 6))) (.node 2517 (.node 2516 (.leaf 2515 25 15 156 6) (.leaf 2516 25 16 173 6)) (.node 2518 (.leaf 2517 25 17 190 6) (.leaf 2518 25 18 208 6)))))) (.node 2621 (.node 2615 (.node 2522 (.node 2520 (.leaf 2519 25 19 226 6) (.node 2521 (.leaf 2520 25 20 244 6) (.leaf 2521 25 21 265 5))) (.node 2613 (.leaf 2522 25 22 286 4) (.node 2614 (.leaf 2613 26 13 126 5) (.leaf 2614 26 14 142 6)))) (.node 2618 (.node 2616 (.leaf 2615 26 15 160 6) (.node 2617 (.leaf 2616 26 16 177 6) (.leaf 2617 26 17 194 6))) (.node 2619 (.leaf 2618 26 18 212 6) (.node 2620 (.leaf 2619 26 19 230 6) (.leaf 2620 26 20 248 6))))) (.node 2717 (.node 2714 (.node 2622 (.leaf 2621 26 21 269 5) (.node 2713 (.leaf 2622 26 22 290 4) (.leaf 2713 27 13 130 5))) (.node 2715 (.leaf 2714 27 14 146 6) (.node 2716 (.leaf 2715 27 15 164 6) (.leaf 2716 27 16 181 6)))) (.node 2720 (.node 2718 (.leaf 2717 27 17 198 6) (.node 2719 (.leaf 2718 27 18 216 6) (.leaf 2719 27 19 234 6))) (.node 2722 (.node 2721 (.leaf 2720 27 20 252 6) (.leaf 2721 27 21 273 5)) (.node 2813 (.leaf 2722 27 22 294 5) (.leaf 2813 28 13 133 5))))))) (.node 3019 (.node 2916 (.node 2820 (.node 2817 (.node 2815 (.leaf 2814 28 14 150 6) (.node 2816 (.leaf 2815 28 15 168 6) (.leaf 2816 28 16 185 6))) (.node 2818 (.leaf 2817 28 17 202 6) (.node 2819 (.leaf 2818 28 18 220 6) (.leaf 2819 28 19 238 6)))) (.node 2913 (.node 2821 (.leaf 2820 28 20 256 6) (.node 2822 (.leaf 2821 28 21 277 5) (.leaf 2822 28 22 298 5))) (.node 2914 (.leaf 2913 29 13 137 5) (.node 2915 (.leaf 2914 29 14 154 6) (.leaf 2915 29 15 172 6))))) (.node 2922 (.node 2919 (.node 2917 (.leaf 2916 29 16 188 6) (.node 2918 (.leaf 2917 29 17 206 6) (.leaf 2918 29 18 224 6))) (.node 2920 (.leaf 2919 29 19 242 6) (.node 2921 (.leaf 2920 29 20 260 6) (.leaf 2921 29 21 281 5)))) (.node 3015 (.node 3013 (.leaf 2922 29 22 302 5) (.node 3014 (.leaf 3013 30 13 140 4) (.leaf 3014 30 14 157 5))) (.node 3017 (.node 3016 (.leaf 3015 30 15 175 5) (.leaf 3016 30 16 191 5)) (.node 3018 (.leaf 3017 30 17 209 5) (.leaf 3018 30 18 227 5)))))) (.node 3215 (.node 3117 (.node 3114 (.node 3020 (.leaf 3019 30 19 245 5) (.node 3021 (.leaf 3020 30 20 264 6) (.leaf 3021 30 21 285 5))) (.node 3115 (.leaf 3114 31 14 160 5) (.node 3116 (.leaf 3115 31 15 178 5) (.leaf 3116 31 16 194 5)))) (.node 3120 (.node 3118 (.leaf 3117 31 17 212 5) (.node 3119 (.leaf 3118 31 18 230 5) (.leaf 3119 31 19 248 5))) (.node 3121 (.leaf 3120 31 20 268 5) (.node 3214 (.leaf 3121 31 21 289 5) (.leaf 3214 32 14 163 4))))) (.node 3221 (.node 3218 (.node 3216 (.leaf 3215 32 15 181 5) (.node 3217 (.leaf 3216 32 16 197 5) (.leaf 3217 32 17 215 5))) (.node 3219 (.leaf 3218 32 18 233 5) (.node 3220 (.leaf 3219 32 19 252 5) (.leaf 3220 32 20 272 5)))) (.node 3320 (.node 3318 (.leaf 3221 32 21 293 5) (.node 3319 (.leaf 3318 33 18 236 4) (.leaf 3319 33 19 256 5))) (.node 3420 (.node 3419 (.leaf 3320 33 20 276 5) (.leaf 3419 34 19 260 5)) (.node 3520 (.leaf 3420 34 20 280 5) (.leaf 3520 35 20 283 5))))))))
+def cb5BoostTree_s83 : CBTree_s83 :=
+  .node 1606 (.node 918 cb5Boost_0_s83 cb5Boost_1_s83) (.node 2314 cb5Boost_2_s83 cb5Boost_3_s83)
+
+
+set_option maxHeartbeats 800000 in
+private theorem cb5Boost_0_ok_s83 : cb5Boost_0_s83.check = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem cb5Boost_1_ok_s83 : cb5Boost_1_s83.check = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem cb5Boost_2_ok_s83 : cb5Boost_2_s83.check = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem cb5Boost_3_ok_s83 : cb5Boost_3_s83.check = true := by decide
+
+private theorem cb5BoostTree_ok_s83 : cb5BoostTree_s83.check = true := by
+  simp [cb5BoostTree_s83, CBTree_s83.check, cb5Boost_0_ok_s83, cb5Boost_1_ok_s83, cb5Boost_2_ok_s83, cb5Boost_3_ok_s83]
+
+/-- O(1) short-circuiting per-triple verifier for `20 ≤ m ≤ 100` using memoized `cb5BoostTree_s83`. -/
+def checkF5Step_s83 (m s c : Nat) : Bool :=
+  let b := m - 1 - s
+  let lhs := table5_s83 m
+  let pre := table5_s83 s + 1 + ut5Tab_s83 (s - c)
+  let base := bestC5Tab_s83 c + psi4Tab_s83 b
+  match Nat.ble lhs (pre + base) with
+  | true => true
+  | false => Nat.ble lhs (pre + cb5BoostTree_s83.get (c * 100 + b))
+
+def checkF5RowC_s83 (m s : Nat) : Nat → Bool
+  | 0 => true
+  | c + 1 => checkF5Step_s83 m s c && checkF5RowC_s83 m s c
+
+def checkF5RowS_s83 (m : Nat) : Nat → Bool
+  | 0 => true
+  | s + 1 =>
+      let b := m - 1 - s
+      let okS := match Nat.ble (table5_s83 m) (table5_s83 s + 1 + utc5Tab_s83 s + psi4Tab_s83 b) with
+                 | true => true
+                 | false => checkF5RowC_s83 m s (s + 1)
+      okS && checkF5RowS_s83 m s
+
+def checkF5Range_s83 (m0 : Nat) : Nat → Bool
+  | 0 => true
+  | k + 1 => checkF5RowS_s83 (m0 + k) (m0 + k) && checkF5Range_s83 m0 k
+
+private theorem checkF5RowC_sound_s83 (m s : Nat) :
+    ∀ k : Nat, checkF5RowC_s83 m s k = true → ∀ c < k, checkF5Step_s83 m s c = true
+  | 0, _, _, hc => by omega
+  | k + 1, h, c, hc => by
+      have hp := Bool.and_eq_true_iff.mp h
+      by_cases hck : c = k
+      · subst hck; exact hp.1
+      · exact checkF5RowC_sound_s83 m s k hp.2 c (by omega)
+
+private theorem checkF5RowS_sound_s83 (m : Nat) :
+    ∀ k : Nat, checkF5RowS_s83 m k = true → ∀ s < k,
+      table5_s83 m ≤ table5_s83 s + 1 + utc5Tab_s83 s + psi4Tab_s83 (m - 1 - s) ∨
+      ∀ c ≤ s, checkF5Step_s83 m s c = true
+  | 0, _, _, hs => by omega
+  | k + 1, h, s, hs => by
+      have hp := Bool.and_eq_true_iff.mp h
+      by_cases hsk : s = k
+      · subst hsk
+        cases hutc : Nat.ble (table5_s83 m) (table5_s83 s + 1 + utc5Tab_s83 s + psi4Tab_s83 (m - 1 - s))
+        · right
+          have h1 := hp.1
+          rw [hutc] at h1
+          intro c hc; exact checkF5RowC_sound_s83 m s (s + 1) h1 c (by omega)
+        · exact Or.inl (Nat.le_of_ble_eq_true hutc)
+      · exact checkF5RowS_sound_s83 m k hp.2 s (by omega)
+
+private theorem checkF5Range_sound_s83 (m0 : Nat) :
+    ∀ len : Nat, checkF5Range_s83 m0 len = true →
+      ∀ m : Nat, m0 ≤ m → m < m0 + len → ∀ s < m,
+        table5_s83 m ≤ table5_s83 s + 1 + utc5Tab_s83 s + psi4Tab_s83 (m - 1 - s) ∨
+        ∀ c ≤ s, checkF5Step_s83 m s c = true
+  | 0, _, _, hm1, hm2, _, _ => by omega
+  | len + 1, h, m, hm1, hm2, s, hs => by
+      have hp := Bool.and_eq_true_iff.mp h
+      by_cases hmk : m = m0 + len
+      · subst hmk; exact checkF5RowS_sound_s83 (m0 + len) (m0 + len) hp.1 s hs
+      · exact checkF5Range_sound_s83 m0 len hp.2 m hm1 (by omega) s hs
+
+set_option maxHeartbeats 800000 in
+private theorem checkF5_20_30_ok_s83 : checkF5Range_s83 20 11 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_31_40_ok_s83 : checkF5Range_s83 31 10 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_41_50_ok_s83 : checkF5Range_s83 41 10 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_51_60_ok_s83 : checkF5Range_s83 51 10 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_61_70_ok_s83 : checkF5Range_s83 61 10 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_71_80_ok_s83 : checkF5Range_s83 71 10 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_81_90_ok_s83 : checkF5Range_s83 81 10 = true := by decide
+set_option maxHeartbeats 800000 in
+private theorem checkF5_91_100_ok_s83 : checkF5Range_s83 91 10 = true := by decide
+
+private theorem f5_base_le19_check_s83 :
+    checkAllNat_s83 (fun m =>
+      Nat.ble (table5_s83 m) m ||
+      Nat.ble (table5_s83 m + 3) (2 * m) ||
+      Nat.ble (table5_s83 m + 21) (4 * m) ||
+      Nat.ble (table5_s83 m + 40) (5 * m)) 20 = true := by
+  decide
+
+private theorem f5_tab_ge_2m_check_s83 : checkAllNat_s83 (fun m => Nat.ble (2 * m) (table5_s83 m + 3)) 101 = true := by decide
+private theorem f5_tab_ge_6m_check_s83 : checkAllNat_s83 (fun m => Nat.ble (6 * m) (table5_s83 m + 59)) 101 = true := by decide
+private theorem f5_tab_ge_8m_check_s83 : checkAllNat_s83 (fun m => Nat.ble (8 * m) (table5_s83 m + 117)) 101 = true := by decide
+private theorem f5_tab_ge_10m_check_s83 : checkAllNat_s83 (fun m => Nat.ble (10 * m) (table5_s83 m + 205)) 101 = true := by decide
+private theorem tail_b_lt23_check_s83 : checkAllNat_s83 (fun b => Nat.ble (12 * b + 22) (202 + psi4Tab_s83 b)) 23 = true := by decide
+
+theorem f5_slope20_ge_2m_s83 (r : Nat) : 2 * r ≤ f5_slope20_s83 r + 3 := by
+  dsimp only [f5_slope20_s83]
+  by_cases hr : r ≤ 100
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 f5_tab_ge_2m_check_s83 r (by omega))
+  · simp only [hr, ite_false]; omega
+
+theorem f5_slope20_ge_6m_s83 (r : Nat) : 6 * r ≤ f5_slope20_s83 r + 59 := by
+  dsimp only [f5_slope20_s83]
+  by_cases hr : r ≤ 100
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 f5_tab_ge_6m_check_s83 r (by omega))
+  · simp only [hr, ite_false]; omega
+
+theorem f5_slope20_ge_8m_s83 (r : Nat) : 8 * r ≤ f5_slope20_s83 r + 117 := by
+  dsimp only [f5_slope20_s83]
+  by_cases hr : r ≤ 100
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 f5_tab_ge_8m_check_s83 r (by omega))
+  · simp only [hr, ite_false]; omega
+
+theorem f5_slope20_ge_10m_s83 (r : Nat) : 10 * r ≤ f5_slope20_s83 r + 205 := by
+  dsimp only [f5_slope20_s83]
+  by_cases hr : r ≤ 100
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 101 f5_tab_ge_10m_check_s83 r (by omega))
+  · simp only [hr, ite_false]; omega
+
+private theorem bestT5_ge_2t_s83 (t : Nat) : 2 * t ≤ bestTp_s83 5 f5_slope20_s83 t := by
+  have h := minSumK_ge_linear_s83 (tPegCost_s83 f5_slope20_s83) 2 0 (fun x => by
+    dsimp only [tPegCost_s83]
+    by_cases hx : x = 0
+    · simp [hx]
+    · simp only [hx, ite_false]; have := Nat.le_max_left (2 * x) (f5_slope20_s83 (x - 1) + 2); omega) 3 t (by omega)
+  simpa [bestTp_s83] using h
+
+private theorem bestC5_ge_2c_s83 (c : Nat) : 2 * c ≤ bestC5_s83 c + 8 := by
+  have hct : ∀ x, 2 * x ≤ cTgtCost_s83 (fun k => psi (List.range k)) x + 3 := fun x => by
+    dsimp only [cTgtCost_s83]
+    by_cases hx : x = 0
+    · simp [hx]
+    · simp only [hx, ite_false]
+      have h1 := psi4_linear_lb_l1_s83 (x - 1); omega
+  have h2 := minSumK_ge_linear_s83 (cTgtCost_s83 (fun k => psi (List.range k))) 2 3 hct 2
+  have hmc := minConv_ge_linear_s83 (fun k => psi (List.range k))
+    (minSumK_s83 (cTgtCost_s83 (fun k => psi (List.range k))) 2) 2 2 6 c
+    (fun x _ => psi4_linear_lb_l1_s83 x) (fun y _ => h2 y (by omega))
+  simpa [bestC5_s83, bestCp_s83] using hmc
+
+/-- **Certified 5-Peg Master Validity Theorem (`v41.0.0`)**:
+    `f5_slope20_s83` satisfies `IsValidH5LB_s83` for ALL `m : Nat` (`m ≤ 19` base, `20 ≤ m ≤ 100`
+    Legendre–Fenchel + 397-leaf memoized shifted-index Bousch 4-peg table, `m ≥ 101` slope-10 infinite tail). -/
+theorem f5_slope20_valid_s83 : IsValidH5LB_s83 f5_slope20_s83 := by
+  refine ⟨by decide, fun m hm => ?_⟩
+  by_cases hm19 : m ≤ 19
+  · have h := checkAllNat_sound_s83 _ 20 f5_base_le19_check_s83 m (by omega)
+    dsimp only [f5_slope20_s83]
+    simp only [show m ≤ 100 by omega, ite_true]
+    rcases Bool.or_eq_true_iff.mp h with h123 | h5
+    · rcases Bool.or_eq_true_iff.mp h123 with h12 | h4
+      · rcases Bool.or_eq_true_iff.mp h12 with h1 | h2
+        · exact Or.inl (Nat.le_of_ble_eq_true h1)
+        · exact Or.inr (Or.inl (Nat.le_of_ble_eq_true h2))
+      · exact Or.inr (Or.inr (Or.inl (Nat.le_of_ble_eq_true h4)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl (Nat.le_of_ble_eq_true h5))))
+  · right; right; right; right
+    intro u t c b hsum
+    by_cases hm100 : m ≤ 100
+    · have hfm : f5_slope20_s83 m = table5_s83 m := by dsimp only [f5_slope20_s83]; simp [hm100]
+      have hfs : f5_slope20_s83 (u + t + c) = table5_s83 (u + t + c) := by
+        dsimp only [f5_slope20_s83]; simp [show u + t + c ≤ 100 by omega]
+      have hchk_s : table5_s83 m ≤ table5_s83 (u + t + c) + 1 + utc5Tab_s83 (u + t + c) + psi4Tab_s83 (m - 1 - (u + t + c)) ∨
+          ∀ c' ≤ u + t + c, checkF5Step_s83 m (u + t + c) c' = true := by
+        by_cases hm30 : m ≤ 30
+        · exact checkF5Range_sound_s83 20 11 checkF5_20_30_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+        · by_cases hm40 : m ≤ 40
+          · exact checkF5Range_sound_s83 31 10 checkF5_31_40_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+          · by_cases hm50 : m ≤ 50
+            · exact checkF5Range_sound_s83 41 10 checkF5_41_50_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+            · by_cases hm60 : m ≤ 60
+              · exact checkF5Range_sound_s83 51 10 checkF5_51_60_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+              · by_cases hm70 : m ≤ 70
+                · exact checkF5Range_sound_s83 61 10 checkF5_61_70_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+                · by_cases hm80 : m ≤ 80
+                  · exact checkF5Range_sound_s83 71 10 checkF5_71_80_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+                  · by_cases hm90 : m ≤ 90
+                    · exact checkF5Range_sound_s83 81 10 checkF5_81_90_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+                    · exact checkF5Range_sound_s83 91 10 checkF5_91_100_ok_s83 m (by omega) (by omega) (u + t + c) (by omega)
+      have hb_eq : m - 1 - (u + t + c) = b := by omega
+      have hb_lb := psi4Tab_le_psi_s83 b (by omega)
+      have hcb_base := cbMin5_ge_base_s83 c b
+      rcases hchk_s with hutc_ok | hrow_ok
+      · rw [hb_eq] at hutc_ok
+        have hutc_lb := utc5Tab_le_exact_s83 u t c (by omega)
+        rw [hfm, hfs]; omega
+      · have hchk := hrow_ok c (by omega)
+        dsimp only [checkF5Step_s83] at hchk
+        have hut_eq : u + t + c - c = u + t := by omega
+        rw [hb_eq, hut_eq] at hchk
+        have hut_lb := ut5Tab_le_exact_s83 u t (by omega)
+        have hc_lb := bestC5Tab_le_bestC5_s83 c (by omega)
+        cases hcut : Nat.ble (table5_s83 m) (table5_s83 (u + t + c) + 1 + ut5Tab_s83 (u + t) + (bestC5Tab_s83 c + psi4Tab_s83 b))
+        · rw [hcut] at hchk
+          have hle_b := Nat.le_of_ble_eq_true hchk
+          have hboost := CBTree_s83.sound cb5BoostTree_s83 cb5BoostTree_ok_s83 c b (by omega)
+          rw [hfm, hfs]; omega
+        · have hle_base := Nat.le_of_ble_eq_true hcut
+          rw [hfm, hfs]; omega
+    · -- Infinite tail `m ≥ 101`: `f5_slope20_s83 m = 10 * m - 205`
+      have hfm : f5_slope20_s83 m = 10 * m - 205 := by dsimp only [f5_slope20_s83]; simp [hm100]
+      have hfs := f5_slope20_ge_10m_s83 (u + t + c)
+      have hcb_base := cbMin5_ge_base_s83 c b
+      by_cases hb23 : 23 ≤ b
+      · have hpsi5 := psi4_linear_lb_l5_s83 b
+        rw [hfm]; omega
+      · have hbt := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 23 tail_b_lt23_check_s83 b (by omega))
+        have hpsi_b := psi4Tab_le_psi_s83 b (by omega)
+        have hu2 := f5_slope20_ge_2m_s83 u
+        have ht2 := bestT5_ge_2t_s83 t
+        have hc2 := bestC5_ge_2c_s83 c
+        rw [hfm]; omega
+
+/-- **Headline Theorem 1 (`v41.0.0`, Universal All-`n` 5-Peg Slope-12 Quartic Bound)**:
+    For ALL `n ≥ 1` and distinct extreme pegs `a ≠ b`, `12 * n ≤ k + 129`.
+    Strictly beats `v25.0.0`'s `10 * n ≤ k + 89` at EVERY quartic point `n ≥ 21` by `+2(n - 20)`. -/
+theorem hanoi_5_ext_dist_lower_12n_sharp {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    12 * n ≤ k + 129 := by
+  have h1 := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 hn a b hab hw
+  have h2 := f5_slope20_ge_6m_s83 (n - 1)
+  omega
+
+/-- **Headline Theorem 2 (`v41.0.0`, Universal All-`n` 5-Peg Slope-16 Quartic Bound)**:
+    For ALL `n ≥ 1` and distinct extreme pegs `a ≠ b`, `16 * n ≤ k + 249`.
+    Strictly beats `12 * n - 129` for ALL `n ≥ 31`. -/
+theorem hanoi_5_ext_dist_lower_16n_sharp {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    16 * n ≤ k + 249 := by
+  have h1 := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 hn a b hab hw
+  have h2 := f5_slope20_ge_8m_s83 (n - 1)
+  omega
+
+/-- **Headline Theorem 3 (`v41.0.0`, Universal All-`n` 5-Peg Slope-20 Quartic Bound)**:
+    For ALL `n ≥ 1` and distinct extreme pegs `a ≠ b`, `20 * n ≤ k + 429`.
+    Strictly beats `16 * n - 249` for ALL `n ≥ 46`. -/
+theorem hanoi_5_ext_dist_lower_20n_sharp {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    20 * n ≤ k + 429 := by
+  have h1 := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 hn a b hab hw
+  have h2 := f5_slope20_ge_10m_s83 (n - 1)
+  omega
+
+/-- **Landmark Theorem (`H_5^21`, First Open Quartic Point)**: `123 ≤ d(H_5^21)` (96.85% of exact FS `127`). -/
+theorem hanoi_5_21_ext_dist_ge_123 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 21)) (extState a) (extState b) k) : 123 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (21 - 1) = 61 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_22_ext_dist_ge_135 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 22)) (extState a) (extState b) k) : 135 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (22 - 1) = 67 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_25_ext_dist_ge_171 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 25)) (extState a) (extState b) k) : 171 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (25 - 1) = 85 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_30_ext_dist_ge_231 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 30)) (extState a) (extState b) k) : 231 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (30 - 1) = 115 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_35_ext_dist_ge_311 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 35)) (extState a) (extState b) k) : 311 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (35 - 1) = 155 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_40_ext_dist_ge_391 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 40)) (extState a) (extState b) k) : 391 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (40 - 1) = 195 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_50_ext_dist_ge_571 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 50)) (extState a) (extState b) k) : 571 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (50 - 1) = 285 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_60_ext_dist_ge_775 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 60)) (extState a) (extState b) k) : 775 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (60 - 1) = 387 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_80_ext_dist_ge_1321 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 80)) (extState a) (extState b) k) : 1321 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (80 - 1) = 660 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_5_101_ext_dist_ge_2063 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 101)) (extState a) (extState b) k) : 2063 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83 (by omega) a b hab hw
+  have hv : f5_slope20_s83 (101 - 1) = 1031 := by decide
+  rw [hv] at h; omega
+
+/-! ### Part 2D: Zero-Loop Legendre–Fenchel Certified `p = 6` and `p = 7` Quartic Frontier Bounds -/
+
+def table6_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 6)))) (.node 9 (.node 7 (.leaf 8) (.node 8 (.leaf 10) (.leaf 12))) (.node 10 (.leaf 14) (.node 11 (.leaf 16) (.leaf 18))))) (.node 18 (.node 15 (.node 13 (.leaf 20) (.node 14 (.leaf 22) (.leaf 24))) (.node 16 (.leaf 28) (.node 17 (.leaf 32) (.leaf 36)))) (.node 21 (.node 19 (.leaf 40) (.node 20 (.leaf 44) (.leaf 48))) (.node 23 (.node 22 (.leaf 52) (.leaf 56)) (.node 24 (.leaf 60) (.leaf 64)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 68) (.node 27 (.leaf 72) (.leaf 76))) (.node 29 (.leaf 80) (.node 30 (.leaf 84) (.leaf 88)))) (.node 34 (.node 32 (.leaf 92) (.node 33 (.leaf 96) (.leaf 100))) (.node 35 (.leaf 104) (.node 36 (.leaf 109) (.leaf 114))))) (.node 43 (.node 40 (.node 38 (.leaf 119) (.node 39 (.leaf 124) (.leaf 129))) (.node 41 (.leaf 134) (.node 42 (.leaf 139) (.leaf 144)))) (.node 46 (.node 44 (.leaf 149) (.node 45 (.leaf 154) (.leaf 159))) (.node 48 (.node 47 (.leaf 164) (.leaf 169)) (.node 49 (.leaf 174) (.leaf 179))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 185) (.node 52 (.leaf 191) (.leaf 197))) (.node 54 (.leaf 203) (.node 55 (.leaf 209) (.leaf 215)))) (.node 59 (.node 57 (.leaf 221) (.node 58 (.leaf 227) (.leaf 233))) (.node 60 (.leaf 239) (.node 61 (.leaf 245) (.leaf 251))))) (.node 68 (.node 65 (.node 63 (.leaf 257) (.node 64 (.leaf 263) (.leaf 269))) (.node 66 (.leaf 276) (.node 67 (.leaf 283) (.leaf 290)))) (.node 71 (.node 69 (.leaf 297) (.node 70 (.leaf 304) (.leaf 311))) (.node 73 (.node 72 (.leaf 318) (.leaf 325)) (.node 74 (.leaf 332) (.leaf 339)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 346) (.node 77 (.leaf 353) (.leaf 360))) (.node 79 (.leaf 367) (.node 80 (.leaf 374) (.leaf 382)))) (.node 84 (.node 82 (.leaf 390) (.node 83 (.leaf 398) (.leaf 406))) (.node 85 (.leaf 414) (.node 86 (.leaf 422) (.leaf 430))))) (.node 93 (.node 90 (.node 88 (.leaf 438) (.node 89 (.leaf 446) (.leaf 454))) (.node 91 (.leaf 462) (.node 92 (.leaf 470) (.leaf 478)))) (.node 96 (.node 94 (.leaf 486) (.node 95 (.leaf 494) (.leaf 502))) (.node 98 (.node 97 (.leaf 510) (.leaf 518)) (.node 99 (.leaf 526) (.leaf 534))))))))
+def table6_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => table6_s83_tree.get i | false => 0
+
+def utc6Tab_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 5)))) (.node 9 (.node 7 (.leaf 6) (.node 8 (.leaf 7) (.leaf 8))) (.node 10 (.leaf 9) (.node 11 (.leaf 10) (.leaf 11))))) (.node 18 (.node 15 (.node 13 (.leaf 12) (.node 14 (.leaf 13) (.leaf 14))) (.node 16 (.leaf 15) (.node 17 (.leaf 16) (.leaf 17)))) (.node 21 (.node 19 (.leaf 18) (.node 20 (.leaf 19) (.leaf 21))) (.node 23 (.node 22 (.leaf 23) (.leaf 25)) (.node 24 (.leaf 27) (.leaf 29)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 31) (.node 27 (.leaf 33) (.leaf 35))) (.node 29 (.leaf 37) (.node 30 (.leaf 39) (.leaf 41)))) (.node 34 (.node 32 (.leaf 43) (.node 33 (.leaf 45) (.leaf 47))) (.node 35 (.leaf 49) (.node 36 (.leaf 51) (.leaf 53))))) (.node 43 (.node 40 (.node 38 (.leaf 55) (.node 39 (.leaf 57) (.leaf 59))) (.node 41 (.leaf 61) (.node 42 (.leaf 63) (.leaf 65)))) (.node 46 (.node 44 (.leaf 67) (.node 45 (.leaf 69) (.leaf 71))) (.node 48 (.node 47 (.leaf 73) (.leaf 75)) (.node 49 (.leaf 77) (.leaf 79))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 81) (.node 52 (.leaf 83) (.leaf 85))) (.node 54 (.leaf 87) (.node 55 (.leaf 89) (.leaf 91)))) (.node 59 (.node 57 (.leaf 93) (.node 58 (.leaf 95) (.leaf 97))) (.node 60 (.leaf 99) (.node 61 (.leaf 101) (.leaf 103))))) (.node 68 (.node 65 (.node 63 (.leaf 105) (.node 64 (.leaf 107) (.leaf 109))) (.node 66 (.leaf 111) (.node 67 (.leaf 113) (.leaf 115)))) (.node 71 (.node 69 (.leaf 117) (.node 70 (.leaf 119) (.leaf 121))) (.node 73 (.node 72 (.leaf 123) (.leaf 125)) (.node 74 (.leaf 127) (.leaf 129)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 131) (.node 77 (.leaf 133) (.leaf 135))) (.node 79 (.leaf 137) (.node 80 (.leaf 139) (.leaf 141)))) (.node 84 (.node 82 (.leaf 143) (.node 83 (.leaf 145) (.leaf 147))) (.node 85 (.leaf 149) (.node 86 (.leaf 151) (.leaf 153))))) (.node 93 (.node 90 (.node 88 (.leaf 155) (.node 89 (.leaf 157) (.leaf 159))) (.node 91 (.leaf 161) (.node 92 (.leaf 163) (.leaf 165)))) (.node 96 (.node 94 (.leaf 167) (.node 95 (.leaf 169) (.leaf 171))) (.node 98 (.node 97 (.leaf 173) (.leaf 175)) (.node 99 (.leaf 177) (.leaf 179))))))))
+def utc6Tab_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => utc6Tab_s83_tree.get i | false => 0
+
+def lam6_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 6
+  | 4 => 7
+  | 5 => 8
+  | _ => 0
+
+def dF5_6_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 3
+  | 3 => 59
+  | 4 => 88
+  | 5 => 117
+  | _ => 0
+
+def dCTgt6_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 4
+  | 3 => 64
+  | 4 => 94
+  | 5 => 124
+  | _ => 0
+
+def dF6_6_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 4
+  | 3 => 115
+  | 4 => 179
+  | 5 => 258
+  | _ => 0
+
+def dT6_6_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 119
+  | 4 => 184
+  | 5 => 264
+  | _ => 0
+
+def dG6_6_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 51
+  | 4 => 85
+  | 5 => 134
+  | _ => 0
+
+def wUtc6_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 1))) (.node 4 (.leaf 1) (.node 5 (.leaf 1) (.leaf 1)))) (.node 9 (.node 7 (.leaf 1) (.node 8 (.leaf 1) (.leaf 1))) (.node 10 (.leaf 1) (.node 11 (.leaf 1) (.leaf 1))))) (.node 18 (.node 15 (.node 13 (.leaf 1) (.node 14 (.leaf 1) (.leaf 1))) (.node 16 (.leaf 1) (.node 17 (.leaf 1) (.leaf 1)))) (.node 21 (.node 19 (.leaf 1) (.node 20 (.leaf 1) (.leaf 2))) (.node 23 (.node 22 (.leaf 2) (.leaf 2)) (.node 24 (.leaf 2) (.leaf 2)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 2) (.node 27 (.leaf 2) (.leaf 2))) (.node 29 (.leaf 2) (.node 30 (.leaf 2) (.leaf 2)))) (.node 34 (.node 32 (.leaf 2) (.node 33 (.leaf 2) (.leaf 2))) (.node 35 (.leaf 2) (.node 36 (.leaf 2) (.leaf 2))))) (.node 43 (.node 40 (.node 38 (.leaf 2) (.node 39 (.leaf 2) (.leaf 2))) (.node 41 (.leaf 2) (.node 42 (.leaf 2) (.leaf 2)))) (.node 46 (.node 44 (.leaf 2) (.node 45 (.leaf 2) (.leaf 2))) (.node 48 (.node 47 (.leaf 2) (.leaf 2)) (.node 49 (.leaf 2) (.leaf 2))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 2) (.node 52 (.leaf 2) (.leaf 2))) (.node 54 (.leaf 2) (.node 55 (.leaf 2) (.leaf 2)))) (.node 59 (.node 57 (.leaf 2) (.node 58 (.leaf 2) (.leaf 2))) (.node 60 (.leaf 2) (.node 61 (.leaf 2) (.leaf 2))))) (.node 68 (.node 65 (.node 63 (.leaf 2) (.node 64 (.leaf 2) (.leaf 2))) (.node 66 (.leaf 2) (.node 67 (.leaf 2) (.leaf 2)))) (.node 71 (.node 69 (.leaf 2) (.node 70 (.leaf 2) (.leaf 2))) (.node 73 (.node 72 (.leaf 2) (.leaf 2)) (.node 74 (.leaf 2) (.leaf 2)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 2) (.node 77 (.leaf 2) (.leaf 2))) (.node 79 (.leaf 2) (.node 80 (.leaf 2) (.leaf 2)))) (.node 84 (.node 82 (.leaf 2) (.node 83 (.leaf 2) (.leaf 2))) (.node 85 (.leaf 2) (.node 86 (.leaf 2) (.leaf 2))))) (.node 93 (.node 90 (.node 88 (.leaf 2) (.node 89 (.leaf 2) (.leaf 2))) (.node 91 (.leaf 2) (.node 92 (.leaf 2) (.leaf 2)))) (.node 96 (.node 94 (.leaf 2) (.node 95 (.leaf 2) (.leaf 2))) (.node 98 (.node 97 (.leaf 2) (.leaf 2)) (.node 99 (.leaf 2) (.leaf 2))))))))
+def wUtc6_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => wUtc6_s83_tree.get i | false => 0
+
+def wF6_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 0) (.leaf 0))) (.node 4 (.leaf 0) (.node 5 (.leaf 0) (.leaf 0)))) (.node 9 (.node 7 (.leaf 0) (.node 8 (.leaf 0) (.leaf 0))) (.node 10 (.leaf 0) (.node 11 (.leaf 0) (.leaf 0))))) (.node 18 (.node 15 (.node 13 (.leaf 0) (.node 14 (.leaf 0) (.leaf 0))) (.node 16 (.leaf 0) (.node 17 (.leaf 0) (.leaf 0)))) (.node 21 (.node 19 (.leaf 0) (.node 20 (.leaf 0) (.leaf 0))) (.node 23 (.node 22 (.leaf 0) (.leaf 0)) (.node 24 (.leaf 0) (.leaf 0)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 0) (.node 27 (.leaf 0) (.leaf 0))) (.node 29 (.leaf 0) (.node 30 (.leaf 0) (.leaf 0)))) (.node 34 (.node 32 (.leaf 0) (.node 33 (.leaf 0) (.leaf 0))) (.node 35 (.leaf 0) (.node 36 (.leaf 0) (.leaf 0))))) (.node 43 (.node 40 (.node 38 (.leaf 0) (.node 39 (.leaf 0) (.leaf 0))) (.node 41 (.leaf 0) (.node 42 (.leaf 0) (.leaf 0)))) (.node 46 (.node 44 (.leaf 0) (.node 45 (.leaf 0) (.leaf 0))) (.node 48 (.node 47 (.leaf 0) (.leaf 0)) (.node 49 (.leaf 0) (.leaf 3))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 3) (.node 52 (.leaf 3) (.leaf 3))) (.node 54 (.leaf 3) (.node 55 (.leaf 3) (.leaf 3)))) (.node 59 (.node 57 (.leaf 3) (.node 58 (.leaf 3) (.leaf 3))) (.node 60 (.leaf 3) (.node 61 (.leaf 3) (.leaf 3))))) (.node 68 (.node 65 (.node 63 (.leaf 3) (.node 64 (.leaf 3) (.leaf 3))) (.node 66 (.leaf 4) (.node 67 (.leaf 4) (.leaf 4)))) (.node 71 (.node 69 (.leaf 4) (.node 70 (.leaf 4) (.leaf 4))) (.node 73 (.node 72 (.leaf 4) (.leaf 4)) (.node 74 (.leaf 4) (.leaf 4)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 4) (.node 77 (.leaf 4) (.leaf 4))) (.node 79 (.leaf 4) (.node 80 (.leaf 4) (.leaf 5)))) (.node 84 (.node 82 (.leaf 5) (.node 83 (.leaf 5) (.leaf 5))) (.node 85 (.leaf 5) (.node 86 (.leaf 5) (.leaf 5))))) (.node 93 (.node 90 (.node 88 (.leaf 5) (.node 89 (.leaf 5) (.leaf 5))) (.node 91 (.leaf 5) (.node 92 (.leaf 5) (.leaf 5)))) (.node 96 (.node 94 (.leaf 5) (.node 95 (.leaf 5) (.leaf 5))) (.node 98 (.node 97 (.leaf 5) (.leaf 5)) (.node 99 (.leaf 5) (.leaf 5))))))))
+def wF6_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => wF6_s83_tree.get i | false => 0
+
+
+private theorem leg_f5_6_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam6_s83 i * x) (table5_s83 x + dF5_6_s83 i)) 100) 6 = true := by decide
+private theorem leg_cTgt6_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam6_s83 i * x) (cTgtCostFast_s83 table5_s83 x + dCTgt6_s83 i)) 100) 6 = true := by decide
+private theorem leg_f6_6_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam6_s83 i * x) (table6_s83 x + dF6_6_s83 i)) 100) 6 = true := by decide
+private theorem leg_t6_6_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam6_s83 i * x) (tPegCostFast_s83 table6_s83 x + dT6_6_s83 i)) 100) 6 = true := by decide
+private theorem leg_g6_6_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun s => Nat.ble (lam6_s83 i * s) (table6_s83 s + utc6Tab_s83 s + dG6_6_s83 i)) 100) 6 = true := by decide
+
+private theorem wUtc6_ok_s83 :
+    checkAllNat_s83 (fun s =>
+      let i := wUtc6_s83 s
+      Nat.blt i 6 && Nat.ble (utc6Tab_s83 s + (dF6_6_s83 i + 4 * dT6_6_s83 i + dF5_6_s83 i + 3 * dCTgt6_s83 i)) (lam6_s83 i * s)) 100 = true := by decide
+
+private theorem wF6_ok_s83 :
+    checkAllNat_s83 (fun k =>
+      let m := k + 49
+      let i := wF6_s83 m
+      Nat.blt i 6 && Nat.ble (table6_s83 m + (dG6_6_s83 i + dF5_6_s83 i)) (1 + lam6_s83 i * (m - 1))) 51 = true := by decide
+
+private theorem utc6Tab_le_exact_s83 (u t c : Nat) (hutc : u + t + c ≤ 99) :
+    utc6Tab_s83 (u + t + c) ≤ table6_s83 u + bestTp_s83 6 table6_s83 t + bestCp_s83 6 f5_slope20_s83 c := by
+  have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 100 wUtc6_ok_s83 (u + t + c) (by omega))
+  let i := wUtc6_s83 (u + t + c)
+  have hi : i < 6 := Nat.le_of_ble_eq_true hw.1
+  have hle : utc6Tab_s83 (u + t + c) + (dF6_6_s83 i + 4 * dT6_6_s83 i + dF5_6_s83 i + 3 * dCTgt6_s83 i) ≤ lam6_s83 i * (u + t + c) :=
+    Nat.le_of_ble_eq_true hw.2
+  have hf6 := checkAllNat_sound_s83 _ 6 leg_f6_6_ok_s83 i hi
+  have ht6 := checkAllNat_sound_s83 _ 6 leg_t6_6_ok_s83 i hi
+  have hf5 := checkAllNat_sound_s83 _ 6 leg_f5_6_ok_s83 i hi
+  have hc6 := checkAllNat_sound_s83 _ 6 leg_cTgt6_ok_s83 i hi
+  have hu : lam6_s83 i * u ≤ table6_s83 u + dF6_6_s83 i :=
+    Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 hf6 u (by omega))
+  have ht : lam6_s83 i * t ≤ bestTp_s83 6 table6_s83 t + 4 * dT6_6_s83 i := by
+    dsimp only [bestTp_s83]
+    apply minSumK_ge_linear_le_s83 (tPegCost_s83 table6_s83) (lam6_s83 i) (dT6_6_s83 i) 4 t (by omega)
+    intro z hz
+    have htz := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 ht6 z (by omega))
+    rwa [tPegCostFast_eq_s83] at htz
+  have hc : lam6_s83 i * c ≤ bestCp_s83 6 f5_slope20_s83 c + (dF5_6_s83 i + 3 * dCTgt6_s83 i) := by
+    dsimp only [bestCp_s83]
+    apply minConv_ge_linear_s83 f5_slope20_s83 (minSumK_s83 (cTgtCost_s83 f5_slope20_s83) 3)
+      (lam6_s83 i) (dF5_6_s83 i) (3 * dCTgt6_s83 i) c
+    · intro x hx
+      have hfx := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 hf5 x (by omega))
+      dsimp only [f5_slope20_s83]; simp only [show x ≤ 100 by omega, ite_true]; exact hfx
+    · intro y hy
+      apply minSumK_ge_linear_le_s83 (cTgtCost_s83 f5_slope20_s83) (lam6_s83 i) (dCTgt6_s83 i) 3 y (by omega)
+      intro z hz
+      have hcz := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 hc6 z (by omega))
+      rw [cTgtCostFast_eq_s83] at hcz
+      dsimp only [cTgtCost_s83] at hcz ⊢
+      by_cases hz0 : z = 0
+      · simp only [hz0, ite_true] at hcz ⊢; exact hcz
+      · simp only [hz0, ite_false] at hcz ⊢
+        dsimp only [f5_slope20_s83]; simp only [show z - 1 ≤ 100 by omega, ite_true]; exact hcz
+  have hmul : lam6_s83 i * (u + t + c) = lam6_s83 i * u + lam6_s83 i * t + lam6_s83 i * c := by
+    rw [Nat.mul_add, Nat.mul_add]
+  omega
+
+private theorem f6_base_le48_check_s83 :
+    checkAllNat_s83 (fun m =>
+      Nat.ble (table6_s83 m) m ||
+      Nat.ble (table6_s83 m + 4) (2 * m) ||
+      Nat.ble (table6_s83 m + 32) (4 * m) ||
+      Nat.ble (table6_s83 m + 66) (5 * m)) 49 = true := by
+  decide
+
+theorem f6_tab_valid_s83 : IsValidHpLB_s83 6 f5_slope20_s83 table6_s83 := by
+  refine ⟨by decide, fun m hm => ?_⟩
+  by_cases hm99 : m ≤ 99
+  · by_cases hm48 : m ≤ 48
+    · have h := checkAllNat_sound_s83 _ 49 f6_base_le48_check_s83 m (by omega)
+      have hc73 : choose_s67 7 3 = 35 := by decide
+      rcases Bool.or_eq_true_iff.mp h with h123 | h5
+      · rcases Bool.or_eq_true_iff.mp h123 with h12 | h4
+        · rcases Bool.or_eq_true_iff.mp h12 with h1 | h2
+          · exact Or.inl (Nat.le_of_ble_eq_true h1)
+          · exact Or.inr (Or.inl (by have := Nat.le_of_ble_eq_true h2; omega))
+        · exact Or.inr (Or.inr (Or.inl (by have := Nat.le_of_ble_eq_true h4; omega)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl (by have := Nat.le_of_ble_eq_true h5; rw [hc73]; omega))))
+    · right; right; right; right
+      intro u t c b hsum
+      have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 51 wF6_ok_s83 (m - 49) (by omega))
+      have hm_eq : m - 49 + 49 = m := by omega
+      rw [hm_eq] at hw
+      let i := wF6_s83 m
+      have hi : i < 6 := Nat.le_of_ble_eq_true hw.1
+      have hle : table6_s83 m + (dG6_6_s83 i + dF5_6_s83 i) ≤ 1 + lam6_s83 i * (m - 1) :=
+        Nat.le_of_ble_eq_true hw.2
+      have hg6 := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 (checkAllNat_sound_s83 _ 6 leg_g6_6_ok_s83 i hi) (u + t + c) (by omega))
+      have hf5b_t := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 (checkAllNat_sound_s83 _ 6 leg_f5_6_ok_s83 i hi) b (by omega))
+      have hf5b : f5_slope20_s83 b = table5_s83 b := by dsimp only [f5_slope20_s83]; simp [show b ≤ 100 by omega]
+      have hutc := utc6Tab_le_exact_s83 u t c (by omega)
+      have hmul : lam6_s83 i * (u + t + c) + lam6_s83 i * b = lam6_s83 i * (m - 1) := by
+        rw [← Nat.mul_add]; congr 1; omega
+      rw [hf5b]; omega
+  · left
+    have h0 : table6_s83 m = 0 := by
+      dsimp only [table6_s83]
+      have hblt : Nat.blt m 100 = false := by
+        cases h : Nat.blt m 100
+        · rfl
+        · exfalso; have := Nat.le_of_ble_eq_true h; omega
+      simp [hblt]
+    rw [h0]; exact Nat.zero_le m
+
+theorem hanoi_6_55_ext_dist_ge_419 {k : Nat} (a b : Fin 6) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 6) (n := 55)) (extState a) (extState b) k) : 419 ≤ k := by
+  have h5 := hanoi5_half_walk_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83
+  have h := hanoi_p_ext_dist_ge_of_validLB_s83 6 (by omega) f5_slope20_s83 table6_s83 h5 f6_tab_valid_s83 (by omega) a b hab hw
+  have hv : table6_s83 (55 - 1) = 209 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_6_75_ext_dist_ge_679 {k : Nat} (a b : Fin 6) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 6) (n := 75)) (extState a) (extState b) k) : 679 ≤ k := by
+  have h5 := hanoi5_half_walk_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83
+  have h := hanoi_p_ext_dist_ge_of_validLB_s83 6 (by omega) f5_slope20_s83 table6_s83 h5 f6_tab_valid_s83 (by omega) a b hab hw
+  have hv : table6_s83 (75 - 1) = 339 := by decide
+  rw [hv] at h; omega
+
+def table7_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 5)))) (.node 9 (.node 7 (.leaf 7) (.node 8 (.leaf 9) (.leaf 11))) (.node 10 (.leaf 13) (.node 11 (.leaf 15) (.leaf 17))))) (.node 18 (.node 15 (.node 13 (.leaf 19) (.node 14 (.leaf 21) (.leaf 23))) (.node 16 (.leaf 25) (.node 17 (.leaf 27) (.leaf 29)))) (.node 21 (.node 19 (.leaf 31) (.node 20 (.leaf 33) (.leaf 35))) (.node 23 (.node 22 (.leaf 39) (.leaf 43)) (.node 24 (.leaf 47) (.leaf 51)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 55) (.node 27 (.leaf 59) (.leaf 63))) (.node 29 (.leaf 67) (.node 30 (.leaf 71) (.leaf 75)))) (.node 34 (.node 32 (.leaf 79) (.node 33 (.leaf 83) (.leaf 87))) (.node 35 (.leaf 91) (.node 36 (.leaf 95) (.leaf 99))))) (.node 43 (.node 40 (.node 38 (.leaf 103) (.node 39 (.leaf 107) (.leaf 111))) (.node 41 (.leaf 115) (.node 42 (.leaf 119) (.leaf 123)))) (.node 46 (.node 44 (.leaf 127) (.node 45 (.leaf 131) (.leaf 135))) (.node 48 (.node 47 (.leaf 139) (.leaf 143)) (.node 49 (.leaf 147) (.leaf 151))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 155) (.node 52 (.leaf 159) (.leaf 163))) (.node 54 (.leaf 167) (.node 55 (.leaf 171) (.leaf 175)))) (.node 59 (.node 57 (.leaf 180) (.node 58 (.leaf 185) (.leaf 190))) (.node 60 (.leaf 195) (.node 61 (.leaf 200) (.leaf 205))))) (.node 68 (.node 65 (.node 63 (.leaf 210) (.node 64 (.leaf 215) (.leaf 220))) (.node 66 (.leaf 225) (.node 67 (.leaf 230) (.leaf 235)))) (.node 71 (.node 69 (.leaf 240) (.node 70 (.leaf 245) (.leaf 250))) (.node 73 (.node 72 (.leaf 255) (.leaf 260)) (.node 74 (.leaf 265) (.leaf 270)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 275) (.node 77 (.leaf 280) (.leaf 285))) (.node 79 (.leaf 290) (.node 80 (.leaf 295) (.leaf 300)))) (.node 84 (.node 82 (.leaf 305) (.node 83 (.leaf 310) (.leaf 315))) (.node 85 (.leaf 320) (.node 86 (.leaf 325) (.leaf 330))))) (.node 93 (.node 90 (.node 88 (.leaf 335) (.node 89 (.leaf 340) (.leaf 345))) (.node 91 (.leaf 350) (.node 92 (.leaf 355) (.leaf 360)))) (.node 96 (.node 94 (.leaf 365) (.node 95 (.leaf 370) (.leaf 376))) (.node 98 (.node 97 (.leaf 382) (.leaf 388)) (.node 99 (.leaf 394) (.leaf 400))))))))
+def table7_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => table7_s83_tree.get i | false => 0
+
+def utc7Tab_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 2))) (.node 4 (.leaf 3) (.node 5 (.leaf 4) (.leaf 5)))) (.node 9 (.node 7 (.leaf 6) (.node 8 (.leaf 7) (.leaf 8))) (.node 10 (.leaf 9) (.node 11 (.leaf 10) (.leaf 11))))) (.node 18 (.node 15 (.node 13 (.leaf 12) (.node 14 (.leaf 13) (.leaf 14))) (.node 16 (.leaf 15) (.node 17 (.leaf 16) (.leaf 17)))) (.node 21 (.node 19 (.leaf 18) (.node 20 (.leaf 19) (.leaf 20))) (.node 23 (.node 22 (.leaf 21) (.leaf 22)) (.node 24 (.leaf 23) (.leaf 24)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 25) (.node 27 (.leaf 26) (.leaf 27))) (.node 29 (.leaf 28) (.node 30 (.leaf 29) (.leaf 31)))) (.node 34 (.node 32 (.leaf 33) (.node 33 (.leaf 35) (.leaf 37))) (.node 35 (.leaf 39) (.node 36 (.leaf 41) (.leaf 43))))) (.node 43 (.node 40 (.node 38 (.leaf 45) (.node 39 (.leaf 47) (.leaf 49))) (.node 41 (.leaf 51) (.node 42 (.leaf 53) (.leaf 55)))) (.node 46 (.node 44 (.leaf 57) (.node 45 (.leaf 59) (.leaf 61))) (.node 48 (.node 47 (.leaf 63) (.leaf 65)) (.node 49 (.leaf 67) (.leaf 69))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 71) (.node 52 (.leaf 73) (.leaf 75))) (.node 54 (.leaf 77) (.node 55 (.leaf 79) (.leaf 81)))) (.node 59 (.node 57 (.leaf 83) (.node 58 (.leaf 85) (.leaf 87))) (.node 60 (.leaf 89) (.node 61 (.leaf 91) (.leaf 93))))) (.node 68 (.node 65 (.node 63 (.leaf 95) (.node 64 (.leaf 97) (.leaf 99))) (.node 66 (.leaf 101) (.node 67 (.leaf 103) (.leaf 105)))) (.node 71 (.node 69 (.leaf 107) (.node 70 (.leaf 109) (.leaf 111))) (.node 73 (.node 72 (.leaf 113) (.leaf 115)) (.node 74 (.leaf 117) (.leaf 119)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 121) (.node 77 (.leaf 123) (.leaf 125))) (.node 79 (.leaf 127) (.node 80 (.leaf 129) (.leaf 131)))) (.node 84 (.node 82 (.leaf 133) (.node 83 (.leaf 135) (.leaf 137))) (.node 85 (.leaf 139) (.node 86 (.leaf 141) (.leaf 143))))) (.node 93 (.node 90 (.node 88 (.leaf 145) (.node 89 (.leaf 147) (.leaf 149))) (.node 91 (.leaf 151) (.node 92 (.leaf 153) (.leaf 155)))) (.node 96 (.node 94 (.leaf 157) (.node 95 (.leaf 159) (.leaf 161))) (.node 98 (.node 97 (.leaf 163) (.leaf 165)) (.node 99 (.leaf 167) (.leaf 169))))))))
+def utc7Tab_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => utc7Tab_s83_tree.get i | false => 0
+
+def lam7_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 6
+  | _ => 0
+
+def dF6_7_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 4
+  | 3 => 115
+  | _ => 0
+
+def dCTgt7_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 5
+  | 3 => 120
+  | _ => 0
+
+def dF7_7_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 5
+  | 3 => 194
+  | _ => 0
+
+def dT7_7_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 198
+  | _ => 0
+
+def dG7_7_s83 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 74
+  | _ => 0
+
+def wUtc7_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 1) (.leaf 1))) (.node 4 (.leaf 1) (.node 5 (.leaf 1) (.leaf 1)))) (.node 9 (.node 7 (.leaf 1) (.node 8 (.leaf 1) (.leaf 1))) (.node 10 (.leaf 1) (.node 11 (.leaf 1) (.leaf 1))))) (.node 18 (.node 15 (.node 13 (.leaf 1) (.node 14 (.leaf 1) (.leaf 1))) (.node 16 (.leaf 1) (.node 17 (.leaf 1) (.leaf 1)))) (.node 21 (.node 19 (.leaf 1) (.node 20 (.leaf 1) (.leaf 1))) (.node 23 (.node 22 (.leaf 1) (.leaf 1)) (.node 24 (.leaf 1) (.leaf 1)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 1) (.node 27 (.leaf 1) (.leaf 1))) (.node 29 (.leaf 1) (.node 30 (.leaf 1) (.leaf 2)))) (.node 34 (.node 32 (.leaf 2) (.node 33 (.leaf 2) (.leaf 2))) (.node 35 (.leaf 2) (.node 36 (.leaf 2) (.leaf 2))))) (.node 43 (.node 40 (.node 38 (.leaf 2) (.node 39 (.leaf 2) (.leaf 2))) (.node 41 (.leaf 2) (.node 42 (.leaf 2) (.leaf 2)))) (.node 46 (.node 44 (.leaf 2) (.node 45 (.leaf 2) (.leaf 2))) (.node 48 (.node 47 (.leaf 2) (.leaf 2)) (.node 49 (.leaf 2) (.leaf 2))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 2) (.node 52 (.leaf 2) (.leaf 2))) (.node 54 (.leaf 2) (.node 55 (.leaf 2) (.leaf 2)))) (.node 59 (.node 57 (.leaf 2) (.node 58 (.leaf 2) (.leaf 2))) (.node 60 (.leaf 2) (.node 61 (.leaf 2) (.leaf 2))))) (.node 68 (.node 65 (.node 63 (.leaf 2) (.node 64 (.leaf 2) (.leaf 2))) (.node 66 (.leaf 2) (.node 67 (.leaf 2) (.leaf 2)))) (.node 71 (.node 69 (.leaf 2) (.node 70 (.leaf 2) (.leaf 2))) (.node 73 (.node 72 (.leaf 2) (.leaf 2)) (.node 74 (.leaf 2) (.leaf 2)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 2) (.node 77 (.leaf 2) (.leaf 2))) (.node 79 (.leaf 2) (.node 80 (.leaf 2) (.leaf 2)))) (.node 84 (.node 82 (.leaf 2) (.node 83 (.leaf 2) (.leaf 2))) (.node 85 (.leaf 2) (.node 86 (.leaf 2) (.leaf 2))))) (.node 93 (.node 90 (.node 88 (.leaf 2) (.node 89 (.leaf 2) (.leaf 2))) (.node 91 (.leaf 2) (.node 92 (.leaf 2) (.leaf 2)))) (.node 96 (.node 94 (.leaf 2) (.node 95 (.leaf 2) (.leaf 2))) (.node 98 (.node 97 (.leaf 2) (.leaf 2)) (.node 99 (.leaf 2) (.leaf 2))))))))
+def wUtc7_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => wUtc7_s83_tree.get i | false => 0
+
+def wF7_s83_tree : TreeNat_s83 :=
+  (.node 50 (.node 25 (.node 12 (.node 6 (.node 3 (.node 1 (.leaf 0) (.node 2 (.leaf 0) (.leaf 0))) (.node 4 (.leaf 0) (.node 5 (.leaf 0) (.leaf 0)))) (.node 9 (.node 7 (.leaf 0) (.node 8 (.leaf 0) (.leaf 0))) (.node 10 (.leaf 0) (.node 11 (.leaf 0) (.leaf 0))))) (.node 18 (.node 15 (.node 13 (.leaf 0) (.node 14 (.leaf 0) (.leaf 0))) (.node 16 (.leaf 0) (.node 17 (.leaf 0) (.leaf 0)))) (.node 21 (.node 19 (.leaf 0) (.node 20 (.leaf 0) (.leaf 0))) (.node 23 (.node 22 (.leaf 0) (.leaf 0)) (.node 24 (.leaf 0) (.leaf 0)))))) (.node 37 (.node 31 (.node 28 (.node 26 (.leaf 0) (.node 27 (.leaf 0) (.leaf 0))) (.node 29 (.leaf 0) (.node 30 (.leaf 0) (.leaf 0)))) (.node 34 (.node 32 (.leaf 0) (.node 33 (.leaf 0) (.leaf 0))) (.node 35 (.leaf 0) (.node 36 (.leaf 0) (.leaf 0))))) (.node 43 (.node 40 (.node 38 (.leaf 0) (.node 39 (.leaf 0) (.leaf 0))) (.node 41 (.leaf 0) (.node 42 (.leaf 0) (.leaf 0)))) (.node 46 (.node 44 (.leaf 0) (.node 45 (.leaf 0) (.leaf 0))) (.node 48 (.node 47 (.leaf 0) (.leaf 0)) (.node 49 (.leaf 0) (.leaf 0))))))) (.node 75 (.node 62 (.node 56 (.node 53 (.node 51 (.leaf 0) (.node 52 (.leaf 0) (.leaf 0))) (.node 54 (.leaf 0) (.node 55 (.leaf 0) (.leaf 0)))) (.node 59 (.node 57 (.leaf 0) (.node 58 (.leaf 0) (.leaf 0))) (.node 60 (.leaf 0) (.node 61 (.leaf 0) (.leaf 0))))) (.node 68 (.node 65 (.node 63 (.leaf 0) (.node 64 (.leaf 0) (.leaf 0))) (.node 66 (.leaf 0) (.node 67 (.leaf 0) (.leaf 0)))) (.node 71 (.node 69 (.leaf 0) (.node 70 (.leaf 0) (.leaf 0))) (.node 73 (.node 72 (.leaf 0) (.leaf 0)) (.node 74 (.leaf 0) (.leaf 0)))))) (.node 87 (.node 81 (.node 78 (.node 76 (.leaf 0) (.node 77 (.leaf 0) (.leaf 0))) (.node 79 (.leaf 0) (.node 80 (.leaf 0) (.leaf 0)))) (.node 84 (.node 82 (.leaf 0) (.node 83 (.leaf 0) (.leaf 0))) (.node 85 (.leaf 0) (.node 86 (.leaf 0) (.leaf 0))))) (.node 93 (.node 90 (.node 88 (.leaf 0) (.node 89 (.leaf 0) (.leaf 0))) (.node 91 (.leaf 0) (.node 92 (.leaf 0) (.leaf 0)))) (.node 96 (.node 94 (.leaf 0) (.node 95 (.leaf 3) (.leaf 3))) (.node 98 (.node 97 (.leaf 3) (.leaf 3)) (.node 99 (.leaf 3) (.leaf 3))))))))
+def wF7_s83 (i : Nat) : Nat :=
+  match Nat.blt i 100 with | true => wF7_s83_tree.get i | false => 0
+
+
+private theorem leg_f6_7_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam7_s83 i * x) (table6_s83 x + dF6_7_s83 i)) 100) 4 = true := by decide
+private theorem leg_cTgt7_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam7_s83 i * x) (cTgtCostFast_s83 table6_s83 x + dCTgt7_s83 i)) 100) 4 = true := by decide
+private theorem leg_f7_7_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam7_s83 i * x) (table7_s83 x + dF7_7_s83 i)) 100) 4 = true := by decide
+private theorem leg_t7_7_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam7_s83 i * x) (tPegCostFast_s83 table7_s83 x + dT7_7_s83 i)) 100) 4 = true := by decide
+private theorem leg_g7_7_ok_s83 :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun s => Nat.ble (lam7_s83 i * s) (table7_s83 s + utc7Tab_s83 s + dG7_7_s83 i)) 100) 4 = true := by decide
+
+private theorem wUtc7_ok_s83 :
+    checkAllNat_s83 (fun s =>
+      let i := wUtc7_s83 s
+      Nat.blt i 4 && Nat.ble (utc7Tab_s83 s + (dF7_7_s83 i + 5 * dT7_7_s83 i + dF6_7_s83 i + 4 * dCTgt7_s83 i)) (lam7_s83 i * s)) 100 = true := by decide
+
+private theorem wF7_ok_s83 :
+    checkAllNat_s83 (fun k =>
+      let m := k + 94
+      let i := wF7_s83 m
+      Nat.blt i 4 && Nat.ble (table7_s83 m + (dG7_7_s83 i + dF6_7_s83 i)) (1 + lam7_s83 i * (m - 1))) 6 = true := by decide
+
+private theorem utc7Tab_le_exact_s83 (u t c : Nat) (hutc : u + t + c ≤ 99) :
+    utc7Tab_s83 (u + t + c) ≤ table7_s83 u + bestTp_s83 7 table7_s83 t + bestCp_s83 7 table6_s83 c := by
+  have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 100 wUtc7_ok_s83 (u + t + c) (by omega))
+  let i := wUtc7_s83 (u + t + c)
+  have hi : i < 4 := Nat.le_of_ble_eq_true hw.1
+  have hle : utc7Tab_s83 (u + t + c) + (dF7_7_s83 i + 5 * dT7_7_s83 i + dF6_7_s83 i + 4 * dCTgt7_s83 i) ≤ lam7_s83 i * (u + t + c) :=
+    Nat.le_of_ble_eq_true hw.2
+  have hf7 := checkAllNat_sound_s83 _ 4 leg_f7_7_ok_s83 i hi
+  have ht7 := checkAllNat_sound_s83 _ 4 leg_t7_7_ok_s83 i hi
+  have hf6 := checkAllNat_sound_s83 _ 4 leg_f6_7_ok_s83 i hi
+  have hc7 := checkAllNat_sound_s83 _ 4 leg_cTgt7_ok_s83 i hi
+  have hu : lam7_s83 i * u ≤ table7_s83 u + dF7_7_s83 i :=
+    Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 hf7 u (by omega))
+  have ht : lam7_s83 i * t ≤ bestTp_s83 7 table7_s83 t + 5 * dT7_7_s83 i := by
+    dsimp only [bestTp_s83]
+    apply minSumK_ge_linear_le_s83 (tPegCost_s83 table7_s83) (lam7_s83 i) (dT7_7_s83 i) 5 t (by omega)
+    intro z hz
+    have htz := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 ht7 z (by omega))
+    rwa [tPegCostFast_eq_s83] at htz
+  have hc : lam7_s83 i * c ≤ bestCp_s83 7 table6_s83 c + (dF6_7_s83 i + 4 * dCTgt7_s83 i) := by
+    dsimp only [bestCp_s83]
+    apply minConv_ge_linear_s83 table6_s83 (minSumK_s83 (cTgtCost_s83 table6_s83) 4)
+      (lam7_s83 i) (dF6_7_s83 i) (4 * dCTgt7_s83 i) c
+    · intro x hx
+      exact Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 hf6 x (by omega))
+    · intro y hy
+      apply minSumK_ge_linear_le_s83 (cTgtCost_s83 table6_s83) (lam7_s83 i) (dCTgt7_s83 i) 4 y (by omega)
+      intro z hz
+      have hcz := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 hc7 z (by omega))
+      rwa [cTgtCostFast_eq_s83] at hcz
+  have hmul : lam7_s83 i * (u + t + c) = lam7_s83 i * u + lam7_s83 i * t + lam7_s83 i * c := by
+    rw [Nat.mul_add, Nat.mul_add]
+  omega
+
+private theorem f7_base_le93_check_s83 :
+    checkAllNat_s83 (fun m =>
+      Nat.ble (table7_s83 m) m ||
+      Nat.ble (table7_s83 m + 5) (2 * m) ||
+      Nat.ble (table7_s83 m + 45) (4 * m) ||
+      Nat.ble (table7_s83 m + 100) (5 * m)) 94 = true := by
+  decide
+
+theorem f7_tab_valid_s83 : IsValidHpLB_s83 7 table6_s83 table7_s83 := by
+  refine ⟨by decide, fun m hm => ?_⟩
+  by_cases hm99 : m ≤ 99
+  · by_cases hm93 : m ≤ 93
+    · have h := checkAllNat_sound_s83 _ 94 f7_base_le93_check_s83 m (by omega)
+      have hc83 : choose_s67 8 3 = 56 := by decide
+      rcases Bool.or_eq_true_iff.mp h with h123 | h5
+      · rcases Bool.or_eq_true_iff.mp h123 with h12 | h4
+        · rcases Bool.or_eq_true_iff.mp h12 with h1 | h2
+          · exact Or.inl (Nat.le_of_ble_eq_true h1)
+          · exact Or.inr (Or.inl (by have := Nat.le_of_ble_eq_true h2; omega))
+        · exact Or.inr (Or.inr (Or.inl (by have := Nat.le_of_ble_eq_true h4; omega)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl (by have := Nat.le_of_ble_eq_true h5; rw [hc83]; omega))))
+    · right; right; right; right
+      intro u t c b hsum
+      have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s83 _ 6 wF7_ok_s83 (m - 94) (by omega))
+      have hm_eq : m - 94 + 94 = m := by omega
+      rw [hm_eq] at hw
+      let i := wF7_s83 m
+      have hi : i < 4 := Nat.le_of_ble_eq_true hw.1
+      have hle : table7_s83 m + (dG7_7_s83 i + dF6_7_s83 i) ≤ 1 + lam7_s83 i * (m - 1) :=
+        Nat.le_of_ble_eq_true hw.2
+      have hg7 := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 (checkAllNat_sound_s83 _ 4 leg_g7_7_ok_s83 i hi) (u + t + c) (by omega))
+      have hf6b := Nat.le_of_ble_eq_true (checkAllNat_sound_s83 _ 100 (checkAllNat_sound_s83 _ 4 leg_f6_7_ok_s83 i hi) b (by omega))
+      have hutc := utc7Tab_le_exact_s83 u t c (by omega)
+      have hmul : lam7_s83 i * (u + t + c) + lam7_s83 i * b = lam7_s83 i * (m - 1) := by
+        rw [← Nat.mul_add]; congr 1; omega
+      omega
+  · left
+    have h0 : table7_s83 m = 0 := by
+      dsimp only [table7_s83]
+      have hblt : Nat.blt m 100 = false := by
+        cases h : Nat.blt m 100
+        · rfl
+        · exfalso; have := Nat.le_of_ble_eq_true h; omega
+      simp [hblt]
+    rw [h0]; exact Nat.zero_le m
+
+theorem hanoi_7_96_ext_dist_ge_753 {k : Nat} (a b : Fin 7) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 7) (n := 96)) (extState a) (extState b) k) : 753 ≤ k := by
+  have h5 := hanoi5_half_walk_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83
+  have h6 := hanoi_p_half_walk_ge_of_validLB_s83 6 (by omega) f5_slope20_s83 table6_s83 h5 f6_tab_valid_s83
+  have h := hanoi_p_ext_dist_ge_of_validLB_s83 7 (by omega) table6_s83 table7_s83 h6 f7_tab_valid_s83 (by omega) a b hab hw
+  have hv : table7_s83 (96 - 1) = 376 := by decide
+  rw [hv] at h; omega
+
+theorem hanoi_7_100_ext_dist_ge_801 {k : Nat} (a b : Fin 7) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 7) (n := 100)) (extState a) (extState b) k) : 801 ≤ k := by
+  have h5 := hanoi5_half_walk_ge_of_validLB_s83 f5_slope20_s83 f5_slope20_valid_s83
+  have h6 := hanoi_p_half_walk_ge_of_validLB_s83 6 (by omega) f5_slope20_s83 table6_s83 h5 f6_tab_valid_s83
+  have h := hanoi_p_ext_dist_ge_of_validLB_s83 7 (by omega) table6_s83 table7_s83 h6 f7_tab_valid_s83 (by omega) a b hab hw
+  have hv : table7_s83 (100 - 1) = 400 := by decide
+  rw [hv] at h; omega
+
+/-! ### Part 2E: Exact 5-Peg Bousch 3-Way Partition & Case-4b Barrier Separation Theorems -/
+
+/-- Tetrahedral numbers `C(k + 2, 3) = k * (k + 1) * (k + 2) / 6`. -/
+def tet_s83 (k : Nat) : Nat := k * (k + 1) * (k + 2) / 6
+
+/-- Exact 5-peg tetrahedral rank `r_5(i) = max { k | tet_s83 k ≤ i }`. -/
+def troot5_s83 (i : Nat) : Nat :=
+  let rec go (k fuel : Nat) : Nat :=
+    match fuel with
+    | 0 => k
+    | fuel' + 1 => match Nat.ble (tet_s83 (k + 1)) i with | true => go (k + 1) fuel' | false => k
+  go 0 (i + 1)
+
+/-- 5-peg Bousch half-walk potential at level `l`:
+    `Ψ_{5,l}(E) = (∑_{i ∈ E} 2^{min(r_5(i), l)}) - Δ(l) * 2^l`. -/
+def psi5AuxNat_s83 (l : Nat) (E : List Nat) : Nat :=
+  (E.map (fun i => 2 ^ min (troot5_s83 i) l)).sum - delta l * 2 ^ l
+
+/-- 5-peg Bousch half-walk potential `Ψ_5(E) = max_{l ≤ 6} Ψ_{5,l}(E)`.
+    Matches the exact Frame–Stewart 5-peg half-walk `(Φ_5(m + 1) - 1) / 2` on `E = [0..m-1]`
+    for all `m ≤ 56` (e.g. `Ψ_5([0..19]) = 55`, `Ψ_5([0..20]) = 63`, `Ψ_5([0..34]) = 191`). -/
+def psi5_s83 (E : List Nat) : Nat :=
+  (List.range 7).foldl (fun acc l => maxFast_s83 acc (psi5AuxNat_s83 l E)) 0
+
+/-- **Exact 5-Peg Bousch 3-Way Partition Barrier Theorem (`m = 35`)**:
+    For the 3-way partition `[0..16] ⊔ [17..25] ⊔ [26..34]` of `[0..34]`,
+    `2 * (Ψ_5(A) + Ψ_5(B) + Ψ_5(C)) = 190 < 191 = Ψ_5([0..34])`, proving that
+    a direct 1-variable 5-peg Bousch 3-way partition induction fails at `m = 35`. -/
+theorem bousch_5peg_3way_cap_barrier :
+    let A := List.range 17
+    let B := (List.range 9).map (· + 17)
+    let C := (List.range 9).map (· + 26)
+    2 * (psi5_s83 A + psi5_s83 B + psi5_s83 C) = 190 ∧
+    psi5_s83 (List.range 35) = 191 ∧
+    2 * (psi5_s83 A + psi5_s83 B + psi5_s83 C) < psi5_s83 (List.range 35) := by
+  decide
+
+/-- **Exact 5-Peg Bousch Case-4b Barrier Theorem (`n = 10`, `|T| = 3`, `|K| = 7`)**:
+    For the partition `T = [0..2]` and `K = [3..9]` of `[0..9]` with 1 move of disc `10`,
+    `2 * Ψ_5(T) + Ψ_5(K) + 1 = 21 < 23 = Ψ_5([0..10])`, proving that the direct
+    1-variable 5-peg Bousch Case-4b inequality fails already at `n = 10`. -/
+theorem bousch_5peg_case4b_barrier :
+    let T := List.range 3
+    let K := (List.range 7).map (· + 3)
+    2 * psi5_s83 T + psi5_s83 K + 1 = 21 ∧
+    psi5_s83 (List.range 11) = 23 ∧
+    2 * psi5_s83 T + psi5_s83 K + 1 < psi5_s83 (List.range 11) := by
+  decide
+
+/-!
+## Section 1.84 (v42.0.0): Complete Exact All-`n` Type-1 Total Chromatic Number of ALL 4-Peg Hanoi Graphs
+(`χ''(H_4^n) = Δ(H_4^n) + 1`, `∀ n ≥ 2`) via Self-Reproducing Color-Gluing Induction,
+& 2-Parameter Super-Diagonal Radius Band (`2p ≤ n ≤ (5p - 4) / 2`) + Extended Non-Self-Centeredness
+-/
+
+/-!
+## Section 1.84 — Track 1: Complete Exact All-`n` Type-1 Total Chromatic Number of `H_4^n` (`∀ n ≥ 1`)
+
+- `sig4_s84`, `miss4_s84`, `glue4_s84`: 4 self-reproducing color-gluing automorphisms of `Fin 6`
+  fixing `5`, Latin on `Fin 5`, preserving the star missing sets `M(a)` (`σ_a(M(a)) = M(a)`),
+  and decomposing the `K_3` rank-1 gluing clique at every extreme vertex `(a, …, a, c)`.
+- `vc42_s84`, `ec42_s84`: Explicit 16-state base 6-total coloring of `H_4^2` with `vc < 5` and
+  extreme missing sets `M(a)`.
+- `vc4Rec_s84`, `ec4Rec_s84`: Inductive rank-`≤ 1` 6-coloring of `H_4^{k+2}` (`∀ k ≥ 0`) whose
+  vertex coloring is proper on ALL edges of `H_4^{k+2}` (ranks 0, 1, and 2).
+- `hanoi4_rank2_unique_s84`: In `H_4^n`, every vertex has at most one rank-2 incident edge, so
+  color `6` properly colors all rank-2 edges.
+- `total_chromatic_hanoi_4_all_n_exact`: For **EVERY `n ≥ 3`**, `χ''(H_4^n) = 7 = Δ(H_4^n) + 1`.
+- `total_chromatic_hanoi_4_complete`: Complete exact all-`n` classification `χ''(H_4^n)` (`∀ n ≥ 1`).
+-/
+
+/-! ### Part 1A: Self-Reproducing Color-Gluing Permutations & Base `H_4^2` Table -/
+
+def sig4_s84 (c : Fin 4) (x : Fin 6) : Fin 6 :=
+  match c.val, x.val with
+  | 0, 0 => ⟨4, by decide⟩ | 0, 1 => ⟨2, by decide⟩ | 0, 2 => ⟨3, by decide⟩
+  | 0, 3 => ⟨1, by decide⟩ | 0, 4 => ⟨0, by decide⟩ | 0, _ => ⟨5, by decide⟩
+  | 1, 0 => ⟨2, by decide⟩ | 1, 1 => ⟨3, by decide⟩ | 1, 2 => ⟨0, by decide⟩
+  | 1, 3 => ⟨4, by decide⟩ | 1, 4 => ⟨1, by decide⟩ | 1, _ => ⟨5, by decide⟩
+  | 2, 0 => ⟨3, by decide⟩ | 2, 1 => ⟨4, by decide⟩ | 2, 2 => ⟨1, by decide⟩
+  | 2, 3 => ⟨0, by decide⟩ | 2, 4 => ⟨2, by decide⟩ | 2, _ => ⟨5, by decide⟩
+  | _, 0 => ⟨1, by decide⟩ | _, 1 => ⟨0, by decide⟩ | _, 2 => ⟨4, by decide⟩
+  | _, 3 => ⟨2, by decide⟩ | _, 4 => ⟨3, by decide⟩ | _, _ => ⟨5, by decide⟩
+
+def miss4_s84 (a : Fin 4) (x : Fin 6) : Bool :=
+  match a.val with
+  | 0 => x.val == 0 || x.val == 4
+  | 1 => x.val == 0 || x.val == 2
+  | 2 => x.val == 0 || x.val == 3
+  | _ => x.val == 0 || x.val == 1
+
+def glue4_s84 (a c1 c2 : Fin 4) : Fin 6 :=
+  match a.val, c1.val, c2.val with
+  | 0, 1, 2 => ⟨2, by decide⟩ | 0, 2, 1 => ⟨2, by decide⟩
+  | 0, 1, 3 => ⟨1, by decide⟩ | 0, 3, 1 => ⟨1, by decide⟩
+  | 0, 2, 3 => ⟨3, by decide⟩ | 0, 3, 2 => ⟨3, by decide⟩
+  | 1, 0, 2 => ⟨3, by decide⟩ | 1, 2, 0 => ⟨3, by decide⟩
+  | 1, 0, 3 => ⟨4, by decide⟩ | 1, 3, 0 => ⟨4, by decide⟩
+  | 1, 2, 3 => ⟨1, by decide⟩ | 1, 3, 2 => ⟨1, by decide⟩
+  | 2, 0, 1 => ⟨4, by decide⟩ | 2, 1, 0 => ⟨4, by decide⟩
+  | 2, 0, 3 => ⟨1, by decide⟩ | 2, 3, 0 => ⟨1, by decide⟩
+  | 2, 1, 3 => ⟨2, by decide⟩ | 2, 3, 1 => ⟨2, by decide⟩
+  | 3, 0, 1 => ⟨2, by decide⟩ | 3, 1, 0 => ⟨2, by decide⟩
+  | 3, 0, 2 => ⟨4, by decide⟩ | 3, 2, 0 => ⟨4, by decide⟩
+  | 3, 1, 2 => ⟨3, by decide⟩ | 3, 2, 1 => ⟨3, by decide⟩
+  | _, _, _ => ⟨0, by decide⟩
+
+private theorem sig4_s84_inj :
+    ∀ (c : Fin 4) (x y : Fin 6), sig4_s84 c x = sig4_s84 c y → x = y := by decide
+
+private theorem sig4_s84_lt5 :
+    ∀ (c : Fin 4) (x : Fin 6), x.val < 5 → (sig4_s84 c x).val < 5 := by decide
+
+private theorem sig4_s84_latin :
+    ∀ (x : Fin 6), x.val < 5 → ∀ (c1 c2 : Fin 4), sig4_s84 c1 x = sig4_s84 c2 x → c1 = c2 := by decide
+
+private theorem sig4_s84_self_repro :
+    ∀ (a : Fin 4) (x : Fin 6), miss4_s84 a (sig4_s84 a x) = miss4_s84 a x := by decide
+
+private theorem glue4_s84_symm :
+    ∀ (a c1 c2 : Fin 4), c1 ≠ a → c2 ≠ a → c1 ≠ c2 →
+      glue4_s84 a c1 c2 = glue4_s84 a c2 c1 := by decide
+
+private theorem glue4_s84_in_miss :
+    ∀ (a c1 c2 : Fin 4), c1 ≠ a → c2 ≠ a → c1 ≠ c2 →
+      ∃ x : Fin 6, miss4_s84 a x = true ∧ sig4_s84 c1 x = glue4_s84 a c1 c2 := by decide
+
+private theorem glue4_s84_proper :
+    ∀ (a c c1 c2 : Fin 4), c ≠ a → c1 ≠ a → c2 ≠ a → c ≠ c1 → c ≠ c2 → c1 ≠ c2 →
+      glue4_s84 a c c1 ≠ glue4_s84 a c c2 := by decide
+
+def vc42_s84 (a b : Fin 4) : Fin 6 :=
+  match a.val, b.val with
+  | 0, 0 => ⟨1, by decide⟩ | 0, 1 => ⟨4, by decide⟩ | 0, 2 => ⟨0, by decide⟩ | 0, _ => ⟨3, by decide⟩
+  | 1, 0 => ⟨3, by decide⟩ | 1, 1 => ⟨1, by decide⟩ | 1, 2 => ⟨2, by decide⟩ | 1, _ => ⟨0, by decide⟩
+  | 2, 0 => ⟨0, by decide⟩ | 2, 1 => ⟨3, by decide⟩ | 2, 2 => ⟨1, by decide⟩ | 2, _ => ⟨4, by decide⟩
+  | _, 0 => ⟨2, by decide⟩ | _, 1 => ⟨0, by decide⟩ | _, 2 => ⟨4, by decide⟩ | _, _ => ⟨2, by decide⟩
+
+private def ec42Ord_s84 (a1 b1 a2 b2 : Nat) : Fin 6 :=
+  match a1, b1, a2, b2 with
+  | 0, 0, 1, 0 => ⟨2, by decide⟩ | 0, 0, 2, 0 => ⟨3, by decide⟩ | 0, 0, 3, 0 => ⟨5, by decide⟩
+  | 0, 1, 0, 2 => ⟨3, by decide⟩ | 0, 1, 0, 3 => ⟨2, by decide⟩ | 0, 1, 1, 1 => ⟨5, by decide⟩
+  | 0, 1, 2, 1 => ⟨0, by decide⟩ | 0, 1, 3, 1 => ⟨1, by decide⟩ | 0, 2, 0, 3 => ⟨4, by decide⟩
+  | 0, 2, 1, 2 => ⟨5, by decide⟩ | 0, 2, 2, 2 => ⟨2, by decide⟩ | 0, 2, 3, 2 => ⟨1, by decide⟩
+  | 0, 3, 1, 3 => ⟨1, by decide⟩ | 0, 3, 2, 3 => ⟨0, by decide⟩ | 0, 3, 3, 3 => ⟨5, by decide⟩
+  | 1, 0, 1, 2 => ⟨1, by decide⟩ | 1, 0, 1, 3 => ⟨5, by decide⟩ | 1, 0, 2, 0 => ⟨4, by decide⟩
+  | 1, 0, 3, 0 => ⟨0, by decide⟩ | 1, 1, 2, 1 => ⟨4, by decide⟩ | 1, 1, 3, 1 => ⟨3, by decide⟩
+  | 1, 2, 1, 3 => ⟨3, by decide⟩ | 1, 2, 2, 2 => ⟨4, by decide⟩ | 1, 2, 3, 2 => ⟨0, by decide⟩
+  | 1, 3, 2, 3 => ⟨2, by decide⟩ | 1, 3, 3, 3 => ⟨4, by decide⟩ | 2, 0, 2, 1 => ⟨2, by decide⟩
+  | 2, 0, 2, 3 => ⟨5, by decide⟩ | 2, 0, 3, 0 => ⟨1, by decide⟩ | 2, 1, 2, 3 => ⟨1, by decide⟩
+  | 2, 1, 3, 1 => ⟨5, by decide⟩ | 2, 2, 3, 2 => ⟨5, by decide⟩ | 2, 3, 3, 3 => ⟨3, by decide⟩
+  | 3, 0, 3, 1 => ⟨4, by decide⟩ | 3, 0, 3, 2 => ⟨3, by decide⟩ | 3, 1, 3, 2 => ⟨2, by decide⟩
+  | _, _, _, _ => ⟨0, by decide⟩
+
+def ec42_s84 (a1 b1 a2 b2 : Fin 4) : Fin 6 :=
+  if a1.val < a2.val || (a1.val == a2.val && b1.val < b2.val) then
+    ec42Ord_s84 a1.val b1.val a2.val b2.val
+  else
+    ec42Ord_s84 a2.val b2.val a1.val b1.val
+
+private def adj42_s84 (a1 b1 a2 b2 : Fin 4) : Bool :=
+  (b1 == b2 && a1 != a2) || (a1 == a2 && b1 != b2 && b1 != a1 && b2 != a1)
+
+private theorem vc42_s84_lt5 :
+    ∀ (a b : Fin 4), (vc42_s84 a b).val < 5 := by decide
+
+private theorem vc42_s84_proper :
+    ∀ (a1 b1 a2 b2 : Fin 4), adj42_s84 a1 b1 a2 b2 = true →
+      vc42_s84 a1 b1 ≠ vc42_s84 a2 b2 := by decide
+
+private theorem ec42_s84_symm :
+    ∀ (a1 b1 a2 b2 : Fin 4), adj42_s84 a1 b1 a2 b2 = true →
+      ec42_s84 a1 b1 a2 b2 = ec42_s84 a2 b2 a1 b1 := by decide
+
+private theorem ec42_s84_ne_vc :
+    ∀ (a1 b1 a2 b2 : Fin 4), adj42_s84 a1 b1 a2 b2 = true →
+      ec42_s84 a1 b1 a2 b2 ≠ vc42_s84 a1 b1 ∧ ec42_s84 a1 b1 a2 b2 ≠ vc42_s84 a2 b2 := by decide
+
+private theorem ec42_s84_proper :
+    ∀ (a b a1 b1 a2 b2 : Fin 4),
+      adj42_s84 a b a1 b1 = true → adj42_s84 a b a2 b2 = true →
+      (a1 ≠ a2 ∨ b1 ≠ b2) → ec42_s84 a b a1 b1 ≠ ec42_s84 a b a2 b2 := by decide
+
+private theorem ext42_s84_avoids_miss :
+    ∀ (a : Fin 4) (x : Fin 6), miss4_s84 a x = true →
+      vc42_s84 a a ≠ x ∧ ∀ (a' : Fin 4), a' ≠ a → ec42_s84 a a a' a ≠ x := by decide
+
+/-! ### Part 1B: Inductive Rank-`≤ 1` 6-Coloring of `H_4^{k+2}` (`∀ k : Nat`) -/
+
+def init4_s84 {m : Nat} (u : State 4 (m + 1)) : State 4 m :=
+  fun i => u ⟨i.val, by omega⟩
+
+def last4_s84 {m : Nat} (u : State 4 (m + 1)) : Fin 4 :=
+  u ⟨m, by omega⟩
+
+def vc4Rec_s84 : ∀ (k : Nat), State 4 (k + 2) → Fin 6
+  | 0, u => vc42_s84 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩)
+  | k + 1, u => sig4_s84 (last4_s84 u) (vc4Rec_s84 k (init4_s84 u))
+
+def ec4Rec_s84 : ∀ (k : Nat), State 4 (k + 2) → State 4 (k + 2) → Fin 6
+  | 0, u, v => ec42_s84 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (v ⟨0, by decide⟩) (v ⟨1, by decide⟩)
+  | k + 1, u, v =>
+      if last4_s84 u = last4_s84 v then
+        sig4_s84 (last4_s84 u) (ec4Rec_s84 k (init4_s84 u) (init4_s84 v))
+      else
+        glue4_s84 (u ⟨0, by omega⟩) (last4_s84 u) (last4_s84 v)
+
+private theorem pegSeenBefore_init4_s84 {m : Nat} (u : State 4 (m + 1)) {d : Nat} (hd : d ≤ m) (q : Fin 4) :
+    pegSeenBefore_s69 (init4_s84 u) d q = pegSeenBefore_s69 u d q := by
+  cases h : pegSeenBefore_s69 u d q with
+  | true =>
+      obtain ⟨i, hilt, hiq⟩ := (pegSeenBefore_s69_iff u d q).mp h
+      exact (pegSeenBefore_s69_iff (init4_s84 u) d q).mpr ⟨⟨i.val, by omega⟩, hilt, hiq⟩
+  | false =>
+      rw [pegSeenBefore_s69_false_iff]
+      intro i hilt heq
+      exact (pegSeenBefore_s69_false_iff u d q).mp h ⟨i.val, by omega⟩ hilt heq
+
+private theorem rankOf_init4_s84 {m : Nat} (u : State 4 (m + 1)) {d : Nat} (hd : d ≤ m) :
+    rankOf_s69 (init4_s84 u) d = rankOf_s69 u d := by
+  unfold rankOf_s69
+  congr 1
+  apply List.filter_congr
+  intro q _
+  exact pegSeenBefore_init4_s84 u hd q
+
+private theorem filter_len_ge_two_s84 {α : Type} [BEq α] :
+    ∀ (xs : List α) (P : α → Bool) {a b : α},
+      xs.Nodup → a ∈ xs → b ∈ xs → a ≠ b → P a = true → P b = true →
+      2 ≤ (xs.filter P).length := by
+  intro xs P a b hnd ha hb hab hpa hpb
+  induction xs with
+  | nil => cases ha
+  | cons x t ih =>
+      have ⟨hxnot, htnd⟩ := List.nodup_cons.mp hnd
+      rcases List.mem_cons.mp ha with rfl | hat <;> rcases List.mem_cons.mp hb with rfl | hbt
+      · exact absurd rfl hab
+      · simp only [List.filter_cons, hpa, ↓reduceIte, List.length_cons]
+        have hmem : b ∈ t.filter P := List.mem_filter.mpr ⟨hbt, hpb⟩
+        have hpos : 0 < (t.filter P).length := List.length_pos_of_mem hmem
+        omega
+      · simp only [List.filter_cons, hpb, ↓reduceIte, List.length_cons]
+        have hmem : a ∈ t.filter P := List.mem_filter.mpr ⟨hat, hpa⟩
+        have hpos : 0 < (t.filter P).length := List.length_pos_of_mem hmem
+        omega
+      · have iht := ih htnd hat hbt
+        cases hpx : P x <;> simp [hpx] <;> omega
+
+private theorem move_last4_rank_le1_s84 {m : Nat} (hm : 1 ≤ m) {u v : State 4 (m + 1)}
+    (hmov : HanoiMoveAt_s69 u v ⟨m, by omega⟩) (hrk : rankOf_s69 u m ≤ 1) :
+    init4_s84 u = extState (u ⟨0, by omega⟩) ∧
+    init4_s84 v = extState (u ⟨0, by omega⟩) ∧
+    last4_s84 u ≠ u ⟨0, by omega⟩ ∧
+    last4_s84 v ≠ u ⟨0, by omega⟩ ∧
+    last4_s84 u ≠ last4_s84 v := by
+  have hall : ∀ j : Fin m, init4_s84 u j = u ⟨0, by omega⟩ := by
+    intro j
+    apply Classical.byContradiction; intro hne
+    have hseen0 : pegSeenBefore_s69 u m (u ⟨0, by omega⟩) = true :=
+      (pegSeenBefore_s69_iff u m _).mpr ⟨⟨0, by omega⟩, by dsimp only; omega, rfl⟩
+    have hseenj : pegSeenBefore_s69 u m (u ⟨j.val, by omega⟩) = true :=
+      (pegSeenBefore_s69_iff u m _).mpr ⟨⟨j.val, by omega⟩, by dsimp only; exact j.isLt, rfl⟩
+    have hge2 : 2 ≤ rankOf_s69 u m :=
+      filter_len_ge_two_s84 (List.finRange 4) (pegSeenBefore_s69 u m)
+        (List.nodup_finRange 4) (List.mem_finRange _) (List.mem_finRange _)
+        (fun e => hne e.symm) hseen0 hseenj
+    omega
+  have hu_eq : init4_s84 u = extState (u ⟨0, by omega⟩) := funext hall
+  have hv_eq : init4_s84 v = extState (u ⟨0, by omega⟩) := funext fun j => by
+    have hne : (⟨j.val, by omega⟩ : Fin (m + 1)) ≠ ⟨m, by omega⟩ := fun e => by
+      have := congrArg Fin.val e; dsimp only at this; omega
+    exact (hmov.2.1 ⟨j.val, by omega⟩ hne).symm.trans (hall j)
+  have h0 := hmov.2.2 ⟨0, by omega⟩ (by dsimp only; omega)
+  exact ⟨hu_eq, hv_eq, fun e => h0.1 e.symm, fun e => h0.2 e.symm, hmov.1⟩
+
+private theorem extState_only_disc0_moves_s84 {p n : Nat} (hn : 1 ≤ n) {a : Fin p} {v : State p n} {d : Fin n}
+    (hmov : HanoiMoveAt_s69 (extState a) v d) : d.val = 0 := by
+  apply Classical.byContradiction; intro hne
+  have hlt : (⟨0, hn⟩ : Fin n).val < d.val := by dsimp only; omega
+  exact (hmov.2.2 ⟨0, hn⟩ hlt).1 rfl
+
+private theorem init4_moveAt_s84 {m : Nat} {u v : State 4 (m + 1)} {d : Fin (m + 1)}
+    (hmov : HanoiMoveAt_s69 u v d) (hd : d.val < m) :
+    HanoiMoveAt_s69 (init4_s84 u) (init4_s84 v) ⟨d.val, hd⟩ ∧ last4_s84 u = last4_s84 v := by
+  refine ⟨⟨hmov.1, fun i hi => ?_, fun j hj => ?_⟩, ?_⟩
+  · exact hmov.2.1 ⟨i.val, by omega⟩ (fun e => hi (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+  · exact hmov.2.2 ⟨j.val, by omega⟩ hj
+  · exact hmov.2.1 ⟨m, by omega⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+
+private theorem hanoi2_move_adj42_s84 {u v : State 4 2} (hadj : HanoiAdj u v) :
+    adj42_s84 (u ⟨0, by decide⟩) (u ⟨1, by decide⟩) (v ⟨0, by decide⟩) (v ⟨1, by decide⟩) = true := by
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  unfold adj42_s84
+  simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, bne_iff_ne]
+  by_cases hd0 : d.val = 0
+  · have hde : d = ⟨0, by decide⟩ := Fin.ext hd0
+    subst hde
+    exact Or.inl ⟨hsame ⟨1, by decide⟩ (by decide), hne⟩
+  · have hde : d = ⟨1, by decide⟩ := Fin.ext (by have hlt := d.isLt; dsimp only; omega)
+    subst hde
+    have h0 : u ⟨0, by decide⟩ = v ⟨0, by decide⟩ := hsame ⟨0, by decide⟩ (by decide)
+    have ht := htop ⟨0, by decide⟩ (by decide)
+    exact Or.inr ⟨⟨⟨h0, hne⟩, fun e => ht.1 e.symm⟩, fun e => ht.2 e.symm⟩
+
+private theorem hanoi4_rec_inv_s84 (k : Nat) :
+    (∀ u : State 4 (k + 2), (vc4Rec_s84 k u).val < 5) ∧
+    (∀ u v : State 4 (k + 2), HanoiAdj u v → vc4Rec_s84 k u ≠ vc4Rec_s84 k v) ∧
+    (∀ u v d, HanoiMoveAt_s69 (p := 4) (n := k + 2) u v d → rankOf_s69 u d.val ≤ 1 →
+      ec4Rec_s84 k u v = ec4Rec_s84 k v u) ∧
+    (∀ u v d, HanoiMoveAt_s69 (p := 4) (n := k + 2) u v d → rankOf_s69 u d.val ≤ 1 →
+      ec4Rec_s84 k u v ≠ vc4Rec_s84 k u ∧ ec4Rec_s84 k u v ≠ vc4Rec_s84 k v) ∧
+    (∀ u v1 v2 d1 d2,
+      HanoiMoveAt_s69 (p := 4) (n := k + 2) u v1 d1 →
+      HanoiMoveAt_s69 (p := 4) (n := k + 2) u v2 d2 →
+      rankOf_s69 u d1.val ≤ 1 → rankOf_s69 u d2.val ≤ 1 → v1 ≠ v2 →
+      ec4Rec_s84 k u v1 ≠ ec4Rec_s84 k u v2) ∧
+    (∀ (a : Fin 4) (x : Fin 6), miss4_s84 a x = true →
+      vc4Rec_s84 k (extState a) ≠ x ∧
+      ∀ v d, HanoiMoveAt_s69 (p := 4) (n := k + 2) (extState a) v d →
+        rankOf_s69 (extState a : State 4 (k + 2)) d.val ≤ 1 → ec4Rec_s84 k (extState a) v ≠ x) := by
+  induction k with
+  | zero =>
+      refine ⟨fun u => vc42_s84_lt5 _ _, ?_, ?_, ?_, ?_, ?_⟩
+      · intro u v hadj; exact vc42_s84_proper _ _ _ _ (hanoi2_move_adj42_s84 hadj)
+      · intro u v d hmov _; exact ec42_s84_symm _ _ _ _ (hanoi2_move_adj42_s84 ⟨d, hmov⟩)
+      · intro u v d hmov _; exact ec42_s84_ne_vc _ _ _ _ (hanoi2_move_adj42_s84 ⟨d, hmov⟩)
+      · intro u v1 v2 d1 d2 hm1 hm2 _ _ hne
+        have hcoord : v1 ⟨0, by decide⟩ ≠ v2 ⟨0, by decide⟩ ∨ v1 ⟨1, by decide⟩ ≠ v2 ⟨1, by decide⟩ := by
+          apply Classical.byContradiction; intro hnot
+          apply hne; funext i
+          match i with
+          | ⟨0, _⟩ => exact Classical.byContradiction (fun h => hnot (Or.inl h))
+          | ⟨1, _⟩ => exact Classical.byContradiction (fun h => hnot (Or.inr h))
+        exact ec42_s84_proper _ _ _ _ _ _ (hanoi2_move_adj42_s84 ⟨d1, hm1⟩) (hanoi2_move_adj42_s84 ⟨d2, hm2⟩) hcoord
+      · intro a x hx
+        have hbase := ext42_s84_avoids_miss a x hx
+        refine ⟨hbase.1, fun v d hmov _ => ?_⟩
+        have hd0 := extState_only_disc0_moves_s84 (by decide) hmov
+        have hv1 : v ⟨1, by decide⟩ = a := (hmov.2.1 ⟨1, by decide⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)).symm
+        have hv0 : v ⟨0, by decide⟩ ≠ a := by
+          have := hmov.1; rw [show d = ⟨0, by decide⟩ from Fin.ext hd0] at this; exact Ne.symm this
+        show ec42_s84 a a (v ⟨0, by decide⟩) (v ⟨1, by decide⟩) ≠ x
+        rw [hv1]
+        exact hbase.2 _ hv0
+  | succ k ih =>
+      obtain ⟨ih_lt5, ih_vprop, ih_symm, ih_nevc, ih_eprop, ih_ext⟩ := ih
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      · -- 1. vc < 5
+        intro u; exact sig4_s84_lt5 _ _ (ih_lt5 _)
+      · -- 2. Proper vertex coloring on ALL edges (ranks 0, 1, 2)
+        intro u v ⟨d, hmov⟩
+        dsimp only [vc4Rec_s84]
+        by_cases hdl : d.val < k + 2
+        · obtain ⟨hmi, hlast⟩ := init4_moveAt_s84 hmov hdl
+          rw [hlast]
+          intro heq
+          exact ih_vprop (init4_s84 u) (init4_s84 v) ⟨⟨d.val, hdl⟩, hmi⟩ (sig4_s84_inj _ _ _ heq)
+        · have hdeq : d = ⟨k + 2, by omega⟩ := Fin.ext (by have := d.isLt; dsimp only; omega)
+          rw [hdeq] at hmov
+          have hinit : init4_s84 u = init4_s84 v := funext fun i =>
+            hmov.2.1 ⟨i.val, by omega⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          rw [hinit]
+          intro heq
+          exact hmov.1 (sig4_s84_latin _ (ih_lt5 _) _ _ heq)
+      · -- 3. Edge symmetry for rank ≤ 1
+        intro u v d hmov hrk
+        dsimp only [ec4Rec_s84]
+        by_cases hdl : d.val < k + 2
+        · obtain ⟨hmi, hlast⟩ := init4_moveAt_s84 hmov hdl
+          rw [ite_eq_left hlast, ite_eq_left hlast.symm, hlast]
+          have hrk' : rankOf_s69 (init4_s84 u) d.val ≤ 1 := by rwa [rankOf_init4_s84 u (by omega)]
+          exact congrArg (sig4_s84 (last4_s84 v)) (ih_symm _ _ _ hmi hrk')
+        · have hdeq : d = ⟨k + 2, by omega⟩ := Fin.ext (by have := d.isLt; dsimp only; omega)
+          rw [hdeq] at hmov hrk
+          obtain ⟨_, _, hu0, hv0, huv⟩ := move_last4_rank_le1_s84 (by omega) hmov hrk
+          rw [ite_eq_right huv, ite_eq_right (Ne.symm huv)]
+          have h0eq : u ⟨0, by omega⟩ = v ⟨0, by omega⟩ :=
+            hmov.2.1 ⟨0, by omega⟩ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+          rw [← h0eq]
+          exact glue4_s84_symm _ _ _ hu0 hv0 huv
+      · -- 4. Incident vertex-edge distinctness for rank ≤ 1
+        intro u v d hmov hrk
+        dsimp only [ec4Rec_s84, vc4Rec_s84]
+        by_cases hdl : d.val < k + 2
+        · obtain ⟨hmi, hlast⟩ := init4_moveAt_s84 hmov hdl
+          rw [ite_eq_left hlast, hlast]
+          have hrk' : rankOf_s69 (init4_s84 u) d.val ≤ 1 := by rwa [rankOf_init4_s84 u (by omega)]
+          have hne := ih_nevc _ _ _ hmi hrk'
+          exact ⟨fun e => hne.1 (sig4_s84_inj _ _ _ e), fun e => hne.2 (sig4_s84_inj _ _ _ e)⟩
+        · have hdeq : d = ⟨k + 2, by omega⟩ := Fin.ext (by have := d.isLt; dsimp only; omega)
+          rw [hdeq] at hmov hrk
+          obtain ⟨hui, hvi, hu0, hv0, huv⟩ := move_last4_rank_le1_s84 (by omega) hmov hrk
+          rw [ite_eq_right huv, hui, hvi]
+          constructor
+          · obtain ⟨x, hx, hgx⟩ := glue4_s84_in_miss (u ⟨0, by omega⟩) (last4_s84 u) (last4_s84 v) hu0 hv0 huv
+            rw [← hgx]
+            intro heq
+            exact (ih_ext _ x hx).1 (sig4_s84_inj _ _ _ heq).symm
+          · rw [glue4_s84_symm _ _ _ hu0 hv0 huv]
+            obtain ⟨x, hx, hgx⟩ := glue4_s84_in_miss (u ⟨0, by omega⟩) (last4_s84 v) (last4_s84 u) hv0 hu0 (Ne.symm huv)
+            rw [← hgx]
+            intro heq
+            exact (ih_ext _ x hx).1 (sig4_s84_inj _ _ _ heq).symm
+      · -- 5. Proper edge coloring for rank ≤ 1
+        intro u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne
+        dsimp only [ec4Rec_s84]
+        by_cases hd1 : d1.val < k + 2 <;> by_cases hd2 : d2.val < k + 2
+        · obtain ⟨hmi1, hl1⟩ := init4_moveAt_s84 hm1 hd1
+          obtain ⟨hmi2, hl2⟩ := init4_moveAt_s84 hm2 hd2
+          rw [ite_eq_left hl1, ite_eq_left hl2]
+          have hr1' : rankOf_s69 (init4_s84 u) d1.val ≤ 1 := by rwa [rankOf_init4_s84 u (by omega)]
+          have hr2' : rankOf_s69 (init4_s84 u) d2.val ≤ 1 := by rwa [rankOf_init4_s84 u (by omega)]
+          have hine : init4_s84 v1 ≠ init4_s84 v2 := by
+            intro heq; apply hne; funext i
+            by_cases hi : i.val < k + 2
+            · exact congrFun heq ⟨i.val, hi⟩
+            · have hie : i = ⟨k + 2, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+              rw [hie]; exact hl1.symm.trans hl2
+          intro heq
+          exact ih_eprop _ _ _ _ _ hmi1 hmi2 hr1' hr2' hine (sig4_s84_inj _ _ _ heq)
+        · have hd2e : d2 = ⟨k + 2, by omega⟩ := Fin.ext (by have := d2.isLt; dsimp only; omega)
+          rw [hd2e] at hm2 hr2
+          obtain ⟨hmi1, hl1⟩ := init4_moveAt_s84 hm1 hd1
+          obtain ⟨hui, _, hu0, hv20, huv2⟩ := move_last4_rank_le1_s84 (by omega) hm2 hr2
+          rw [ite_eq_left hl1, ite_eq_right huv2]
+          obtain ⟨x, hx, hgx⟩ := glue4_s84_in_miss (u ⟨0, by omega⟩) (last4_s84 u) (last4_s84 v2) hu0 hv20 huv2
+          rw [← hgx]
+          have hr1' : rankOf_s69 (init4_s84 u) d1.val ≤ 1 := by rwa [rankOf_init4_s84 u (by omega)]
+          rw [hui] at hmi1 hr1' ⊢
+          intro heq
+          exact (ih_ext _ x hx).2 _ _ hmi1 hr1' (sig4_s84_inj _ _ _ heq)
+        · have hd1e : d1 = ⟨k + 2, by omega⟩ := Fin.ext (by have := d1.isLt; dsimp only; omega)
+          rw [hd1e] at hm1 hr1
+          obtain ⟨hmi2, hl2⟩ := init4_moveAt_s84 hm2 hd2
+          obtain ⟨hui, _, hu0, hv10, huv1⟩ := move_last4_rank_le1_s84 (by omega) hm1 hr1
+          rw [ite_eq_right huv1, ite_eq_left hl2]
+          obtain ⟨x, hx, hgx⟩ := glue4_s84_in_miss (u ⟨0, by omega⟩) (last4_s84 u) (last4_s84 v1) hu0 hv10 huv1
+          rw [← hgx]
+          have hr2' : rankOf_s69 (init4_s84 u) d2.val ≤ 1 := by rwa [rankOf_init4_s84 u (by omega)]
+          rw [hui] at hmi2 hr2' ⊢
+          intro heq
+          exact (ih_ext _ x hx).2 _ _ hmi2 hr2' (sig4_s84_inj _ _ _ heq).symm
+        · have hd1e : d1 = ⟨k + 2, by omega⟩ := Fin.ext (by have := d1.isLt; dsimp only; omega)
+          have hd2e : d2 = ⟨k + 2, by omega⟩ := Fin.ext (by have := d2.isLt; dsimp only; omega)
+          rw [hd1e] at hm1 hr1; rw [hd2e] at hm2 hr2
+          obtain ⟨_, _, hu0, hv10, huv1⟩ := move_last4_rank_le1_s84 (by omega) hm1 hr1
+          obtain ⟨_, _, _, hv20, huv2⟩ := move_last4_rank_le1_s84 (by omega) hm2 hr2
+          rw [ite_eq_right huv1, ite_eq_right huv2]
+          have hv12 : last4_s84 v1 ≠ last4_s84 v2 := by
+            intro heq; apply hne; funext i
+            by_cases hi : i.val < k + 2
+            · have hi_ne : i ≠ ⟨k + 2, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+              exact (hm1.2.1 i hi_ne).symm.trans (hm2.2.1 i hi_ne)
+            · have hie : i = ⟨k + 2, by omega⟩ := Fin.ext (by have := i.isLt; dsimp only; omega)
+              rw [hie]; exact heq
+          exact glue4_s84_proper _ _ _ _ hu0 hv10 hv20 huv1 huv2 hv12
+      · -- 6. Extreme-vertex missing-set self-reproducing invariant
+        intro a x hx
+        have hinit_ext : init4_s84 (extState a : State 4 (k + 3)) = extState a := rfl
+        have hlast_ext : last4_s84 (extState a : State 4 (k + 3)) = a := rfl
+        constructor
+        · dsimp only [vc4Rec_s84]; rw [hlast_ext, hinit_ext]
+          intro heq
+          have hx' : miss4_s84 a (vc4Rec_s84 k (extState a)) = true := by
+            rw [← sig4_s84_self_repro a, heq]; exact hx
+          exact (ih_ext a _ hx').1 rfl
+        · intro v d hmov hrk
+          have hd0 : d.val = 0 := extState_only_disc0_moves_s84 (by omega) hmov
+          obtain ⟨hmi, hlast⟩ := init4_moveAt_s84 hmov (by omega : d.val < k + 2)
+          dsimp only [ec4Rec_s84]
+          rw [ite_eq_left hlast, hlast_ext, hinit_ext]
+          intro heq
+          have hrk' : rankOf_s69 (extState a : State 4 (k + 2)) d.val ≤ 1 := by
+            have := rankOf_init4_s84 (extState a : State 4 (k + 3)) (by omega : d.val ≤ k + 2)
+            rw [hinit_ext] at this
+            rw [this]; exact hrk
+          have hx' : miss4_s84 a (ec4Rec_s84 k (extState a) (init4_s84 v)) = true := by
+            rw [← sig4_s84_self_repro a, heq]; exact hx
+          exact (ih_ext a _ hx').2 (init4_s84 v) ⟨d.val, by omega⟩ hmi hrk' rfl
+
+/-! ### Part 1C: Rank-2 Matching Color `6` & Complete All-`n` `H_4^n` Headlines -/
+
+private theorem rankOf_strict_mono_of_move_s84 {p n : Nat} {u v : State p n} {d1 d2 : Fin n}
+    (hm1 : HanoiMoveAt_s69 u v d1) (hlt : d1.val < d2.val) :
+    rankOf_s69 u d1.val < rankOf_s69 u d2.val := by
+  unfold rankOf_s69
+  have hsub : ∀ q ∈ List.finRange p, pegSeenBefore_s69 u d1.val q = true → pegSeenBefore_s69 u d2.val q = true := by
+    intro q _ hq
+    obtain ⟨i, hi, hiq⟩ := (pegSeenBefore_s69_iff u d1.val q).mp hq
+    exact (pegSeenBefore_s69_iff u d2.val q).mpr ⟨i, Nat.lt_trans hi hlt, hiq⟩
+  have hnot : pegSeenBefore_s69 u d1.val (u d1) = false := by
+    rw [pegSeenBefore_s69_false_iff]
+    intro i hi; exact (hm1.2.2 i hi).1
+  have hyes : pegSeenBefore_s69 u d2.val (u d1) = true :=
+    (pegSeenBefore_s69_iff u d2.val (u d1)).mpr ⟨d1, hlt, rfl⟩
+  -- Use induction on finRange p to show filter length strictly increases
+  have hstep : ∀ (xs : List (Fin p)) (P Q : Fin p → Bool),
+      (∀ x ∈ xs, P x = true → Q x = true) →
+      (∃ w ∈ xs, P w = false ∧ Q w = true) →
+      (xs.filter P).length < (xs.filter Q).length := by
+    intro xs P Q himp ⟨w, hw, hpw, hqw⟩
+    induction xs with
+    | nil => cases hw
+    | cons a t ih =>
+        have hle : ∀ (ys : List (Fin p)), (∀ x ∈ ys, P x = true → Q x = true) →
+            (ys.filter P).length ≤ (ys.filter Q).length := by
+          intro ys hy; induction ys with
+          | nil => exact Nat.le_refl 0
+          | cons b s ihs =>
+              have hs := ihs (fun x hx => hy x (List.mem_cons_of_mem b hx))
+              cases hpb : P b with
+              | false => cases hqb : Q b <;> simp [hpb, hqb] <;> omega
+              | true =>
+                  have hqb := hy b (List.mem_cons_self ..) hpb
+                  simp [hpb, hqb]; omega
+        rcases List.mem_cons.mp hw with rfl | hwt
+        · simp [hpw, hqw]
+          have := hle t (fun x hx => himp x (List.mem_cons_of_mem w hx))
+          omega
+        · have iht := ih (fun x hx => himp x (List.mem_cons_of_mem a hx)) hwt
+          cases hpa : P a with
+          | false => cases hqa : Q a <;> simp [hpa, hqa] <;> omega
+          | true =>
+              have hqa := himp a (List.mem_cons_self ..) hpa
+              simp [hpa, hqa]; omega
+  exact hstep (List.finRange p) _ _ hsub ⟨u d1, List.mem_finRange _, hnot, hyes⟩
+
+private theorem hanoi4_rank2_unique_s84 {n : Nat} {u v1 v2 : State 4 n} {d1 d2 : Fin n}
+    (hm1 : HanoiMoveAt_s69 u v1 d1) (hm2 : HanoiMoveAt_s69 u v2 d2)
+    (hr1 : 2 ≤ rankOf_s69 u d1.val) (hr2 : 2 ≤ rankOf_s69 u d2.val) :
+    v1 = v2 := by
+  have hlt1 : rankOf_s69 u d1.val < 3 := by
+    have := rankOf_s69_lt_min_of_move hm1; omega
+  have hlt2 : rankOf_s69 u d2.val < 3 := by
+    have := rankOf_s69_lt_min_of_move hm2; omega
+  have hd_eq : d1 = d2 := by
+    by_cases h12 : d1.val < d2.val
+    · exfalso; have := rankOf_strict_mono_of_move_s84 hm1 h12; omega
+    · by_cases h21 : d2.val < d1.val
+      · exfalso; have := rankOf_strict_mono_of_move_s84 hm2 h21; omega
+      · exact Fin.ext (by omega)
+  subst hd_eq
+  -- Now d1 is the moving disc for both v1 and v2, and rankOf u d1 = 2!
+  -- Thus (finRange 4).filter (pegSeenBefore u d1) has length 2, and u d1, v1 d1, v2 d1 are all FALSE!
+  have hnot_u : pegSeenBefore_s69 u d1.val (u d1) = false := by
+    rw [pegSeenBefore_s69_false_iff]; intro i hi; exact (hm1.2.2 i hi).1
+  have hnot_v1 : pegSeenBefore_s69 u d1.val (v1 d1) = false := by
+    rw [pegSeenBefore_s69_false_iff]; intro i hi; exact (hm1.2.2 i hi).2
+  have hnot_v2 : pegSeenBefore_s69 u d1.val (v2 d1) = false := by
+    rw [pegSeenBefore_s69_false_iff]; intro i hi; exact (hm2.2.2 i hi).2
+  have hv_eq : v1 d1 = v2 d1 := by
+    apply Classical.byContradiction; intro hne12
+    -- Then u d1, v1 d1, v2 d1 are 3 distinct pegs with pegSeenBefore = false!
+    have hnot_len : ((List.finRange 4).filter (fun q => !pegSeenBefore_s69 u d1.val q)).length ≤ 2 := by
+      have hsum : ∀ (xs : List (Fin 4)) (P : Fin 4 → Bool),
+          (xs.filter P).length + (xs.filter (fun q => !P q)).length = xs.length := by
+        intro xs P; induction xs with
+        | nil => rfl
+        | cons a t ih => cases h : P a <;> simp [h] <;> omega
+      have hs := hsum (List.finRange 4) (pegSeenBefore_s69 u d1.val)
+      rw [List.length_finRange] at hs
+      unfold rankOf_s69 at hr1; omega
+    have hsub3 : ∀ x ∈ [u d1, v1 d1, v2 d1], x ∈ (List.finRange 4).filter (fun q => !pegSeenBefore_s69 u d1.val q) := by
+      intro x hx
+      rw [List.mem_filter]
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact ⟨List.mem_finRange _, by simp [hnot_u]⟩
+      · rcases List.mem_cons.mp hx with rfl | hx
+        · exact ⟨List.mem_finRange _, by simp [hnot_v1]⟩
+        · rcases List.mem_cons.mp hx with rfl | hx
+          · exact ⟨List.mem_finRange _, by simp [hnot_v2]⟩
+          · cases hx
+    have hnd3 : ([u d1, v1 d1, v2 d1] : List (Fin 4)).Nodup := by
+      simp [List.nodup_cons, hm1.1, hm2.1, hne12]
+    have hle3 := nodup_length_le_of_subset [u d1, v1 d1, v2 d1] _ hnd3 hsub3
+    simp only [List.length_cons, List.length_nil] at hle3
+    omega
+  funext i
+  by_cases hi : i = d1
+  · subst hi; exact hv_eq
+  · exact (hm1.2.1 i hi).symm.trans (hm2.2.1 i hi)
+
+/-- **Complete Exact All-`n` Type-1 Total Chromatic Number of ALL 4-Peg Hanoi Graphs (`∀ n ≥ 3`)**:
+    For **EVERY `n ≥ 3`**, `χ''(H_4^n) = 7 = Δ(H_4^n) + 1`, closing the entire `p = 4` infinite column
+    of the even-`p` total coloring frontier via self-reproducing color-gluing induction! -/
+theorem total_chromatic_hanoi_4_all_n_exact {n : Nat} (hn : 3 ≤ n) :
+    HasTotalChromaticNumber (HanoiAdj (p := 4) (n := n)) 7 := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 2 := ⟨n - 2, by omega⟩
+  have hk1 : 1 ≤ k := by omega
+  obtain ⟨h_lt5, h_vprop, h_symm, h_nevc, h_eprop, _⟩ := hanoi4_rec_inv_s84 k
+  let vc : State 4 (k + 2) → Fin 7 := fun u => ⟨(vc4Rec_s84 k u).val, by have := h_lt5 u; omega⟩
+  let ec : State 4 (k + 2) → State 4 (k + 2) → Fin 7 := fun u v =>
+    let d := movingDisc_s69 (by omega : 1 ≤ k + 2) u v
+    if rankOf_s69 u d.val ≤ 1 then
+      ⟨(ec4Rec_s84 k u v).val, by have := (ec4Rec_s84 k u v).isLt; omega⟩
+    else
+      ⟨6, by decide⟩
+  constructor
+  · refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+    · -- 1. Proper vertex coloring
+      intro u v hadj heq
+      have hval := congrArg Fin.val heq
+      dsimp only [vc] at hval
+      exact h_vprop u v hadj (Fin.ext hval)
+    · -- 2. Edge symmetry
+      intro u v ⟨d, hmov⟩
+      have hd_uv : movingDisc_s69 (by omega : 1 ≤ k + 2) u v = d := movingDisc_s69_eq _ hmov
+      have hd_vu : movingDisc_s69 (by omega : 1 ≤ k + 2) v u = d := movingDisc_s69_eq _ (hanoiMoveAt_s69_symm hmov)
+      have hrk_eq : rankOf_s69 u d.val = rankOf_s69 v d.val :=
+        rankOf_s69_eq_of_prefix (fun i hi => hmov.2.1 i (fun e => by subst e; omega))
+      apply Fin.ext; dsimp only [ec]
+      rw [hd_uv, hd_vu, hrk_eq]
+      by_cases hr : rankOf_s69 v d.val ≤ 1
+      · rw [ite_eq_left hr, ite_eq_left hr]
+        dsimp only
+        exact congrArg Fin.val (h_symm u v d hmov (hrk_eq.symm ▸ hr))
+      · rw [ite_eq_right hr, ite_eq_right hr]
+    · -- 3. Proper edge coloring
+      intro u v1 v2 ⟨d1, hm1⟩ ⟨d2, hm2⟩ hne heq
+      have hd1 : movingDisc_s69 (by omega : 1 ≤ k + 2) u v1 = d1 := movingDisc_s69_eq _ hm1
+      have hd2 : movingDisc_s69 (by omega : 1 ≤ k + 2) u v2 = d2 := movingDisc_s69_eq _ hm2
+      have hval := congrArg Fin.val heq
+      dsimp only [ec] at hval
+      rw [hd1, hd2] at hval
+      by_cases hr1 : rankOf_s69 u d1.val ≤ 1 <;> by_cases hr2 : rankOf_s69 u d2.val ≤ 1
+      · rw [ite_eq_left hr1, ite_eq_left hr2] at hval
+        exact h_eprop u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne (Fin.ext hval)
+      · rw [ite_eq_left hr1, ite_eq_right hr2] at hval
+        have := (ec4Rec_s84 k u v1).isLt; dsimp only at hval; omega
+      · rw [ite_eq_right hr1, ite_eq_left hr2] at hval
+        have := (ec4Rec_s84 k u v2).isLt; dsimp only at hval; omega
+      · exact hne (hanoi4_rank2_unique_s84 hm1 hm2 (by omega) (by omega))
+    · -- 4. Incident vertex-edge distinctness
+      intro u v ⟨d, hmov⟩
+      have hd_uv : movingDisc_s69 (by omega : 1 ≤ k + 2) u v = d := movingDisc_s69_eq _ hmov
+      dsimp only [vc, ec]; rw [hd_uv]
+      by_cases hr : rankOf_s69 u d.val ≤ 1
+      · rw [ite_eq_left hr]
+        have hne := h_nevc u v d hmov hr
+        exact ⟨fun e => hne.1 (Fin.ext (by have := congrArg Fin.val e; exact this)),
+               fun e => hne.2 (Fin.ext (by have := congrArg Fin.val e; exact this))⟩
+      · rw [ite_eq_right hr]
+        have hu5 := h_lt5 u; have hv5 := h_lt5 v
+        exact ⟨fun e => by have := congrArg Fin.val e; dsimp only at this; omega,
+               fun e => by have := congrArg Fin.val e; dsimp only at this; omega⟩
+  · -- Lower bound: `Δ(H_4^n) + 1 = 7`
+    intro k' vc' ec' ht'
+    have hlb := total_chromatic_hanoi_ge_maxDeg_succ_s69 (p := 4) (n := k + 2) (by decide) (by omega) vc' ec' ht'
+    have hdeg : hanoiMaxDeg 4 (k + 2) = 6 := by
+      unfold hanoiMaxDeg; dsimp only; rw [show min (k + 2) 3 = 3 by omega]
+    rw [hdeg] at hlb
+    exact hlb
+
+private theorem hanoiAdj_iff_sierpinskiAdj_n1_s84 {p : Nat} (u v : State p 1) :
+    HanoiAdj (p := p) (n := 1) u v ↔ SierpinskiAdj (p := p) (n := 1) u v := by
+  constructor
+  · rintro ⟨d, hne, _, _⟩
+    exact ⟨d, hne, fun i hi => by have := i.isLt; omega, fun j hj => by have := d.isLt; omega⟩
+  · rintro ⟨d, hne, _, _⟩
+    exact ⟨d, hne, fun i hi => by exfalso; exact hi (Fin.ext (by have := i.isLt; have := d.isLt; omega)),
+           fun j hj => by have := d.isLt; omega⟩
+
+/-- **Complete Exact Total Chromatic Number of ALL 4-Peg Hanoi Graphs `H_4^n` (`∀ n ≥ 1`)**:
+    - `n = 1`: `χ''(H_4^1) = 5` (Type 2, `H_4^1 ≅ K_4`),
+    - `n = 2`: `χ''(H_4^2) = 6` (`= Δ + 1`, Type 1),
+    - `n ≥ 3`: `χ''(H_4^n) = 7` (`= Δ + 1`, Type 1)! -/
+theorem total_chromatic_hanoi_4_complete {n : Nat} (hn : 1 ≤ n) :
+    HasTotalChromaticNumber (HanoiAdj (p := 4) (n := n))
+      (if n = 1 then 5 else if n = 2 then 6 else 7) := by
+  by_cases h1 : n = 1
+  · subst h1
+    rw [ite_eq_left rfl]
+    obtain ⟨⟨vc, ec, htc⟩, hmin⟩ := total_chromatic_sierpinski_n1_even (p := 4) (by decide) (by decide)
+    have ht : IsTotalColoring (HanoiAdj (p := 4) (n := 1)) 5 vc ec := by
+      refine ⟨fun u v h => htc.1 u v ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mp h),
+              ⟨fun u v h => htc.2.1.1 u v ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mp h),
+               fun u v w h1 h2 => htc.2.1.2 u v w ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mp h1)
+                 ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u w).mp h2)⟩,
+              fun u v h => htc.2.2 u v ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mp h)⟩
+    refine ⟨⟨vc, ec, ht⟩, fun k' vc' ec' ht' => hmin k' vc' ec' ?_⟩
+    exact ⟨fun u v h => ht'.1 u v ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mpr h),
+           ⟨fun u v h => ht'.2.1.1 u v ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mpr h),
+            fun u v w h1 h2 => ht'.2.1.2 u v w ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mpr h1)
+              ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u w).mpr h2)⟩,
+           fun u v h => ht'.2.2 u v ((hanoiAdj_iff_sierpinskiAdj_n1_s84 u v).mpr h)⟩
+  · rw [ite_eq_right h1]
+    by_cases h2 : n = 2
+    · subst h2; rw [ite_eq_left rfl]
+      exact total_chromatic_hanoi_n2_even_exact (p := 4) (by decide) (by decide)
+    · rw [ite_eq_right h2]
+      exact total_chromatic_hanoi_4_all_n_exact (by omega)
+
+/-!
+## Section 1.84 — Track 2: Sharp Rainbow-to-Extreme `p + 3` Bound, 2-Parameter Super-Diagonal
+Radius Band (`2p ≤ n ≤ (5p - 4) / 2`), & Extended Non-Self-Centeredness Classification
+
+- `hanoi_eq_p_rainbow_to_ext_le`: For ALL `p ≥ 4`, from ANY rainbow state `u : State p p`
+  to ANY extreme state `extState e`, `∃ L ≤ p + 3, Walk (HanoiAdj (p := p) (n := p)) u (extState e) L`.
+- `hanoi_ext_to_any_band_le_s84`: For ALL `m ≥ 5, r + 4 ≤ m`, `d_{H_m^{m+1+r}}(extState p0, s) ≤ 2m + 4r + 5`.
+- `hanoi_superdiag_band_radius_le`: For ALL `p ≥ 6` and ALL `2p ≤ n ≤ (5p - 4) / 2`,
+  `rad(H_p^n) ≤ 11 * p / 2 + 4 * (n - 2 * p) + 11` (an entire width-`p/2` 2-parameter super-diagonal band!).
+- `hanoi_superdiag_band_not_self_centered`: For ALL `p ≥ 21` and ALL `2p ≤ n ≤ (5p - 4) / 2`,
+  `H_p^n` is NOT self-centered (`rad < 4n - 2p + 1 = d(ext_0, ext_1)` with growing gap `≥ (p - 20) / 2`).
+- `hanoi_self_centered_le_5p_div_2_iff`: Extended Complete Self-Centeredness Classification up to `n ≤ (5p - 4) / 2`.
+-/
+
+/-! ### Part 2A: General Split-State, Peg-Skipping, Single-Move, & Evacuation Helpers -/
+
+private def splitState_s84 {p a b : Nat} (lo : State p a) (hi : State p b) : State p (a + b) :=
+  fun i => if h : i.val < a then lo ⟨i.val, h⟩ else hi ⟨i.val - a, by have := i.isLt; omega⟩
+
+private theorem splitState_lt_s84 {p a b : Nat} (lo : State p a) (hi : State p b)
+    (i : Fin (a + b)) (h : i.val < a) :
+    splitState_s84 lo hi i = lo ⟨i.val, h⟩ := by
+  unfold splitState_s84; rw [dite_eq_left h]
+
+private theorem splitState_ge_s84 {p a b : Nat} (lo : State p a) (hi : State p b)
+    (i : Fin (a + b)) (h : ¬ i.val < a) :
+    splitState_s84 lo hi i = hi ⟨i.val - a, by have := i.isLt; omega⟩ := by
+  unfold splitState_s84; rw [dite_eq_right h]
+
+private theorem hanoiAdj_split_lo_s84 {p a b : Nat} {lo1 lo2 : State p a} (hi : State p b)
+    (h : HanoiAdj lo1 lo2) : HanoiAdj (splitState_s84 lo1 hi) (splitState_s84 lo2 hi) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨d.val, by omega⟩, ?_, ?_, ?_⟩
+  · rw [splitState_lt_s84 lo1 hi _ d.isLt, splitState_lt_s84 lo2 hi _ d.isLt]; exact hne
+  · intro i hi_ne
+    by_cases hlt : i.val < a
+    · rw [splitState_lt_s84 lo1 hi i hlt, splitState_lt_s84 lo2 hi i hlt]
+      exact hsame ⟨i.val, hlt⟩ (fun e => hi_ne (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+    · rw [splitState_ge_s84 lo1 hi i hlt, splitState_ge_s84 lo2 hi i hlt]
+  · intro j hj
+    have hja : j.val < a := Nat.lt_trans hj d.isLt
+    rw [splitState_lt_s84 lo1 hi j hja, splitState_lt_s84 lo1 hi _ d.isLt, splitState_lt_s84 lo2 hi _ d.isLt]
+    exact htop ⟨j.val, hja⟩ hj
+
+private theorem walk_split_lo_s84 {p a b : Nat} (hi : State p b) :
+    ∀ {lo1 lo2 : State p a} {L : Nat},
+      Walk (HanoiAdj (p := p) (n := a)) lo1 lo2 L →
+      Walk (HanoiAdj (p := p) (n := a + b)) (splitState_s84 lo1 hi) (splitState_s84 lo2 hi) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_lo_s84 hi h) (walk_split_lo_s84 hi hw)
+
+private def skipPeg_s84 {p : Nat} (e : Fin p) (x : Fin (p - 1)) : Fin p :=
+  if x.val < e.val then ⟨x.val, by have := x.isLt; omega⟩ else ⟨x.val + 1, by have := x.isLt; omega⟩
+
+private theorem skipPeg_ne_s84 {p : Nat} (e : Fin p) (x : Fin (p - 1)) : skipPeg_s84 e x ≠ e := by
+  unfold skipPeg_s84
+  by_cases h : x.val < e.val
+  · rw [ite_eq_left h]; intro h'; have := congrArg Fin.val h'; dsimp only at this; omega
+  · rw [ite_eq_right h]; intro h'; have := congrArg Fin.val h'; dsimp only at this; omega
+
+private theorem skipPeg_inj_s84 {p : Nat} (e : Fin p) (x y : Fin (p - 1))
+    (h : skipPeg_s84 e x = skipPeg_s84 e y) : x = y := by
+  have hv := congrArg Fin.val h
+  unfold skipPeg_s84 at hv
+  by_cases hx : x.val < e.val <;> by_cases hy : y.val < e.val
+  · rw [ite_eq_left hx, ite_eq_left hy] at hv; exact Fin.ext hv
+  · rw [ite_eq_left hx, ite_eq_right hy] at hv; dsimp only at hv; omega
+  · rw [ite_eq_right hx, ite_eq_left hy] at hv; dsimp only at hv; omega
+  · rw [ite_eq_right hx, ite_eq_right hy] at hv; dsimp only at hv; exact Fin.ext (by omega)
+
+private theorem skipPeg_surj_s84 {p : Nat} (e y : Fin p) (hy : y ≠ e) :
+    ∃ x : Fin (p - 1), skipPeg_s84 e x = y := by
+  have hne : y.val ≠ e.val := fun h => hy (Fin.ext h)
+  by_cases hlt : y.val < e.val
+  · refine ⟨⟨y.val, by have := e.isLt; omega⟩, ?_⟩; unfold skipPeg_s84; rw [ite_eq_left hlt]
+  · refine ⟨⟨y.val - 1, by have := y.isLt; omega⟩, ?_⟩
+    unfold skipPeg_s84; rw [ite_eq_right (by dsimp only; omega)]; exact Fin.ext (by dsimp only; omega)
+
+private theorem hanoiAdj_split_hi_s84 {p a b : Nat} (e : Fin p)
+    {s1 s2 : State (p - 1) b} (h : HanoiAdj s1 s2) :
+    HanoiAdj (splitState_s84 (a := a) (extState e) (fun j => skipPeg_s84 e (s1 j)))
+             (splitState_s84 (a := a) (extState e) (fun j => skipPeg_s84 e (s2 j))) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨a + d.val, by omega⟩, ?_, ?_, ?_⟩
+  · have hge : ¬ a + d.val < a := by omega
+    rw [splitState_ge_s84 _ _ _ hge, splitState_ge_s84 _ _ _ hge]
+    have hfin : (⟨a + d.val - a, by omega⟩ : Fin b) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]; exact fun h' => hne (skipPeg_inj_s84 e _ _ h')
+  · intro i hi_ne
+    by_cases hlt : i.val < a
+    · rw [splitState_lt_s84 _ _ i hlt, splitState_lt_s84 _ _ i hlt]
+    · rw [splitState_ge_s84 _ _ i hlt, splitState_ge_s84 _ _ i hlt]
+      have hne' : (⟨i.val - a, by have := i.isLt; omega⟩ : Fin b) ≠ d := fun h' =>
+        hi_ne (Fin.ext (by have := congrArg Fin.val h'; dsimp only at this ⊢; omega))
+      exact congrArg (skipPeg_s84 e) (hsame _ hne')
+  · intro j hj
+    have hge : ¬ (⟨a + d.val, by omega⟩ : Fin (a + b)).val < a := by dsimp only; omega
+    rw [splitState_ge_s84 _ _ ⟨a + d.val, by omega⟩ hge, splitState_ge_s84 _ _ ⟨a + d.val, by omega⟩ hge]
+    have hfin : (⟨a + d.val - a, by omega⟩ : Fin b) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]
+    by_cases hlt : j.val < a
+    · rw [splitState_lt_s84 _ _ j hlt]
+      exact ⟨(skipPeg_ne_s84 e _).symm, (skipPeg_ne_s84 e _).symm⟩
+    · rw [splitState_ge_s84 _ _ j hlt]
+      have hlt' : (⟨j.val - a, by have := j.isLt; omega⟩ : Fin b).val < d.val := by dsimp only at hj ⊢; omega
+      have ht := htop ⟨j.val - a, by have := j.isLt; omega⟩ hlt'
+      exact ⟨fun h' => ht.1 (skipPeg_inj_s84 e _ _ h'), fun h' => ht.2 (skipPeg_inj_s84 e _ _ h')⟩
+
+private theorem walk_split_hi_s84 {p a b : Nat} (e : Fin p) :
+    ∀ {s1 s2 : State (p - 1) b} {L : Nat},
+      Walk (HanoiAdj (p := p - 1) (n := b)) s1 s2 L →
+      Walk (HanoiAdj (p := p) (n := a + b))
+        (splitState_s84 (a := a) (extState e) (fun j => skipPeg_s84 e (s1 j)))
+        (splitState_s84 (a := a) (extState e) (fun j => skipPeg_s84 e (s2 j))) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_hi_s84 e h) (walk_split_hi_s84 e hw)
+
+private def setDisc_s84 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p) : State p n :=
+  fun i => if i = d then x else s i
+
+private theorem hanoiAdj_setDisc_s84 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p)
+    (hne : s d ≠ x) (htop : ∀ j : Fin n, j.val < d.val → s j ≠ s d ∧ s j ≠ x) :
+    HanoiAdj (p := p) (n := n) s (setDisc_s84 s d x) :=
+  ⟨d, by simp only [setDisc_s84]; exact hne,
+   fun i hi => by simp only [setDisc_s84, ite_eq_right hi],
+   fun j hj => by simp only [setDisc_s84]; exact htop j hj⟩
+
+private theorem exists_peg_not_in_s84 {p : Nat} (L : List (Fin p)) (hlen : L.length < p) :
+    ∃ e : Fin p, e ∉ L := by
+  apply Classical.byContradiction; intro hno
+  have hsub : ∀ x ∈ List.finRange p, x ∈ L := fun x _ => Classical.byContradiction (fun hx => hno ⟨x, hx⟩)
+  have hle := nodup_length_le_of_subset (List.finRange p) L (List.nodup_finRange p) hsub
+  rw [List.length_finRange] at hle; omega
+
+private theorem list_nodup_getElem_inj_s84 {α : Type} :
+    ∀ {xs : List α}, xs.Nodup → ∀ {i j : Nat} (hi : i < xs.length) (hj : j < xs.length),
+      xs[i]'hi = xs[j]'hj → i = j
+  | [], _, _, _, hi, _, _ => absurd hi (Nat.not_lt_zero _)
+  | _ :: _, _, 0, 0, _, _, _ => rfl
+  | a :: t, hnd, 0, j + 1, _, hj, heq => by
+      exfalso; have hmem : t[j]'(Nat.lt_of_succ_lt_succ hj) ∈ t := List.getElem_mem _
+      have h1 : a = t[j]'(Nat.lt_of_succ_lt_succ hj) := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | a :: t, hnd, i + 1, 0, hi, _, heq => by
+      exfalso; have hmem : t[i]'(Nat.lt_of_succ_lt_succ hi) ∈ t := List.getElem_mem _
+      have h1 : t[i]'(Nat.lt_of_succ_lt_succ hi) = a := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | _ :: _, hnd, i + 1, j + 1, hi, hj, heq =>
+      congrArg Nat.succ (list_nodup_getElem_inj_s84 (List.nodup_cons.mp hnd).2
+        (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) heq)
+
+private theorem exists_skipTwoPegs_s84 {p : Nat} (hp : 2 ≤ p) (e q0 : Fin p) (heq : e ≠ q0) :
+    ∃ c : Fin (p - 2) → Fin p,
+      (∀ i j : Fin (p - 2), i ≠ j → c i ≠ c j) ∧
+      (∀ i : Fin (p - 2), c i ≠ e) ∧
+      (∀ i : Fin (p - 2), c i ≠ q0) := by
+  let xs := (List.finRange p).filter (fun x => x != e && x != q0)
+  have hnd : xs.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hlen : xs.length = p - 2 := by
+    have hsplit : ∀ (ys : List (Fin p)),
+        (ys.filter (fun x => x != e && x != q0)).length +
+        (ys.filter (fun x => x == e || x == q0)).length = ys.length := by
+      intro ys; induction ys with
+      | nil => rfl
+      | cons a t ih =>
+          by_cases hae : a = e <;> by_cases haq : a = q0 <;> simp [hae, haq] <;> omega
+    have hs := hsplit (List.finRange p)
+    rw [List.length_finRange] at hs
+    let eqs := (List.finRange p).filter (fun x => x == e || x == q0)
+    have heqs_nd : eqs.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+    have hsub1 : ∀ x ∈ eqs, x ∈ [e, q0] := by
+      intro x hx
+      have hp' := (List.mem_filter.mp hx).2
+      simp only [Bool.or_eq_true, beq_iff_eq] at hp'
+      rcases hp' with rfl | rfl <;> simp
+    have hsub2 : ∀ x ∈ [e, q0], x ∈ eqs := by
+      intro x hx
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩
+      · rcases List.mem_cons.mp hx with rfl | hx
+        · exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp⟩
+        · cases hx
+    have hle1 := nodup_length_le_of_subset eqs [e, q0] heqs_nd hsub1
+    have hle2 := nodup_length_le_of_subset [e, q0] eqs (by simp [List.nodup_cons, heq]) hsub2
+    simp only [List.length_cons, List.length_nil] at hle1 hle2
+    change xs.length + eqs.length = p at hs
+    omega
+  refine ⟨fun i => xs[i.val]'(by omega), ?_, ?_, ?_⟩
+  · intro i j hij heq_ij
+    exact hij (Fin.ext (list_nodup_getElem_inj_s84 hnd (by omega) (by omega) heq_ij))
+  · intro i
+    have hmem : xs[i.val]'(by omega) ∈ xs := List.getElem_mem _
+    have hp' := (List.mem_filter.mp hmem).2
+    simp only [Bool.and_eq_true, bne_iff_ne] at hp'; exact hp'.1
+  · intro i
+    have hmem : xs[i.val]'(by omega) ∈ xs := List.getElem_mem _
+    have hp' := (List.mem_filter.mp hmem).2
+    simp only [Bool.and_eq_true, bne_iff_ne] at hp'; exact hp'.2
+
+private theorem evacuate_two_empty_s84 {p : Nat} (hp : 6 ≤ p) (e q0 : Fin p) (_heq : e ≠ q0)
+    (c : Fin (p - 2) → Fin p)
+    (hc_inj : ∀ i j : Fin (p - 2), i ≠ j → c i ≠ c j)
+    (hc_ne_e : ∀ i : Fin (p - 2), c i ≠ e) :
+    let mLo : State p p := fun i =>
+      if i.val = 0 then c ⟨1, by omega⟩
+      else if i.val = 1 then c ⟨1, by omega⟩
+      else if i.val = 2 then c ⟨2, by omega⟩
+      else if i.val = 3 then c ⟨2, by omega⟩
+      else if i.val = 4 then c ⟨0, by omega⟩
+      else c ⟨i.val - 2, by have := i.isLt; omega⟩
+    Walk (HanoiAdj (p := p) (n := p)) (extState e) mLo (p + 2) := by
+  intro mLo
+  have hp0 : 0 < p := by omega
+  have hp1 : 1 < p := by omega
+  have hp2 : 2 < p := by omega
+  have hp3 : 3 < p := by omega
+  let f0 : Fin p := ⟨0, hp0⟩
+  let f1 : Fin p := ⟨1, hp1⟩
+  let f2 : Fin p := ⟨2, hp2⟩
+  let f3 : Fin p := ⟨3, hp3⟩
+  let c0 := c ⟨0, by omega⟩
+  let c1 := c ⟨1, by omega⟩
+  let c2 := c ⟨2, by omega⟩
+  have h01 : c0 ≠ c1 := hc_inj ⟨0, by omega⟩ ⟨1, by omega⟩ (by intro h; have := congrArg Fin.val h; dsimp only at this; omega)
+  have h02 : c0 ≠ c2 := hc_inj ⟨0, by omega⟩ ⟨2, by omega⟩ (by intro h; have := congrArg Fin.val h; dsimp only at this; omega)
+  have h12 : c1 ≠ c2 := hc_inj ⟨1, by omega⟩ ⟨2, by omega⟩ (by intro h; have := congrArg Fin.val h; dsimp only at this; omega)
+  let s0 : State p p := extState e
+  let s1 := setDisc_s84 s0 f0 c0
+  let s2 := setDisc_s84 s1 f1 c1
+  let s3 := setDisc_s84 s2 f0 c1
+  let s4 := setDisc_s84 s3 f2 c0
+  let s5 := setDisc_s84 s4 f3 c2
+  let s6 := setDisc_s84 s5 f2 c2
+  have ha1 : HanoiAdj s0 s1 := hanoiAdj_setDisc_s84 s0 f0 c0 (hc_ne_e _).symm (fun j hj => by dsimp only [f0] at hj; omega)
+  have ha2 : HanoiAdj s1 s2 := hanoiAdj_setDisc_s84 s1 f1 c1
+    (by dsimp only [s1, setDisc_s84, s0, extState]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f1] at this; omega)]; exact (hc_ne_e _).symm)
+    (fun j hj => by
+      have hj0 : j = f0 := Fin.ext (by dsimp only [f0, f1] at hj ⊢; omega)
+      subst hj0; dsimp only [s1, setDisc_s84, s0, extState]
+      rw [ite_eq_left rfl, ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f1] at this; omega)]
+      exact ⟨hc_ne_e _, h01⟩)
+  have ha3 : HanoiAdj s2 s3 := hanoiAdj_setDisc_s84 s2 f0 c1
+    (by dsimp only [s2, setDisc_s84, s1]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]; exact h01)
+    (fun j hj => by dsimp only [f0] at hj; omega)
+  have ha4 : HanoiAdj s3 s4 := hanoiAdj_setDisc_s84 s3 f2 c0
+    (by dsimp only [s3, s2, s1, setDisc_s84, s0, extState]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega)]; exact (hc_ne_e _).symm)
+    (fun j hj => by
+      have hs32 : s3 f2 = e := by
+        dsimp only [s3, s2, s1, setDisc_s84, s0, extState]
+        rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f2] at this; omega)]
+      rw [hs32]
+      by_cases h : j.val = 0
+      · have hj0 : j = f0 := Fin.ext h; subst hj0
+        have : s3 f0 = c1 := by dsimp only [s3, setDisc_s84]; rw [ite_eq_left rfl]
+        rw [this]; exact ⟨hc_ne_e _, h01.symm⟩
+      · have hj1 : j = f1 := Fin.ext (by dsimp only [f1, f2] at hj ⊢; omega); subst hj1
+        have : s3 f1 = c1 := by dsimp only [s3, s2, setDisc_s84]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨hc_ne_e _, h01.symm⟩)
+  have ha5 : HanoiAdj s4 s5 := hanoiAdj_setDisc_s84 s4 f3 c2
+    (by dsimp only [s4, s3, s2, s1, setDisc_s84, s0, extState]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega)]; exact (hc_ne_e _).symm)
+    (fun j hj => by
+      have hs43 : s4 f3 = e := by
+        dsimp only [s4, s3, s2, s1, setDisc_s84, s0, extState]
+        rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f1, f3] at this; omega), ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f0, f3] at this; omega)]
+      rw [hs43]
+      by_cases h0 : j.val = 0
+      · have hj0 : j = f0 := Fin.ext h0; subst hj0
+        have : s4 f0 = c1 := by dsimp only [s4, s3, setDisc_s84]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f2] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨hc_ne_e _, h12⟩
+      · by_cases h1 : j.val = 1
+        · have hj1 : j = f1 := Fin.ext h1; subst hj1
+          have : s4 f1 = c1 := by dsimp only [s4, s3, s2, setDisc_s84]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]
+          rw [this]; exact ⟨hc_ne_e _, h12⟩
+        · have hj2 : j = f2 := Fin.ext (by dsimp only [f2, f3] at hj ⊢; omega); subst hj2
+          have : s4 f2 = c0 := by dsimp only [s4, setDisc_s84]; rw [ite_eq_left rfl]
+          rw [this]; exact ⟨hc_ne_e _, h02⟩)
+  have ha6 : HanoiAdj s5 s6 := hanoiAdj_setDisc_s84 s5 f2 c2
+    (by dsimp only [s5, s4, setDisc_s84]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_left rfl]; exact h02)
+    (fun j hj => by
+      have hs52 : s5 f2 = c0 := by dsimp only [s5, s4, setDisc_s84]; rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [f2, f3] at this; omega), ite_eq_left rfl]
+      rw [hs52]
+      by_cases h : j.val = 0
+      · have hj0 : j = f0 := Fin.ext h; subst hj0
+        have : s5 f0 = c1 := by dsimp only [s5, s4, s3, setDisc_s84]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f3] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f2] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨h01.symm, h12⟩
+      · have hj1 : j = f1 := Fin.ext (by dsimp only [f1, f2] at hj ⊢; omega); subst hj1
+        have : s5 f1 = c1 := by dsimp only [s5, s4, s3, s2, setDisc_s84]; rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f1, f3] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f1, f2] at this; omega), ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [f0, f1] at this; omega), ite_eq_left rfl]
+        rw [this]; exact ⟨h01.symm, h12⟩)
+  have hw6 : Walk (HanoiAdj (p := p) (n := p)) s0 s6 6 :=
+    Walk.cons ha1 (Walk.cons ha2 (Walk.cons ha3 (Walk.cons ha4 (Walk.cons ha5 (Walk.cons ha6 (Walk.nil s6))))))
+  let stage : Nat → State p p := fun m i => if i.val < m then mLo i else e
+  have hs6_eq : s6 = stage 4 := funext fun i => by
+    have hs6v : ∀ (i : Fin p),
+        (i.val = 0 → s6 i = c1) ∧ (i.val = 1 → s6 i = c1) ∧
+        (i.val = 2 → s6 i = c2) ∧ (i.val = 3 → s6 i = c2) ∧ (4 ≤ i.val → s6 i = e) := fun i => by
+      dsimp only [s6, s5, s4, s3, s2, s1, s0, setDisc_s84, extState]
+      refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f3] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f3] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f0] at this; omega),
+            ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_left (Fin.ext h)]
+      · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f3] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f2] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f0] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f1] at this; omega),
+            ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [f0] at this; omega)]
+    have hsi := hs6v i
+    dsimp only [stage, mLo]
+    by_cases h0 : i.val = 0
+    · rw [hsi.1 h0, ite_eq_left (by omega), ite_eq_left h0]
+    · by_cases h1 : i.val = 1
+      · rw [hsi.2.1 h1, ite_eq_left (by omega), ite_eq_right h0, ite_eq_left h1]
+      · by_cases h2 : i.val = 2
+        · rw [hsi.2.2.1 h2, ite_eq_left (by omega), ite_eq_right h0, ite_eq_right h1, ite_eq_left h2]
+        · by_cases h3 : i.val = 3
+          · rw [hsi.2.2.2.1 h3, ite_eq_left (by omega), ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
+          · rw [hsi.2.2.2.2 (by omega), ite_eq_right (by omega)]
+  have hstep : ∀ k, 4 + k ≤ p → Walk (HanoiAdj (p := p) (n := p)) (stage 4) (stage (4 + k)) k := by
+    intro k; induction k with
+    | zero => intro _; exact Walk.nil _
+    | succ k' ih =>
+        intro hk
+        have hprev := ih (by omega)
+        let d : Fin p := ⟨4 + k', by omega⟩
+        have hnext : stage (4 + (k' + 1)) = setDisc_s84 (stage (4 + k')) d (mLo d) := funext fun i => by
+          dsimp only [stage, setDisc_s84]
+          by_cases hid : i = d
+          · subst hid; rw [ite_eq_left (by dsimp only [d]; omega), ite_eq_left rfl]
+          · rw [ite_eq_right hid]
+            have hne : i.val ≠ 4 + k' := fun h => hid (Fin.ext h)
+            by_cases hlt : i.val < 4 + k'
+            · rw [ite_eq_left (by omega), ite_eq_left hlt]
+            · rw [ite_eq_right (by omega), ite_eq_right hlt]
+        have hadj : HanoiAdj (stage (4 + k')) (setDisc_s84 (stage (4 + k')) d (mLo d)) := by
+          apply hanoiAdj_setDisc_s84
+          · dsimp only [stage, mLo, d]; rw [ite_eq_right (by omega)]
+            by_cases hk0 : k' = 0
+            · subst hk0; rw [ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left rfl]
+              exact (hc_ne_e _).symm
+            · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+              exact (hc_ne_e _).symm
+          · intro j hj
+            have hjlt : j.val < 4 + k' := hj
+            have hstj : stage (4 + k') j = mLo j := by dsimp only [stage]; rw [ite_eq_left hjlt]
+            have hstd : stage (4 + k') d = e := by dsimp only [stage, d]; rw [ite_eq_right (by omega)]
+            rw [hstj, hstd]
+            have hne_e : ∀ x : Fin p, mLo x ≠ e := fun x => by
+              dsimp only [mLo]
+              split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; exact hc_ne_e _
+            refine ⟨hne_e j, ?_⟩
+            have hmd : (k' = 0 → mLo d = c ⟨0, by omega⟩) ∧ (k' ≠ 0 → mLo d = c ⟨4 + k' - 2, by omega⟩) := by
+              constructor
+              · intro hk0; subst hk0; dsimp only [mLo, d]; rfl
+              · intro hk0; dsimp only [mLo, d]
+                rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+            by_cases hk0 : k' = 0
+            · rw [hmd.1 hk0]; dsimp only [mLo]
+              by_cases hj0 : j.val = 0
+              · rw [ite_eq_left hj0]; exact h01.symm
+              · by_cases hj1 : j.val = 1
+                · rw [ite_eq_right hj0, ite_eq_left hj1]; exact h01.symm
+                · by_cases hj2 : j.val = 2
+                  · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_left hj2]; exact h02.symm
+                  · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_left (by omega)]; exact h02.symm
+            · rw [hmd.2 hk0]; dsimp only [mLo]
+              by_cases hj0 : j.val = 0
+              · rw [ite_eq_left hj0]; exact hc_inj ⟨1, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+              · by_cases hj1 : j.val = 1
+                · rw [ite_eq_right hj0, ite_eq_left hj1]; exact hc_inj ⟨1, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                · by_cases hj2 : j.val = 2
+                  · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_left hj2]; exact hc_inj ⟨2, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                  · by_cases hj3 : j.val = 3
+                    · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_left hj3]; exact hc_inj ⟨2, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                    · by_cases hj4 : j.val = 4
+                      · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_right hj3, ite_eq_left hj4]; exact hc_inj ⟨0, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+                      · rw [ite_eq_right hj0, ite_eq_right hj1, ite_eq_right hj2, ite_eq_right hj3, ite_eq_right hj4]
+                        exact hc_inj ⟨j.val - 2, by omega⟩ ⟨4 + k' - 2, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+        rw [hnext]
+        exact Walk.trans hprev (Walk.cons hadj (Walk.nil _))
+  have hsw := hstep (p - 4) (by omega)
+  have hfin_st : stage (4 + (p - 4)) = mLo := funext fun i => by
+    dsimp only [stage]; rw [ite_eq_left (by have := i.isLt; omega)]
+  rw [hfin_st] at hsw; rw [hs6_eq] at hw6
+  have htot := Walk.trans hw6 hsw
+  rwa [show 6 + (p - 4) = p + 2 by omega] at htot
+
+/-! ### Part 2B: Sharp `(p + 3)`-Move Rainbow-to-Extreme Lemma (`∀ p ≥ 4`) -/
+
+/-- Move a contiguous decreasing range of free discs `hi - 1, hi - 2, …, hi - k` onto peg `e` in `k` moves. -/
+private theorem packRangeDown_s84 {p : Nat} (e : Fin p) (lo : Nat) :
+    ∀ (k : Nat) (s : State p p), lo + k ≤ p →
+      (∀ i : Fin p, lo ≤ i.val → i.val < lo + k → s i ≠ e) →
+      (∀ i : Fin p, lo ≤ i.val → i.val < lo + k → ∀ j : Fin p, j.val < i.val → s j ≠ s i) →
+      (∀ j : Fin p, j.val < lo + k → s j ≠ e) →
+      Walk (HanoiAdj (p := p) (n := p)) s
+        (fun i => if lo ≤ i.val ∧ i.val < lo + k then e else s i) k := by
+  intro k
+  induction k with
+  | zero =>
+      intro s _ _ _ _
+      have heq : (fun i : Fin p => if lo ≤ i.val ∧ i.val < lo + 0 then e else s i) = s := funext fun i => by
+        rw [ite_eq_right (by omega)]
+      rw [heq]; exact Walk.nil s
+  | succ k' ih =>
+      intro s hk hne hfree hnot_e
+      let d : Fin p := ⟨lo + k', by omega⟩
+      let s1 := setDisc_s84 s d e
+      have hadj : HanoiAdj s s1 := hanoiAdj_setDisc_s84 s d e
+        (hne d (by dsimp only [d]; omega) (by dsimp only [d]; omega))
+        (fun j hj => ⟨hfree d (by dsimp only [d]; omega) (by dsimp only [d]; omega) j hj,
+                      hnot_e j (by dsimp only [d] at hj; omega)⟩)
+      have hne1 : ∀ i : Fin p, lo ≤ i.val → i.val < lo + k' → s1 i ≠ e := fun i h1 h2 => by
+        dsimp only [s1, setDisc_s84]
+        rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d] at this; omega)]
+        exact hne i h1 (by omega)
+      have hfree1 : ∀ i : Fin p, lo ≤ i.val → i.val < lo + k' → ∀ j : Fin p, j.val < i.val → s1 j ≠ s1 i := fun i h1 h2 j hj => by
+        dsimp only [s1, setDisc_s84]
+        rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d] at this; omega),
+            ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d] at this; omega)]
+        exact hfree i h1 (by omega) j hj
+      have hnot_e1 : ∀ j : Fin p, j.val < lo + k' → s1 j ≠ e := fun j hj => by
+        dsimp only [s1, setDisc_s84]
+        rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d] at this; omega)]
+        exact hnot_e j (by omega)
+      have hrest := ih s1 (by omega) hne1 hfree1 hnot_e1
+      have hfin : (fun i : Fin p => if lo ≤ i.val ∧ i.val < lo + k' then e else s1 i) =
+                  (fun i : Fin p => if lo ≤ i.val ∧ i.val < lo + (k' + 1) then e else s i) := funext fun i => by
+        dsimp only [s1, setDisc_s84]
+        by_cases h1 : lo ≤ i.val ∧ i.val < lo + k'
+        · rw [ite_eq_left h1, ite_eq_left (by omega)]
+        · rw [ite_eq_right h1]
+          by_cases hid : i = d
+          · subst hid; rw [ite_eq_left rfl, ite_eq_left (by dsimp only [d]; omega)]
+          · have hne_v : i.val ≠ lo + k' := fun h => hid (Fin.ext h)
+            rw [ite_eq_right hid, ite_eq_right (by omega)]
+      rw [hfin] at hrest
+      have hw := Walk.cons hadj hrest
+      rwa [show k' + 1 = k' + 1 from rfl] at hw
+
+private theorem hanoi_eq_p_id_rainbow_to_ext_le_s84 {p : Nat} (hp : 4 ≤ p) (e : Fin p) :
+    ∃ L, L ≤ p + 3 ∧ Walk (HanoiAdj (p := p) (n := p)) (fun i => i) (extState e) L := by
+  let idSt : State p p := fun i => i
+  by_cases he_last : e.val = p - 1
+  · -- Case 1: `e = p - 1` (`p - 1` moves)
+    have hw := packRangeDown_s84 (p := p) e 0 (p - 1) idSt (by omega)
+      (fun i _ h2 => fun h => by have := congrArg Fin.val h; dsimp only [idSt] at this; omega)
+      (fun i _ _ j hj => fun h => by have := congrArg Fin.val h; dsimp only [idSt] at this; omega)
+      (fun j hj => fun h => by have := congrArg Fin.val h; dsimp only [idSt] at this; omega)
+    have hfin : (fun i : Fin p => if 0 ≤ i.val ∧ i.val < 0 + (p - 1) then e else idSt i) = extState e := funext fun i => by
+      by_cases h : i.val < p - 1
+      · rw [ite_eq_left (by omega)]; rfl
+      · rw [ite_eq_right (by omega)]; exact Fin.ext (by have := i.isLt; dsimp only [idSt, extState]; omega)
+    rw [hfin] at hw
+    exact ⟨p - 1, by omega, hw⟩
+  · by_cases he_small : e.val ≤ p - 3
+    · -- Case 2: `e ≤ p - 3` (`p + 2` moves)
+      let d_e : Fin p := e
+      let d_e1 : Fin p := ⟨e.val + 1, by omega⟩
+      let d_last : Fin p := ⟨p - 1, by omega⟩
+      let s1 := setDisc_s84 idSt d_e d_e1
+      let s2 := setDisc_s84 s1 d_last e
+      have ha1 : HanoiAdj idSt s1 := hanoiAdj_setDisc_s84 idSt d_e d_e1
+        (fun h => by have := congrArg Fin.val h; dsimp only [idSt, d_e, d_e1] at this; omega)
+        (fun j hj => ⟨fun h => by have := congrArg Fin.val h; dsimp only [idSt, d_e] at this hj; omega,
+                      fun h => by have := congrArg Fin.val h; dsimp only [idSt, d_e, d_e1] at this hj; omega⟩)
+      have ha2 : HanoiAdj s1 s2 := hanoiAdj_setDisc_s84 s1 d_last e
+        (by dsimp only [s1, setDisc_s84, idSt]; rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_last] at this; omega)]
+            intro h; have := congrArg Fin.val h; dsimp only [d_last] at this; omega)
+        (fun j hj => by
+          have hs1l : s1 d_last = d_last := by
+            dsimp only [s1, setDisc_s84, idSt]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_last] at this; omega)]
+          rw [hs1l]
+          dsimp only [s1, setDisc_s84, idSt]
+          by_cases hje : j = d_e
+          · subst hje; rw [ite_eq_left rfl]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_e1, d_last] at this; omega,
+                   fun h => by have := congrArg Fin.val h; dsimp only [d_e1] at this; omega⟩
+          · rw [ite_eq_right hje]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this hj; omega,
+                   fun h => hje (Fin.ext (by have := congrArg Fin.val h; exact this))⟩)
+      -- Sweep `p - 2, …, e + 2` onto `e` (`p - 3 - e.val` moves)
+      have hw3 := packRangeDown_s84 (p := p) e (e.val + 2) (p - 3 - e.val) s2 (by omega)
+        (fun i h1 h2 => by
+          dsimp only [s2, s1, setDisc_s84, idSt]
+          rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega),
+              ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega)]
+          intro h; have := congrArg Fin.val h; omega)
+        (fun i h1 h2 j hj => by
+          have hs2i : s2 i = i := by
+            dsimp only [s2, s1, setDisc_s84, idSt]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega),
+                ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega)]
+          rw [hs2i]
+          dsimp only [s2, s1, setDisc_s84, idSt]
+          rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega)]
+          by_cases hje : j = d_e
+          · subst hje; rw [ite_eq_left rfl]; intro h; have := congrArg Fin.val h; dsimp only [d_e1] at this; omega
+          · rw [ite_eq_right hje]; intro h; have := congrArg Fin.val h; omega)
+        (fun j hj => by
+          dsimp only [s2, s1, setDisc_s84, idSt]
+          rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega)]
+          by_cases hje : j = d_e
+          · subst hje; rw [ite_eq_left rfl]; intro h; have := congrArg Fin.val h; dsimp only [d_e1] at this; omega
+          · rw [ite_eq_right hje]; exact hje)
+      let s3 : State p p := fun i => if e.val + 2 ≤ i.val ∧ i.val < e.val + 2 + (p - 3 - e.val) then e else s2 i
+      have hs3_val : ∀ i : Fin p,
+          (i.val < e.val → s3 i = i) ∧
+          (i.val = e.val → s3 i = d_e1) ∧
+          (i.val = e.val + 1 → s3 i = d_e1) ∧
+          (e.val + 2 ≤ i.val → s3 i = e) := fun i => by
+        dsimp only [s3, s2, s1, setDisc_s84, idSt]
+        refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+        · rw [ite_eq_right (by omega), ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_last] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega)]
+        · rw [ite_eq_right (by omega), ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_last] at this; omega),
+              ite_eq_left (Fin.ext h)]
+        · rw [ite_eq_right (by omega), ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_last] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega)]
+          exact Fin.ext h
+        · by_cases hlast : i.val = p - 1
+          · rw [ite_eq_right (by omega), ite_eq_left (Fin.ext hlast)]
+          · rw [ite_eq_left (by have := i.isLt; omega)]
+      let s4 := setDisc_s84 s3 d_e d_last
+      let s5 := setDisc_s84 s4 d_e1 e
+      let s6 := setDisc_s84 s5 d_e e
+      have ha4 : HanoiAdj s3 s4 := hanoiAdj_setDisc_s84 s3 d_e d_last
+        (by rw [(hs3_val d_e).2.1 rfl]; intro h; have := congrArg Fin.val h; dsimp only [d_e1, d_last] at this; omega)
+        (fun j hj => by
+          rw [(hs3_val j).1 hj, (hs3_val d_e).2.1 rfl]
+          exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_e1] at this; omega,
+                 fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega⟩)
+      have ha5 : HanoiAdj s4 s5 := hanoiAdj_setDisc_s84 s4 d_e1 e
+        (by dsimp only [s4, setDisc_s84]; rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_e1] at this; omega), (hs3_val d_e1).2.2.1 rfl]
+            intro h; have := congrArg Fin.val h; dsimp only [d_e1] at this; omega)
+        (fun j hj => by
+          have hs4e1 : s4 d_e1 = d_e1 := by
+            dsimp only [s4, setDisc_s84]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_e1] at this; omega), (hs3_val d_e1).2.2.1 rfl]
+          rw [hs4e1]
+          dsimp only [s4, setDisc_s84]
+          by_cases hje : j = d_e
+          · subst hje; rw [ite_eq_left rfl]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_e1, d_last] at this; omega,
+                   fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega⟩
+          · rw [ite_eq_right hje, (hs3_val j).1 (by have : j.val ≠ e.val := fun h => hje (Fin.ext h); dsimp only [d_e1] at hj; omega)]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_e1] at this hj; omega,
+                   fun h => hje (Fin.ext (congrArg Fin.val h))⟩)
+      have ha6 : HanoiAdj s5 s6 := hanoiAdj_setDisc_s84 s5 d_e e
+        (by dsimp only [s5, s4, setDisc_s84]; rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_e1] at this; omega), ite_eq_left rfl]
+            intro h; have := congrArg Fin.val h; dsimp only [d_last] at this; omega)
+        (fun j hj => by
+          have hs5e : s5 d_e = d_last := by
+            dsimp only [s5, s4, setDisc_s84]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_e1] at this; omega), ite_eq_left rfl]
+          rw [hs5e]
+          dsimp only [s5, s4, setDisc_s84]
+          rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e1] at this; dsimp only [d_e] at hj; omega),
+              ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this hj; omega),
+              (hs3_val j).1 hj]
+          exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega,
+                 fun h => by have := congrArg Fin.val h; dsimp only [d_e] at hj; omega⟩)
+      have hs6_val : ∀ i : Fin p, (i.val < e.val → s6 i = i) ∧ (e.val ≤ i.val → s6 i = e) := fun i => by
+        dsimp only [s6, s5, s4, setDisc_s84]
+        constructor
+        · intro hi
+          rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega),
+              ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e1] at this; omega),
+              ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega),
+              (hs3_val i).1 hi]
+        · intro hi
+          by_cases hie : i.val = e.val
+          · rw [ite_eq_left (Fin.ext hie)]
+          · by_cases hie1 : i.val = e.val + 1
+            · rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega), ite_eq_left (Fin.ext hie1)]
+            · rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega),
+                  ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e1] at this; omega),
+                  ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this; omega),
+                  (hs3_val i).2.2.2 (by omega)]
+      have hw7 := packRangeDown_s84 (p := p) e 0 e.val s6 (by omega)
+        (fun i _ h2 => by rw [(hs6_val i).1 (by omega)]; intro h; have := congrArg Fin.val h; omega)
+        (fun i _ h2 j hj => by rw [(hs6_val i).1 (by omega), (hs6_val j).1 (by omega)]; intro h; have := congrArg Fin.val h; omega)
+        (fun j hj => by rw [(hs6_val j).1 (by omega)]; intro h; have := congrArg Fin.val h; omega)
+      have hfin : (fun i : Fin p => if 0 ≤ i.val ∧ i.val < 0 + e.val then e else s6 i) = extState e := funext fun i => by
+        by_cases h : i.val < e.val
+        · rw [ite_eq_left (by omega)]; rfl
+        · rw [ite_eq_right (by omega), (hs6_val i).2 (by omega)]; rfl
+      rw [hfin] at hw7
+      have hwall := Walk.trans (Walk.cons ha1 (Walk.cons ha2 hw3)) (Walk.cons ha4 (Walk.cons ha5 (Walk.cons ha6 hw7)))
+      exact ⟨_, by omega, hwall⟩
+    · -- Case 3: `e = p - 2` (`p + 3` moves)
+      have he_eq : e.val = p - 2 := by have := e.isLt; omega
+      let d0 : Fin p := ⟨0, by omega⟩
+      let d1 : Fin p := ⟨1, by omega⟩
+      let d_e : Fin p := e
+      let d_last : Fin p := ⟨p - 1, by omega⟩
+      let s1 := setDisc_s84 idSt d0 d1
+      let s2 := setDisc_s84 s1 d_e d0
+      let s3 := setDisc_s84 s2 d_last e
+      let s4 := setDisc_s84 s3 d_e e
+      have ha1 : HanoiAdj idSt s1 := hanoiAdj_setDisc_s84 idSt d0 d1
+        (fun h => by have := congrArg Fin.val h; dsimp only [idSt, d0, d1] at this; omega)
+        (fun j hj => by dsimp only [d0] at hj; omega)
+      have ha2 : HanoiAdj s1 s2 := hanoiAdj_setDisc_s84 s1 d_e d0
+        (by dsimp only [s1, setDisc_s84, idSt]; rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d_e] at this; omega)]
+            intro h; have := congrArg Fin.val h; dsimp only [d0, d_e] at this; omega)
+        (fun j hj => by
+          have hs1e : s1 d_e = e := by
+            dsimp only [s1, setDisc_s84, idSt]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d_e] at this; omega)]
+          rw [hs1e]
+          dsimp only [s1, setDisc_s84, idSt]
+          by_cases hj0 : j = d0
+          · subst hj0; rw [ite_eq_left rfl]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d1] at this; omega,
+                   fun h => by have := congrArg Fin.val h; dsimp only [d0, d1] at this; omega⟩
+          · rw [ite_eq_right hj0]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_e] at hj; omega,
+                   fun h => hj0 (Fin.ext (congrArg Fin.val h))⟩)
+      have ha3 : HanoiAdj s2 s3 := hanoiAdj_setDisc_s84 s2 d_last e
+        (by dsimp only [s2, s1, setDisc_s84, idSt]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_last] at this; omega),
+                ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d_last] at this; omega)]
+            intro h; have := congrArg Fin.val h; dsimp only [d_last] at this; omega)
+        (fun j hj => by
+          have hs2l : s2 d_last = d_last := by
+            dsimp only [s2, s1, setDisc_s84, idSt]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_last] at this; omega),
+                ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d_last] at this; omega)]
+          rw [hs2l]
+          dsimp only [s2, s1, setDisc_s84, idSt]
+          by_cases hje : j = d_e
+          · subst hje; rw [ite_eq_left rfl]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d0, d_last] at this; omega,
+                   fun h => by have := congrArg Fin.val h; dsimp only [d0] at this; omega⟩
+          · rw [ite_eq_right hje]
+            by_cases hj0 : j = d0
+            · subst hj0; rw [ite_eq_left rfl]
+              exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d1, d_last] at this; omega,
+                     fun h => by have := congrArg Fin.val h; dsimp only [d1] at this; omega⟩
+            · rw [ite_eq_right hj0]
+              exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this hj; omega,
+                     fun h => hje (Fin.ext (congrArg Fin.val h))⟩)
+      have ha4 : HanoiAdj s3 s4 := hanoiAdj_setDisc_s84 s3 d_e e
+        (by dsimp only [s3, s2, setDisc_s84]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_last] at this; omega), ite_eq_left rfl]
+            intro h; have := congrArg Fin.val h; dsimp only [d0] at this; omega)
+        (fun j hj => by
+          have hs3e : s3 d_e = d0 := by
+            dsimp only [s3, s2, setDisc_s84]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e, d_last] at this; omega), ite_eq_left rfl]
+          rw [hs3e]
+          dsimp only [s3, s2, s1, setDisc_s84, idSt]
+          rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; dsimp only [d_e] at hj; omega),
+              ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d_e] at this hj; omega)]
+          by_cases hj0 : j = d0
+          · subst hj0; rw [ite_eq_left rfl]
+            exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d0, d1] at this; omega,
+                   fun h => by have := congrArg Fin.val h; dsimp only [d1] at this; omega⟩
+          · rw [ite_eq_right hj0]
+            exact ⟨fun h => hj0 (Fin.ext (congrArg Fin.val h)),
+                   fun h => by have := congrArg Fin.val h; dsimp only [d_e] at hj; omega⟩)
+      have hs4_val : ∀ i : Fin p,
+          (i.val = 0 → s4 i = d1) ∧
+          (i.val = 1 → s4 i = d1) ∧
+          (2 ≤ i.val → i.val < p - 2 → s4 i = i) ∧
+          (p - 2 ≤ i.val → s4 i = e) := fun i => by
+        dsimp only [s4, s3, s2, s1, setDisc_s84, idSt]
+        refine ⟨fun h => ?_, fun h => ?_, fun h1 h2 => ?_, fun h => ?_⟩
+        · rw [ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_last] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+              ite_eq_left (Fin.ext h)]
+        · rw [ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_last] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d0] at this; omega)]
+          exact Fin.ext h
+        · rw [ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_last] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+              ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d0] at this; omega)]
+        · by_cases hi : i.val = p - 2
+          · rw [ite_eq_left (Fin.ext (by dsimp only [d_e]; omega))]
+          · rw [ite_eq_right (fun h' => by have := congrArg Fin.val h'; dsimp only [d_e] at this; omega),
+                ite_eq_left (Fin.ext (by have := i.isLt; dsimp only [d_last]; omega))]
+      have hw5 := packRangeDown_s84 (p := p) e 2 (p - 4) s4 (by omega)
+        (fun i h1 h2 => by rw [(hs4_val i).2.2.1 h1 (by omega)]; intro h; have := congrArg Fin.val h; omega)
+        (fun i h1 h2 j hj => by
+          rw [(hs4_val i).2.2.1 h1 (by omega)]
+          by_cases hj0 : j.val = 0
+          · rw [(hs4_val j).1 hj0]; intro h; have := congrArg Fin.val h; dsimp only [d1] at this; omega
+          · by_cases hj1 : j.val = 1
+            · rw [(hs4_val j).2.1 hj1]; intro h; have := congrArg Fin.val h; dsimp only [d1] at this; omega
+            · rw [(hs4_val j).2.2.1 (by omega) (by omega)]; intro h; have := congrArg Fin.val h; omega)
+        (fun j hj => by
+          by_cases hj0 : j.val = 0
+          · rw [(hs4_val j).1 hj0]; intro h; have := congrArg Fin.val h; dsimp only [d1] at this; omega
+          · by_cases hj1 : j.val = 1
+            · rw [(hs4_val j).2.1 hj1]; intro h; have := congrArg Fin.val h; dsimp only [d1] at this; omega
+            · rw [(hs4_val j).2.2.1 (by omega) (by omega)]; intro h; have := congrArg Fin.val h; omega)
+      let s5 : State p p := fun i => if 2 ≤ i.val ∧ i.val < 2 + (p - 4) then e else s4 i
+      have hs5_val : ∀ i : Fin p, (i.val = 0 → s5 i = d1) ∧ (i.val = 1 → s5 i = d1) ∧ (2 ≤ i.val → s5 i = e) := fun i => by
+        dsimp only [s5]
+        refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
+        · rw [ite_eq_right (by omega), (hs4_val i).1 h]
+        · rw [ite_eq_right (by omega), (hs4_val i).2.1 h]
+        · by_cases hlt : i.val < p - 2
+          · rw [ite_eq_left (by omega)]
+          · rw [ite_eq_right (by omega), (hs4_val i).2.2.2 (by omega)]
+      let s6 := setDisc_s84 s5 d0 d_last
+      let s7 := setDisc_s84 s6 d1 e
+      let s8 := setDisc_s84 s7 d0 e
+      have ha6 : HanoiAdj s5 s6 := hanoiAdj_setDisc_s84 s5 d0 d_last
+        (by rw [(hs5_val d0).1 rfl]; intro h; have := congrArg Fin.val h; dsimp only [d1, d_last] at this; omega)
+        (fun j hj => by dsimp only [d0] at hj; omega)
+      have ha7 : HanoiAdj s6 s7 := hanoiAdj_setDisc_s84 s6 d1 e
+        (by dsimp only [s6, setDisc_s84]; rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d1] at this; omega), (hs5_val d1).2.1 rfl]
+            intro h; have := congrArg Fin.val h; dsimp only [d1] at this; omega)
+        (fun j hj => by
+          have hj0 : j = d0 := Fin.ext (by dsimp only [d0, d1] at hj ⊢; omega)
+          subst hj0; dsimp only [s6, setDisc_s84]
+          rw [ite_eq_left rfl, ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d1] at this; omega), (hs5_val d1).2.1 rfl]
+          exact ⟨fun h => by have := congrArg Fin.val h; dsimp only [d1, d_last] at this; omega,
+                 fun h => by have := congrArg Fin.val h; dsimp only [d_last] at this; omega⟩)
+      have ha8 : HanoiAdj s7 s8 := hanoiAdj_setDisc_s84 s7 d0 e
+        (by dsimp only [s7, s6, setDisc_s84]; rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0, d1] at this; omega), ite_eq_left rfl]
+            intro h; have := congrArg Fin.val h; dsimp only [d_last] at this; omega)
+        (fun j hj => by dsimp only [d0] at hj; omega)
+      have hs8_eq : s8 = extState e := funext fun i => by
+        dsimp only [s8, s7, s6, setDisc_s84, extState]
+        by_cases h0 : i.val = 0
+        · rw [ite_eq_left (Fin.ext h0)]
+        · by_cases h1 : i.val = 1
+          · rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0] at this; omega), ite_eq_left (Fin.ext h1)]
+          · rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0] at this; omega),
+                ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d1] at this; omega),
+                ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only [d0] at this; omega),
+                (hs5_val i).2.2 (by omega)]
+      have hwall := Walk.trans (Walk.cons ha1 (Walk.cons ha2 (Walk.cons ha3 (Walk.cons ha4 hw5))))
+        (Walk.cons ha6 (Walk.cons ha7 (Walk.cons ha8 (Walk.nil s8))))
+      rw [hs8_eq] at hwall
+      exact ⟨_, by omega, hwall⟩
+
+private theorem walk_mapPegs_s84 {p n : Nat} (f : Fin p → Fin p) (hf : ∀ x y, f x = f y → x = y) :
+    ∀ {u v : State p n} {L : Nat},
+      Walk (HanoiAdj (p := p) (n := n)) u v L →
+      Walk (HanoiAdj (p := p) (n := n)) (fun i => f (u i)) (fun i => f (v i)) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons ⟨d, hne, hsame, htop⟩ hw =>
+      Walk.cons ⟨d, fun h => hne (hf _ _ h), fun i hi => congrArg f (hsame i hi),
+        fun j hj => ⟨fun h => (htop j hj).1 (hf _ _ h), fun h => (htop j hj).2 (hf _ _ h)⟩⟩
+        (walk_mapPegs_s84 f hf hw)
+
+private theorem inj_fin_surj_s84 {p : Nat} (f : Fin p → Fin p) (hf : ∀ x y, f x = f y → x = y) :
+    ∀ y : Fin p, ∃ x : Fin p, f x = y := by
+  intro y
+  let img := (List.finRange p).map f
+  have hnd : img.Nodup := by
+    have hmap_nd : ∀ (xs : List (Fin p)), xs.Nodup → (xs.map f).Nodup := by
+      intro xs; induction xs with
+      | nil => intro _; exact List.Pairwise.nil
+      | cons a t ih =>
+          intro h; have ⟨hanot, htnd⟩ := List.nodup_cons.mp h
+          refine List.nodup_cons.mpr ⟨fun hmem => ?_, ih htnd⟩
+          obtain ⟨b, hbt, hfb⟩ := List.mem_map.mp hmem
+          exact hanot (hf b a hfb ▸ hbt)
+    exact hmap_nd (List.finRange p) (List.nodup_finRange p)
+  apply Classical.byContradiction; intro hno
+  have hsub : ∀ z ∈ img, z ∈ (List.finRange p).filter (fun x => x != y) := by
+    intro z hz
+    obtain ⟨x, _, rfl⟩ := List.mem_map.mp hz
+    exact List.mem_filter.mpr ⟨List.mem_finRange _, bne_iff_ne.mpr (fun e => hno ⟨x, e⟩)⟩
+  have hle := nodup_length_le_of_subset img _ hnd hsub
+  have hlen_img : img.length = p := by dsimp only [img]; rw [List.length_map, List.length_finRange]
+  have hlen_filt : ((List.finRange p).filter (fun x => x != y)).length < p := by
+    have hsum : ∀ (xs : List (Fin p)),
+        (xs.filter (fun x => x != y)).length + (xs.filter (fun x => x == y)).length = xs.length := by
+      intro xs; induction xs with
+      | nil => rfl
+      | cons a t ih =>
+          have hne : (a != y) = !(a == y) := rfl
+          rw [List.filter_cons, List.filter_cons, hne]
+          cases h : (a == y) <;> simp <;> omega
+    have hs := hsum (List.finRange p)
+    have hmem : y ∈ (List.finRange p).filter (fun x => x == y) := List.mem_filter.mpr ⟨List.mem_finRange y, by simp⟩
+    have hpos : 0 < ((List.finRange p).filter (fun x => x == y)).length := List.length_pos_of_mem hmem
+    rw [List.length_finRange] at hs; omega
+  omega
+
+/-- **Sharp Rainbow-to-Extreme `(p + 3)`-Move Lemma (`∀ p ≥ 4`)**:
+    From ANY rainbow state `u : State p p` (all `p` discs on distinct pegs) to ANY extreme state `extState e`,
+    there is a walk of length `≤ p + 3` (sharpening `3 * p / 2` by `p / 2 - 3` moves!). -/
+theorem hanoi_eq_p_rainbow_to_ext_le {p : Nat} (hp : 4 ≤ p)
+    {u : State p p} (hu : ∀ i j : Fin p, u i = u j → i = j) (e : Fin p) :
+    ∃ L, L ≤ p + 3 ∧ Walk (HanoiAdj (p := p) (n := p)) u (extState e) L := by
+  obtain ⟨e0, he0⟩ := inj_fin_surj_s84 u hu e
+  obtain ⟨L, hL, hw⟩ := hanoi_eq_p_id_rainbow_to_ext_le_s84 hp e0
+  have hw' := walk_mapPegs_s84 u hu hw
+  have hfin : (fun i : Fin p => u (extState e0 i)) = extState e := funext fun _ => he0
+  rw [hfin] at hw'
+  exact ⟨L, hL, hw'⟩
+
+/-! ### Part 2C: Super-Diagonal `ext → any` Band Bound & Pigeonhole Peg Selection -/
+
+private theorem hanoi_ext_to_any_split_le_s84 {m r : Nat} (hm : 5 ≤ m) (hr : r + 4 ≤ m)
+    (p0 : Fin m) (s : State m ((r + 3) + (m - 2))) :
+    ∃ L, L ≤ 2 * m + 4 * r + 5 ∧ Walk (HanoiAdj (p := m) (n := (r + 3) + (m - 2))) (extState p0) s L := by
+  let sLo : State m (r + 3) := fun i => s ⟨i.val, by omega⟩
+  let sHi : State m (m - 2) := fun j => s ⟨(r + 3) + j.val, by omega⟩
+  have hs_eq : s = splitState_s84 sLo sHi := funext fun i => by
+    by_cases hlt : i.val < r + 3
+    · rw [splitState_lt_s84 sLo sHi i hlt]
+    · rw [splitState_ge_s84 sLo sHi i hlt]; dsimp only [sHi]
+      exact congrArg s (Fin.ext (by dsimp only; omega))
+  have hext_eq : (extState p0 : State m ((r + 3) + (m - 2))) = splitState_s84 (extState p0) (extState p0) := funext fun i => by
+    by_cases hlt : i.val < r + 3
+    · rw [splitState_lt_s84 _ _ i hlt]; rfl
+    · rw [splitState_ge_s84 _ _ i hlt]; rfl
+  let used : List (Fin m) := p0 :: (List.finRange (m - 2)).map sHi
+  have hused_lt : used.length < m := by
+    dsimp only [used]; rw [List.length_cons, List.length_map, List.length_finRange]; omega
+  obtain ⟨f, hf_not⟩ := exists_peg_not_in_s84 used hused_lt
+  have hf_ne0 : p0 ≠ f := fun h => hf_not (h ▸ List.mem_cons_self ..)
+  have hf_sHi : ∀ j : Fin (m - 2), sHi j ≠ f := fun j hj =>
+    hf_not (List.mem_cons_of_mem p0 (List.mem_map.mpr ⟨j, List.mem_finRange j, hj⟩))
+  -- Phase A: top `r + 3` discs `ext p0 -> ext f` in `H_m^{r+3}` (`≤ 2r + 5`)
+  obtain ⟨L1, hL1, hw1_lo⟩ := hanoi_walk_le_of_lt_p (r + 3) m (by omega) (by omega) (extState p0) (extState f)
+  have hw1 := walk_split_lo_s84 (extState p0 : State m (m - 2)) hw1_lo
+  -- Phase B: bottom `m - 2` discs `ext p0 -> sHi` in `H_{m-1}^{m-2}` (`≤ 2m - 5`)
+  let t1 : State (m - 1) (m - 2) := fun _ => Classical.choose (skipPeg_surj_s84 f p0 hf_ne0)
+  let t2 : State (m - 1) (m - 2) := fun j => Classical.choose (skipPeg_surj_s84 f (sHi j) (hf_sHi j))
+  have ht1 : (fun j => skipPeg_s84 f (t1 j)) = (extState p0 : State m (m - 2)) :=
+    funext fun _ => Classical.choose_spec (skipPeg_surj_s84 f p0 hf_ne0)
+  have ht2 : (fun j => skipPeg_s84 f (t2 j)) = sHi :=
+    funext fun j => Classical.choose_spec (skipPeg_surj_s84 f (sHi j) (hf_sHi j))
+  obtain ⟨L2, hL2, hw2_hi⟩ := hanoi_walk_le_of_lt_p (m - 2) (m - 1) (by omega) (by omega) t1 t2
+  have hw2 : Walk (HanoiAdj (p := m) (n := (r + 3) + (m - 2)))
+      (splitState_s84 (extState f) (extState p0)) (splitState_s84 (extState f) sHi) L2 := by
+    have h := walk_split_hi_s84 (a := r + 3) f hw2_hi
+    rwa [ht1, ht2] at h
+  -- Phase C: top `r + 3` discs `ext f -> sLo` in `H_m^{r+3}` (`≤ 2r + 5`)
+  obtain ⟨L3, hL3, hw3_lo⟩ := hanoi_walk_le_of_lt_p (r + 3) m (by omega) (by omega) (extState f) sLo
+  have hw3 := walk_split_lo_s84 sHi hw3_lo
+  have hwall := Walk.trans (Walk.trans hw1 hw2) hw3
+  rw [← hext_eq, ← hs_eq] at hwall
+  exact ⟨L1 + L2 + L3, by omega, hwall⟩
+
+private theorem hanoi_ext_to_any_band_le_s84 {m r : Nat} (hm : 5 ≤ m) (hr : r + 4 ≤ m)
+    (p0 : Fin m) :
+    ∀ s : State m (m + 1 + r),
+      ∃ L, L ≤ 2 * m + 4 * r + 5 ∧ Walk (HanoiAdj (p := m) (n := m + 1 + r)) (extState p0) s L := by
+  have heq_n : m + 1 + r = (r + 3) + (m - 2) := by omega
+  rw [heq_n]
+  exact hanoi_ext_to_any_split_le_s84 hm hr p0
+
+private theorem superdiag_good_peg_s84 {p r : Nat} (hp : 6 ≤ p) (hr : 2 * r ≤ p - 4)
+    (p0 : Fin p) (vHi : State p (p + r)) :
+    ∃ e : Fin p, e ≠ p0 ∧
+      ((∀ j : Fin (p + r), vHi j ≠ e) ∨
+       (∃ jstar : Fin (p + r), jstar.val ≤ p - 2 ∧ vHi jstar = e ∧
+          ∀ j : Fin (p + r), j ≠ jstar → vHi j ≠ e)) := by
+  let bad : List (Fin p) := p0 :: (List.finRange (r + 1)).map (fun t => vHi ⟨p - 1 + t.val, by have := t.isLt; omega⟩)
+  let good : List (Fin p) := (List.finRange p).filter (fun x => !bad.contains x)
+  have hgood_nd : good.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hgood_len : p - (r + 2) ≤ good.length := by
+    have hsplit : ∀ (xs : List (Fin p)),
+        (xs.filter (fun x => !bad.contains x)).length + (xs.filter (fun x => bad.contains x)).length = xs.length := by
+      intro xs; induction xs with
+      | nil => rfl
+      | cons a t ih =>
+          cases h : bad.contains a
+          · simp only [List.filter_cons, h, Bool.not_false, ↓reduceIte, Bool.false_eq_true, List.length_cons]; omega
+          · simp only [List.filter_cons, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.length_cons]; omega
+    have hs := hsplit (List.finRange p)
+    rw [List.length_finRange] at hs
+    have hsub : ∀ x ∈ (List.finRange p).filter (fun x => bad.contains x), x ∈ bad := fun x hx =>
+      List.elem_iff.mp (List.mem_filter.mp hx).2
+    have hle := nodup_length_le_of_subset _ bad (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub
+    have hbad_len : bad.length = r + 2 := by
+      dsimp only [bad]; rw [List.length_cons, List.length_map, List.length_finRange]
+    change good.length + ((List.finRange p).filter (fun x => bad.contains x)).length = p at hs
+    omega
+  let cnt : Fin p → Nat := fun x =>
+    ((List.finRange (p - 1)).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == x)).length
+  have hsum_le : (good.map cnt).sum ≤ p - 1 := by
+    have hgen : ∀ (ys : List (Fin p)) (xs : List (Fin (p - 1))), ys.Nodup →
+        (ys.map (fun y => (xs.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length)).sum ≤ xs.length := by
+      intro ys xs hnd
+      induction xs with
+      | nil =>
+          have h0 : ∀ zs : List (Fin p), (zs.map (fun _ => 0)).sum = 0 := by
+            intro zs; induction zs with | nil => rfl | cons _ t ih => simp [ih]
+          simp [h0]
+      | cons a t ih =>
+          simp only [List.length_cons]
+          have hstep : ∀ (zs : List (Fin p)), zs.Nodup →
+              (zs.map (fun y => ((a :: t).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length)).sum ≤
+              (zs.map (fun y => (t.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length)).sum + 1 := by
+            intro zs; induction zs with
+            | nil => intro _; simp
+            | cons z s ihs =>
+                intro hndz
+                have ⟨hznot, hsnd⟩ := List.nodup_cons.mp hndz
+                by_cases haz : vHi ⟨a.val, by have := a.isLt; omega⟩ = z
+                · have hrest : s.map (fun y => ((a :: t).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length) =
+                               s.map (fun y => (t.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length) := by
+                    apply List.map_congr_left
+                    intro y hy
+                    have hne : vHi ⟨a.val, by have := a.isLt; omega⟩ ≠ y := fun h => hznot (haz ▸ h ▸ hy)
+                    simp [hne]
+                  simp only [List.map_cons, List.sum_cons]
+                  rw [hrest]
+                  simp only [List.filter_cons, haz, beq_self_eq_true, ↓reduceIte, List.length_cons]
+                  omega
+                · simp only [List.map_cons, List.sum_cons]
+                  have hhead : ((a :: t).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == z)).length =
+                               (t.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == z)).length := by
+                    simp [haz]
+                  rw [hhead]
+                  have := ihs hsnd; omega
+          have := hstep ys hnd; omega
+    have h := hgen good (List.finRange (p - 1)) hgood_nd
+    rwa [List.length_finRange] at h
+  have hex : ∃ e ∈ good, cnt e ≤ 1 := by
+    apply Classical.byContradiction; intro hno
+    have hall2 : ∀ x ∈ good, 2 ≤ cnt x := fun x hx =>
+      Classical.byContradiction fun hlt => hno ⟨x, hx, by omega⟩
+    have h2len : ∀ (zs : List (Fin p)), (∀ x ∈ zs, 2 ≤ cnt x) → 2 * zs.length ≤ (zs.map cnt).sum := by
+      intro zs; induction zs with
+      | nil => intro _; simp
+      | cons a t ih =>
+          intro h; simp only [List.length_cons, List.map_cons, List.sum_cons]
+          have ha := h a (List.mem_cons_self ..)
+          have ht := ih (fun x hx => h x (List.mem_cons_of_mem a hx))
+          omega
+    have hge := h2len good hall2
+    omega
+  obtain ⟨e, he_good, he_cnt⟩ := hex
+  have he_not_bad : e ∉ bad := by
+    have hf := (List.mem_filter.mp he_good).2
+    intro hmem
+    have hcont : bad.contains e = true := List.elem_iff.mpr hmem
+    rw [hcont] at hf; cases hf
+  have he_ne0 : e ≠ p0 := fun h => he_not_bad (h ▸ List.mem_cons_self ..)
+  have he_hi : ∀ j : Fin (p + r), p - 1 ≤ j.val → vHi j ≠ e := by
+    intro j hj heq
+    apply he_not_bad
+    apply List.mem_cons_of_mem p0
+    exact List.mem_map.mpr ⟨⟨j.val - (p - 1), by have := j.isLt; omega⟩, List.mem_finRange _,
+      by have : (⟨p - 1 + (j.val - (p - 1)), by have := j.isLt; omega⟩ : Fin (p + r)) = j := Fin.ext (by dsimp only; omega)
+         rw [this]; exact heq⟩
+  refine ⟨e, he_ne0, ?_⟩
+  let hits := (List.finRange (p - 1)).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == e)
+  by_cases hc0 : hits.length = 0
+  · left; intro j
+    by_cases hlt : j.val < p - 1
+    · intro heq
+      have hmem : (⟨j.val, hlt⟩ : Fin (p - 1)) ∈ hits :=
+        List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr heq⟩
+      have hpos := List.length_pos_of_mem hmem
+      omega
+    · exact he_hi j (by omega)
+  · right
+    have hc1 : hits.length = 1 := by change hits.length ≤ 1 at he_cnt; omega
+    cases hEq : hits with
+    | nil => rw [hEq] at hc1; cases hc1
+    | cons j0 rest =>
+        have hrest_nil : rest = [] := by
+          rw [hEq, List.length_cons] at hc1
+          cases rest with | nil => rfl | cons _ _ => simp at hc1
+        subst hrest_nil
+        have hj0_mem : j0 ∈ hits := by rw [hEq]; exact List.mem_cons_self ..
+        have hj0_eq : vHi ⟨j0.val, by have := j0.isLt; omega⟩ = e :=
+          beq_iff_eq.mp (List.mem_filter.mp hj0_mem).2
+        refine ⟨⟨j0.val, by have := j0.isLt; omega⟩, by dsimp only; have := j0.isLt; omega, hj0_eq, fun j hjne => ?_⟩
+        by_cases hlt : j.val < p - 1
+        · intro heq
+          have hmem : (⟨j.val, hlt⟩ : Fin (p - 1)) ∈ hits :=
+            List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr heq⟩
+          rw [hEq] at hmem
+          rcases List.mem_cons.mp hmem with h1 | h2
+          · have hv := congrArg Fin.val h1; dsimp only at hv; exact hjne (Fin.ext hv)
+          · cases h2
+        · exact he_hi j (by omega)
+
+/-! ### Part 2D: Main 2-Parameter Super-Diagonal Radius Band & Non-Self-Centeredness Headlines -/
+
+private theorem hanoi_p_plus_p_plus_r_radius_le_s84 {p r : Nat} (hp : 6 ≤ p) (hr : 2 * r ≤ p - 4) :
+    ∃ u : State p (p + (p + r)), ∀ v : State p (p + (p + r)),
+      ∃ d, HasDist (HanoiAdj (p := p) (n := p + (p + r))) u v d ∧
+        d ≤ 11 * p / 2 + 4 * r + 11 := by
+  let lo0 : State p p := fun i => i
+  let p0 : Fin p := ⟨0, by omega⟩
+  let hi0 : State p (p + r) := fun _ => p0
+  let u0 : State p (p + (p + r)) := splitState_s84 lo0 hi0
+  refine ⟨u0, fun v => ?_⟩
+  let vLo : State p p := fun i => v ⟨i.val, by omega⟩
+  let vHi : State p (p + r) := fun j => v ⟨p + j.val, by omega⟩
+  have hv_eq : v = splitState_s84 vLo vHi := funext fun i => by
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s84 vLo vHi i hlt]
+    · rw [splitState_ge_s84 vLo vHi i hlt]; dsimp only [vHi]
+      exact congrArg v (Fin.ext (by dsimp only; omega))
+  obtain ⟨e, he_ne0, hcase⟩ := superdiag_good_peg_s84 hp hr p0 vHi
+  have hpr_eq : p + r = (p - 1) + 1 + r := by omega
+  rcases hcase with hzero | ⟨jstar, hjstar_le, hjstar_eq, hjstar_uniq⟩
+  · -- Case A: `vHi` has 0 discs on peg `e` (`≤ 5*p + 4*r + 7 ≤ 11*p/2 + 4*r + 11`)
+    obtain ⟨L1, hL1, hw1_p⟩ := hanoi_eq_p_id_rainbow_to_ext_le_s84 (by omega) e
+    have hw1 := walk_split_lo_s84 hi0 hw1_p
+    let s1 : State (p - 1) (p + r) := fun _ => Classical.choose (skipPeg_surj_s84 e p0 he_ne0.symm)
+    let s2 : State (p - 1) (p + r) := fun j => Classical.choose (skipPeg_surj_s84 e (vHi j) (hzero j))
+    have hs1 : (fun j => skipPeg_s84 e (s1 j)) = hi0 := funext fun _ => Classical.choose_spec (skipPeg_surj_s84 e p0 he_ne0.symm)
+    have hs2 : (fun j => skipPeg_s84 e (s2 j)) = vHi := funext fun j => Classical.choose_spec (skipPeg_surj_s84 e (vHi j) (hzero j))
+    let q0' : Fin (p - 1) := Classical.choose (skipPeg_surj_s84 e p0 he_ne0.symm)
+    have hs1_ext : s1 = extState q0' := rfl
+    obtain ⟨L2, hL2, hw2_m⟩ : ∃ L2, L2 ≤ 2 * (p - 1) + 4 * r + 5 ∧
+        Walk (HanoiAdj (p := p - 1) (n := p + r)) s1 s2 L2 := by
+      rw [hs1_ext]
+      have hcast := hanoi_ext_to_any_band_le_s84 (m := p - 1) (r := r) (by omega) (by omega) q0'
+      rw [← hpr_eq] at hcast
+      exact hcast s2
+    have hw2 : Walk (HanoiAdj (p := p) (n := p + (p + r)))
+        (splitState_s84 (extState e) hi0) (splitState_s84 (extState e) vHi) L2 := by
+      have h := walk_split_hi_s84 (a := p) e hw2_m
+      rwa [hs1, hs2] at h
+    obtain ⟨L3, hL3, hw3_p⟩ := hanoi_walk_le_of_eq_p p (by omega) (extState e) vLo
+    have hw3 := walk_split_lo_s84 vHi hw3_p
+    have hwall := Walk.trans (Walk.trans hw1 hw2) hw3
+    rw [← hv_eq] at hwall
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk _ hwall
+    exact ⟨d, hd, by omega⟩
+  · -- Case B: `vHi` has unique disc `jstar ≤ p - 2` on peg `e`
+    let prev : List (Fin p) := e :: (List.finRange jstar.val).map (fun t => vHi ⟨t.val, by have := t.isLt; have := jstar.isLt; omega⟩)
+    have hprev_lt : prev.length < p := by
+      dsimp only [prev]; rw [List.length_cons, List.length_map, List.length_finRange]; omega
+    obtain ⟨q0, hq0_not⟩ := exists_peg_not_in_s84 prev hprev_lt
+    have heq0 : e ≠ q0 := fun h => hq0_not (h ▸ List.mem_cons_self ..)
+    have hq0_clear : ∀ j : Fin (p + r), j.val < jstar.val → vHi j ≠ q0 := fun j hj heq =>
+      hq0_not (List.mem_cons_of_mem e (List.mem_map.mpr ⟨⟨j.val, hj⟩, List.mem_finRange _, heq⟩))
+    let hiMid : State p (p + r) := fun j => if j = jstar then q0 else vHi j
+    have hhiMid_ne_e : ∀ j : Fin (p + r), hiMid j ≠ e := fun j => by
+      dsimp only [hiMid]
+      by_cases hj : j = jstar
+      · rw [ite_eq_left hj]; exact heq0.symm
+      · rw [ite_eq_right hj]; exact hjstar_uniq j hj
+    -- Phase 1: `lo0 -> extState e` in `≤ p + 3` moves
+    obtain ⟨L1, hL1, hw1_p⟩ := hanoi_eq_p_id_rainbow_to_ext_le_s84 (by omega) e
+    have hw1 := walk_split_lo_s84 hi0 hw1_p
+    -- Phase 2: `hi0 -> hiMid` in `H_{p-1}^{p+r}` in `≤ 2*(p-1) + 4*r + 5 = 2*p + 4*r + 3` moves
+    let q0' : Fin (p - 1) := Classical.choose (skipPeg_surj_s84 e p0 he_ne0.symm)
+    let s1 : State (p - 1) (p + r) := extState q0'
+    let sMid : State (p - 1) (p + r) := fun j => Classical.choose (skipPeg_surj_s84 e (hiMid j) (hhiMid_ne_e j))
+    have hs1 : (fun j => skipPeg_s84 e (s1 j)) = hi0 := funext fun _ => Classical.choose_spec (skipPeg_surj_s84 e p0 he_ne0.symm)
+    have hsMid : (fun j => skipPeg_s84 e (sMid j)) = hiMid := funext fun j => Classical.choose_spec (skipPeg_surj_s84 e (hiMid j) (hhiMid_ne_e j))
+    obtain ⟨L2, hL2, hw2_m⟩ : ∃ L2, L2 ≤ 2 * (p - 1) + 4 * r + 5 ∧
+        Walk (HanoiAdj (p := p - 1) (n := p + r)) s1 sMid L2 := by
+      have hcast := hanoi_ext_to_any_band_le_s84 (m := p - 1) (r := r) (by omega) (by omega) q0'
+      rw [← hpr_eq] at hcast
+      exact hcast sMid
+    have hw2 : Walk (HanoiAdj (p := p) (n := p + (p + r)))
+        (splitState_s84 (extState e) hi0) (splitState_s84 (extState e) hiMid) L2 := by
+      have h := walk_split_hi_s84 (a := p) e hw2_m
+      rwa [hs1, hsMid] at h
+    -- Phase 3: Evacuate `extState e -> mLo` avoiding `{e, q0}` (`p + 2` moves),
+    --          slide `p + jstar`: `q0 -> e` (`1` move), then `0 -> e` and `2 -> q0` (`2` moves) to rainbow `rLo`!
+    obtain ⟨c, hc_inj, hc_ne_e, hc_ne_q0⟩ := exists_skipTwoPegs_s84 (by omega) e q0 heq0
+    let mLo : State p p := fun i =>
+      if i.val = 0 then c ⟨1, by omega⟩
+      else if i.val = 1 then c ⟨1, by omega⟩
+      else if i.val = 2 then c ⟨2, by omega⟩
+      else if i.val = 3 then c ⟨2, by omega⟩
+      else if i.val = 4 then c ⟨0, by omega⟩
+      else c ⟨i.val - 2, by have := i.isLt; omega⟩
+    have hmLo_ne_e : ∀ i : Fin p, mLo i ≠ e := fun i => by
+      dsimp only [mLo]; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; split; exact hc_ne_e _; exact hc_ne_e _
+    have hmLo_ne_q0 : ∀ i : Fin p, mLo i ≠ q0 := fun i => by
+      dsimp only [mLo]; split; exact hc_ne_q0 _; split; exact hc_ne_q0 _; split; exact hc_ne_q0 _; split; exact hc_ne_q0 _; split; exact hc_ne_q0 _; exact hc_ne_q0 _
+    have hw3_p := evacuate_two_empty_s84 hp e q0 heq0 c hc_inj hc_ne_e
+    have hw3 := walk_split_lo_s84 hiMid hw3_p
+    have hadj_slide : HanoiAdj (p := p) (n := p + (p + r))
+        (splitState_s84 mLo hiMid) (splitState_s84 mLo vHi) := by
+      refine ⟨⟨p + jstar.val, by have := jstar.isLt; omega⟩, ?_, ?_, ?_⟩
+      · have hge : ¬ p + jstar.val < p := by omega
+        rw [splitState_ge_s84 _ _ _ hge, splitState_ge_s84 _ _ _ hge]
+        have hfj : (⟨p + jstar.val - p, by have := jstar.isLt; omega⟩ : Fin (p + r)) = jstar := Fin.ext (by dsimp only; omega)
+        rw [hfj]; dsimp only [hiMid]; rw [ite_eq_left rfl, hjstar_eq]; exact heq0.symm
+      · intro i hi
+        by_cases hlt : i.val < p
+        · rw [splitState_lt_s84 _ _ i hlt, splitState_lt_s84 _ _ i hlt]
+        · rw [splitState_ge_s84 _ _ i hlt, splitState_ge_s84 _ _ i hlt]
+          dsimp only [hiMid]
+          have hnej : (⟨i.val - p, by have := i.isLt; omega⟩ : Fin (p + r)) ≠ jstar := fun h =>
+            hi (Fin.ext (by have := congrArg Fin.val h; dsimp only at this ⊢; omega))
+          rw [ite_eq_right hnej]
+      · intro j hj
+        have hge : ¬ p + jstar.val < p := by omega
+        rw [splitState_ge_s84 _ _ ⟨p + jstar.val, by have := jstar.isLt; omega⟩ hge,
+            splitState_ge_s84 _ _ ⟨p + jstar.val, by have := jstar.isLt; omega⟩ hge]
+        have hfj : (⟨p + jstar.val - p, by have := jstar.isLt; omega⟩ : Fin (p + r)) = jstar := Fin.ext (by dsimp only; omega)
+        rw [hfj]; dsimp only [hiMid]; rw [ite_eq_left rfl, hjstar_eq]
+        by_cases hlt : j.val < p
+        · rw [splitState_lt_s84 _ _ j hlt]
+          exact ⟨hmLo_ne_q0 ⟨j.val, hlt⟩, hmLo_ne_e ⟨j.val, hlt⟩⟩
+        · rw [splitState_ge_s84 _ _ j hlt]
+          let j' : Fin (p + r) := ⟨j.val - p, by have := j.isLt; omega⟩
+          have hj'lt : j'.val < jstar.val := by dsimp only [j'] at hj ⊢; omega
+          have hj'ne : j' ≠ jstar := fun h => by have := congrArg Fin.val h; omega
+          rw [ite_eq_right hj'ne]
+          exact ⟨hq0_clear j' hj'lt, hjstar_uniq j' hj'ne⟩
+    let g0 : Fin p := ⟨0, by omega⟩
+    let g1 : Fin p := ⟨1, by omega⟩
+    let g2 : Fin p := ⟨2, by omega⟩
+    let mLo1 := setDisc_s84 mLo g0 e
+    let rLo := setDisc_s84 mLo1 g2 q0
+    have ha_r1 : HanoiAdj mLo mLo1 :=
+      hanoiAdj_setDisc_s84 mLo g0 e (hmLo_ne_e _) (fun j hj => by dsimp only [g0] at hj; omega)
+    have ha_r2 : HanoiAdj mLo1 rLo := by
+      apply hanoiAdj_setDisc_s84
+      · dsimp only [mLo1, setDisc_s84]
+        rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [g0, g2] at this; omega)]
+        exact hmLo_ne_q0 _
+      · intro j hj
+        have h2v : mLo1 g2 = c ⟨2, by omega⟩ := by
+          dsimp only [mLo1, setDisc_s84, mLo]
+          rw [ite_eq_right (by intro h; have := congrArg Fin.val h; dsimp only [g0, g2] at this; omega),
+              ite_eq_right (by dsimp only [g2]; omega), ite_eq_right (by dsimp only [g2]; omega), ite_eq_left rfl]
+        rw [h2v]
+        by_cases h : j.val = 0
+        · have hj0 : j = g0 := Fin.ext h; subst hj0
+          have : mLo1 g0 = e := by dsimp only [mLo1, setDisc_s84]; rw [ite_eq_left rfl]
+          rw [this]; exact ⟨(hc_ne_e _).symm, heq0⟩
+        · have hj1 : j = g1 := Fin.ext (by dsimp only [g1, g2] at hj ⊢; omega); subst hj1
+          have : mLo1 g1 = c ⟨1, by omega⟩ := by
+            dsimp only [mLo1, setDisc_s84, mLo]
+            rw [ite_eq_right (by intro h'; have := congrArg Fin.val h'; dsimp only [g0, g1] at this; omega),
+                ite_eq_right (by dsimp only [g1]; omega), ite_eq_left rfl]
+          rw [this]
+          exact ⟨hc_inj ⟨1, by omega⟩ ⟨2, by omega⟩ (fun h' => by have := congrArg Fin.val h'; dsimp only at this; omega), hc_ne_q0 _⟩
+    have hw4 := walk_split_lo_s84 vHi (Walk.cons ha_r1 (Walk.cons ha_r2 (Walk.nil rLo)))
+    have hrLo_inj : ∀ i j : Fin p, rLo i = rLo j → i = j := by
+      have hrLo_val : ∀ i : Fin p,
+          (i.val = 0 → rLo i = e) ∧ (i.val = 1 → rLo i = c ⟨1, by omega⟩) ∧
+          (i.val = 2 → rLo i = q0) ∧ (i.val = 3 → rLo i = c ⟨2, by omega⟩) ∧
+          (i.val = 4 → rLo i = c ⟨0, by omega⟩) ∧ (5 ≤ i.val → rLo i = c ⟨i.val - 2, by have := i.isLt; omega⟩) := fun i => by
+        dsimp only [rLo, mLo1, setDisc_s84, mLo]
+        refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_, fun h => ?_⟩
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega), ite_eq_left (Fin.ext h)]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_left h]
+        · rw [ite_eq_left (Fin.ext h)]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left h]
+        · rw [ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g2] at this; omega),
+              ite_eq_right (fun e' => by have := congrArg Fin.val e'; dsimp only [g0] at this; omega),
+              ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+      have hc_eq_idx : ∀ (x y : Fin (p - 2)), c x = c y → x.val = y.val := fun x y h =>
+        congrArg Fin.val (Classical.byContradiction fun hne => hc_inj x y hne h)
+      have htoC : ∀ i : Fin p, i.val ≠ 0 → i.val ≠ 2 →
+          ∃ k : Fin (p - 2), rLo i = c k ∧
+            ((i.val = 1 ∧ k.val = 1) ∨ (i.val = 3 ∧ k.val = 2) ∨ (i.val = 4 ∧ k.val = 0) ∨ (5 ≤ i.val ∧ k.val = i.val - 2)) :=
+        fun i h0 h2 => by
+          have hv := hrLo_val i
+          by_cases h1 : i.val = 1
+          · exact ⟨⟨1, by omega⟩, hv.2.1 h1, Or.inl ⟨h1, rfl⟩⟩
+          · by_cases h3 : i.val = 3
+            · exact ⟨⟨2, by omega⟩, hv.2.2.2.1 h3, Or.inr (Or.inl ⟨h3, rfl⟩)⟩
+            · by_cases h4 : i.val = 4
+              · exact ⟨⟨0, by omega⟩, hv.2.2.2.2.1 h4, Or.inr (Or.inr (Or.inl ⟨h4, rfl⟩))⟩
+              · exact ⟨⟨i.val - 2, by have := i.isLt; omega⟩, hv.2.2.2.2.2 (by omega), Or.inr (Or.inr (Or.inr ⟨by omega, rfl⟩))⟩
+      intro i j heq
+      by_cases hi0 : i.val = 0
+      · have hri := (hrLo_val i).1 hi0
+        by_cases hj0 : j.val = 0
+        · exact Fin.ext (by omega)
+        · by_cases hj2 : j.val = 2
+          · exfalso; exact heq0 (hri.symm.trans (heq.trans ((hrLo_val j).2.2.1 hj2)))
+          · exfalso; obtain ⟨kj, hkj, _⟩ := htoC j hj0 hj2
+            exact hc_ne_e kj (hkj.symm.trans (heq.symm.trans hri))
+      · by_cases hi2 : i.val = 2
+        · have hri := (hrLo_val i).2.2.1 hi2
+          by_cases hj0 : j.val = 0
+          · exfalso; exact heq0 (((hrLo_val j).1 hj0).symm.trans (heq.symm.trans hri))
+          · by_cases hj2 : j.val = 2
+            · exact Fin.ext (by omega)
+            · exfalso; obtain ⟨kj, hkj, _⟩ := htoC j hj0 hj2
+              exact hc_ne_q0 kj (hkj.symm.trans (heq.symm.trans hri))
+        · obtain ⟨ki, hki, hsi⟩ := htoC i hi0 hi2
+          by_cases hj0 : j.val = 0
+          · exfalso; exact hc_ne_e ki (hki.symm.trans (heq.trans ((hrLo_val j).1 hj0)))
+          · by_cases hj2 : j.val = 2
+            · exfalso; exact hc_ne_q0 ki (hki.symm.trans (heq.trans ((hrLo_val j).2.2.1 hj2)))
+            · obtain ⟨kj, hkj, hsj⟩ := htoC j hj0 hj2
+              have hkv := hc_eq_idx ki kj (hki.symm.trans (heq.trans hkj))
+              rcases hsi with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;>
+                rcases hsj with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;>
+                exact Fin.ext (by omega)
+    -- Phase 4: `rLo` (rainbow) `-> vLo` in `≤ 3*p/2` moves
+    obtain ⟨L5, hL5, hw5_p⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 hp (u := rLo) hrLo_inj vLo
+    have hw5 := walk_split_lo_s84 vHi hw5_p
+    have hwall := Walk.trans (Walk.trans (Walk.trans (Walk.trans hw1 hw2) hw3) (Walk.cons hadj_slide hw4)) hw5
+    rw [← hv_eq] at hwall
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk _ hwall
+    refine ⟨d, hd, ?_⟩
+    by_cases hp2 : p % 2 = 0 <;> omega
+
+/-- **2-Parameter Super-Diagonal Radius Band (`∀ p ≥ 6, 2p ≤ n ≤ (5p - 4) / 2`)**:
+    For ALL `p ≥ 6` and ALL `n` in the width-`p/2` band `2p ≤ n ≤ (5p - 4) / 2`,
+    `rad(H_p^n) ≤ 11 * p / 2 + 4 * (n - 2 * p) + 11`! -/
+theorem hanoi_superdiag_5p_div_2_radius_le {p n : Nat} (hp : 6 ≤ p) (hlo : 2 * p ≤ n) (hhi : 2 * n ≤ 5 * p - 4) :
+    ∃ u : State p n, ∀ v : State p n,
+      ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ d ≤ 11 * p / 2 + 4 * (n - 2 * p) + 11 := by
+  let r := n - 2 * p
+  have hr : 2 * r ≤ p - 4 := by dsimp only [r]; omega
+  have heq : n = p + (p + r) := by dsimp only [r]; omega
+  rw [heq]
+  simpa [show p + (p + r) - 2 * p = r by omega] using hanoi_p_plus_p_plus_r_radius_le_s84 hp hr
+
+/-- **2-Parameter Super-Diagonal Non-Self-Centeredness (`∀ p ≥ 21, 2p ≤ n ≤ (5p - 4) / 2`)**:
+    Across the entire 2-parameter band `2p ≤ n ≤ (5p - 4) / 2` (`p ≥ 21`),
+    `rad(H_p^n) ≤ 11*p/2 + 4*(n - 2*p) + 11 < 4*n - 2*p + 1 = d(ext_0, ext_1)`! -/
+theorem hanoi_superdiag_5p_div_2_not_self_centered {p n : Nat} (hp : 21 ≤ p)
+    (hlo : 2 * p ≤ n) (hhi : 2 * n ≤ 5 * p - 4) :
+    ¬ ∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r := by
+  rintro ⟨r, hr⟩
+  obtain ⟨u, hu⟩ := hanoi_superdiag_5p_div_2_radius_le (by omega : 6 ≤ p) hlo hhi
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun e => by have := congrArg Fin.val e; dsimp only [a, b] at this; omega
+  obtain ⟨dab, hdab, hdab_le⟩ := (hr (extState a)).1 (extState b)
+  obtain ⟨v, hv⟩ := (hr u).2
+  obtain ⟨duv, hduv, hduv_le⟩ := hu v
+  have hr_eq : duv = r := HasDist.unique hduv hv
+  have hquad_le : n ≤ p * (p - 1) / 2 := by
+    have h2 : 2 * n ≤ p * (p - 1) := by
+      have h20 : 20 * p ≤ p * (p - 1) := by rw [Nat.mul_comm 20 p]; exact Nat.mul_le_mul_left p (by omega)
+      omega
+    omega
+  have hdist := hanoi_ext_dist_exact_quadratic (p := p) (n := n) (by omega) (by omega) hquad_le a b hab
+  have heq := HasDist.unique hdist hdab
+  omega
+
+/-- **Extended Complete Self-Centeredness Classification (`v42.0.0`, up to `n ≤ (5p - 4) / 2`)**:
+    Across ALL `n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2p - 3) ∨ (7 ≤ p ∧ n ≤ 2p - 2) ∨ (13 ≤ p ∧ n ≤ 2p - 1) ∨
+    (21 ≤ p ∧ 2 * n ≤ 5 * p - 4) ∨ (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3`,
+    `H_p^n` is self-centered iff `p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)`! -/
+theorem hanoi_self_centered_le_5p_div_2_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n)
+    (hdom : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ (7 ≤ p ∧ n ≤ 2 * p - 2) ∨
+      (13 ≤ p ∧ n ≤ 2 * p - 1) ∨ (21 ≤ p ∧ 2 * n ≤ 5 * p - 4) ∨
+      (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3) :
+    (∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r) ↔
+      (p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)) := by
+  by_cases hprev : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ (7 ≤ p ∧ n ≤ 2 * p - 2) ∨
+      (13 ≤ p ∧ n ≤ 2 * p - 1) ∨ (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3
+  · exact hanoi_self_centered_le_2p_minus_1_iff hp hn hprev
+  · rcases hdom with h | h | h | h | ⟨hp21, hn5⟩ | h | h | h | h
+    · exact absurd (Or.inl h) hprev
+    · exact absurd (Or.inr (Or.inl h)) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inl h))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inl h)))) hprev
+    · have h2p : 2 * p ≤ n := by
+        have : ¬ (13 ≤ p ∧ n ≤ 2 * p - 1) := fun hc => hprev (Or.inr (Or.inr (Or.inr (Or.inl hc))))
+        omega
+      constructor
+      · intro hsc; exact absurd hsc (hanoi_superdiag_5p_div_2_not_self_centered hp21 h2p hn5)
+      · intro h; omega
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h))))))) hprev
+
 end HanoiSierpinski

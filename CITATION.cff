@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: 2-Param Sub-Diagonal Distances & dim(H_p^4),dim(H_p^5)=Theta(p), GF(4) 1/4-Density Domination & chi_d(H_p^5) (p>=960), and n=2p-2 Radius Band + Exact rad(H_4^6)=13, rad(H_5^6)=10 (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: All-n dim(H_p^n)=Theta_n(p), GF(q)/GF(r^2) Domination & chi_d(H_p^n) (p>=10n^5), Sub-Exp & Quartic Frame-Stewart Engine, Complete All-n H_4^n Type-1 Total Coloring, & 2p<=n<=(5p-4)/2 Super-Diagonal Radius Band (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "38.0.0"
+version: "42.0.0"
 date-released: "2026-12-22"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25497122"

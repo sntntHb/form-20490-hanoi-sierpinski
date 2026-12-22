@@ -108,6 +108,14 @@
     "s80_subdiag_dist_metric_dim": true,
     "s80_gf4_dom_n5_chi_d": true,
     "s80_superdiag_2p2_exact_rad": true,
+    "s81_all_pn_metric_dim_theta_p": true,
+    "s81_finfield_dom_and_chi_d_n5": true,
+    "s81_superdiag_2p1_and_rad47": true,
+    "s82_subexp_frame_stewart_base2_radius": true,
+    "s82_base3_psiP_bousch_barrier": true,
+    "s83_quartic_q0_min_bounds_and_barriers": true,
+    "s84_h4_all_n_total": true,
+    "s84_superdiag_5p_div_2": true,
     "proof_static_audit": true
   },
   "details": {
@@ -997,6 +1005,30 @@
     },
     "s80_superdiag_2p2_exact_rad": {
       "s80_superdiag_2p2_exact_rad": true
+    },
+    "s81_all_pn_metric_dim_theta_p": {
+      "s81_all_pn_metric_dim_theta_p": true
+    },
+    "s81_finfield_dom_and_chi_d_n5": {
+      "s81_finfield_dom_and_chi_d_n5": true
+    },
+    "s81_superdiag_2p1_and_rad47": {
+      "s81_superdiag_2p1_and_rad47": true
+    },
+    "s82_subexp_frame_stewart_base2_radius": {
+      "s82_subexp_frame_stewart_base2_radius": true
+    },
+    "s82_base3_psiP_bousch_barrier": {
+      "s82_base3_psiP_bousch_barrier": true
+    },
+    "s83_quartic_q0_min_bounds_and_barriers": {
+      "s83_quartic_q0_min_bounds_and_barriers": true
+    },
+    "s84_h4_all_n_total": {
+      "s84_h4_all_n_total": true
+    },
+    "s84_superdiag_5p_div_2": {
+      "s84_superdiag_5p_div_2": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
