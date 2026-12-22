@@ -119,6 +119,8 @@
     "s85_prime_gap_and_chi_d_n4": true,
     "s86_cubic_chi_d_and_sharp_dom": true,
     "s86_general_k_superdiag_3p_band": true,
+    "s87_quadratic_chi_d_and_linear_err_dom": true,
+    "s87_korf_ecc_and_linear_diam_3p": true,
     "proof_static_audit": true
   },
   "details": {
@@ -1041,6 +1043,12 @@
     },
     "s86_general_k_superdiag_3p_band": {
       "s86_general_k_superdiag_3p_band": true
+    },
+    "s87_quadratic_chi_d_and_linear_err_dom": {
+      "s87_quadratic_chi_d_and_linear_err_dom": true
+    },
+    "s87_korf_ecc_and_linear_diam_3p": {
+      "s87_korf_ecc_and_linear_diam_3p": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

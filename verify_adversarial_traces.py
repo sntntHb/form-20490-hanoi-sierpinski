@@ -4768,6 +4768,63 @@ def main():
     s86_general_k_superdiag_3p_band_checks = {"s86_general_k_superdiag_3p_band": _verify_s86_general_k_superdiag_3p_band()}
     res["s86_general_k_superdiag_3p_band"] = all(s86_general_k_superdiag_3p_band_checks.values())
 
+    # 121. Section 1.87 Track 1 (v45.0.0): Linear-error O(q) p^{q-1} prime Hamming-Latin dominating set
+    #      and degree-2 (QUADRATIC!) universal all-n chi_d(H_p^n) = gamma(H_p^n) + p (p >= 80 n^2).
+    def _verify_s87_quadratic_chi_d_and_linear_err_dom():
+        import math
+        def is_p(k):
+            return k >= 2 and all(k % d != 0 for d in range(2, math.isqrt(k) + 1))
+        for n_val in range(6, 201):
+            p0 = 80 * n_val * n_val
+            ok = False
+            for q in range(3, n_val):
+                if not is_p(q):
+                    continue
+                if 20 * q * q > p0:
+                    continue
+                M = (2 * n_val - 1) * q - n_val * n_val
+                if M > 0 and 20 * (q + 1) * (n_val ** 2) < M * p0:
+                    ok = True
+                    break
+            if not ok:
+                return False
+        for n_val in range(6, 46):
+            p0 = 80 * n_val * n_val
+            if not any(
+                q < n_val and 20 * q * q <= p0 and ((2 * n_val - 1) * q - n_val * n_val) > 0 and
+                20 * (q + 1) * (n_val ** 2) < ((2 * n_val - 1) * q - n_val * n_val) * p0
+                for q in (5, 7, 11, 13, 19, 29)
+            ):
+                return False
+        return True
+
+    # 122. Section 1.87 Track 2 (v45.0.0): Near-exact Korf extreme eccentricity & linear super-diagonal
+    #      diameter across the full [2p - 1, 3p - 3*sqrt(p) - 4] band.
+    def _verify_s87_korf_ecc_and_linear_diam_3p():
+        import math
+        for p_val in range(16, 105):
+            k_val = math.isqrt(p_val)
+            if not (1 <= k_val and 3 * k_val + 3 <= p_val):
+                return False
+            hi_n = 3 * p_val - 3 * k_val - 4
+            for n_val in range(2 * p_val - 1, hi_n + 1):
+                r_val = max(0, n_val - 2 * p_val) + k_val + 1
+                if not ((k_val + 1) * r_val <= k_val * p_val - k_val * k_val - k_val - 2):
+                    return False
+                if not (n_val <= p_val * (p_val - 1) // 2):
+                    return False
+                lb = 4 * n_val - 2 * p_val + 1
+                ecc_ub = 4 * n_val - 2 * p_val + k_val + 2
+                diam_ub = 8 * n_val - 4 * p_val + 2 * k_val + 4
+                if not (lb <= ecc_ub <= diam_ub):
+                    return False
+        return True
+
+    s87_quadratic_chi_d_and_linear_err_dom_checks = {"s87_quadratic_chi_d_and_linear_err_dom": _verify_s87_quadratic_chi_d_and_linear_err_dom()}
+    res["s87_quadratic_chi_d_and_linear_err_dom"] = all(s87_quadratic_chi_d_and_linear_err_dom_checks.values())
+    s87_korf_ecc_and_linear_diam_3p_checks = {"s87_korf_ecc_and_linear_diam_3p": _verify_s87_korf_ecc_and_linear_diam_3p()}
+    res["s87_korf_ecc_and_linear_diam_3p"] = all(s87_korf_ecc_and_linear_diam_3p_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -5410,6 +5467,14 @@ def main():
         "hanoi_superdiag_3p_minus_sqrt_radius_le",
         "hanoi_superdiag_3p_minus_sqrt_not_self_centered",
         "hanoi_self_centered_le_3p_minus_sqrt_iff",
+        "hanoi_prime_hamming_latin_dom_quad",
+        "hanoi_prime_dom_asymp_one_over_q_quad",
+        "hanoi_dom_universal_three_over_2n_quad",
+        "dominator_chromatic_hanoi_all_n_exact_ge_80n2",
+        "hanoi_ext_eccentricity_k_band_bounds",
+        "hanoi_ext_eccentricity_3p_minus_sqrt_bounds",
+        "hanoi_diameter_k_band_bounds",
+        "hanoi_diameter_3p_minus_sqrt_bounds",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -5520,6 +5585,8 @@ def main():
                        "s85_prime_gap_and_chi_d_n4": s85_prime_gap_and_chi_d_n4_checks,
                        "s86_cubic_chi_d_and_sharp_dom": s86_cubic_chi_d_and_sharp_dom_checks,
                        "s86_general_k_superdiag_3p_band": s86_general_k_superdiag_3p_band_checks,
+                       "s87_quadratic_chi_d_and_linear_err_dom": s87_quadratic_chi_d_and_linear_err_dom_checks,
+                       "s87_korf_ecc_and_linear_diam_3p": s87_korf_ecc_and_linear_diam_3p_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

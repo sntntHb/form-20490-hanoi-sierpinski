@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Cubic All-n chi_d(H_p^n) (p>=15n^3), O(q^2)*p^{q-1} Prime Hamming-Latin Domination, & 3-Parameter k-Disc [2p, 3p-2*sqrt(p)-3] Super-Diagonal Radius Band (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Quadratic All-n chi_d(H_p^n) (p>=80n^2), O(q)*p^{q-1} Prime Hamming-Latin Domination, & Full [2p-1, 3p-3*sqrt(p)-4] Near-Exact Korf Eccentricity + Linear Diameter (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "44.0.0"
+version: "45.0.0"
 date-released: "2026-12-22"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25521889"
