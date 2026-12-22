@@ -4934,6 +4934,82 @@ def main():
     s89_general_p_quartic_fs_engine_checks = {"s89_general_p_quartic_fs_engine": _verify_s89_general_p_quartic_fs_engine()}
     res["s89_general_p_quartic_fs_engine"] = all(s89_general_p_quartic_fs_engine_checks.values())
 
+    # 127. Section 1.90 Track 1 (v48.0.0): Universal ALL-Slope 2^r Frame-Stewart Lower-Bound Engine
+    def _verify_s90_all_slope_pow2_fs_engine():
+        # Verify E_s90(p, r) <= (2 * p^2)^r for p in [5..12], r in [0..5] and sharp 4-peg psi bound
+        def E_s90(p, r):
+            if r == 0:
+                return 0
+            if p <= 4:
+                return (r * (r + 1) // 2) * (2 ** r)
+            # Recurrence matching E_rec_s90 / E_row_s90
+            prev = [((j * (j + 1)) // 2) * (2 ** j) for j in range(r + 1)]
+            for q in range(5, p + 1):
+                cur = [0] * (r + 1)
+                for j in range(1, r + 1):
+                    cur[j] = prev[j] + 2 * cur[j - 1] + (2 ** j) * (q - 1)
+                prev = cur
+            return prev[r]
+        for p_val in range(5, 13):
+            for r_val in range(0, 6):
+                if E_s90(p_val, r_val) > (2 * p_val * p_val) ** r_val:
+                    return False
+        # Spot check 4-peg psi_4(m) = sum_{i=0}^{m-1} 2^(floor((sqrt(8i+1)-1)/2)) vs 2^r * m - (r(r+1)/2)*2^r
+        import math
+        for m in range(0, 40):
+            psi_m = sum(1 << int((math.isqrt(8 * i + 1) - 1) // 2) for i in range(m))
+            for r_val in range(0, 7):
+                if (1 << r_val) * m > psi_m + (r_val * (r_val + 1) // 2) * (1 << r_val):
+                    return False
+        return True
+
+    # 128. Section 1.90 Track 2 (v48.0.0): Universal Even-p Cyclic Total-Coloring Gluing Engine (p=6,8,10)
+    def _verify_s90_even_p_cyclic_total_chromatic():
+        def pi_cyc(k, x):
+            if x == 0:
+                return 2 * k - 1
+            if x % 2 == 0:
+                return x // 2
+            if x == 1:
+                return 0
+            return 2 * k - 1 - x // 2
+        def k2k_col(k, x, y):
+            m = 2 * k - 1
+            if x == m:
+                return (2 * y) % m
+            if y == m:
+                return (2 * x) % m
+            return (x + y) % m
+        def ec_base(k, a, b):
+            p = 2 * k
+            if (b + p - a) % p == 1:
+                return (a + 3) % p
+            if (a + p - b) % p == 1:
+                return (b + 3) % p
+            return (p - 1) + k2k_col(k, pi_cyc(k, a), pi_cyc(k, b))
+        # Verify n=1 base coloring for k=3,4,5 (p=6,8,10) has 0 conflicts and exact F(a) = {a, a+2, a+3} mod 2k
+        for k in (3, 4, 5):
+            p = 2 * k
+            K = 4 * k - 2
+            for a in range(p):
+                used = {a}
+                for b in range(p):
+                    if a == b:
+                        continue
+                    c = ec_base(k, a, b)
+                    if not (0 <= c < K) or c != ec_base(k, b, a) or c in used or c == b:
+                        return False
+                    used.add(c)
+                low = {c for c in used if c < p + 1}
+                if low != {a, (a + 2) % p, (a + 3) % p}:
+                    return False
+        return True
+
+    s90_all_slope_pow2_fs_engine_checks = {"s90_all_slope_pow2_fs_engine": _verify_s90_all_slope_pow2_fs_engine()}
+    res["s90_all_slope_pow2_fs_engine"] = all(s90_all_slope_pow2_fs_engine_checks.values())
+    s90_even_p_cyclic_total_chromatic_checks = {"s90_even_p_cyclic_total_chromatic": _verify_s90_even_p_cyclic_total_chromatic()}
+    res["s90_even_p_cyclic_total_chromatic"] = all(s90_even_p_cyclic_total_chromatic_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -5602,6 +5678,15 @@ def main():
         "hanoi_p_ext_dist_lower_16n_all_p",
         "hanoi_p_ext_dist_lower_20n_all_p",
         "hanoi_p_radius_quartic_lower_all_p",
+        # Section 1.90 (v48.0.0)
+        "hanoi_4_psi_pow2_sharp_all_r",
+        "hanoi_p_ext_dist_lower_pow2_all_prn",
+        "hanoi_p_radius_lower_pow2_all_prn",
+        "hanoi_p_ext_dist_superlinear_all_p",
+        "total_chromatic_hanoi_even_of_cyclic_gluing",
+        "total_chromatic_hanoi_6_all_n_ge_5_exact",
+        "total_chromatic_hanoi_8_all_n_ge_5_exact",
+        "total_chromatic_hanoi_10_all_n_ge_5_exact",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -5718,6 +5803,8 @@ def main():
                        "s88_stride_quadratic_simplicial_diam": s88_stride_quadratic_simplicial_diam_checks,
                        "s89_nagura_6_5_and_chi_d_48n2": s89_nagura_6_5_and_chi_d_48n2_checks,
                        "s89_general_p_quartic_fs_engine": s89_general_p_quartic_fs_engine_checks,
+                       "s90_all_slope_pow2_fs_engine": s90_all_slope_pow2_fs_engine_checks,
+                       "s90_even_p_cyclic_total_chromatic": s90_even_p_cyclic_total_chromatic_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

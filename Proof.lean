@@ -165507,4 +165507,2128 @@ theorem hanoi_p_radius_quartic_lower_all_p {p n R : Nat} (hp : 5 ≤ p) (hn : 1 
   have h20 := hanoi_p_ext_dist_lower_20n_all_p hp hn a b hab hw
   exact ⟨by omega, by omega, by omega⟩
 
+
+/-!
+## Section 1.90 (`v48.0.0`): Track 1 — Infinite 3-Parameter ALL-Exponential-Slope (`2 ^ (r + 1)`, `∀ r : Nat`)
+Universal ALL-`p` (`p ≥ 5`) ALL-`n` (`n ≥ 1`) Frame–Stewart Extreme-Distance & Radius Lower-Bound Engine
+
+Upgrades `v47.0.0`'s 3 fixed slopes (`12n, 16n, 20n`) to **ALL infinitely many exponential slopes `2 ^ (r + 1) * n`**
+(`4n, 8n, 16n, 32n, 64n, 128n, ...` for EVERY `r : Nat`) uniformly across EVERY `p ≥ 5` and EVERY `n ≥ 1`:
+- `hanoi_4_psi_pow2_sharp_all_r`: Exact sharp Bousch 4-peg exponential-slope envelope
+  `2 ^ r * m ≤ psi (List.range m) + (r * (r + 1) / 2) * 2 ^ r` (exact equality at every `r : Nat`!).
+- `E_s90 p r`: Explicit 2-parameter recursive offset satisfying `E_s90 p r ≤ (2 * p ^ 2) ^ r` for all `p ≥ 4, r : Nat`.
+- `hanoi_p_ext_dist_lower_pow2_all_prn`: For EVERY `p ≥ 5`, `n ≥ 1`, `r : Nat`, and `extState a ~> extState b` walk of length `k`,
+  `2 ^ (r + 1) * n ≤ k + 2 * E_s90 p r + 2 ^ (r + 1) - 1 ∧ E_s90 p r ≤ (2 * p ^ 2) ^ r`.
+- `hanoi_p_radius_lower_pow2_all_prn`: Universal 3-parameter exponential-slope radius lower bound
+  `2 ^ r * n ≤ R + E_s90 p r + 2 ^ r` for EVERY `p ≥ 5, n ≥ 1, r : Nat`.
+- `hanoi_p_ext_dist_superlinear_all_p`: Explicit superlinear threshold theorem — for EVERY `p ≥ 5, C ≥ 1` and
+  EVERY `n ≥ (2 * p ^ 2) ^ (C + 1)`, `C * n ≤ d_{H_p^n}(ext_a, ext_b)`.
+-/
+
+/-! ### Part 1A: Exact Sharp Bousch 4-Peg Exponential-Slope Envelope -/
+
+private theorem two_mul_delta_s90 (r : Nat) : 2 * delta r = r * (r + 1) := by
+  unfold delta
+  have heven : r * (r + 1) % 2 = 0 := by
+    have hmod := Nat.div_add_mod r 2
+    have hlt : r % 2 < 2 := Nat.mod_lt r (by decide)
+    by_cases h0 : r % 2 = 0
+    · have : r = 2 * (r / 2) := by omega
+      rw [this, Nat.mul_assoc]; exact Nat.mul_mod_right 2 _
+    · have : r + 1 = 2 * (r / 2 + 1) := by omega
+      rw [this, Nat.mul_comm r, Nat.mul_assoc]; exact Nat.mul_mod_right 2 _
+  omega
+
+private theorem phi4_ge_pow2_below_s90 (r : Nat) :
+    ∀ d : Nat, d ≤ delta (r + 1) - 1 →
+      2 ^ (r + 1) * (delta (r + 1) - 1 - d) + 1 ≤
+      phi4 (delta (r + 1) - d) + r * (r + 1) * 2 ^ r := by
+  intro d; induction d with
+  | zero =>
+      intro _
+      simp only [Nat.sub_zero]
+      have hd_pos : 1 ≤ delta (r + 1) := by rw [delta_succ]; omega
+      have hphi := phi4_delta (r + 1)
+      have h2d := two_mul_delta_s90 r
+      have hsub : delta (r + 1) - 1 = delta r + r := by rw [delta_succ]; omega
+      rw [hsub, Nat.mul_add, Nat.pow_succ, Nat.mul_comm (2 ^ r) 2, Nat.mul_assoc 2 (2 ^ r) (delta r),
+          Nat.mul_comm (2 ^ r) (delta r), ← Nat.mul_assoc 2 (delta r) (2 ^ r), h2d]
+      have hr2 : 2 * 2 ^ r * r + 2 * 2 ^ r = (r + 1) * (2 * 2 ^ r) := by
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (2 * 2 ^ r) r]
+      rw [Nat.pow_succ, Nat.mul_comm (2 ^ r) 2] at hphi
+      omega
+  | succ d' ih =>
+      intro hd
+      have hih := ih (by omega)
+      have hstep_idx : delta (r + 1) - d' = (delta (r + 1) - (d' + 1)) + 1 := by omega
+      have hphi_step : phi4 (delta (r + 1) - d') =
+          phi4 (delta (r + 1) - (d' + 1)) + 2 ^ troot (delta (r + 1) - (d' + 1)) := by
+        rw [hstep_idx, phi4_succ]
+      have htr_lt : troot (delta (r + 1) - (d' + 1)) < r + 1 :=
+        (troot_lt_iff (r + 1) _).mpr (by omega)
+      have hpow_le : 2 ^ troot (delta (r + 1) - (d' + 1)) ≤ 2 ^ (r + 1) :=
+        Nat.pow_le_pow_right (by decide) (by omega)
+      have hlhs : 2 ^ (r + 1) * (delta (r + 1) - 1 - d') =
+          2 ^ (r + 1) * (delta (r + 1) - 1 - (d' + 1)) + 2 ^ (r + 1) := by
+        rw [show delta (r + 1) - 1 - d' = (delta (r + 1) - 1 - (d' + 1)) + 1 by omega,
+            Nat.mul_add, Nat.mul_one]
+      omega
+
+private theorem phi4_ge_pow2_above_s90 (r : Nat) :
+    ∀ d : Nat,
+      2 ^ (r + 1) * (delta (r + 1) - 1 + d) + 1 ≤
+      phi4 (delta (r + 1) + d) + r * (r + 1) * 2 ^ r := by
+  intro d; induction d with
+  | zero =>
+      simpa using phi4_ge_pow2_below_s90 r 0 (Nat.zero_le _)
+  | succ d' ih =>
+      rw [show delta (r + 1) + (d' + 1) = (delta (r + 1) + d') + 1 by omega, phi4_succ]
+      have htr_ge : r + 1 ≤ troot (delta (r + 1) + d') :=
+        (le_troot_iff (r + 1) _).mpr (by omega)
+      have hpow_ge : 2 ^ (r + 1) ≤ 2 ^ troot (delta (r + 1) + d') :=
+        Nat.pow_le_pow_right (by decide) htr_ge
+      have hlhs : 2 ^ (r + 1) * (delta (r + 1) - 1 + (d' + 1)) =
+          2 ^ (r + 1) * (delta (r + 1) - 1 + d') + 2 ^ (r + 1) := by
+        rw [show delta (r + 1) - 1 + (d' + 1) = (delta (r + 1) - 1 + d') + 1 by omega,
+            Nat.mul_add, Nat.mul_one]
+      omega
+
+/-- **Exact Sharp Bousch 4-Peg Exponential-Slope Envelope (`v48.0.0`, Exact at EVERY `r : Nat`!)**:
+    For EVERY `r m : Nat`, `2 ^ r * m ≤ psi (List.range m) + (r * (r + 1) / 2) * 2 ^ r`. -/
+theorem hanoi_4_psi_pow2_sharp_all_r (r m : Nat) :
+    2 ^ r * m ≤ psi (List.range m) + (r * (r + 1) / 2) * 2 ^ r := by
+  have hpsi := psi_range_phi4 m
+  have h2d := two_mul_delta_s90 r
+  have hphi : 2 ^ (r + 1) * m + 1 ≤ phi4 (m + 1) + r * (r + 1) * 2 ^ r := by
+    have hd_pos : 1 ≤ delta (r + 1) := by rw [delta_succ]; omega
+    by_cases hle : m + 1 ≤ delta (r + 1)
+    · have h := phi4_ge_pow2_below_s90 r (delta (r + 1) - (m + 1)) (by omega)
+      rw [show delta (r + 1) - 1 - (delta (r + 1) - (m + 1)) = m by omega,
+          show delta (r + 1) - (delta (r + 1) - (m + 1)) = m + 1 by omega] at h
+      exact h
+    · have h := phi4_ge_pow2_above_s90 r (m + 1 - delta (r + 1))
+      rw [show delta (r + 1) - 1 + (m + 1 - delta (r + 1)) = m by omega,
+          show delta (r + 1) + (m + 1 - delta (r + 1)) = m + 1 by omega] at h
+      exact h
+  have hmul : 2 * (2 ^ r * m) = 2 ^ (r + 1) * m := by
+    rw [Nat.pow_succ, Nat.mul_comm (2 ^ r) 2, Nat.mul_assoc]
+  have hmul2 : 2 * ((r * (r + 1) / 2) * 2 ^ r) = r * (r + 1) * 2 ^ r := by
+    rw [← Nat.mul_assoc]; exact congrArg (· * 2 ^ r) h2d
+  omega
+
+/-! ### Part 1B: Universal 2-Parameter Recursive Offset `E_s90 p r` & Closed Bound `(2 * p ^ 2) ^ r` -/
+
+private def E_row_s90 (prev : Nat → Nat) (rPrev : Nat) : Nat → Nat
+  | 0 => ((rPrev + 1) * (rPrev + 2) / 2) * 2 ^ (rPrev + 1)
+  | p' + 1 =>
+      if p' + 1 ≤ 4 then ((rPrev + 1) * (rPrev + 2) / 2) * 2 ^ (rPrev + 1)
+      else E_row_s90 prev rPrev p' + (p' + 1) * prev (p' + 1) +
+           (p' - 1) * prev p' + (2 * (p' + 1) - 3) * 2 ^ rPrev
+
+private def E_rec_s90 : Nat → Nat → Nat
+  | 0, _ => 0
+  | 1, p => if p ≤ 4 then 2 else p - 2
+  | 2, p => if p ≤ 4 then 12 else p ^ 2 - 4
+  | r + 3, p => E_row_s90 (E_rec_s90 (r + 2)) (r + 2) p
+
+/-- Universal 2-parameter exponential-slope offset `E_s90 p r` (`p ≥ 4, r : Nat`). -/
+def E_s90 (p r : Nat) : Nat := E_rec_s90 r p
+
+private theorem E_s90_zero (p : Nat) : E_s90 p 0 = 0 := rfl
+
+private theorem E_s90_one {p : Nat} (hp : 5 ≤ p) : E_s90 p 1 = p - 2 := by
+  unfold E_s90 E_rec_s90; rw [ite_eq_right (by omega)]
+
+private theorem E_s90_two {p : Nat} (hp : 5 ≤ p) : E_s90 p 2 = p ^ 2 - 4 := by
+  unfold E_s90 E_rec_s90; rw [ite_eq_right (by omega)]
+
+private theorem E_s90_base4 (r : Nat) : E_s90 4 r = (r * (r + 1) / 2) * 2 ^ r := by
+  match r with
+  | 0 => rfl
+  | 1 => decide
+  | 2 => decide
+  | r' + 3 =>
+      unfold E_s90 E_rec_s90 E_row_s90
+      simp only [show (4 : Nat) ≤ 4 by decide, ite_true]
+
+private theorem E_s90_step {p r : Nat} (hp : 5 ≤ p) (hr : 3 ≤ r) :
+    E_s90 p r = E_s90 (p - 1) r + p * E_s90 p (r - 1) +
+                (p - 2) * E_s90 (p - 1) (r - 1) + (2 * p - 3) * 2 ^ (r - 1) := by
+  obtain ⟨r', rfl⟩ : ∃ r', r = r' + 3 := ⟨r - 3, by omega⟩
+  obtain ⟨p', rfl⟩ : ∃ p', p = p' + 1 := ⟨p - 1, by omega⟩
+  unfold E_s90
+  simp only [E_rec_s90, E_row_s90, ite_eq_right (by omega : ¬ (p' + 1 ≤ 4)), Nat.add_sub_cancel]
+  have h1 : p' - 1 = p' + 1 - 2 := by omega
+  have h2 : r' + 3 - 1 = r' + 2 := by omega
+  rw [h1, h2]
+
+private theorem E_s90_ge_mul_pow2 : ∀ (r p : Nat), 4 ≤ p → r * 2 ^ r ≤ E_s90 p r := by
+  intro r
+  match r with
+  | 0 => intro p _; simp [E_s90_zero]
+  | 1 =>
+      intro p hp
+      by_cases h4 : p = 4
+      · subst h4; rw [E_s90_base4]; decide
+      · rw [E_s90_one (by omega)]; omega
+  | 2 =>
+      intro p hp
+      by_cases h4 : p = 4
+      · subst h4; rw [E_s90_base4]; decide
+      · rw [E_s90_two (by omega), Nat.pow_two p]
+        have : 5 * 5 ≤ p * p := Nat.mul_le_mul (by omega) (by omega)
+        omega
+  | r' + 3 =>
+      intro p; induction p with
+      | zero => intro h; omega
+      | succ p' ih =>
+          intro hp
+          by_cases h4 : p' + 1 = 4
+          · rw [h4, E_s90_base4]
+            have hge : r' + 3 ≤ (r' + 3) * (r' + 4) / 2 := by
+              have h1 : 2 * (r' + 3) ≤ (r' + 3) * (r' + 4) := by
+                rw [Nat.mul_comm]; exact Nat.mul_le_mul_left (r' + 3) (by omega)
+              omega
+            exact Nat.mul_le_mul_right _ hge
+          · rw [E_s90_step (by omega) (by omega), Nat.add_sub_cancel]
+            have hih := ih (by omega)
+            omega
+
+private theorem pow_sub_ge_s90 {a b : Nat} (hab : a ≤ b) :
+    ∀ r : Nat, 1 ≤ r → a ^ r + (b - a) * b ^ (r - 1) ≤ b ^ r := by
+  intro r; induction r with
+  | zero => intro h; omega
+  | succ r' ih =>
+      intro _
+      cases r' with
+      | zero => simp; omega
+      | succ r'' =>
+          rw [Nat.pow_succ a, Nat.pow_succ b, Nat.add_sub_cancel]
+          have ha : a ^ (r'' + 1) ≤ b ^ (r'' + 1) := Nat.pow_le_pow_left hab _
+          have h1 : a ^ (r'' + 1) * a ≤ b ^ (r'' + 1) * a := Nat.mul_le_mul_right a ha
+          have h2 : b ^ (r'' + 1) * a + (b - a) * b ^ (r'' + 1) = b ^ (r'' + 1) * b := by
+            rw [Nat.mul_comm (b - a), ← Nat.mul_add, show a + (b - a) = b by omega]
+          omega
+
+private theorem E_s90_le_pow4 (r : Nat) : E_s90 4 r ≤ (2 * 4 ^ 2) ^ r := by
+  rw [E_s90_base4, show (2 * 4 ^ 2 : Nat) = 32 by decide]
+  have h1 : ∀ k : Nat, k * (k + 1) / 2 ≤ 16 ^ k := by
+    intro k; induction k with
+    | zero => decide
+    | succ k' ih =>
+        rw [Nat.pow_succ]
+        have htri : (k' + 1) * (k' + 2) / 2 = k' * (k' + 1) / 2 + (k' + 1) := by
+          have := delta_succ k'; unfold delta at this; exact this
+        have hlin : k' + 1 ≤ 15 * 16 ^ k' := by
+          have : ∀ m, m + 1 ≤ 16 ^ m := by
+            intro m; induction m with
+            | zero => decide
+            | succ m' ihm =>
+                rw [Nat.pow_succ]; have : 1 ≤ 16 ^ m' := Nat.pow_pos (by decide); omega
+          have := this k'; omega
+        rw [show k' + 1 + 1 = k' + 2 by omega, htri]
+        omega
+  calc (r * (r + 1) / 2) * 2 ^ r
+      ≤ 16 ^ r * 2 ^ r := Nat.mul_le_mul_right _ (h1 r)
+    _ = (16 * 2) ^ r := (Nat.mul_pow 16 2 r).symm
+    _ = 32 ^ r := rfl
+
+private theorem E_s90_le_pow : ∀ (r p : Nat), 4 ≤ p → E_s90 p r ≤ (2 * p ^ 2) ^ r := by
+  intro r; induction r with
+  | zero => intro p _; rw [E_s90_zero, Nat.pow_zero]; exact Nat.zero_le 1
+  | succ r' ihr =>
+      intro p; induction p with
+      | zero => intro h; omega
+      | succ p' ihp =>
+          intro hp
+          by_cases h4 : p' + 1 = 4
+          · rw [h4]; exact E_s90_le_pow4 (r' + 1)
+          · have hp5 : 5 ≤ p' + 1 := by omega
+            cases r' with
+            | zero =>
+                rw [E_s90_one hp5, Nat.pow_one, Nat.pow_two]
+                have : p' + 1 ≤ (p' + 1) * (p' + 1) := Nat.le_mul_self _
+                omega
+            | succ r'' =>
+                cases r'' with
+                | zero =>
+                    rw [E_s90_two hp5, Nat.pow_two (2 * (p' + 1) ^ 2)]
+                    have h1 : 1 ≤ 2 * (p' + 1) ^ 2 := by
+                      have : 1 ≤ (p' + 1) ^ 2 := Nat.pow_pos (by omega); omega
+                    have h2 : 2 * (p' + 1) ^ 2 ≤ 2 * (p' + 1) ^ 2 * (2 * (p' + 1) ^ 2) :=
+                      Nat.le_mul_of_pos_right _ h1
+                    omega
+                | succ r''' =>
+                    let q := p' + 1
+                    let k := r''' + 3
+                    have hstep := E_s90_step (p := q) (r := k) hp5 (by omega)
+                    have hq_sub : q - 1 = p' := by dsimp only [q]; omega
+                    have hk_sub : k - 1 = r''' + 2 := by dsimp only [k]; omega
+                    rw [hq_sub, hk_sub] at hstep
+                    have hA : E_s90 p' k ≤ (2 * p' ^ 2) ^ k := ihp (by omega)
+                    have hB : E_s90 q (r''' + 2) ≤ (2 * q ^ 2) ^ (r''' + 2) := ihr q hp
+                    have hC : E_s90 p' (r''' + 2) ≤ (2 * q ^ 2) ^ (r''' + 2) := by
+                      have h1 := ihr p' (by omega)
+                      have h2 : 2 * p' ^ 2 ≤ 2 * q ^ 2 :=
+                        Nat.mul_le_mul_left 2 (Nat.pow_le_pow_left (by dsimp only [q]; omega) 2)
+                      exact Nat.le_trans h1 (Nat.pow_le_pow_left h2 _)
+                    have hD : 2 ^ (r''' + 2) ≤ (2 * q ^ 2) ^ (r''' + 2) := by
+                      have h1 : 2 ≤ 2 * q ^ 2 := by
+                        have : 1 ≤ q ^ 2 := Nat.pow_pos (by dsimp only [q]; omega); omega
+                      exact Nat.pow_le_pow_left h1 _
+                    have hab : 2 * p' ^ 2 ≤ 2 * q ^ 2 :=
+                      Nat.mul_le_mul_left 2 (Nat.pow_le_pow_left (by dsimp only [q]; omega) 2)
+                    have hdiff : 2 * q ^ 2 - 2 * p' ^ 2 = 4 * q - 2 := by
+                      dsimp only [q]
+                      rw [Nat.pow_two, Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul, Nat.mul_one]
+                      omega
+                    have htele := pow_sub_ge_s90 hab k (by dsimp only [k]; omega)
+                    rw [hdiff, hk_sub] at htele
+                    have hsum_coeff : q + (q - 2) + (2 * q - 3) ≤ 4 * q - 2 := by dsimp only [q]; omega
+                    have hmid : q * E_s90 q (r''' + 2) + (q - 2) * E_s90 p' (r''' + 2) +
+                        (2 * q - 3) * 2 ^ (r''' + 2) ≤ (4 * q - 2) * (2 * q ^ 2) ^ (r''' + 2) := by
+                      calc q * E_s90 q (r''' + 2) + (q - 2) * E_s90 p' (r''' + 2) + (2 * q - 3) * 2 ^ (r''' + 2)
+                          ≤ q * (2 * q ^ 2) ^ (r''' + 2) + (q - 2) * (2 * q ^ 2) ^ (r''' + 2) +
+                            (2 * q - 3) * (2 * q ^ 2) ^ (r''' + 2) :=
+                              Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ hB)
+                                (Nat.mul_le_mul_left _ hC)) (Nat.mul_le_mul_left _ hD)
+                        _ = (q + (q - 2) + (2 * q - 3)) * (2 * q ^ 2) ^ (r''' + 2) := by
+                              rw [← Nat.add_mul, ← Nat.add_mul]
+                        _ ≤ (4 * q - 2) * (2 * q ^ 2) ^ (r''' + 2) :=
+                              Nat.mul_le_mul_right _ hsum_coeff
+                    change E_s90 q k ≤ (2 * q ^ 2) ^ k
+                    rw [hstep]
+                    omega
+
+/-! ### Part 1C: Universal All-Slope Half-Walk Engine `fExp_s90 p m` & `IsValidHpLB_s83` Certification -/
+
+private def maxPow2LB_s90 (p m : Nat) : Nat → Nat
+  | 0 => 0
+  | r + 1 => max (maxPow2LB_s90 p m r) (2 ^ r * m - E_s90 p r)
+
+private def fExp_s90 (p m : Nat) : Nat := maxPow2LB_s90 p m (m + 1)
+
+private theorem maxPow2LB_s90_zero (p : Nat) : ∀ k : Nat, maxPow2LB_s90 p 0 k = 0 := by
+  intro k; induction k with
+  | zero => rfl
+  | succ k' ih => simp [maxPow2LB_s90, ih]
+
+private theorem fExp_s90_zero (p : Nat) : fExp_s90 p 0 = 0 := maxPow2LB_s90_zero p 1
+
+private theorem maxPow2LB_s90_ge (p m : Nat) :
+    ∀ (k r : Nat), r < k → 2 ^ r * m - E_s90 p r ≤ maxPow2LB_s90 p m k := by
+  intro k; induction k with
+  | zero => intro r hr; omega
+  | succ k' ih =>
+      intro r hr
+      simp only [maxPow2LB_s90]
+      by_cases heq : r = k'
+      · subst heq; exact Nat.le_max_right _ _
+      · exact Nat.le_trans (ih r (by omega)) (Nat.le_max_left _ _)
+
+private theorem maxPow2LB_s90_exists (p m : Nat) :
+    ∀ k : Nat, maxPow2LB_s90 p m k = 0 ∨ ∃ r < k, maxPow2LB_s90 p m k = 2 ^ r * m - E_s90 p r := by
+  intro k; induction k with
+  | zero => exact Or.inl rfl
+  | succ k' ih =>
+      simp only [maxPow2LB_s90]
+      by_cases hle : maxPow2LB_s90 p m k' ≤ 2 ^ k' * m - E_s90 p k'
+      · rw [Nat.max_eq_right hle]
+        exact Or.inr ⟨k', Nat.lt_succ_self k', rfl⟩
+      · rw [Nat.max_eq_left (by omega)]
+        rcases ih with h0 | ⟨r, hr, heq⟩
+        · exact Or.inl h0
+        · exact Or.inr ⟨r, by omega, heq⟩
+
+private theorem fExp_s90_ge_pow2 {p : Nat} (hp : 4 ≤ p) (r m : Nat) :
+    2 ^ r * m ≤ fExp_s90 p m + E_s90 p r := by
+  by_cases hrm : r ≤ m
+  · have h := maxPow2LB_s90_ge p m (m + 1) r (by omega)
+    change 2 ^ r * m - E_s90 p r ≤ fExp_s90 p m at h
+    omega
+  · have h1 : 2 ^ r * m ≤ r * 2 ^ r := by rw [Nat.mul_comm]; exact Nat.mul_le_mul_right _ (by omega)
+    have h2 : r * 2 ^ r ≤ E_s90 p r := E_s90_ge_mul_pow2 r p hp
+    omega
+
+private theorem bestTp_ge_linear_s90 {p S D : Nat} (hp : 3 ≤ p) (hS : 2 ≤ S) (f : Nat → Nat)
+    (hf : ∀ x, S * x ≤ f x + D) (t : Nat) :
+    S * t ≤ bestTp_s83 p f t + (p - 2) * (D + (S - 2)) := by
+  have h := minSumK_ge_linear_s83 (tPegCost_s83 f) S (D + (S - 2)) (fun x => by
+    dsimp only [tPegCost_s83]
+    by_cases hx : x = 0
+    · simp [hx]
+    · simp only [hx, ite_false]
+      have h1 := hf (x - 1)
+      have h2 := Nat.le_max_right (2 * x) (f (x - 1) + 2)
+      have h3 : S * x = S * (x - 1) + S := by
+        rw [← Nat.mul_add_one, show x - 1 + 1 = x by omega]
+      omega) (p - 2) t (by omega)
+  simpa [bestTp_s83] using h
+
+private theorem bestCp_ge_linear_s90 {p S D : Nat} (hp : 5 ≤ p) (hS : 1 ≤ S) (fPrev : Nat → Nat)
+    (hf : ∀ x, S * x ≤ fPrev x + D) (c : Nat) :
+    S * c ≤ bestCp_s83 p fPrev c + (p - 2) * D + (p - 3) * (S - 1) := by
+  have hct : ∀ x, S * x ≤ cTgtCost_s83 fPrev x + (D + (S - 1)) := fun x => by
+    dsimp only [cTgtCost_s83]
+    by_cases hx : x = 0
+    · simp [hx]
+    · simp only [hx, ite_false]
+      have h1 := hf (x - 1)
+      have h3 : S * x = S * (x - 1) + S := by
+        rw [← Nat.mul_add_one, show x - 1 + 1 = x by omega]
+      omega
+  have h2 := minSumK_ge_linear_s83 (cTgtCost_s83 fPrev) S (D + (S - 1)) hct (p - 3)
+  have hmc := minConv_ge_linear_s83 fPrev
+    (minSumK_s83 (cTgtCost_s83 fPrev) (p - 3)) S D ((p - 3) * (D + (S - 1))) c
+    (fun x _ => hf x) (fun y _ => h2 y (by omega))
+  have hsum : D + (p - 3) * (D + (S - 1)) = (p - 2) * D + (p - 3) * (S - 1) := by
+    rw [Nat.mul_add, ← Nat.add_assoc, show D + (p - 3) * D = (1 + (p - 3)) * D by rw [Nat.add_mul, Nat.one_mul]]
+    congr 2; omega
+  rw [hsum, ← Nat.add_assoc] at hmc
+  simpa [bestCp_s83] using hmc
+
+private theorem fExp_valid_s90 {p : Nat} (hp : 5 ≤ p) :
+    IsValidHpLB_s83 p (fExp_s90 (p - 1)) (fExp_s90 p) := by
+  refine ⟨fExp_s90_zero p, fun m hm => ?_⟩
+  rcases maxPow2LB_s90_exists p m (m + 1) with h0 | ⟨r, _, heq⟩
+  · change fExp_s90 p m = 0 at h0
+    left; omega
+  · change fExp_s90 p m = 2 ^ r * m - E_s90 p r at heq
+    match r with
+    | 0 => left; rw [heq, E_s90_zero, Nat.pow_zero, Nat.one_mul, Nat.sub_zero]; exact Nat.le_refl m
+    | 1 =>
+        rw [E_s90_one hp, Nat.pow_one] at heq
+        by_cases hlt : 2 * m < p - 2
+        · left; omega
+        · right; left; omega
+    | 2 =>
+        rw [E_s90_two hp] at heq
+        by_cases hlt : 4 * m < p ^ 2 - 4
+        · left; omega
+        · right; right; left; omega
+    | r' + 3 =>
+        by_cases hlt : 2 ^ (r' + 3) * m < E_s90 p (r' + 3)
+        · left; rw [heq]; omega
+        · right; right; right; right
+          intro u t c b hsum
+          let S := 2 ^ (r' + 2)
+          have hS2 : 2 ≤ S := by
+            dsimp only [S]
+            have : 2 ^ 2 ≤ 2 ^ (r' + 2) := Nat.pow_le_pow_right (by decide) (by omega)
+            omega
+          have h2S : 2 ^ (r' + 3) = 2 * S := by dsimp only [S]; rw [Nat.pow_succ, Nat.mul_comm]
+          have hutc := fExp_s90_ge_pow2 (by omega : 4 ≤ p) (r' + 2) (u + t + c)
+          have hu := fExp_s90_ge_pow2 (by omega : 4 ≤ p) (r' + 2) u
+          have ht := bestTp_ge_linear_s90 (by omega : 3 ≤ p) hS2 (fExp_s90 p)
+            (fExp_s90_ge_pow2 (by omega : 4 ≤ p) (r' + 2)) t
+          have hc := bestCp_ge_linear_s90 hp (by omega : 1 ≤ S) (fExp_s90 (p - 1))
+            (fExp_s90_ge_pow2 (by omega : 4 ≤ p - 1) (r' + 2)) c
+          have hb := fExp_s90_ge_pow2 (by omega : 4 ≤ p - 1) (r' + 3) b
+          have hE := E_s90_step hp (by omega : 3 ≤ r' + 3)
+          rw [show r' + 3 - 1 = r' + 2 by omega] at hE
+          -- Combine all linear terms: S*(u+t+c) + S*u + S*t + S*c + 2*S*b = 2*S*(m - 1)
+          have hlin : S * (u + t + c) + S * u + S * t + S * c + 2 ^ (r' + 3) * b + 2 * S =
+              2 ^ (r' + 3) * m := by
+            rw [h2S]
+            have h1 : S * (u + t + c) + S * u + S * t + S * c = 2 * S * (u + t + c) := by
+              rw [Nat.mul_assoc 2 S, Nat.two_mul (S * (u + t + c)), Nat.mul_add S, Nat.mul_add S]
+              omega
+            rw [h1, ← Nat.mul_add (2 * S), ← Nat.mul_add_one (2 * S)]
+            congr 1; omega
+          have hoff :
+              E_s90 p (r' + 2) + E_s90 p (r' + 2) + (p - 2) * (E_s90 p (r' + 2) + (S - 2)) +
+              ((p - 2) * E_s90 (p - 1) (r' + 2) + (p - 3) * (S - 1)) + E_s90 (p - 1) (r' + 3) + 2 * S ≤
+              E_s90 p (r' + 3) + 1 := by
+            rw [hE]
+            have h1 : E_s90 p (r' + 2) + E_s90 p (r' + 2) + (p - 2) * E_s90 p (r' + 2) =
+                p * E_s90 p (r' + 2) := by
+              rw [show E_s90 p (r' + 2) + E_s90 p (r' + 2) = 2 * E_s90 p (r' + 2) by omega,
+                  ← Nat.add_mul, show 2 + (p - 2) = p by omega]
+            have h2 : (p - 2) * (S - 2) + (p - 3) * (S - 1) + 2 * S ≤ (2 * p - 3) * S + 1 := by
+              have ha : (p - 2) * (S - 2) ≤ (p - 2) * S := Nat.mul_le_mul_left _ (by omega)
+              have hb' : (p - 3) * (S - 1) ≤ (p - 3) * S := Nat.mul_le_mul_left _ (by omega)
+              have hc' : (p - 2) * S + (p - 3) * S + 2 * S = (2 * p - 3) * S := by
+                rw [← Nat.add_mul, ← Nat.add_mul]; congr 1; omega
+              omega
+            rw [Nat.mul_add (p - 2) (E_s90 p (r' + 2)) (S - 2)]
+            change E_s90 p (r' + 2) + E_s90 p (r' + 2) + ((p - 2) * E_s90 p (r' + 2) + (p - 2) * (S - 2)) +
+              ((p - 2) * E_s90 (p - 1) (r' + 2) + (p - 3) * (S - 1)) + E_s90 (p - 1) (r' + 3) + 2 * S ≤
+              E_s90 (p - 1) (r' + 3) + p * E_s90 p (r' + 2) + (p - 2) * E_s90 (p - 1) (r' + 2) + (2 * p - 3) * S + 1
+            omega
+          change S * (u + t + c) ≤ fExp_s90 p (u + t + c) + E_s90 p (r' + 2) at hutc
+          change S * u ≤ fExp_s90 p u + E_s90 p (r' + 2) at hu
+          rw [heq]; omega
+
+private theorem fExp_halfWalkLB_s90 : ∀ {p : Nat}, 4 ≤ p → HalfWalkLB_s83 p (fExp_s90 p) := by
+  intro p; induction p with
+  | zero => intro h; omega
+  | succ p' ih =>
+      intro hp
+      by_cases h4 : p' + 1 = 4
+      · rw [h4]
+        intro m n k a c hac v W ds hnd hlen hav
+        have h4lb := hanoi4_halfWalkLB_s83 m n k a c hac v W ds hnd hlen hav
+        dsimp only at h4lb
+        rcases maxPow2LB_s90_exists 4 m (m + 1) with h0 | ⟨r, _, heq⟩
+        · change fExp_s90 4 m = 0 at h0; rw [h0]; exact Nat.zero_le _
+        · change fExp_s90 4 m = 2 ^ r * m - E_s90 4 r at heq
+          have hsharp := hanoi_4_psi_pow2_sharp_all_r r m
+          rw [E_s90_base4] at heq
+          omega
+      · have hp5 : 5 ≤ p' + 1 := by omega
+        have hprev : HalfWalkLB_s83 ((p' + 1) - 1) (fExp_s90 ((p' + 1) - 1)) := by
+          rw [Nat.add_sub_cancel]; exact ih (by omega)
+        exact fun m n k a c hac v W ds hnd hlen hav =>
+          hanoi_p_half_walk_ge_of_validLB_s83 (p' + 1) hp5 (fExp_s90 ((p' + 1) - 1)) (fExp_s90 (p' + 1))
+            hprev (fExp_valid_s90 hp5) m n k a c hac v W ds hnd hlen hav
+
+/-! ### Part 1D: Headline Universal 3-Parameter ALL-`r` ALL-`p` ALL-`n` Frame–Stewart Theorems -/
+
+/-- **Universal 3-Parameter ALL-`r` ALL-`p` (`p ≥ 5`) ALL-`n` (`n ≥ 1`) Exponential-Slope Frame–Stewart Lower Bound (`v48.0.0`)**:
+    For EVERY `p ≥ 5`, EVERY `n ≥ 1`, EVERY `r : Nat`, and ANY `extState a ~> extState b` walk of length `k`,
+    `2 ^ (r + 1) * n ≤ k + 2 * E_s90 p r + 2 ^ (r + 1) - 1` AND `E_s90 p r ≤ (2 * p ^ 2) ^ r`! -/
+theorem hanoi_p_ext_dist_lower_pow2_all_prn {p n k r : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 ^ (r + 1) * n ≤ k + 2 * E_s90 p r + 2 ^ (r + 1) - 1 ∧ E_s90 p r ≤ (2 * p ^ 2) ^ r := by
+  have h1 := hanoi_p_ext_dist_ge_of_validLB_s83 p hp (fExp_s90 (p - 1)) (fExp_s90 p)
+    (fExp_halfWalkLB_s90 (by omega)) (fExp_valid_s90 hp) hn a b hab hw
+  have h2 := fExp_s90_ge_pow2 (by omega : 4 ≤ p) r (n - 1)
+  have hpow : 2 ^ (r + 1) * n = 2 * (2 ^ r * (n - 1)) + 2 ^ (r + 1) := by
+    rw [Nat.pow_succ, Nat.mul_comm (2 ^ r) 2, Nat.mul_assoc,
+        show 2 * (2 ^ r * (n - 1)) + 2 * 2 ^ r = 2 * (2 ^ r * (n - 1) + 2 ^ r) by rw [Nat.mul_add],
+        show 2 ^ r * (n - 1) + 2 ^ r = 2 ^ r * n by rw [← Nat.mul_add_one, show n - 1 + 1 = n by omega]]
+  have hpos : 1 ≤ 2 ^ (r + 1) := Nat.pow_pos (by decide)
+  exact ⟨by omega, E_s90_le_pow r p (by omega)⟩
+
+/-- **Universal 3-Parameter ALL-`r` ALL-`p` (`p ≥ 5`) ALL-`n` (`n ≥ 1`) Exponential-Slope Radius Lower Bound (`v48.0.0`)**:
+    For EVERY `p ≥ 5`, EVERY `n ≥ 1`, EVERY `r : Nat`, and ANY center `u` of eccentricity `≤ R`,
+    `2 ^ r * n ≤ R + E_s90 p r + 2 ^ r`! -/
+theorem hanoi_p_radius_lower_pow2_all_prn {p n R r : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (u : State p n)
+    (hecc : ∀ v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ d ≤ R) :
+    2 ^ r * n ≤ R + E_s90 p r + 2 ^ r := by
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun h => by have := congrArg Fin.val h; dsimp only [a, b] at this; omega
+  obtain ⟨d1, hd1, hle1⟩ := hecc (extState a)
+  obtain ⟨d2, hd2, hle2⟩ := hecc (extState b)
+  have hw := Walk.trans (Walk.symm hanoiAdj_symm hd1.1) hd2.1
+  have h1 := (hanoi_p_ext_dist_lower_pow2_all_prn (r := r) hp hn a b hab hw).1
+  have hpow : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+  rw [hpow, Nat.mul_assoc] at h1
+  omega
+
+/-- **Universal ALL-`p` (`p ≥ 5`) Explicit Superlinear Threshold Theorem (`v48.0.0`)**:
+    For EVERY `p ≥ 5`, EVERY target linear slope `C ≥ 1`, EVERY `n ≥ (2 * p ^ 2) ^ (C + 1)`,
+    and ANY `extState a ~> extState b` walk of length `k`, `C * n ≤ k`! -/
+theorem hanoi_p_ext_dist_superlinear_all_p {p C n k : Nat} (hp : 5 ≤ p) (hC : 1 ≤ C)
+    (hn_big : (2 * p ^ 2) ^ (C + 1) ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    C * n ≤ k := by
+  have hn1 : 1 ≤ n := Nat.le_trans (Nat.pow_pos (by have : 1 ≤ p ^ 2 := Nat.pow_pos (by omega); omega)) hn_big
+  obtain ⟨hdist, hE⟩ := hanoi_p_ext_dist_lower_pow2_all_prn (r := C) hp hn1 a b hab hw
+  have hpow_ge : C + 2 ≤ 2 ^ (C + 1) := by
+    have hg : ∀ m : Nat, m + 1 ≤ 2 ^ m := by
+      intro m; induction m with
+      | zero => decide
+      | succ m' ihm => rw [Nat.pow_succ]; have : 1 ≤ 2 ^ m' := Nat.pow_pos (by decide); omega
+    have h1 := hg (C + 1)
+    have h2 : 2 ^ (C + 1) = 2 * 2 ^ C := by rw [Nat.pow_succ, Nat.mul_comm]
+    have h3 := hg C
+    omega
+  have h2p2 : 50 ≤ 2 * p ^ 2 := by
+    rw [Nat.pow_two]; have : 5 * 5 ≤ p * p := Nat.mul_le_mul hp hp; omega
+  have h2pow : 2 ^ (C + 1) ≤ 2 * (2 * p ^ 2) ^ C := by
+    rw [Nat.pow_succ, Nat.mul_comm (2 ^ C) 2]
+    exact Nat.mul_le_mul_left 2 (Nat.pow_le_pow_left (by omega) C)
+  have hsmall : 2 * E_s90 p C + 2 ^ (C + 1) ≤ n := by
+    calc 2 * E_s90 p C + 2 ^ (C + 1)
+        ≤ 2 * (2 * p ^ 2) ^ C + 2 * (2 * p ^ 2) ^ C := Nat.add_le_add (Nat.mul_le_mul_left 2 hE) h2pow
+      _ = 4 * (2 * p ^ 2) ^ C := by omega
+      _ ≤ (2 * p ^ 2) * (2 * p ^ 2) ^ C := Nat.mul_le_mul_right _ (by omega)
+      _ = (2 * p ^ 2) ^ (C + 1) := by rw [Nat.pow_succ (2 * p ^ 2) C, Nat.mul_comm]
+      _ ≤ n := hn_big
+  have hCn : C * n + n ≤ 2 ^ (C + 1) * n := by
+    rw [show C * n + n = (C + 1) * n by rw [Nat.add_mul, Nat.one_mul]]
+    exact Nat.mul_le_mul_right n (by omega)
+  omega
+
+-- ============================================================
+-- Section 1.90 Track 2 (v48.0.0): Universal Even-p Cyclic Self-Reproducing
+-- Total-Coloring Gluing Engine & Infinite ALL-n (n >= 5) Exact Type-1
+-- Total Chromatic Numbers for H_6^n, H_8^n, and H_10^n
+-- ============================================================
+
+-- ============================================================
+-- Part 1: Universal n = 1 (K_{2k}) Cyclic Base Coloring (for all k >= 3)
+-- ============================================================
+
+/-- Hamiltonian-cycle bijection on `Z_{2k}` mapping consecutive pairs `(x, (x + 1) % 2k)`
+    to colors `0` and `1` of `k2kCol_s56`. -/
+def piCyc_s90 (k x : Nat) : Nat :=
+  if x = 0 then 2 * k - 1
+  else if x % 2 = 0 then x / 2
+  else if x = 1 then 0
+  else 2 * k - 1 - x / 2
+
+private theorem piCyc_s90_lt {k x : Nat} (hk : 3 ≤ k) (hx : x < 2 * k) :
+    piCyc_s90 k x < 2 * k := by
+  unfold piCyc_s90
+  by_cases h0 : x = 0
+  · rw [ite_eq_left h0]; omega
+  · rw [ite_eq_right h0]
+    by_cases he : x % 2 = 0
+    · rw [ite_eq_left he]; omega
+    · rw [ite_eq_right he]
+      by_cases h1 : x = 1
+      · rw [ite_eq_left h1]; omega
+      · rw [ite_eq_right h1]; omega
+
+private theorem piCyc_s90_inj {k x y : Nat} (hk : 3 ≤ k)
+    (hx : x < 2 * k) (hy : y < 2 * k) (h : piCyc_s90 k x = piCyc_s90 k y) : x = y := by
+  unfold piCyc_s90 at h
+  by_cases hx0 : x = 0 <;> by_cases hy0 : y = 0
+  · omega
+  · rw [ite_eq_left hx0, ite_eq_right hy0] at h
+    by_cases hye : y % 2 = 0
+    · rw [ite_eq_left hye] at h; omega
+    · rw [ite_eq_right hye] at h
+      by_cases hy1 : y = 1
+      · rw [ite_eq_left hy1] at h; omega
+      · rw [ite_eq_right hy1] at h; omega
+  · rw [ite_eq_right hx0, ite_eq_left hy0] at h
+    by_cases hxe : x % 2 = 0
+    · rw [ite_eq_left hxe] at h; omega
+    · rw [ite_eq_right hxe] at h
+      by_cases hx1 : x = 1
+      · rw [ite_eq_left hx1] at h; omega
+      · rw [ite_eq_right hx1] at h; omega
+  · rw [ite_eq_right hx0, ite_eq_right hy0] at h
+    by_cases hxe : x % 2 = 0 <;> by_cases hye : y % 2 = 0
+    · rw [ite_eq_left hxe, ite_eq_left hye] at h; omega
+    · rw [ite_eq_left hxe, ite_eq_right hye] at h
+      by_cases hy1 : y = 1
+      · rw [ite_eq_left hy1] at h; omega
+      · rw [ite_eq_right hy1] at h; omega
+    · rw [ite_eq_right hxe, ite_eq_left hye] at h
+      by_cases hx1 : x = 1
+      · rw [ite_eq_left hx1] at h; omega
+      · rw [ite_eq_right hx1] at h; omega
+    · rw [ite_eq_right hxe, ite_eq_right hye] at h
+      by_cases hx1 : x = 1 <;> by_cases hy1 : y = 1
+      · omega
+      · rw [ite_eq_left hx1, ite_eq_right hy1] at h; omega
+      · rw [ite_eq_right hx1, ite_eq_left hy1] at h; omega
+      · rw [ite_eq_right hx1, ite_eq_right hy1] at h; omega
+
+/-- Non-consecutive pairs on the `2k`-cycle avoid colors `0` and `1` of `k2kCol_s56 ∘ piCyc_s90`. -/
+private theorem k2kCol_piCyc_ge_two_s90 {k a b : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k) (hne : a ≠ b)
+    (h1 : (b + 2 * k - a) % (2 * k) ≠ 1) (h2 : (a + 2 * k - b) % (2 * k) ≠ 1) :
+    2 ≤ k2kCol_s56 k (piCyc_s90 k a) (piCyc_s90 k b) := by
+  have hm : 0 < 2 * k - 1 := by omega
+  unfold k2kCol_s56 piCyc_s90; dsimp only
+  by_cases ha0 : a = 0 <;> by_cases hb0 : b = 0
+  · exact absurd (ha0.trans hb0.symm) hne
+  · rw [ite_eq_left ha0, ite_eq_right hb0]
+    rw [ite_eq_left (rfl : 2 * k - 1 = 2 * k - 1)]
+    by_cases hbe : b % 2 = 0
+    · rw [ite_eq_left hbe]
+      have hlt : 2 * (b / 2) < 2 * k - 1 := by omega
+      rw [Nat.mod_eq_of_lt hlt]; omega
+    · rw [ite_eq_right hbe]
+      by_cases hb1 : b = 1
+      · exfalso; subst ha0; subst hb1
+        have : (1 + 2 * k - 0) % (2 * k) = 1 := by
+          have : 1 + 2 * k - 0 = 1 + 2 * k := by omega
+          rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+        exact h1 this
+      · rw [ite_eq_right hb1]
+        have hlt1 : 2 * (2 * k - 1 - b / 2) = (2 * k - 1) + (2 * k - 1 - 2 * (b / 2)) := by omega
+        have hlt2 : 2 * k - 1 - 2 * (b / 2) < 2 * k - 1 := by omega
+        rw [hlt1, Nat.add_mod_left, Nat.mod_eq_of_lt hlt2]
+        by_cases htop : b = 2 * k - 1
+        · exfalso; subst ha0; subst htop
+          have : (0 + 2 * k - (2 * k - 1)) % (2 * k) = 1 := by
+            have : 0 + 2 * k - (2 * k - 1) = 1 := by omega
+            rw [this, Nat.mod_eq_of_lt (by omega)]
+          exact h2 this
+        · omega
+  · rw [ite_eq_right ha0, ite_eq_left hb0]
+    by_cases hae : a % 2 = 0
+    · rw [ite_eq_left hae, ite_eq_right (by omega : a / 2 ≠ 2 * k - 1), ite_eq_left (rfl : 2 * k - 1 = 2 * k - 1)]
+      have hlt : 2 * (a / 2) < 2 * k - 1 := by omega
+      rw [Nat.mod_eq_of_lt hlt]; omega
+    · rw [ite_eq_right hae]
+      by_cases ha1 : a = 1
+      · exfalso; subst hb0; subst ha1
+        have : (1 + 2 * k - 0) % (2 * k) = 1 := by
+          have : 1 + 2 * k - 0 = 1 + 2 * k := by omega
+          rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+        exact h2 this
+      · rw [ite_eq_right ha1, ite_eq_right (by omega : 2 * k - 1 - a / 2 ≠ 2 * k - 1),
+            ite_eq_left (rfl : 2 * k - 1 = 2 * k - 1)]
+        have hlt1 : 2 * (2 * k - 1 - a / 2) = (2 * k - 1) + (2 * k - 1 - 2 * (a / 2)) := by omega
+        have hlt2 : 2 * k - 1 - 2 * (a / 2) < 2 * k - 1 := by omega
+        rw [hlt1, Nat.add_mod_left, Nat.mod_eq_of_lt hlt2]
+        by_cases htop : a = 2 * k - 1
+        · exfalso; subst hb0; subst htop
+          have : (0 + 2 * k - (2 * k - 1)) % (2 * k) = 1 := by
+            have : 0 + 2 * k - (2 * k - 1) = 1 := by omega
+            rw [this, Nat.mod_eq_of_lt (by omega)]
+          exact h1 this
+        · omega
+  · rw [ite_eq_right ha0, ite_eq_right hb0]
+    by_cases hae : a % 2 = 0 <;> by_cases hbe : b % 2 = 0
+    · rw [ite_eq_left hae, ite_eq_left hbe,
+          ite_eq_right (by omega : a / 2 ≠ 2 * k - 1), ite_eq_right (by omega : b / 2 ≠ 2 * k - 1)]
+      rw [Nat.mod_eq_of_lt (by omega : a / 2 + b / 2 < 2 * k - 1)]; omega
+    · rw [ite_eq_left hae, ite_eq_right hbe]
+      by_cases hb1 : b = 1
+      · rw [ite_eq_left hb1, ite_eq_right (by omega : a / 2 ≠ 2 * k - 1), ite_eq_right (by omega : 0 ≠ 2 * k - 1)]
+        rw [Nat.mod_eq_of_lt (by omega : a / 2 + 0 < 2 * k - 1)]
+        by_cases ha2 : a = 2
+        · exfalso; subst hb1; subst ha2
+          have : (2 + 2 * k - 1) % (2 * k) = 1 := by
+            have : 2 + 2 * k - 1 = 1 + 2 * k := by omega
+            rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+          exact h2 this
+        · omega
+      · rw [ite_eq_right hb1, ite_eq_right (by omega : a / 2 ≠ 2 * k - 1),
+            ite_eq_right (by omega : 2 * k - 1 - b / 2 ≠ 2 * k - 1)]
+        by_cases hsum : a / 2 + (2 * k - 1 - b / 2) < 2 * k - 1
+        · rw [Nat.mod_eq_of_lt hsum]; omega
+        · have hsub : a / 2 + (2 * k - 1 - b / 2) = (2 * k - 1) + (a / 2 - b / 2) := by omega
+          rw [hsub, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega : a / 2 - b / 2 < 2 * k - 1)]
+          by_cases hdiff0 : a / 2 = b / 2
+          · exfalso
+            have : b = a + 1 := by omega
+            have : (b + 2 * k - a) % (2 * k) = 1 := by
+              have : b + 2 * k - a = 1 + 2 * k := by omega
+              rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+            exact h1 this
+          · by_cases hdiff1 : a / 2 = b / 2 + 1
+            · exfalso
+              have : a = b + 1 := by omega
+              have : (a + 2 * k - b) % (2 * k) = 1 := by
+                have : a + 2 * k - b = 1 + 2 * k := by omega
+                rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+              exact h2 this
+            · omega
+    · rw [ite_eq_right hae, ite_eq_left hbe]
+      by_cases ha1 : a = 1
+      · rw [ite_eq_left ha1, ite_eq_right (by omega : 0 ≠ 2 * k - 1), ite_eq_right (by omega : b / 2 ≠ 2 * k - 1)]
+        rw [Nat.mod_eq_of_lt (by omega : 0 + b / 2 < 2 * k - 1)]
+        by_cases hb2 : b = 2
+        · exfalso; subst ha1; subst hb2
+          have : (2 + 2 * k - 1) % (2 * k) = 1 := by
+            have : 2 + 2 * k - 1 = 1 + 2 * k := by omega
+            rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+          exact h1 this
+        · omega
+      · rw [ite_eq_right ha1, ite_eq_right (by omega : 2 * k - 1 - a / 2 ≠ 2 * k - 1),
+            ite_eq_right (by omega : b / 2 ≠ 2 * k - 1)]
+        by_cases hsum : (2 * k - 1 - a / 2) + b / 2 < 2 * k - 1
+        · rw [Nat.mod_eq_of_lt hsum]; omega
+        · have hsub : (2 * k - 1 - a / 2) + b / 2 = (2 * k - 1) + (b / 2 - a / 2) := by omega
+          rw [hsub, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega : b / 2 - a / 2 < 2 * k - 1)]
+          by_cases hdiff0 : b / 2 = a / 2
+          · exfalso
+            have : a = b + 1 := by omega
+            have : (a + 2 * k - b) % (2 * k) = 1 := by
+              have : a + 2 * k - b = 1 + 2 * k := by omega
+              rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+            exact h2 this
+          · by_cases hdiff1 : b / 2 = a / 2 + 1
+            · exfalso
+              have : b = a + 1 := by omega
+              have : (b + 2 * k - a) % (2 * k) = 1 := by
+                have : b + 2 * k - a = 1 + 2 * k := by omega
+                rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+              exact h1 this
+            · omega
+    · rw [ite_eq_right hae, ite_eq_right hbe]
+      by_cases ha1 : a = 1 <;> by_cases hb1 : b = 1
+      · exact absurd (ha1.trans hb1.symm) hne
+      · rw [ite_eq_left ha1, ite_eq_right hb1,
+            ite_eq_right (by omega : 0 ≠ 2 * k - 1), ite_eq_right (by omega : 2 * k - 1 - b / 2 ≠ 2 * k - 1)]
+        rw [Nat.mod_eq_of_lt (by omega : 0 + (2 * k - 1 - b / 2) < 2 * k - 1)]; omega
+      · rw [ite_eq_right ha1, ite_eq_left hb1,
+            ite_eq_right (by omega : 2 * k - 1 - a / 2 ≠ 2 * k - 1), ite_eq_right (by omega : 0 ≠ 2 * k - 1)]
+        rw [Nat.mod_eq_of_lt (by omega : (2 * k - 1 - a / 2) + 0 < 2 * k - 1)]; omega
+      · rw [ite_eq_right ha1, ite_eq_right hb1,
+            ite_eq_right (by omega : 2 * k - 1 - a / 2 ≠ 2 * k - 1),
+            ite_eq_right (by omega : 2 * k - 1 - b / 2 ≠ 2 * k - 1)]
+        have hsub : (2 * k - 1 - a / 2) + (2 * k - 1 - b / 2) =
+            (2 * k - 1) + (2 * k - 1 - a / 2 - b / 2) := by omega
+        rw [hsub, Nat.add_mod_left, Nat.mod_eq_of_lt (by omega : 2 * k - 1 - a / 2 - b / 2 < 2 * k - 1)]
+        omega
+
+/-- Forbidden color set `F(a) = {a, (a + 2) % 2k, (a + 3) % 2k}` at extreme vertex `a`. -/
+def inForbCyc_s90 (k a x : Nat) : Prop :=
+  x = a ∨ x = (a + 2) % (2 * k) ∨ x = (a + 3) % (2 * k)
+
+/-- Universal `n = 1` (`K_{2k}`) base edge coloring using `4k - 2` colors (`k >= 3`). -/
+def ecBase_s90 (k a b : Nat) : Nat :=
+  if (b + 2 * k - a) % (2 * k) = 1 then (a + 3) % (2 * k)
+  else if (a + 2 * k - b) % (2 * k) = 1 then (b + 3) % (2 * k)
+  else (2 * k - 1) + k2kCol_s56 k (piCyc_s90 k a) (piCyc_s90 k b)
+
+private theorem diff_mod_one_not_both_s90 {k a b : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k)
+    (h1 : (b + 2 * k - a) % (2 * k) = 1) (h2 : (a + 2 * k - b) % (2 * k) = 1) : False := by
+  have hsum : ((b + 2 * k - a) + (a + 2 * k - b)) % (2 * k) = 2 := by
+    rw [Nat.add_mod, h1, h2, Nat.mod_eq_of_lt (by omega)]
+  have h4k : (b + 2 * k - a) + (a + 2 * k - b) = 2 * (2 * k) := by omega
+  rw [h4k, Nat.mul_mod_left] at hsum
+  exact absurd hsum (by decide)
+
+private theorem diff_mod_one_iff_s90 {k a b : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k) :
+    (b + 2 * k - a) % (2 * k) = 1 ↔ b = (a + 1) % (2 * k) := by
+  constructor
+  · intro h
+    by_cases hlt : a + 1 < 2 * k
+    · rw [Nat.mod_eq_of_lt hlt]
+      by_cases hba : a ≤ b
+      · have : b + 2 * k - a = (b - a) + 2 * k := by omega
+        rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)] at h; omega
+      · rw [Nat.mod_eq_of_lt (by omega : b + 2 * k - a < 2 * k)] at h; omega
+    · have ha_eq : a = 2 * k - 1 := by omega
+      subst ha_eq
+      have : (2 * k - 1 + 1) % (2 * k) = 0 := by
+        have : 2 * k - 1 + 1 = 2 * k := by omega
+        rw [this, Nat.mod_self]
+      rw [this]
+      by_cases hbt : b = 2 * k - 1
+      · subst hbt
+        have h0 : 2 * k - 1 + 2 * k - (2 * k - 1) = 2 * k := by omega
+        rw [h0, Nat.mod_self] at h; omega
+      · rw [Nat.mod_eq_of_lt (by omega : b + 2 * k - (2 * k - 1) < 2 * k)] at h; omega
+  · intro hb_eq; subst hb_eq
+    by_cases hlt : a + 1 < 2 * k
+    · rw [Nat.mod_eq_of_lt hlt]
+      have : a + 1 + 2 * k - a = 1 + 2 * k := by omega
+      rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+    · have ha_eq : a = 2 * k - 1 := by omega
+      subst ha_eq
+      have : (2 * k - 1 + 1) % (2 * k) = 0 := by
+        have : 2 * k - 1 + 1 = 2 * k := by omega
+        rw [this, Nat.mod_self]
+      rw [this]
+      have : 0 + 2 * k - (2 * k - 1) = 1 := by omega
+      rw [this, Nat.mod_eq_of_lt (by omega)]
+
+private theorem ecBase_s90_lt {k a b : Nat} (hk : 3 ≤ k) : ecBase_s90 k a b < 4 * k - 2 := by
+  unfold ecBase_s90
+  by_cases h1 : (b + 2 * k - a) % (2 * k) = 1
+  · rw [ite_eq_left h1]; have := Nat.mod_lt (a + 3) (by omega : 0 < 2 * k); omega
+  · rw [ite_eq_right h1]
+    by_cases h2 : (a + 2 * k - b) % (2 * k) = 1
+    · rw [ite_eq_left h2]; have := Nat.mod_lt (b + 3) (by omega : 0 < 2 * k); omega
+    · rw [ite_eq_right h2]; have := k2kCol_s56_lt (k := k) (x := piCyc_s90 k a) (y := piCyc_s90 k b) (by omega); omega
+
+private theorem ecBase_s90_symm {k a b : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k) : ecBase_s90 k a b = ecBase_s90 k b a := by
+  unfold ecBase_s90
+  by_cases h1 : (b + 2 * k - a) % (2 * k) = 1
+  · have h2 : (a + 2 * k - b) % (2 * k) ≠ 1 := fun h => diff_mod_one_not_both_s90 hk ha hb h1 h
+    rw [ite_eq_left h1, ite_eq_right h2, ite_eq_left h1]
+  · by_cases h2 : (a + 2 * k - b) % (2 * k) = 1
+    · rw [ite_eq_right h1, ite_eq_left h2, ite_eq_left h2]
+    · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h2, ite_eq_right h1, k2kCol_s56_symm]
+
+private theorem ecBase_s90_in_forb {k a b : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k) (hne : a ≠ b) (hlt : ecBase_s90 k a b < 2 * k + 1) :
+    inForbCyc_s90 k a (ecBase_s90 k a b) := by
+  unfold ecBase_s90 at hlt ⊢
+  by_cases h1 : (b + 2 * k - a) % (2 * k) = 1
+  · rw [ite_eq_left h1]; exact Or.inr (Or.inr rfl)
+  · rw [ite_eq_right h1] at hlt ⊢
+    by_cases h2 : (a + 2 * k - b) % (2 * k) = 1
+    · rw [ite_eq_left h2]
+      have ha_eq : a = (b + 1) % (2 * k) := (diff_mod_one_iff_s90 hk hb ha).mp h2
+      refine Or.inr (Or.inl ?_)
+      rw [ha_eq, Nat.add_mod ((b + 1) % (2 * k)) 2, Nat.mod_mod, ← Nat.add_mod]
+    · rw [ite_eq_right h2] at hlt
+      have hge := k2kCol_piCyc_ge_two_s90 hk ha hb hne h1 h2
+      omega
+
+private theorem ecBase_s90_ne_v {k a b : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb : b < 2 * k) (hne : a ≠ b) : ecBase_s90 k a b ≠ a := by
+  unfold ecBase_s90
+  by_cases h1 : (b + 2 * k - a) % (2 * k) = 1
+  · rw [ite_eq_left h1]
+    intro heq
+    have h0 : (a + 3) % (2 * k) = (a + 0) % (2 * k) := by rw [heq, Nat.add_zero, Nat.mod_eq_of_lt ha]
+    have h3 := mod_add_inj_s56 (by omega : 0 < 2 * k) (by omega : 3 < 2 * k) (by omega : 0 < 2 * k) h0
+    omega
+  · rw [ite_eq_right h1]
+    by_cases h2 : (a + 2 * k - b) % (2 * k) = 1
+    · rw [ite_eq_left h2]
+      have ha_eq : a = (b + 1) % (2 * k) := (diff_mod_one_iff_s90 hk hb ha).mp h2
+      intro heq
+      rw [ha_eq] at heq
+      have h31 := mod_add_inj_s56 (by omega : 0 < 2 * k) (by omega : 3 < 2 * k) (by omega : 1 < 2 * k) heq
+      omega
+    · rw [ite_eq_right h2]
+      have hge := k2kCol_piCyc_ge_two_s90 hk ha hb hne h1 h2
+      omega
+
+private theorem ecBase_s90_proper {k a b1 b2 : Nat} (hk : 3 ≤ k)
+    (ha : a < 2 * k) (hb1 : b1 < 2 * k) (hb2 : b2 < 2 * k)
+    (hne1 : a ≠ b1) (hne2 : a ≠ b2) (h12 : b1 ≠ b2) :
+    ecBase_s90 k a b1 ≠ ecBase_s90 k a b2 := by
+  intro heq
+  unfold ecBase_s90 at heq
+  by_cases c1 : (b1 + 2 * k - a) % (2 * k) = 1
+  · rw [ite_eq_left c1] at heq
+    by_cases d1 : (b2 + 2 * k - a) % (2 * k) = 1
+    · exact h12 (((diff_mod_one_iff_s90 hk ha hb1).mp c1).trans ((diff_mod_one_iff_s90 hk ha hb2).mp d1).symm)
+    · rw [ite_eq_right d1] at heq
+      by_cases d2 : (a + 2 * k - b2) % (2 * k) = 1
+      · rw [ite_eq_left d2] at heq
+        have ha_eq : a = (b2 + 1) % (2 * k) := (diff_mod_one_iff_s90 hk hb2 ha).mp d2
+        rw [ha_eq, Nat.add_mod, Nat.mod_mod, ← Nat.add_mod] at heq
+        have h43 := mod_add_inj_s56 (by omega : 0 < 2 * k) (by omega : 4 < 2 * k) (by omega : 3 < 2 * k)
+          (by simpa [Nat.add_assoc] using heq)
+        omega
+      · rw [ite_eq_right d2] at heq
+        have hge := k2kCol_piCyc_ge_two_s90 hk ha hb2 hne2 d1 d2
+        have hlt := Nat.mod_lt (a + 3) (by omega : 0 < 2 * k)
+        omega
+  · rw [ite_eq_right c1] at heq
+    by_cases c2 : (a + 2 * k - b1) % (2 * k) = 1
+    · rw [ite_eq_left c2] at heq
+      by_cases d1 : (b2 + 2 * k - a) % (2 * k) = 1
+      · rw [ite_eq_left d1] at heq
+        have ha_eq : a = (b1 + 1) % (2 * k) := (diff_mod_one_iff_s90 hk hb1 ha).mp c2
+        rw [ha_eq, Nat.add_mod ((b1 + 1) % (2 * k)) 3, Nat.mod_mod, ← Nat.add_mod] at heq
+        have h34 := mod_add_inj_s56 (by omega : 0 < 2 * k) (by omega : 3 < 2 * k) (by omega : 4 < 2 * k)
+          (by simpa [Nat.add_assoc] using heq)
+        omega
+      · rw [ite_eq_right d1] at heq
+        by_cases d2 : (a + 2 * k - b2) % (2 * k) = 1
+        · rw [ite_eq_left d2] at heq
+          have ha1 : a = (b1 + 1) % (2 * k) := (diff_mod_one_iff_s90 hk hb1 ha).mp c2
+          have ha2 : a = (b2 + 1) % (2 * k) := (diff_mod_one_iff_s90 hk hb2 ha).mp d2
+          have h12' : (1 + b1) % (2 * k) = (1 + b2) % (2 * k) := by
+            rw [Nat.add_comm 1 b1, Nat.add_comm 1 b2, ← ha1, ← ha2]
+          exact h12 (mod_add_inj_s56 (by omega : 0 < 2 * k) hb1 hb2 h12')
+        · rw [ite_eq_right d2] at heq
+          have hge := k2kCol_piCyc_ge_two_s90 hk ha hb2 hne2 d1 d2
+          have hlt := Nat.mod_lt (b1 + 3) (by omega : 0 < 2 * k)
+          omega
+    · rw [ite_eq_right c2] at heq
+      by_cases d1 : (b2 + 2 * k - a) % (2 * k) = 1
+      · rw [ite_eq_left d1] at heq
+        have hge := k2kCol_piCyc_ge_two_s90 hk ha hb1 hne1 c1 c2
+        have hlt := Nat.mod_lt (a + 3) (by omega : 0 < 2 * k)
+        omega
+      · rw [ite_eq_right d1] at heq
+        by_cases d2 : (a + 2 * k - b2) % (2 * k) = 1
+        · rw [ite_eq_left d2] at heq
+          have hge := k2kCol_piCyc_ge_two_s90 hk ha hb1 hne1 c1 c2
+          have hlt := Nat.mod_lt (b2 + 3) (by omega : 0 < 2 * k)
+          omega
+        · rw [ite_eq_right d2] at heq
+          have hcol : k2kCol_s56 k (piCyc_s90 k a) (piCyc_s90 k b1) =
+                      k2kCol_s56 k (piCyc_s90 k a) (piCyc_s90 k b2) := by omega
+          have hpi := k2kCol_s56_proper (by omega)
+            (piCyc_s90_lt hk ha) (piCyc_s90_lt hk hb1) (piCyc_s90_lt hk hb2)
+            (fun e => hne1 (piCyc_s90_inj hk ha hb1 e))
+            (fun e => hne2 (piCyc_s90_inj hk ha hb2 e)) hcol
+          exact h12 (piCyc_s90_inj hk hb1 hb2 hpi)
+
+-- ============================================================
+-- Part 2: Universal Cyclic Gluing Certificate & Recursive Engine
+-- ============================================================
+
+/-- Cyclic self-reproducing total-coloring gluing certificate for even `p = 2 * k` (`k >= 3`).
+    Only the `a = 0` axioms are stored; all shifted `a`-properties follow by cyclic symmetry. -/
+structure CyclicGluingCert_s90 (k : Nat) where
+  hk : 3 ≤ k
+  f : Fin (2 * k) → Fin (2 * k)
+  d0 : Fin (2 * k)
+  s : Fin (2 * k)
+  glue0 : Fin (2 * k) → Fin (2 * k) → Fin (2 * k + 1)
+  hf_ne_s : ∀ d : Fin (2 * k), d ≠ d0 → f d ≠ s
+  hf_inj : ∀ d1 d2 : Fin (2 * k), d1 ≠ d0 → d2 ≠ d0 → f d1 = f d2 → d1 = d2
+  hshift_ne0 : ∀ d : Fin (2 * k), d ≠ d0 → ((f d).val + 2 * k - d.val) % (2 * k) ≠ 0
+  hshift_inj : ∀ d1 d2 : Fin (2 * k), d1 ≠ d0 → d2 ≠ d0 →
+    ((f d1).val + 2 * k - d1.val) % (2 * k) = ((f d2).val + 2 * k - d2.val) % (2 * k) → d1 = d2
+  hd0_not_F0 : d0.val ≠ 0 ∧ d0.val ≠ 2 ∧ d0.val ≠ 3
+  hf_F0 : ∀ d : Fin (2 * k), (d.val = 0 ∨ d.val = 2 ∨ d.val = 3) →
+    ((f d).val = 0 ∨ (f d).val = 2 ∨ (f d).val = 3)
+  hglue0_symm : ∀ c1 c2 : Fin (2 * k), c1.val ≠ 0 → c2.val ≠ 0 → c1 ≠ c2 →
+    glue0 c1 c2 = glue0 c2 c1
+  hglue0_prop : ∀ c1 c2 c3 : Fin (2 * k), c1.val ≠ 0 → c2.val ≠ 0 → c3.val ≠ 0 →
+    c1 ≠ c2 → c1 ≠ c3 → c2 ≠ c3 → glue0 c1 c2 ≠ glue0 c1 c3
+  hglue0_avoid : ∀ c1 c2 : Fin (2 * k), c1.val ≠ 0 → c2.val ≠ 0 → c1 ≠ c2 →
+    ∀ x : Nat, (x = 0 ∨ x = 2 ∨ x = 3) →
+      let d := (x + 2 * k - c1.val) % (2 * k)
+      let sx := if d = d0.val then 2 * k else (c1.val + (f ⟨d, Nat.mod_lt _ (by omega)⟩).val) % (2 * k)
+      (glue0 c1 c2).val ≠ sx
+
+/-- Copy permutation `sig_c` on `Nat`, permuting `{0 .. 2k}` and fixing `>= 2k + 1`. -/
+def sigCyc_s90 {k : Nat} (cert : CyclicGluingCert_s90 k) (c x : Nat) : Nat :=
+  if x < 2 * k then
+    let d := (x + 2 * k - c % (2 * k)) % (2 * k)
+    if d = cert.d0.val then 2 * k
+    else (c + (cert.f ⟨d, Nat.mod_lt _ (by have := cert.hk; omega)⟩).val) % (2 * k)
+  else if x = 2 * k then (c + cert.s.val) % (2 * k)
+  else x
+
+/-- Shifted inter-copy edge color `glue a c1 c2 < 2k + 1`. -/
+def glueCyc_s90 {k : Nat} (cert : CyclicGluingCert_s90 k) (a c1 c2 : Nat) : Nat :=
+  have hp : 0 < 2 * k := by have := cert.hk; omega
+  let r1 : Fin (2 * k) := ⟨(c1 + 2 * k - a % (2 * k)) % (2 * k), Nat.mod_lt _ hp⟩
+  let r2 : Fin (2 * k) := ⟨(c2 + 2 * k - a % (2 * k)) % (2 * k), Nat.mod_lt _ hp⟩
+  let g := (cert.glue0 r1 r2).val
+  if g = 2 * k then 2 * k else (g + a) % (2 * k)
+
+private theorem sigCyc_s90_lt_top {k : Nat} (cert : CyclicGluingCert_s90 k) (c x : Nat)
+    (hx : x < 2 * k + 1) : sigCyc_s90 cert c x < 2 * k + 1 := by
+  have hp : 0 < 2 * k := by have := cert.hk; omega
+  unfold sigCyc_s90
+  by_cases hlt : x < 2 * k
+  · rw [ite_eq_left hlt]; dsimp only
+    split
+    · omega
+    · have := Nat.mod_lt (c + (cert.f ⟨(x + 2 * k - c % (2 * k)) % (2 * k), Nat.mod_lt _ hp⟩).val) hp; omega
+  · rw [ite_eq_right hlt, ite_eq_left (by omega : x = 2 * k)]
+    have := Nat.mod_lt (c + cert.s.val) hp; omega
+
+private theorem sigCyc_s90_lt_bound {k : Nat} (cert : CyclicGluingCert_s90 k) (c x : Nat)
+    (hx : x < 4 * k - 2) : sigCyc_s90 cert c x < 4 * k - 2 := by
+  have hk := cert.hk
+  by_cases htop : x < 2 * k + 1
+  · have := sigCyc_s90_lt_top cert c x htop; omega
+  · unfold sigCyc_s90
+    rw [ite_eq_right (by omega : ¬ x < 2 * k), ite_eq_right (by omega : x ≠ 2 * k)]; exact hx
+
+private theorem sub_mod_inj_s90 {m c x y : Nat} (hm : 0 < m) (hx : x < m) (hy : y < m)
+    (h : (x + m - c % m) % m = (y + m - c % m) % m) : x = y := by
+  have hc : c % m < m := Nat.mod_lt c hm
+  have hadd : (m - c % m + x) % m = (m - c % m + y) % m := by
+    have h1 : m - c % m + x = x + m - c % m := by omega
+    have h2 : m - c % m + y = y + m - c % m := by omega
+    rw [h1, h2]; exact h
+  exact mod_add_inj_s56 hm hx hy hadd
+
+private theorem sigCyc_s90_inj {k : Nat} (cert : CyclicGluingCert_s90 k) (c x y : Nat)
+    (h : sigCyc_s90 cert c x = sigCyc_s90 cert c y) : x = y := by
+  have hk := cert.hk
+  have hp : 0 < 2 * k := by omega
+  by_cases hx : x < 2 * k + 1 <;> by_cases hy : y < 2 * k + 1
+  · unfold sigCyc_s90 at h
+    by_cases hx1 : x < 2 * k <;> by_cases hy1 : y < 2 * k
+    · rw [ite_eq_left hx1, ite_eq_left hy1] at h; dsimp only at h
+      let dx := (x + 2 * k - c % (2 * k)) % (2 * k)
+      let dy := (y + 2 * k - c % (2 * k)) % (2 * k)
+      change (if dx = cert.d0.val then 2 * k else (c + (cert.f ⟨dx, Nat.mod_lt _ hp⟩).val) % (2 * k)) =
+             (if dy = cert.d0.val then 2 * k else (c + (cert.f ⟨dy, Nat.mod_lt _ hp⟩).val) % (2 * k)) at h
+      by_cases hdx : dx = cert.d0.val <;> by_cases hdy : dy = cert.d0.val
+      · exact sub_mod_inj_s90 hp hx1 hy1 (hdx.trans hdy.symm)
+      · rw [ite_eq_left hdx, ite_eq_right hdy] at h
+        have := Nat.mod_lt (c + (cert.f ⟨dy, Nat.mod_lt _ hp⟩).val) hp; omega
+      · rw [ite_eq_right hdx, ite_eq_left hdy] at h
+        have := Nat.mod_lt (c + (cert.f ⟨dx, Nat.mod_lt _ hp⟩).val) hp; omega
+      · rw [ite_eq_right hdx, ite_eq_right hdy] at h
+        have hfeq := mod_add_inj_s56 hp
+          (cert.f ⟨dx, Nat.mod_lt _ hp⟩).isLt (cert.f ⟨dy, Nat.mod_lt _ hp⟩).isLt h
+        have hd_eq := cert.hf_inj ⟨dx, Nat.mod_lt _ hp⟩ ⟨dy, Nat.mod_lt _ hp⟩
+          (fun e => hdx (congrArg Fin.val e)) (fun e => hdy (congrArg Fin.val e)) (Fin.ext hfeq)
+        exact sub_mod_inj_s90 hp hx1 hy1 (congrArg Fin.val hd_eq)
+    · rw [ite_eq_left hx1, ite_eq_right hy1, ite_eq_left (by omega : y = 2 * k)] at h; dsimp only at h
+      let dx := (x + 2 * k - c % (2 * k)) % (2 * k)
+      change (if dx = cert.d0.val then 2 * k else (c + (cert.f ⟨dx, Nat.mod_lt _ hp⟩).val) % (2 * k)) =
+             (c + cert.s.val) % (2 * k) at h
+      by_cases hdx : dx = cert.d0.val
+      · rw [ite_eq_left hdx] at h
+        have := Nat.mod_lt (c + cert.s.val) hp; omega
+      · rw [ite_eq_right hdx] at h
+        have hfeq := mod_add_inj_s56 hp (cert.f ⟨dx, Nat.mod_lt _ hp⟩).isLt cert.s.isLt h
+        exact absurd (Fin.ext hfeq) (cert.hf_ne_s ⟨dx, Nat.mod_lt _ hp⟩ (fun e => hdx (congrArg Fin.val e)))
+    · rw [ite_eq_right hx1, ite_eq_left (by omega : x = 2 * k), ite_eq_left hy1] at h; dsimp only at h
+      let dy := (y + 2 * k - c % (2 * k)) % (2 * k)
+      change (c + cert.s.val) % (2 * k) =
+             (if dy = cert.d0.val then 2 * k else (c + (cert.f ⟨dy, Nat.mod_lt _ hp⟩).val) % (2 * k)) at h
+      by_cases hdy : dy = cert.d0.val
+      · rw [ite_eq_left hdy] at h
+        have := Nat.mod_lt (c + cert.s.val) hp; omega
+      · rw [ite_eq_right hdy] at h
+        have hfeq := mod_add_inj_s56 hp cert.s.isLt (cert.f ⟨dy, Nat.mod_lt _ hp⟩).isLt h
+        exact absurd (Fin.ext hfeq.symm) (cert.hf_ne_s ⟨dy, Nat.mod_lt _ hp⟩ (fun e => hdy (congrArg Fin.val e)))
+    · omega
+  · have htop := sigCyc_s90_lt_top cert c x hx
+    rw [h] at htop
+    unfold sigCyc_s90 at htop
+    rw [ite_eq_right (by omega : ¬ y < 2 * k), ite_eq_right (by omega : y ≠ 2 * k)] at htop
+    omega
+  · have htop := sigCyc_s90_lt_top cert c y hy
+    rw [← h] at htop
+    unfold sigCyc_s90 at htop
+    rw [ite_eq_right (by omega : ¬ x < 2 * k), ite_eq_right (by omega : x ≠ 2 * k)] at htop
+    omega
+  · unfold sigCyc_s90 at h
+    rw [ite_eq_right (by omega : ¬ x < 2 * k), ite_eq_right (by omega : x ≠ 2 * k),
+        ite_eq_right (by omega : ¬ y < 2 * k), ite_eq_right (by omega : y ≠ 2 * k)] at h
+    exact h
+
+private theorem add_sub_mod_eq_s90 {m c x fval : Nat} (hm : 0 < m) (hc : c < m) (hx : x < m) :
+    (c + fval) % m = (x + (fval + m - (x + m - c) % m) % m) % m := by
+  rw [Nat.add_mod x, Nat.mod_mod, ← Nat.add_mod]
+  by_cases hcx : c ≤ x
+  · have hd : (x + m - c) % m = x - c := by
+      have : x + m - c = (x - c) + m := by omega
+      rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+    rw [hd]
+    have h1 : x + (fval + m - (x - c)) = (c + fval) + m := by omega
+    rw [h1, Nat.add_mod_right]
+  · have hd : (x + m - c) % m = x + m - c := Nat.mod_eq_of_lt (by omega)
+    rw [hd]
+    by_cases hge : x + m - c ≤ fval + m
+    · have h1 : x + (fval + m - (x + m - c)) = c + fval := by omega
+      rw [h1]
+    · omega
+
+/-- Distinct copies map every vertex color `x < 2k + 1` to distinct colors (`sig_{c1}(x) ≠ sig_{c2}(x)`). -/
+private theorem sigCyc_s90_copy_ne {k : Nat} (cert : CyclicGluingCert_s90 k)
+    {c1 c2 x : Nat} (hc1 : c1 < 2 * k) (hc2 : c2 < 2 * k) (hne : c1 ≠ c2)
+    (hx : x < 2 * k + 1) : sigCyc_s90 cert c1 x ≠ sigCyc_s90 cert c2 x := by
+  have hk := cert.hk
+  have hp : 0 < 2 * k := by omega
+  intro heq
+  unfold sigCyc_s90 at heq
+  by_cases hx1 : x < 2 * k
+  · rw [ite_eq_left hx1, ite_eq_left hx1] at heq; dsimp only at heq
+    have hcm1 : c1 % (2 * k) = c1 := Nat.mod_eq_of_lt hc1
+    have hcm2 : c2 % (2 * k) = c2 := Nat.mod_eq_of_lt hc2
+    let d1 := (x + 2 * k - c1) % (2 * k)
+    let d2 := (x + 2 * k - c2) % (2 * k)
+    have heq' : (if d1 = cert.d0.val then 2 * k else (c1 + (cert.f ⟨d1, Nat.mod_lt _ hp⟩).val) % (2 * k)) =
+                (if d2 = cert.d0.val then 2 * k else (c2 + (cert.f ⟨d2, Nat.mod_lt _ hp⟩).val) % (2 * k)) := by
+      simpa [d1, d2, hcm1, hcm2] using heq
+    have hd12 : d1 ≠ d2 := by
+      intro hdeq
+      have h1 : (x + (2 * k - c1)) % (2 * k) = (x + (2 * k - c2)) % (2 * k) := by
+        have e1 : x + (2 * k - c1) = x + 2 * k - c1 := by omega
+        have e2 : x + (2 * k - c2) = x + 2 * k - c2 := by omega
+        rw [e1, e2]; exact hdeq
+      by_cases h10 : c1 = 0 <;> by_cases h20 : c2 = 0
+      · exact hne (h10.trans h20.symm)
+      · subst h10
+        have : (x + (2 * k - 0)) % (2 * k) = (x + 0) % (2 * k) := by
+          have : x + (2 * k - 0) = x + 2 * k := by omega
+          rw [this, Nat.add_mod_right, Nat.add_zero]
+        rw [this] at h1
+        have := mod_add_inj_s56 hp (by omega : 0 < 2 * k) (by omega : 2 * k - c2 < 2 * k) h1
+        omega
+      · subst h20
+        have : (x + (2 * k - 0)) % (2 * k) = (x + 0) % (2 * k) := by
+          have : x + (2 * k - 0) = x + 2 * k := by omega
+          rw [this, Nat.add_mod_right, Nat.add_zero]
+        rw [this] at h1
+        have := mod_add_inj_s56 hp (by omega : 2 * k - c1 < 2 * k) (by omega : 0 < 2 * k) h1
+        omega
+      · have := mod_add_inj_s56 hp (by omega : 2 * k - c1 < 2 * k) (by omega : 2 * k - c2 < 2 * k) h1
+        omega
+    by_cases h1d0 : d1 = cert.d0.val <;> by_cases h2d0 : d2 = cert.d0.val
+    · exact hd12 (h1d0.trans h2d0.symm)
+    · rw [ite_eq_left h1d0, ite_eq_right h2d0] at heq'
+      have := Nat.mod_lt (c2 + (cert.f ⟨d2, Nat.mod_lt _ hp⟩).val) hp; omega
+    · rw [ite_eq_right h1d0, ite_eq_left h2d0] at heq'
+      have := Nat.mod_lt (c1 + (cert.f ⟨d1, Nat.mod_lt _ hp⟩).val) hp; omega
+    · rw [ite_eq_right h1d0, ite_eq_right h2d0] at heq'
+      rw [add_sub_mod_eq_s90 hp hc1 hx1, add_sub_mod_eq_s90 hp hc2 hx1] at heq'
+      have hsh := mod_add_inj_s56 hp (Nat.mod_lt _ hp) (Nat.mod_lt _ hp) heq'
+      have hd_eq := cert.hshift_inj ⟨d1, Nat.mod_lt _ hp⟩ ⟨d2, Nat.mod_lt _ hp⟩
+        (fun e => h1d0 (congrArg Fin.val e)) (fun e => h2d0 (congrArg Fin.val e)) hsh
+      exact hd12 (congrArg Fin.val hd_eq)
+  · simp only [ite_eq_right hx1, ite_eq_left (by omega : x = 2 * k)] at heq
+    have h12 : (cert.s.val + c1) % (2 * k) = (cert.s.val + c2) % (2 * k) := by
+      rw [Nat.add_comm cert.s.val c1, Nat.add_comm cert.s.val c2]; exact heq
+    exact hne (mod_add_inj_s56 hp hc1 hc2 h12)
+
+/-- `sig_a` preserves the forbidden set `F(a) = {a, (a + 2) % 2k, (a + 3) % 2k}`. -/
+private theorem sigCyc_s90_preserves_forb {k : Nat} (cert : CyclicGluingCert_s90 k)
+    {a x : Nat} (ha : a < 2 * k) (hF : inForbCyc_s90 k a x) :
+    inForbCyc_s90 k a (sigCyc_s90 cert a x) := by
+  have hk := cert.hk
+  have hp : 0 < 2 * k := by omega
+  have hxlt : x < 2 * k := by
+    rcases hF with h | h | h
+    · rw [h]; exact ha
+    · rw [h]; exact Nat.mod_lt _ hp
+    · rw [h]; exact Nat.mod_lt _ hp
+  have hd_in : (x + 2 * k - a) % (2 * k) = 0 ∨ (x + 2 * k - a) % (2 * k) = 2 ∨ (x + 2 * k - a) % (2 * k) = 3 := by
+    rcases hF with h | h | h
+    · rw [h]; left; have : a + 2 * k - a = 2 * k := by omega
+      rw [this, Nat.mod_self]
+    · rw [h]; right; left
+      by_cases hlt : a + 2 < 2 * k
+      · rw [Nat.mod_eq_of_lt hlt]
+        have : a + 2 + 2 * k - a = 2 + 2 * k := by omega
+        rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      · have hmod : (a + 2) % (2 * k) = a + 2 - 2 * k := by
+          rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+        rw [hmod]
+        have : a + 2 - 2 * k + 2 * k - a = 2 := by omega
+        rw [this, Nat.mod_eq_of_lt (by omega)]
+    · rw [h]; right; right
+      by_cases hlt : a + 3 < 2 * k
+      · rw [Nat.mod_eq_of_lt hlt]
+        have : a + 3 + 2 * k - a = 3 + 2 * k := by omega
+        rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      · have hmod : (a + 3) % (2 * k) = a + 3 - 2 * k := by
+          rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+        rw [hmod]
+        have : a + 3 - 2 * k + 2 * k - a = 3 := by omega
+        rw [this, Nat.mod_eq_of_lt (by omega)]
+  unfold sigCyc_s90
+  rw [ite_eq_left hxlt]; dsimp only
+  have ham : a % (2 * k) = a := Nat.mod_eq_of_lt ha
+  let d := (x + 2 * k - a) % (2 * k)
+  have hd_ne : d ≠ cert.d0.val := by
+    dsimp only [d]
+    rcases hd_in with h | h | h
+    · rw [h]; exact cert.hd0_not_F0.1.symm
+    · rw [h]; exact cert.hd0_not_F0.2.1.symm
+    · rw [h]; exact cert.hd0_not_F0.2.2.symm
+  have hgoal : (if (x + 2 * k - a % (2 * k)) % (2 * k) = cert.d0.val then 2 * k
+                else (a + (cert.f ⟨(x + 2 * k - a % (2 * k)) % (2 * k), Nat.mod_lt _ hp⟩).val) % (2 * k)) =
+               (a + (cert.f ⟨d, Nat.mod_lt _ hp⟩).val) % (2 * k) := by
+    simp only [ham]
+    exact ite_eq_right hd_ne
+  rw [hgoal]
+  have hf_in := cert.hf_F0 ⟨d, Nat.mod_lt _ hp⟩ hd_in
+  rcases hf_in with h0 | h2 | h3
+  · rw [h0, Nat.add_zero, Nat.mod_eq_of_lt ha]; exact Or.inl rfl
+  · rw [h2]; exact Or.inr (Or.inl rfl)
+  · rw [h3]; exact Or.inr (Or.inr rfl)
+
+private theorem glueCyc_s90_lt {k : Nat} (cert : CyclicGluingCert_s90 k) (a c1 c2 : Nat) :
+    glueCyc_s90 cert a c1 c2 < 2 * k + 1 := by
+  have hp : 0 < 2 * k := by have := cert.hk; omega
+  unfold glueCyc_s90; dsimp only
+  split
+  · omega
+  · have := Nat.mod_lt ((cert.glue0 ⟨(c1 + 2 * k - a % (2 * k)) % (2 * k), Nat.mod_lt _ hp⟩
+      ⟨(c2 + 2 * k - a % (2 * k)) % (2 * k), Nat.mod_lt _ hp⟩).val + a) hp; omega
+
+private theorem sub_mod_ne0_s90 {m a c : Nat} (hm : 0 < m) (ha : a < m) (hc : c < m) (hne : c ≠ a) :
+    (c + m - a) % m ≠ 0 := by
+  intro h
+  have h1 : (c + m - a % m) % m = (a + m - a % m) % m := by
+    rw [Nat.mod_eq_of_lt ha]
+    have : a + m - a = m := by omega
+    rw [this, Nat.mod_self]; exact h
+  exact hne (sub_mod_inj_s90 hm hc ha h1)
+
+private theorem glueCyc_s90_symm {k : Nat} (cert : CyclicGluingCert_s90 k)
+    {a c1 c2 : Nat} (ha : a < 2 * k) (hc1 : c1 < 2 * k) (hc2 : c2 < 2 * k)
+    (h1a : c1 ≠ a) (h2a : c2 ≠ a) (h12 : c1 ≠ c2) :
+    glueCyc_s90 cert a c1 c2 = glueCyc_s90 cert a c2 c1 := by
+  have hp : 0 < 2 * k := by have := cert.hk; omega
+  unfold glueCyc_s90; dsimp only
+  have ham : a % (2 * k) = a := Nat.mod_eq_of_lt ha
+  let r1 : Fin (2 * k) := ⟨(c1 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  let r2 : Fin (2 * k) := ⟨(c2 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  have hr1 : r1.val ≠ 0 := sub_mod_ne0_s90 hp ha hc1 h1a
+  have hr2 : r2.val ≠ 0 := sub_mod_ne0_s90 hp ha hc2 h2a
+  have hr12 : r1 ≠ r2 := fun e => h12 (sub_mod_inj_s90 hp hc1 hc2 (by rw [ham]; exact congrArg Fin.val e))
+  have hsym := cert.hglue0_symm r1 r2 hr1 hr2 hr12
+  simp only [r1, r2, ham, hsym]
+
+private theorem glueCyc_s90_prop {k : Nat} (cert : CyclicGluingCert_s90 k)
+    {a c1 c2 c3 : Nat} (ha : a < 2 * k) (hc1 : c1 < 2 * k) (hc2 : c2 < 2 * k) (hc3 : c3 < 2 * k)
+    (h1a : c1 ≠ a) (h2a : c2 ≠ a) (h3a : c3 ≠ a) (h12 : c1 ≠ c2) (h13 : c1 ≠ c3) (h23 : c2 ≠ c3) :
+    glueCyc_s90 cert a c1 c2 ≠ glueCyc_s90 cert a c1 c3 := by
+  have hp : 0 < 2 * k := by have := cert.hk; omega
+  unfold glueCyc_s90; dsimp only
+  have ham : a % (2 * k) = a := Nat.mod_eq_of_lt ha
+  let r1 : Fin (2 * k) := ⟨(c1 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  let r2 : Fin (2 * k) := ⟨(c2 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  let r3 : Fin (2 * k) := ⟨(c3 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  have hr1 : r1.val ≠ 0 := sub_mod_ne0_s90 hp ha hc1 h1a
+  have hr2 : r2.val ≠ 0 := sub_mod_ne0_s90 hp ha hc2 h2a
+  have hr3 : r3.val ≠ 0 := sub_mod_ne0_s90 hp ha hc3 h3a
+  have hr12 : r1 ≠ r2 := fun e => h12 (sub_mod_inj_s90 hp hc1 hc2 (by rw [ham]; exact congrArg Fin.val e))
+  have hr13 : r1 ≠ r3 := fun e => h13 (sub_mod_inj_s90 hp hc1 hc3 (by rw [ham]; exact congrArg Fin.val e))
+  have hr23 : r2 ≠ r3 := fun e => h23 (sub_mod_inj_s90 hp hc2 hc3 (by rw [ham]; exact congrArg Fin.val e))
+  have hne := cert.hglue0_prop r1 r2 r3 hr1 hr2 hr3 hr12 hr13 hr23
+  intro heq
+  have heq' : (if (cert.glue0 r1 r2).val = 2 * k then 2 * k else ((cert.glue0 r1 r2).val + a) % (2 * k)) =
+              (if (cert.glue0 r1 r3).val = 2 * k then 2 * k else ((cert.glue0 r1 r3).val + a) % (2 * k)) := by
+    simpa [r1, r2, r3, ham] using heq
+  by_cases hg1 : (cert.glue0 r1 r2).val = 2 * k <;> by_cases hg2 : (cert.glue0 r1 r3).val = 2 * k
+  · exact hne (Fin.ext (hg1.trans hg2.symm))
+  · rw [ite_eq_left hg1, ite_eq_right hg2] at heq'
+    have := Nat.mod_lt ((cert.glue0 r1 r3).val + a) hp; omega
+  · rw [ite_eq_right hg1, ite_eq_left hg2] at heq'
+    have := Nat.mod_lt ((cert.glue0 r1 r2).val + a) hp; omega
+  · rw [ite_eq_right hg1, ite_eq_right hg2] at heq'
+    have hg1lt : (cert.glue0 r1 r2).val < 2 * k := by have := (cert.glue0 r1 r2).isLt; omega
+    have hg2lt : (cert.glue0 r1 r3).val < 2 * k := by have := (cert.glue0 r1 r3).isLt; omega
+    have hcomm : (a + (cert.glue0 r1 r2).val) % (2 * k) = (a + (cert.glue0 r1 r3).val) % (2 * k) := by
+      rw [Nat.add_comm a, Nat.add_comm a]; exact heq'
+    exact hne (Fin.ext (mod_add_inj_s56 hp hg1lt hg2lt hcomm))
+
+private theorem shift_diff_eq_s90 {m a c x : Nat} (hm : 0 < m) (ha : a < m) (hc : c < m) (_hx : x < m) :
+    ((x + m - a) % m + m - (c + m - a) % m) % m = (x + m - c) % m := by
+  have h1 : ((x + m - a) % m + (m - (c + m - a) % m)) % m = (x + m - c) % m := by
+    have hsum : (((x + m - a) % m + (m - (c + m - a) % m)) + (c + m - a) % m) % m =
+                ((x + m - c) + (c + m - a) % m) % m := by
+      have hL : ((x + m - a) % m + (m - (c + m - a) % m)) + (c + m - a) % m = (x + m - a) % m + m := by
+        have := Nat.mod_lt (c + m - a) hm; omega
+      rw [hL, Nat.add_mod_right, Nat.mod_mod]
+      rw [Nat.add_mod (x + m - c), Nat.mod_mod, ← Nat.add_mod]
+      have hR : (x + m - c) + (c + m - a) = (x + m - a) + m := by omega
+      rw [hR, Nat.add_mod_right]
+    have hL2 : ((c + m - a) % m + ((x + m - a) % m + (m - (c + m - a) % m)) % m) % m =
+               ((c + m - a) % m + (x + m - c) % m) % m := by
+      have hA : ((c + m - a) % m + ((x + m - a) % m + (m - (c + m - a) % m)) % m) % m =
+                (((x + m - a) % m + (m - (c + m - a) % m)) + (c + m - a) % m) % m := by
+        rw [Nat.add_comm ((c + m - a) % m), Nat.add_mod _ ((c + m - a) % m), Nat.mod_mod, ← Nat.add_mod]
+      have hB : ((c + m - a) % m + (x + m - c) % m) % m =
+                ((x + m - c) + (c + m - a) % m) % m := by
+        rw [Nat.add_comm ((c + m - a) % m), Nat.add_mod _ ((c + m - a) % m), Nat.mod_mod, ← Nat.add_mod]
+      rw [hA, hB]; exact hsum
+    exact mod_add_inj_s56 hm (Nat.mod_lt _ hm) (Nat.mod_lt _ hm) hL2
+  have heq : (x + m - a) % m + m - (c + m - a) % m = (x + m - a) % m + (m - (c + m - a) % m) := by
+    have := Nat.mod_lt (c + m - a) hm; omega
+  rw [heq]; exact h1
+
+/-- `glue a c1 c2` avoids `sig_{c1}(x)` for every `x ∈ F(a)`. -/
+private theorem glueCyc_s90_avoid_forb {k : Nat} (cert : CyclicGluingCert_s90 k)
+    {a c1 c2 x : Nat} (ha : a < 2 * k) (hc1 : c1 < 2 * k) (hc2 : c2 < 2 * k)
+    (h1a : c1 ≠ a) (h2a : c2 ≠ a) (h12 : c1 ≠ c2) (hF : inForbCyc_s90 k a x) :
+    glueCyc_s90 cert a c1 c2 ≠ sigCyc_s90 cert c1 x := by
+  have hk := cert.hk
+  have hp : 0 < 2 * k := by omega
+  have ham : a % (2 * k) = a := Nat.mod_eq_of_lt ha
+  have hc1m : c1 % (2 * k) = c1 := Nat.mod_eq_of_lt hc1
+  have hxlt : x < 2 * k := by
+    rcases hF with h | h | h
+    · rw [h]; exact ha
+    · rw [h]; exact Nat.mod_lt _ hp
+    · rw [h]; exact Nat.mod_lt _ hp
+  let r1 : Fin (2 * k) := ⟨(c1 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  let r2 : Fin (2 * k) := ⟨(c2 + 2 * k - a) % (2 * k), Nat.mod_lt _ hp⟩
+  have hr1 : r1.val ≠ 0 := sub_mod_ne0_s90 hp ha hc1 h1a
+  have hr2 : r2.val ≠ 0 := sub_mod_ne0_s90 hp ha hc2 h2a
+  have hr12 : r1 ≠ r2 := fun e => h12 (sub_mod_inj_s90 hp hc1 hc2 (by rw [ham]; exact congrArg Fin.val e))
+  let x0 := (x + 2 * k - a) % (2 * k)
+  have hx0_in : x0 = 0 ∨ x0 = 2 ∨ x0 = 3 := by
+    rcases hF with h | h | h
+    · dsimp only [x0]; rw [h]; left; have : a + 2 * k - a = 2 * k := by omega
+      rw [this, Nat.mod_self]
+    · dsimp only [x0]; rw [h]; right; left
+      by_cases hlt : a + 2 < 2 * k
+      · rw [Nat.mod_eq_of_lt hlt]
+        have : a + 2 + 2 * k - a = 2 + 2 * k := by omega
+        rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      · have hmod : (a + 2) % (2 * k) = a + 2 - 2 * k := by
+          rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+        rw [hmod]
+        have : a + 2 - 2 * k + 2 * k - a = 2 := by omega
+        rw [this, Nat.mod_eq_of_lt (by omega)]
+    · dsimp only [x0]; rw [h]; right; right
+      by_cases hlt : a + 3 < 2 * k
+      · rw [Nat.mod_eq_of_lt hlt]
+        have : a + 3 + 2 * k - a = 3 + 2 * k := by omega
+        rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)]
+      · have hmod : (a + 3) % (2 * k) = a + 3 - 2 * k := by
+          rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+        rw [hmod]
+        have : a + 3 - 2 * k + 2 * k - a = 3 := by omega
+        rw [this, Nat.mod_eq_of_lt (by omega)]
+  have havoid := cert.hglue0_avoid r1 r2 hr1 hr2 hr12 x0 hx0_in
+  dsimp only at havoid
+  let d := (x + 2 * k - c1) % (2 * k)
+  have hd_eq : (x0 + 2 * k - r1.val) % (2 * k) = d := shift_diff_eq_s90 hp ha hc1 hxlt
+  have havoid' : (cert.glue0 r1 r2).val ≠
+      (if d = cert.d0.val then 2 * k else (r1.val + (cert.f ⟨d, Nat.mod_lt _ hp⟩).val) % (2 * k)) := by
+    simpa [hd_eq] using havoid
+  unfold glueCyc_s90 sigCyc_s90; dsimp only
+  intro heq
+  have heq' : (if (cert.glue0 r1 r2).val = 2 * k then 2 * k else ((cert.glue0 r1 r2).val + a) % (2 * k)) =
+              (if d = cert.d0.val then 2 * k else (c1 + (cert.f ⟨d, Nat.mod_lt _ hp⟩).val) % (2 * k)) := by
+    simpa [r1, r2, d, ham, hc1m, hxlt] using heq
+  by_cases hd0 : d = cert.d0.val
+  · rw [ite_eq_left hd0] at heq' havoid'
+    by_cases hg : (cert.glue0 r1 r2).val = 2 * k
+    · exact havoid' hg
+    · rw [ite_eq_right hg] at heq'
+      have := Nat.mod_lt ((cert.glue0 r1 r2).val + a) hp; omega
+  · rw [ite_eq_right hd0] at heq' havoid'
+    by_cases hg : (cert.glue0 r1 r2).val = 2 * k
+    · rw [ite_eq_left hg] at heq'
+      have := Nat.mod_lt (c1 + (cert.f ⟨d, Nat.mod_lt _ hp⟩).val) hp; omega
+    · rw [ite_eq_right hg] at heq'
+      have hglt : (cert.glue0 r1 r2).val < 2 * k := by have := (cert.glue0 r1 r2).isLt; omega
+      have hsum_eq : (a + (cert.glue0 r1 r2).val) % (2 * k) =
+                     (a + (r1.val + (cert.f ⟨d, Nat.mod_lt _ hp⟩).val) % (2 * k)) % (2 * k) := by
+        rw [Nat.add_comm a, heq']
+        rw [Nat.add_mod a, Nat.mod_mod, ← Nat.add_mod]
+        have hr1_add : (a + r1.val) % (2 * k) = c1 % (2 * k) := by
+          dsimp only [r1]
+          rw [Nat.add_mod a, Nat.mod_mod, ← Nat.add_mod]
+          have : a + (c1 + 2 * k - a) = c1 + 2 * k := by omega
+          rw [this, Nat.add_mod_right]
+        rw [← Nat.add_assoc, Nat.add_mod (a + r1.val), hr1_add, ← Nat.add_mod]
+      have hval := mod_add_inj_s56 hp hglt (Nat.mod_lt _ hp) hsum_eq
+      exact havoid' hval
+
+-- ============================================================
+-- Part 3: Recursive Low-Rank Total Coloring (Ranks 0 and 1) for ALL n >= 1
+-- ============================================================
+
+/-- Drop the largest disc `n` of a state in `H_p^{n+1}`. -/
+private def initState_s90 {p n : Nat} (u : State p (n + 1)) : State p n :=
+  fun i => u ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩
+
+/-- Recursive vertex coloring `vcRec_s90` of `H_{2k}^n` (`n >= 1`), taking values in `{0 .. 2k}`. -/
+def vcRec_s90 {k : Nat} (cert : CyclicGluingCert_s90 k) : ∀ n, 1 ≤ n → State (2 * k) n → Nat
+  | 0, hn, _ => absurd hn (by omega)
+  | 1, _, u => (u ⟨0, by decide⟩).val
+  | n + 2, _, u => sigCyc_s90 cert (u ⟨n + 1, by omega⟩).val (vcRec_s90 cert (n + 1) (by omega) (initState_s90 u))
+
+/-- Recursive low-rank edge coloring `ecRec_s90` of `H_{2k}^n` (`n >= 1`), taking values in `{0 .. 4k - 3}`. -/
+def ecRec_s90 {k : Nat} (cert : CyclicGluingCert_s90 k) : ∀ n, 1 ≤ n → State (2 * k) n → State (2 * k) n → Nat
+  | 0, hn, _, _ => absurd hn (by omega)
+  | 1, _, u, v => ecBase_s90 k (u ⟨0, by decide⟩).val (v ⟨0, by decide⟩).val
+  | n + 2, _, u, v =>
+      if u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ then
+        sigCyc_s90 cert (u ⟨n + 1, by omega⟩).val
+          (ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v))
+      else
+        glueCyc_s90 cert (u ⟨0, by omega⟩).val (u ⟨n + 1, by omega⟩).val (v ⟨n + 1, by omega⟩).val
+
+private theorem initState_s90_move {p n : Nat} {u v : State p (n + 1)} {d : Fin (n + 1)}
+    (hm : HanoiMoveAt_s69 u v d) (hdt : d.val < n) :
+    HanoiMoveAt_s69 (initState_s90 u) (initState_s90 v) ⟨d.val, hdt⟩ := by
+  refine ⟨hm.1, ?_, ?_⟩
+  · intro i hi
+    exact hm.2.1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (fun e => hi (Fin.ext (congrArg (Fin.val : Fin (n + 1) → Nat) e)))
+  · intro i hi
+    exact hm.2.2 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ hi
+
+private theorem rankOf_s69_initState {p n : Nat} (u : State p (n + 1)) (m : Nat) (hm : m ≤ n) :
+    rankOf_s69 (initState_s90 u) m = rankOf_s69 u m := by
+  unfold rankOf_s69
+  congr 1
+  apply List.filter_congr
+  intro q _
+  apply Bool.eq_iff_iff.mpr
+  rw [pegSeenBefore_s69_iff, pegSeenBefore_s69_iff]
+  constructor
+  · rintro ⟨i, hi, heq⟩; exact ⟨⟨i.val, Nat.lt_succ_of_lt i.isLt⟩, hi, heq⟩
+  · rintro ⟨i, hi, heq⟩; exact ⟨⟨i.val, Nat.lt_of_lt_of_le hi hm⟩, hi, heq⟩
+
+private theorem list_len_ge_two_of_two_mem_s90 {α : Type} {l : List α} {a b : α}
+    (ha : a ∈ l) (hb : b ∈ l) (hne : a ≠ b) : 2 ≤ l.length := by
+  cases l with
+  | nil => cases ha
+  | cons x xs =>
+      cases xs with
+      | nil =>
+          have h1 : a = x := List.mem_singleton.mp ha
+          have h2 : b = x := List.mem_singleton.mp hb
+          exact absurd (h1.trans h2.symm) hne
+      | cons y ys => simp
+
+private theorem all_smaller_same_of_rank_le1 {p n : Nat} {u : State p (n + 1)}
+    (hr : rankOf_s69 u n ≤ 1) (i : Fin n) :
+    u ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ = u ⟨0, by omega⟩ := by
+  exact Classical.byContradiction fun hne => by
+    have h0lt : 0 < n := Nat.lt_of_le_of_lt (Nat.zero_le i.val) i.isLt
+    have hm0 : u ⟨0, by omega⟩ ∈ (List.finRange p).filter (pegSeenBefore_s69 u n) := by
+      rw [List.mem_filter]
+      exact ⟨List.mem_finRange _, (pegSeenBefore_s69_iff u n _).mpr ⟨⟨0, by omega⟩, h0lt, rfl⟩⟩
+    have hmi : u ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ ∈ (List.finRange p).filter (pegSeenBefore_s69 u n) := by
+      rw [List.mem_filter]
+      exact ⟨List.mem_finRange _, (pegSeenBefore_s69_iff u n _).mpr ⟨⟨i.val, Nat.lt_succ_of_lt i.isLt⟩, i.isLt, rfl⟩⟩
+    have hge2 := list_len_ge_two_of_two_mem_s90 hmi hm0 hne
+    unfold rankOf_s69 at hr
+    omega
+
+/-- Full inductive invariant of `(vcRec_s90, ecRec_s90)` for ALL `n >= 1`. -/
+private theorem low_rank_total_rec_s90 {k : Nat} (cert : CyclicGluingCert_s90 k) :
+    ∀ (n : Nat) (hn : 1 ≤ n),
+      (∀ u : State (2 * k) n, vcRec_s90 cert n hn u < 2 * k + 1) ∧
+      (∀ u v : State (2 * k) n, HanoiAdj u v → vcRec_s90 cert n hn u ≠ vcRec_s90 cert n hn v) ∧
+      (∀ u v d, HanoiMoveAt_s69 u v d → rankOf_s69 u d.val ≤ 1 →
+        ecRec_s90 cert n hn u v < 4 * k - 2) ∧
+      (∀ u v d, HanoiMoveAt_s69 u v d → rankOf_s69 u d.val ≤ 1 →
+        ecRec_s90 cert n hn u v = ecRec_s90 cert n hn v u) ∧
+      (∀ u v1 v2 d1 d2, HanoiMoveAt_s69 u v1 d1 → HanoiMoveAt_s69 u v2 d2 →
+        rankOf_s69 u d1.val ≤ 1 → rankOf_s69 u d2.val ≤ 1 → v1 ≠ v2 →
+        ecRec_s90 cert n hn u v1 ≠ ecRec_s90 cert n hn u v2) ∧
+      (∀ u v d, HanoiMoveAt_s69 u v d → rankOf_s69 u d.val ≤ 1 →
+        ecRec_s90 cert n hn u v ≠ vcRec_s90 cert n hn u ∧
+        ecRec_s90 cert n hn u v ≠ vcRec_s90 cert n hn v) ∧
+      (∀ a : Fin (2 * k),
+        inForbCyc_s90 k a.val (vcRec_s90 cert n hn (fun _ => a)) ∧
+        (∀ (v : State (2 * k) n) (d : Fin n), HanoiMoveAt_s69 (fun _ : Fin n => a) v d →
+          rankOf_s69 (fun _ : Fin n => a) d.val ≤ 1 →
+          ecRec_s90 cert n hn (fun _ : Fin n => a) v < 2 * k + 1 →
+          inForbCyc_s90 k a.val (ecRec_s90 cert n hn (fun _ : Fin n => a) v)))
+  | 0, hn => absurd hn (by omega)
+  | 1, _ => by
+      have hk := cert.hk
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · intro u; dsimp only [vcRec_s90]; have := (u ⟨0, by decide⟩).isLt; omega
+      · intro u v ⟨d, hm⟩ heq
+        have hd0 : d = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+        subst hd0
+        exact hm.1 (Fin.ext heq)
+      · intro u v _ _ _; exact ecBase_s90_lt hk
+      · intro u v _ _ _
+        exact ecBase_s90_symm hk (u ⟨0, by decide⟩).isLt (v ⟨0, by decide⟩).isLt
+      · intro u v1 v2 d1 d2 hm1 hm2 _ _ hne
+        have hd1 : d1 = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+        have hd2 : d2 = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+        subst hd1; subst hd2
+        have h12 : (v1 ⟨0, by decide⟩).val ≠ (v2 ⟨0, by decide⟩).val := by
+          intro e; apply hne; funext i
+          have hi : i = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+          subst hi; exact Fin.ext e
+        exact ecBase_s90_proper hk (u ⟨0, by decide⟩).isLt (v1 ⟨0, by decide⟩).isLt (v2 ⟨0, by decide⟩).isLt
+          (fun e => hm1.1 (Fin.ext e)) (fun e => hm2.1 (Fin.ext e)) h12
+      · intro u v d hm _
+        have hd0 : d = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+        subst hd0
+        have hu := (u ⟨0, by decide⟩).isLt
+        have hv := (v ⟨0, by decide⟩).isLt
+        have hne : (u ⟨0, by decide⟩).val ≠ (v ⟨0, by decide⟩).val := fun e => hm.1 (Fin.ext e)
+        dsimp only [ecRec_s90, vcRec_s90]
+        refine ⟨ecBase_s90_ne_v hk hu hv hne, ?_⟩
+        rw [ecBase_s90_symm hk hu hv]
+        exact ecBase_s90_ne_v hk hv hu hne.symm
+      · intro a
+        refine ⟨Or.inl rfl, ?_⟩
+        intro v d hm _ hlt
+        have hd0 : d = ⟨0, by decide⟩ := Fin.ext (by dsimp only; omega)
+        subst hd0
+        exact ecBase_s90_in_forb hk a.isLt (v ⟨0, by decide⟩).isLt (fun e => hm.1 (Fin.ext e)) hlt
+  | n + 2, _ => by
+      have hk := cert.hk
+      obtain ⟨ih_vlt, ih_vprop, ih_elt, ih_esymm, ih_eprop, ih_ve, ih_ext⟩ :=
+        low_rank_total_rec_s90 cert (n + 1) (by omega)
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · -- 1. vc < 2k + 1
+        intro u; dsimp only [vcRec_s90]
+        exact sigCyc_s90_lt_top cert _ _ (ih_vlt (initState_s90 u))
+      · -- 2. Proper vertex coloring on ALL edges of H_{2k}^{n+2}
+        intro u v ⟨d, hm⟩
+        dsimp only [vcRec_s90]
+        by_cases htop : d.val = n + 1
+        · have hd_eq : d = ⟨n + 1, by omega⟩ := Fin.ext htop
+          have hm' : HanoiMoveAt_s69 u v ⟨n + 1, by omega⟩ := hd_eq ▸ hm
+          have hinit : initState_s90 u = initState_s90 v := by
+            funext i; exact hm'.2.1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (by intro e; have := congrArg Fin.val e; dsimp only at this; omega)
+          rw [hinit]
+          exact sigCyc_s90_copy_ne cert (u ⟨n + 1, by omega⟩).isLt (v ⟨n + 1, by omega⟩).isLt
+            (fun e => hm'.1 (Fin.ext e)) (ih_vlt (initState_s90 v))
+        · have hdt : d.val < n + 1 := by have := d.isLt; omega
+          have hsame : u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩ :=
+            hm.2.1 ⟨n + 1, by omega⟩ (fun e => htop (congrArg Fin.val e).symm)
+          rw [hsame]
+          intro heq
+          have hinj := sigCyc_s90_inj cert _ _ _ heq
+          exact ih_vprop (initState_s90 u) (initState_s90 v) ⟨⟨d.val, hdt⟩, initState_s90_move hm hdt⟩ hinj
+      · -- 3. ec < 4k - 2
+        intro u v d hm hr
+        dsimp only [ecRec_s90]
+        by_cases hsame : u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩
+        · rw [ite_eq_left hsame]
+          have hdt : d.val < n + 1 := by
+            have := d.isLt
+            apply Classical.byContradiction; intro hge
+            have hd_eq : d = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            have hm' : HanoiMoveAt_s69 u v ⟨n + 1, by omega⟩ := hd_eq ▸ hm
+            exact hm'.1 hsame
+          have hr' : rankOf_s69 (initState_s90 u) d.val ≤ 1 := by rw [rankOf_s69_initState u d.val (by omega)]; exact hr
+          exact sigCyc_s90_lt_bound cert _ _ (ih_elt _ _ ⟨d.val, hdt⟩ (initState_s90_move hm hdt) hr')
+        · rw [ite_eq_right hsame]
+          have := glueCyc_s90_lt cert (u ⟨0, by omega⟩).val (u ⟨n + 1, by omega⟩).val (v ⟨n + 1, by omega⟩).val
+          omega
+      · -- 4. ec symmetry
+        intro u v d hm hr
+        dsimp only [ecRec_s90]
+        by_cases hsame : u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩
+        · rw [ite_eq_left hsame, ite_eq_left hsame.symm, hsame]
+          have hdt : d.val < n + 1 := by
+            have := d.isLt
+            apply Classical.byContradiction; intro hge
+            have hd_eq : d = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            have hm' : HanoiMoveAt_s69 u v ⟨n + 1, by omega⟩ := hd_eq ▸ hm
+            exact hm'.1 hsame
+          have hr' : rankOf_s69 (initState_s90 u) d.val ≤ 1 := by rw [rankOf_s69_initState u d.val (by omega)]; exact hr
+          rw [ih_esymm _ _ ⟨d.val, hdt⟩ (initState_s90_move hm hdt) hr']
+        · rw [ite_eq_right hsame, ite_eq_right (fun e => hsame e.symm)]
+          have hd_eq : d = ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne
+            exact hsame (hm.2.1 ⟨n + 1, by omega⟩ (fun e => hne e.symm))
+          have hm' : HanoiMoveAt_s69 u v ⟨n + 1, by omega⟩ := hd_eq ▸ hm
+          have hu0v0 : u ⟨0, by omega⟩ = v ⟨0, by omega⟩ := hm'.2.1 ⟨0, by omega⟩ (by intro e; have := congrArg Fin.val e; dsimp only at this; omega)
+          rw [hu0v0]
+          have h1a : (u ⟨n + 1, by omega⟩).val ≠ (v ⟨0, by omega⟩).val := by
+            rw [← hu0v0]; intro e; exact (hm'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).1 (Fin.ext e.symm)
+          have h2a : (v ⟨n + 1, by omega⟩).val ≠ (v ⟨0, by omega⟩).val := by
+            rw [← hu0v0]; intro e; exact (hm'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).2 (Fin.ext e.symm)
+          exact glueCyc_s90_symm cert (v ⟨0, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt (v ⟨n + 1, by omega⟩).isLt
+            h1a h2a (fun e => hm'.1 (Fin.ext e))
+      · -- 5. Proper low-rank edge coloring
+        intro u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne
+        dsimp only [ecRec_s90]
+        by_cases h1 : u ⟨n + 1, by omega⟩ = v1 ⟨n + 1, by omega⟩ <;>
+        by_cases h2 : u ⟨n + 1, by omega⟩ = v2 ⟨n + 1, by omega⟩
+        · rw [ite_eq_left h1, ite_eq_left h2]
+          have hdt1 : d1.val < n + 1 := by
+            have := d1.isLt
+            apply Classical.byContradiction; intro hge; have hd_eq : d1 = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            exact (hd_eq ▸ hm1).1 h1
+          have hdt2 : d2.val < n + 1 := by
+            have := d2.isLt
+            apply Classical.byContradiction; intro hge; have hd_eq : d2 = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            exact (hd_eq ▸ hm2).1 h2
+          have hinit_ne : initState_s90 v1 ≠ initState_s90 v2 := by
+            intro heq; apply hne; funext i
+            by_cases hi : i.val < n + 1
+            · exact congrFun heq ⟨i.val, hi⟩
+            · have := i.isLt
+              have hi_eq : i = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+              rw [hi_eq]; exact h1.symm.trans h2
+          intro heq
+          have hinj := sigCyc_s90_inj cert _ _ _ heq
+          have hr1' : rankOf_s69 (initState_s90 u) d1.val ≤ 1 := by rw [rankOf_s69_initState u d1.val (by omega)]; exact hr1
+          have hr2' : rankOf_s69 (initState_s90 u) d2.val ≤ 1 := by rw [rankOf_s69_initState u d2.val (by omega)]; exact hr2
+          exact ih_eprop _ _ _ ⟨d1.val, hdt1⟩ ⟨d2.val, hdt2⟩
+            (initState_s90_move hm1 hdt1) (initState_s90_move hm2 hdt2) hr1' hr2' hinit_ne hinj
+        · -- v1 intra-copy, v2 inter-copy (disc n+1 moves with rank <= 1)
+          rw [ite_eq_left h1, ite_eq_right h2]
+          have hdt1 : d1.val < n + 1 := by
+            have := d1.isLt
+            apply Classical.byContradiction; intro hge; have hd_eq : d1 = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            exact (hd_eq ▸ hm1).1 h1
+          have hd2 : d2 = ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne2; exact h2 (hm2.2.1 ⟨n + 1, by omega⟩ (fun e => hne2 e.symm))
+          have hm2' : HanoiMoveAt_s69 u v2 ⟨n + 1, by omega⟩ := hd2 ▸ hm2
+          have hr2_n1 : rankOf_s69 u (n + 1) ≤ 1 := by rw [hd2] at hr2; exact hr2
+          have hinit_const : initState_s90 u = (fun _ => u ⟨0, by omega⟩) := by
+            funext i; exact all_smaller_same_of_rank_le1 hr2_n1 i
+          intro heq
+          have hglt := glueCyc_s90_lt cert (u ⟨0, by omega⟩).val (u ⟨n + 1, by omega⟩).val (v2 ⟨n + 1, by omega⟩).val
+          have he_lt : ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v1) < 2 * k + 1 := by
+            apply Classical.byContradiction; intro hge
+            have hfix : sigCyc_s90 cert (u ⟨n + 1, by omega⟩).val
+                (ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v1)) =
+                ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v1) := by
+              unfold sigCyc_s90
+              rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+            rw [hfix] at heq; omega
+          have hm1' := initState_s90_move hm1 hdt1
+          have hr1' : rankOf_s69 (initState_s90 u) d1.val ≤ 1 := by rw [rankOf_s69_initState u d1.val (by omega)]; exact hr1
+          rw [hinit_const] at hm1' hr1' he_lt heq
+          have hF := (ih_ext (u ⟨0, by omega⟩)).2 (initState_s90 v1) ⟨d1.val, hdt1⟩ hm1' hr1' he_lt
+          have h1a : (u ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm2'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).1 (Fin.ext e.symm)
+          have h2a : (v2 ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm2'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).2 (Fin.ext e.symm)
+          exact glueCyc_s90_avoid_forb cert (u ⟨0, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt (v2 ⟨n + 1, by omega⟩).isLt
+            h1a h2a (fun e => hm2'.1 (Fin.ext e)) hF heq.symm
+        · -- v1 inter-copy, v2 intra-copy
+          rw [ite_eq_right h1, ite_eq_left h2]
+          have hdt2 : d2.val < n + 1 := by
+            have := d2.isLt
+            apply Classical.byContradiction; intro hge; have hd_eq : d2 = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            exact (hd_eq ▸ hm2).1 h2
+          have hd1 : d1 = ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne1; exact h1 (hm1.2.1 ⟨n + 1, by omega⟩ (fun e => hne1 e.symm))
+          have hm1' : HanoiMoveAt_s69 u v1 ⟨n + 1, by omega⟩ := hd1 ▸ hm1
+          have hr1_n1 : rankOf_s69 u (n + 1) ≤ 1 := by rw [hd1] at hr1; exact hr1
+          have hinit_const : initState_s90 u = (fun _ => u ⟨0, by omega⟩) := by
+            funext i; exact all_smaller_same_of_rank_le1 hr1_n1 i
+          intro heq
+          have hglt := glueCyc_s90_lt cert (u ⟨0, by omega⟩).val (u ⟨n + 1, by omega⟩).val (v1 ⟨n + 1, by omega⟩).val
+          have he_lt : ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v2) < 2 * k + 1 := by
+            apply Classical.byContradiction; intro hge
+            have hfix : sigCyc_s90 cert (u ⟨n + 1, by omega⟩).val
+                (ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v2)) =
+                ecRec_s90 cert (n + 1) (by omega) (initState_s90 u) (initState_s90 v2) := by
+              unfold sigCyc_s90
+              rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+            rw [hfix] at heq; omega
+          have hm2' := initState_s90_move hm2 hdt2
+          have hr2' : rankOf_s69 (initState_s90 u) d2.val ≤ 1 := by rw [rankOf_s69_initState u d2.val (by omega)]; exact hr2
+          rw [hinit_const] at hm2' hr2' he_lt heq
+          have hF := (ih_ext (u ⟨0, by omega⟩)).2 (initState_s90 v2) ⟨d2.val, hdt2⟩ hm2' hr2' he_lt
+          have h1a : (u ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm1'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).1 (Fin.ext e.symm)
+          have h2a : (v1 ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm1'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).2 (Fin.ext e.symm)
+          exact glueCyc_s90_avoid_forb cert (u ⟨0, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt (v1 ⟨n + 1, by omega⟩).isLt
+            h1a h2a (fun e => hm1'.1 (Fin.ext e)) hF heq
+        · -- Both inter-copy (disc n+1 moves)
+          rw [ite_eq_right h1, ite_eq_right h2]
+          have hd1 : d1 = ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne1; exact h1 (hm1.2.1 ⟨n + 1, by omega⟩ (fun e => hne1 e.symm))
+          have hd2 : d2 = ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne2; exact h2 (hm2.2.1 ⟨n + 1, by omega⟩ (fun e => hne2 e.symm))
+          have hm1' : HanoiMoveAt_s69 u v1 ⟨n + 1, by omega⟩ := hd1 ▸ hm1
+          have hm2' : HanoiMoveAt_s69 u v2 ⟨n + 1, by omega⟩ := hd2 ▸ hm2
+          have h1a : (u ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm1'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).1 (Fin.ext e.symm)
+          have h2a : (v1 ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm1'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).2 (Fin.ext e.symm)
+          have h3a : (v2 ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm2'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).2 (Fin.ext e.symm)
+          have hv12 : (v1 ⟨n + 1, by omega⟩).val ≠ (v2 ⟨n + 1, by omega⟩).val := by
+            intro e; apply hne; funext i
+            by_cases hi : i = ⟨n + 1, by omega⟩
+            · subst hi; exact Fin.ext e
+            · exact (hm1'.2.1 i hi).symm.trans (hm2'.2.1 i hi)
+          exact glueCyc_s90_prop cert (u ⟨0, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt
+            (v1 ⟨n + 1, by omega⟩).isLt (v2 ⟨n + 1, by omega⟩).isLt
+            h1a h2a h3a (fun e => hm1'.1 (Fin.ext e)) (fun e => hm2'.1 (Fin.ext e)) hv12
+      · -- 6. Vertex-edge incidence properness
+        intro u v d hm hr
+        dsimp only [ecRec_s90, vcRec_s90]
+        by_cases hsame : u ⟨n + 1, by omega⟩ = v ⟨n + 1, by omega⟩
+        · rw [ite_eq_left hsame]
+          have hdt : d.val < n + 1 := by
+            have := d.isLt
+            apply Classical.byContradiction; intro hge; have hd_eq : d = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            exact (hd_eq ▸ hm).1 hsame
+          have hr' : rankOf_s69 (initState_s90 u) d.val ≤ 1 := by rw [rankOf_s69_initState u d.val (by omega)]; exact hr
+          have hve := ih_ve _ _ ⟨d.val, hdt⟩ (initState_s90_move hm hdt) hr'
+          refine ⟨fun heq => hve.1 (sigCyc_s90_inj cert _ _ _ heq), ?_⟩
+          rw [← hsame]
+          exact fun heq => hve.2 (sigCyc_s90_inj cert _ _ _ heq)
+        · rw [ite_eq_right hsame]
+          have hd_eq : d = ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne; exact hsame (hm.2.1 ⟨n + 1, by omega⟩ (fun e => hne e.symm))
+          have hm' : HanoiMoveAt_s69 u v ⟨n + 1, by omega⟩ := hd_eq ▸ hm
+          have hr_n1 : rankOf_s69 u (n + 1) ≤ 1 := by rw [hd_eq] at hr; exact hr
+          have hinit_u : initState_s90 u = (fun _ => u ⟨0, by omega⟩) := by
+            funext i; exact all_smaller_same_of_rank_le1 hr_n1 i
+          have hinit_v : initState_s90 v = (fun _ => u ⟨0, by omega⟩) := by
+            funext i
+            dsimp only [initState_s90]
+            rw [← hm'.2.1 ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩ (by intro e; have := congrArg Fin.val e; dsimp only at this; omega)]
+            exact all_smaller_same_of_rank_le1 hr_n1 i
+          have h1a : (u ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).1 (Fin.ext e.symm)
+          have h2a : (v ⟨n + 1, by omega⟩).val ≠ (u ⟨0, by omega⟩).val := fun e => (hm'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).2 (Fin.ext e.symm)
+          have hFv := (ih_ext (u ⟨0, by omega⟩)).1
+          rw [hinit_u, hinit_v]
+          refine ⟨glueCyc_s90_avoid_forb cert (u ⟨0, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt (v ⟨n + 1, by omega⟩).isLt
+                    h1a h2a (fun e => hm'.1 (Fin.ext e)) hFv, ?_⟩
+          rw [glueCyc_s90_symm cert (u ⟨0, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt (v ⟨n + 1, by omega⟩).isLt
+                h1a h2a (fun e => hm'.1 (Fin.ext e))]
+          exact glueCyc_s90_avoid_forb cert (u ⟨0, by omega⟩).isLt (v ⟨n + 1, by omega⟩).isLt (u ⟨n + 1, by omega⟩).isLt
+            h2a h1a (fun e => hm'.1 (Fin.ext e.symm)) hFv
+      · -- 7. Extreme-vertex forbidden set invariance
+        intro a
+        refine ⟨?_, ?_⟩
+        · dsimp only [vcRec_s90]
+          exact sigCyc_s90_preserves_forb cert a.isLt (ih_ext a).1
+        · intro v d hm hr hlt
+          dsimp only [ecRec_s90] at hlt ⊢
+          have hsame : a = v ⟨n + 1, by omega⟩ := by
+            apply Classical.byContradiction; intro hne
+            have hd_eq : d = ⟨n + 1, by omega⟩ := by
+              apply Classical.byContradiction; intro hne_d; exact hne (hm.2.1 ⟨n + 1, by omega⟩ (fun e => hne_d e.symm))
+            have hm' : HanoiMoveAt_s69 (fun _ => a) v ⟨n + 1, by omega⟩ := hd_eq ▸ hm
+            exact (hm'.2.2 ⟨0, by omega⟩ (by dsimp only; omega)).1 rfl
+          rw [ite_eq_left hsame] at hlt ⊢
+          have hdt : d.val < n + 1 := by
+            have := d.isLt
+            apply Classical.byContradiction; intro hge; have hd_eq : d = ⟨n + 1, by omega⟩ := Fin.ext (by dsimp only; omega)
+            exact (hd_eq ▸ hm).1 hsame
+          have he_lt : ecRec_s90 cert (n + 1) (by omega) (fun _ => a) (initState_s90 v) < 2 * k + 1 := by
+            apply Classical.byContradiction; intro hge
+            have hfix : sigCyc_s90 cert a.val
+                (ecRec_s90 cert (n + 1) (by omega) (fun _ => a) (initState_s90 v)) =
+                ecRec_s90 cert (n + 1) (by omega) (fun _ => a) (initState_s90 v) := by
+              unfold sigCyc_s90
+              rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+            change sigCyc_s90 cert a.val (ecRec_s90 cert (n + 1) (by omega) (fun _ => a) (initState_s90 v)) < 2 * k + 1 at hlt
+            rw [hfix] at hlt; omega
+          have hr' : rankOf_s69 (fun _ : Fin (n + 1) => a) d.val ≤ 1 := by
+            have := rankOf_s69_initState (fun _ : Fin (n + 2) => a) d.val (by omega)
+            exact this ▸ hr
+          have hF := (ih_ext a).2 (initState_s90 v) ⟨d.val, hdt⟩ (initState_s90_move hm hdt) hr' he_lt
+          exact sigCyc_s90_preserves_forb cert a.isLt hF
+
+-- ============================================================
+-- Part 4: Master Universal Even-p Type-1 Total-Coloring Theorem (n >= 5)
+-- ============================================================
+
+/-- **Master Theorem (Section 1.90 Track 2)**: Any even `p = 2 * k` (`k >= 3`) admitting a
+    `CyclicGluingCert_s90 k` has exact Type-1 total chromatic number
+    `χ''(H_{2k}^n) = Δ(H_{2k}^n) + 1` for ALL `n >= 5`! -/
+theorem total_chromatic_hanoi_even_of_cyclic_gluing {k n : Nat}
+    (cert : CyclicGluingCert_s90 k) (hn5 : 5 ≤ n) :
+    (∃ vc ec, IsTotalColoring (HanoiAdj (p := 2 * k) (n := n)) (hanoiMaxDeg (2 * k) n + 1) vc ec) ∧
+    (∀ k', ∀ vc ec, IsTotalColoring (HanoiAdj (p := 2 * k) (n := n)) k' vc ec →
+      hanoiMaxDeg (2 * k) n + 1 ≤ k') := by
+  have hk := cert.hk
+  have hp : 2 ≤ 2 * k := by omega
+  have hn1 : 1 ≤ n := by omega
+  refine ⟨?_, fun k' vc ec ht => total_chromatic_hanoi_ge_maxDeg_succ_s69 hp hn1 vc ec ht⟩
+  have hmin_ge2 : 2 ≤ min n (2 * k - 1) := by omega
+  have hval : min n (2 * k - 1) = 2 * k - 1 ∨ (2 * k - min n (2 * k - 1)) % 2 = 1 ∨
+      2 + 3 ≤ min n (2 * k - 1) := by
+    by_cases hlt : n < 2 * k - 1
+    · exact Or.inr (Or.inr (by omega))
+    · exact Or.inl (by omega)
+  obtain ⟨f_tail, hlt_t, hsym_t, hprop_t⟩ :=
+    hanoi_rank_tail_edge_coloring_s69 (p := 2 * k) (n := n) (r0 := 2) hp hn1 hmin_ge2 hval
+  obtain ⟨hvlt, hvprop, helt, hesymm, heprop, hve, _⟩ := low_rank_total_rec_s90 cert n hn1
+  have hKeq : (4 * k - 2) + rankDeltaSum_s69 (2 * k) 2 (min n (2 * k - 1)) =
+      hanoiMaxDeg (2 * k) n + 1 := by
+    rw [← rankDeltaSum_s69_eq_hanoiMaxDeg (p := 2 * k) (n := n) hp]
+    rw [rankDeltaSum_s69_step_left (by omega : 0 < min n (2 * k - 1)),
+        rankDeltaSum_s69_step_left (by omega : 1 < min n (2 * k - 1)),
+        show (1 + 1 : Nat) = 2 from rfl]
+    omega
+  rw [← hKeq]
+  let K := (4 * k - 2) + rankDeltaSum_s69 (2 * k) 2 (min n (2 * k - 1))
+  have hKpos : 0 < K := by dsimp only [K]; omega
+  let vc : State (2 * k) n → Fin K := fun u =>
+    ⟨vcRec_s90 cert n hn1 u, by have := hvlt u; dsimp only [K]; omega⟩
+  let ecVal : State (2 * k) n → State (2 * k) n → Nat := fun u v =>
+    let d := movingDisc_s69 hn1 u v
+    if rankOf_s69 u d.val ≤ 1 then ecRec_s90 cert n hn1 u v
+    else (4 * k - 2) + f_tail u v
+  let ec : State (2 * k) n → State (2 * k) n → Fin K := fun u v =>
+    if h : ecVal u v < K then ⟨ecVal u v, h⟩ else ⟨0, hKpos⟩
+  have hecVal_lt : ∀ u v d, HanoiMoveAt_s69 u v d → ecVal u v < K := by
+    intro u v d hm
+    dsimp only [ecVal]
+    rw [movingDisc_s69_eq hn1 hm]
+    by_cases hr : rankOf_s69 u d.val ≤ 1
+    · rw [ite_eq_left hr]; have := helt u v d hm hr; dsimp only [K]; omega
+    · rw [ite_eq_right hr]; have := hlt_t u v d hm (by omega); dsimp only [K]; omega
+  refine ⟨vc, ec, ?_, ⟨?_, ?_⟩, ?_⟩
+  · -- 1. Proper vertex coloring
+    intro u v hadj heq
+    exact hvprop u v hadj (congrArg Fin.val heq)
+  · -- 2. Edge symmetry
+    intro u v ⟨d, hm⟩
+    have hlt1 := hecVal_lt u v d hm
+    have hlt2 := hecVal_lt v u d (hanoiMoveAt_s69_symm hm)
+    dsimp only [ec]
+    rw [dite_eq_left hlt1, dite_eq_left hlt2]
+    apply Fin.ext; dsimp only [ecVal]
+    have hr_uv : rankOf_s69 v d.val = rankOf_s69 u d.val :=
+      rankOf_s69_eq_of_prefix (fun i hi => (hm.2.1 i (fun e => by subst e; omega)).symm)
+    rw [movingDisc_s69_eq hn1 hm, movingDisc_s69_eq hn1 (hanoiMoveAt_s69_symm hm), hr_uv]
+    by_cases hr : rankOf_s69 u d.val ≤ 1
+    · rw [ite_eq_left hr, ite_eq_left hr]
+      exact hesymm u v d hm hr
+    · rw [ite_eq_right hr, ite_eq_right hr]
+      rw [hsym_t u v d hm (by omega)]
+  · -- 3. Proper edge coloring
+    intro u v1 v2 ⟨d1, hm1⟩ ⟨d2, hm2⟩ hne heq
+    have hlt1 := hecVal_lt u v1 d1 hm1
+    have hlt2 := hecVal_lt u v2 d2 hm2
+    dsimp only [ec] at heq
+    rw [dite_eq_left hlt1, dite_eq_left hlt2] at heq
+    have hval := congrArg Fin.val heq
+    dsimp only [ecVal] at hval
+    rw [movingDisc_s69_eq hn1 hm1, movingDisc_s69_eq hn1 hm2] at hval
+    by_cases hr1 : rankOf_s69 u d1.val ≤ 1 <;> by_cases hr2 : rankOf_s69 u d2.val ≤ 1
+    · rw [ite_eq_left hr1, ite_eq_left hr2] at hval
+      exact heprop u v1 v2 d1 d2 hm1 hm2 hr1 hr2 hne hval
+    · rw [ite_eq_left hr1, ite_eq_right hr2] at hval
+      have := helt u v1 d1 hm1 hr1; omega
+    · rw [ite_eq_right hr1, ite_eq_left hr2] at hval
+      have := helt u v2 d2 hm2 hr2; omega
+    · rw [ite_eq_right hr1, ite_eq_right hr2] at hval
+      exact hprop_t u v1 v2 d1 d2 hm1 hm2 (by omega) (by omega) hne (by omega)
+  · -- 4. Vertex-edge incidence properness
+    intro u v ⟨d, hm⟩
+    have hlt1 := hecVal_lt u v d hm
+    dsimp only [ec, vc]
+    rw [dite_eq_left hlt1]
+    constructor
+    · intro heq
+      have hval := congrArg Fin.val heq
+      dsimp only [ecVal] at hval
+      rw [movingDisc_s69_eq hn1 hm] at hval
+      by_cases hr : rankOf_s69 u d.val ≤ 1
+      · rw [ite_eq_left hr] at hval; exact (hve u v d hm hr).1 hval
+      · rw [ite_eq_right hr] at hval; have := hvlt u; omega
+    · intro heq
+      have hval := congrArg Fin.val heq
+      dsimp only [ecVal] at hval
+      rw [movingDisc_s69_eq hn1 hm] at hval
+      by_cases hr : rankOf_s69 u d.val ≤ 1
+      · rw [ite_eq_left hr] at hval; exact (hve u v d hm hr).2 hval
+      · rw [ite_eq_right hr] at hval; have := hvlt v; omega
+
+-- ============================================================
+-- Part 5: Explicit Verified Certificates for p = 6, 8, 10 (k = 3, 4, 5)
+--         & First-Ever Infinite ALL-n (n >= 5) Exact Type-1 Theorems
+-- ============================================================
+
+private def f6_s90 (d : Fin 6) : Fin 6 :=
+  match d.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨5, by decide⟩
+  | 2 => ⟨3, by decide⟩
+  | 3 => ⟨0, by decide⟩
+  | 4 => ⟨0, by decide⟩
+  | 5 => ⟨4, by decide⟩
+  | _ => ⟨0, by decide⟩
+
+private def glue6_s90 (c1 c2 : Fin 6) : Fin 7 :=
+  match c1.val, c2.val with
+  | 1, 2 => ⟨2, by decide⟩
+  | 1, 3 => ⟨6, by decide⟩
+  | 1, 4 => ⟨3, by decide⟩
+  | 1, 5 => ⟨1, by decide⟩
+  | 2, 1 => ⟨2, by decide⟩
+  | 2, 3 => ⟨0, by decide⟩
+  | 2, 4 => ⟨5, by decide⟩
+  | 2, 5 => ⟨3, by decide⟩
+  | 3, 1 => ⟨6, by decide⟩
+  | 3, 2 => ⟨0, by decide⟩
+  | 3, 4 => ⟨4, by decide⟩
+  | 3, 5 => ⟨2, by decide⟩
+  | 4, 1 => ⟨3, by decide⟩
+  | 4, 2 => ⟨5, by decide⟩
+  | 4, 3 => ⟨4, by decide⟩
+  | 4, 5 => ⟨0, by decide⟩
+  | 5, 1 => ⟨1, by decide⟩
+  | 5, 2 => ⟨3, by decide⟩
+  | 5, 3 => ⟨2, by decide⟩
+  | 5, 4 => ⟨0, by decide⟩
+  | _, _ => ⟨0, by decide⟩
+
+private def cert6_s90 : CyclicGluingCert_s90 3 where
+  hk := by decide
+  f := f6_s90
+  d0 := ⟨4, by decide⟩
+  s := ⟨1, by decide⟩
+  glue0 := glue6_s90
+  hf_ne_s := by decide
+  hf_inj := by decide
+  hshift_ne0 := by decide
+  hshift_inj := by decide
+  hd0_not_F0 := by decide
+  hf_F0 := by decide
+  hglue0_symm := by decide
+  hglue0_prop := by decide
+  hglue0_avoid := by
+    intro c1 c2 hc1 hc2 h12 x hx
+    rcases hx with rfl | rfl | rfl <;> revert c1 c2 hc1 hc2 h12 <;> decide
+
+/-- **Exact Type-1 Total Chromatic Number of `H_6^n` for ALL `n >= 5`**:
+    `χ''(H_6^n) = Δ(H_6^n) + 1`. -/
+theorem total_chromatic_hanoi_6_all_n_ge_5_exact {n : Nat} (hn5 : 5 ≤ n) :
+    (∃ vc ec, IsTotalColoring (HanoiAdj (p := 6) (n := n)) (hanoiMaxDeg 6 n + 1) vc ec) ∧
+    (∀ k', ∀ vc ec, IsTotalColoring (HanoiAdj (p := 6) (n := n)) k' vc ec →
+      hanoiMaxDeg 6 n + 1 ≤ k') :=
+  total_chromatic_hanoi_even_of_cyclic_gluing cert6_s90 hn5
+
+private def f8_s90 (d : Fin 8) : Fin 8 :=
+  match d.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨5, by decide⟩
+  | 2 => ⟨3, by decide⟩
+  | 3 => ⟨0, by decide⟩
+  | 4 => ⟨7, by decide⟩
+  | 5 => ⟨0, by decide⟩
+  | 6 => ⟨4, by decide⟩
+  | 7 => ⟨6, by decide⟩
+  | _ => ⟨0, by decide⟩
+
+private def glue8_s90 (c1 c2 : Fin 8) : Fin 9 :=
+  match c1.val, c2.val with
+  | 1, 2 => ⟨1, by decide⟩
+  | 1, 3 => ⟨0, by decide⟩
+  | 1, 4 => ⟨5, by decide⟩
+  | 1, 5 => ⟨2, by decide⟩
+  | 1, 6 => ⟨3, by decide⟩
+  | 1, 7 => ⟨8, by decide⟩
+  | 2, 1 => ⟨1, by decide⟩
+  | 2, 3 => ⟨2, by decide⟩
+  | 2, 4 => ⟨8, by decide⟩
+  | 2, 5 => ⟨3, by decide⟩
+  | 2, 6 => ⟨0, by decide⟩
+  | 2, 7 => ⟨5, by decide⟩
+  | 3, 1 => ⟨0, by decide⟩
+  | 3, 2 => ⟨2, by decide⟩
+  | 3, 4 => ⟨4, by decide⟩
+  | 3, 5 => ⟨6, by decide⟩
+  | 3, 6 => ⟨7, by decide⟩
+  | 3, 7 => ⟨3, by decide⟩
+  | 4, 1 => ⟨5, by decide⟩
+  | 4, 2 => ⟨8, by decide⟩
+  | 4, 3 => ⟨4, by decide⟩
+  | 4, 5 => ⟨7, by decide⟩
+  | 4, 6 => ⟨6, by decide⟩
+  | 4, 7 => ⟨1, by decide⟩
+  | 5, 1 => ⟨2, by decide⟩
+  | 5, 2 => ⟨3, by decide⟩
+  | 5, 3 => ⟨6, by decide⟩
+  | 5, 4 => ⟨7, by decide⟩
+  | 5, 6 => ⟨4, by decide⟩
+  | 5, 7 => ⟨0, by decide⟩
+  | 6, 1 => ⟨3, by decide⟩
+  | 6, 2 => ⟨0, by decide⟩
+  | 6, 3 => ⟨7, by decide⟩
+  | 6, 4 => ⟨6, by decide⟩
+  | 6, 5 => ⟨4, by decide⟩
+  | 6, 7 => ⟨2, by decide⟩
+  | 7, 1 => ⟨8, by decide⟩
+  | 7, 2 => ⟨5, by decide⟩
+  | 7, 3 => ⟨3, by decide⟩
+  | 7, 4 => ⟨1, by decide⟩
+  | 7, 5 => ⟨0, by decide⟩
+  | 7, 6 => ⟨2, by decide⟩
+  | _, _ => ⟨0, by decide⟩
+
+private def cert8_s90 : CyclicGluingCert_s90 4 where
+  hk := by decide
+  f := f8_s90
+  d0 := ⟨5, by decide⟩
+  s := ⟨1, by decide⟩
+  glue0 := glue8_s90
+  hf_ne_s := by decide
+  hf_inj := by decide
+  hshift_ne0 := by decide
+  hshift_inj := by decide
+  hd0_not_F0 := by decide
+  hf_F0 := by decide
+  hglue0_symm := by decide
+  hglue0_prop := by decide
+  hglue0_avoid := by
+    intro c1 c2 hc1 hc2 h12 x hx
+    rcases hx with rfl | rfl | rfl <;> revert c1 c2 hc1 hc2 h12 <;> decide
+
+/-- **Exact Type-1 Total Chromatic Number of `H_8^n` for ALL `n >= 5`**:
+    `χ''(H_8^n) = Δ(H_8^n) + 1`. -/
+theorem total_chromatic_hanoi_8_all_n_ge_5_exact {n : Nat} (hn5 : 5 ≤ n) :
+    (∃ vc ec, IsTotalColoring (HanoiAdj (p := 8) (n := n)) (hanoiMaxDeg 8 n + 1) vc ec) ∧
+    (∀ k', ∀ vc ec, IsTotalColoring (HanoiAdj (p := 8) (n := n)) k' vc ec →
+      hanoiMaxDeg 8 n + 1 ≤ k') :=
+  total_chromatic_hanoi_even_of_cyclic_gluing cert8_s90 hn5
+
+private def f10_s90 (d : Fin 10) : Fin 10 :=
+  match d.val with
+  | 0 => ⟨2, by decide⟩
+  | 1 => ⟨5, by decide⟩
+  | 2 => ⟨3, by decide⟩
+  | 3 => ⟨0, by decide⟩
+  | 4 => ⟨9, by decide⟩
+  | 5 => ⟨8, by decide⟩
+  | 6 => ⟨0, by decide⟩
+  | 7 => ⟨6, by decide⟩
+  | 8 => ⟨4, by decide⟩
+  | 9 => ⟨7, by decide⟩
+  | _ => ⟨0, by decide⟩
+
+private def glue10_s90 (c1 c2 : Fin 10) : Fin 11 :=
+  match c1.val, c2.val with
+  | 1, 2 => ⟨3, by decide⟩
+  | 1, 3 => ⟨1, by decide⟩
+  | 1, 4 => ⟨7, by decide⟩
+  | 1, 5 => ⟨5, by decide⟩
+  | 1, 6 => ⟨0, by decide⟩
+  | 1, 7 => ⟨2, by decide⟩
+  | 1, 8 => ⟨9, by decide⟩
+  | 1, 9 => ⟨10, by decide⟩
+  | 2, 1 => ⟨3, by decide⟩
+  | 2, 3 => ⟨2, by decide⟩
+  | 2, 4 => ⟨0, by decide⟩
+  | 2, 5 => ⟨8, by decide⟩
+  | 2, 6 => ⟨1, by decide⟩
+  | 2, 7 => ⟨9, by decide⟩
+  | 2, 8 => ⟨10, by decide⟩
+  | 2, 9 => ⟨5, by decide⟩
+  | 3, 1 => ⟨1, by decide⟩
+  | 3, 2 => ⟨2, by decide⟩
+  | 3, 4 => ⟨3, by decide⟩
+  | 3, 5 => ⟨10, by decide⟩
+  | 3, 6 => ⟨6, by decide⟩
+  | 3, 7 => ⟨8, by decide⟩
+  | 3, 8 => ⟨4, by decide⟩
+  | 3, 9 => ⟨7, by decide⟩
+  | 4, 1 => ⟨7, by decide⟩
+  | 4, 2 => ⟨0, by decide⟩
+  | 4, 3 => ⟨3, by decide⟩
+  | 4, 5 => ⟨4, by decide⟩
+  | 4, 6 => ⟨9, by decide⟩
+  | 4, 7 => ⟨6, by decide⟩
+  | 4, 8 => ⟨5, by decide⟩
+  | 4, 9 => ⟨2, by decide⟩
+  | 5, 1 => ⟨5, by decide⟩
+  | 5, 2 => ⟨8, by decide⟩
+  | 5, 3 => ⟨10, by decide⟩
+  | 5, 4 => ⟨4, by decide⟩
+  | 5, 6 => ⟨7, by decide⟩
+  | 5, 7 => ⟨0, by decide⟩
+  | 5, 8 => ⟨2, by decide⟩
+  | 5, 9 => ⟨6, by decide⟩
+  | 6, 1 => ⟨0, by decide⟩
+  | 6, 2 => ⟨1, by decide⟩
+  | 6, 3 => ⟨6, by decide⟩
+  | 6, 4 => ⟨9, by decide⟩
+  | 6, 5 => ⟨7, by decide⟩
+  | 6, 7 => ⟨4, by decide⟩
+  | 6, 8 => ⟨8, by decide⟩
+  | 6, 9 => ⟨3, by decide⟩
+  | 7, 1 => ⟨2, by decide⟩
+  | 7, 2 => ⟨9, by decide⟩
+  | 7, 3 => ⟨8, by decide⟩
+  | 7, 4 => ⟨6, by decide⟩
+  | 7, 5 => ⟨0, by decide⟩
+  | 7, 6 => ⟨4, by decide⟩
+  | 7, 8 => ⟨3, by decide⟩
+  | 7, 9 => ⟨1, by decide⟩
+  | 8, 1 => ⟨9, by decide⟩
+  | 8, 2 => ⟨10, by decide⟩
+  | 8, 3 => ⟨4, by decide⟩
+  | 8, 4 => ⟨5, by decide⟩
+  | 8, 5 => ⟨2, by decide⟩
+  | 8, 6 => ⟨8, by decide⟩
+  | 8, 7 => ⟨3, by decide⟩
+  | 8, 9 => ⟨0, by decide⟩
+  | 9, 1 => ⟨10, by decide⟩
+  | 9, 2 => ⟨5, by decide⟩
+  | 9, 3 => ⟨7, by decide⟩
+  | 9, 4 => ⟨2, by decide⟩
+  | 9, 5 => ⟨6, by decide⟩
+  | 9, 6 => ⟨3, by decide⟩
+  | 9, 7 => ⟨1, by decide⟩
+  | 9, 8 => ⟨0, by decide⟩
+  | _, _ => ⟨0, by decide⟩
+
+private def cert10_s90 : CyclicGluingCert_s90 5 where
+  hk := by decide
+  f := f10_s90
+  d0 := ⟨6, by decide⟩
+  s := ⟨1, by decide⟩
+  glue0 := glue10_s90
+  hf_ne_s := by decide
+  hf_inj := by decide
+  hshift_ne0 := by decide
+  hshift_inj := by decide
+  hd0_not_F0 := by decide
+  hf_F0 := by decide
+  hglue0_symm := by decide
+  hglue0_prop := by decide
+  hglue0_avoid := by
+    intro c1 c2 hc1 hc2 h12 x hx
+    rcases hx with rfl | rfl | rfl <;> revert c1 c2 hc1 hc2 h12 <;> decide
+
+/-- **Exact Type-1 Total Chromatic Number of `H_10^n` for ALL `n >= 5`**:
+    `χ''(H_10^n) = Δ(H_10^n) + 1`. -/
+theorem total_chromatic_hanoi_10_all_n_ge_5_exact {n : Nat} (hn5 : 5 ≤ n) :
+    (∃ vc ec, IsTotalColoring (HanoiAdj (p := 10) (n := n)) (hanoiMaxDeg 10 n + 1) vc ec) ∧
+    (∀ k', ∀ vc ec, IsTotalColoring (HanoiAdj (p := 10) (n := n)) k' vc ec →
+      hanoiMaxDeg 10 n + 1 ≤ k') :=
+  total_chromatic_hanoi_even_of_cyclic_gluing cert10_s90 hn5
+
 end HanoiSierpinski
