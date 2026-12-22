@@ -116,6 +116,7 @@
     "s83_quartic_q0_min_bounds_and_barriers": true,
     "s84_h4_all_n_total": true,
     "s84_superdiag_5p_div_2": true,
+    "s85_prime_gap_and_chi_d_n4": true,
     "proof_static_audit": true
   },
   "details": {
@@ -1029,6 +1030,9 @@
     },
     "s84_superdiag_5p_div_2": {
       "s84_superdiag_5p_div_2": true
+    },
+    "s85_prime_gap_and_chi_d_n4": {
+      "s85_prime_gap_and_chi_d_n4": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

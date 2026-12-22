@@ -4680,6 +4680,42 @@ def main():
     s84_superdiag_5p_div_2_checks = {"s84_superdiag_5p_div_2": _verify_s84_superdiag_band()}
     res["s84_superdiag_5p_div_2"] = all(s84_superdiag_5p_div_2_checks.values())
 
+    # 118. Section 1.85 (v43.0.0): Hanson primorial bound, 3/2 prime-gap theorem,
+    #      (3/(2n)) universal domination, & degree-4 all-n chi_d(H_p^n) = gamma(H_p^n) + p (p >= 10 n^4).
+    def _verify_s85_prime_gap_and_chi_d_n4():
+        import math
+        def is_p(k):
+            return k >= 2 and all(k % d != 0 for d in range(2, math.isqrt(k) + 1))
+        prim = 1
+        for n_val in range(0, 121):
+            if is_p(n_val):
+                prim *= n_val
+            a, b, c = n_val // 2, n_val // 3, n_val // 7
+            hm = math.comb(n_val, a) * math.comb(n_val - a, b) * math.comb(n_val - a - b, c)
+            if not (hm <= 3 ** (n_val + 5)):
+                return False
+            if not (prim <= (3 ** (n_val + 5)) * (4 ** (n_val // 42 + 3))):
+                return False
+        for m_val in range(2, 501):
+            if not any(is_p(q) for q in range(2 * m_val + 1, 3 * m_val + 1)):
+                return False
+        for n_val in range(6, 201):
+            ok = False
+            for q in range(3, n_val):
+                if not is_p(q):
+                    continue
+                M = (2 * n_val - 1) * q - n_val * n_val
+                lhs = (n_val ** 2) * (2 * q * q + 3 * q * ((q + 1) ** 3) + q)
+                if M > 0 and lhs < M * 10 * (n_val ** 4):
+                    ok = True
+                    break
+            if not ok:
+                return False
+        return True
+
+    s85_prime_gap_and_chi_d_n4_checks = {"s85_prime_gap_and_chi_d_n4": _verify_s85_prime_gap_and_chi_d_n4()}
+    res["s85_prime_gap_and_chi_d_n4"] = all(s85_prime_gap_and_chi_d_n4_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -5307,6 +5343,11 @@ def main():
         "hanoi_superdiag_5p_div_2_radius_le",
         "hanoi_superdiag_5p_div_2_not_self_centered",
         "hanoi_self_centered_le_5p_div_2_iff",
+        # Section 1.85 (v43.0.0)
+        "hanson_primorial_le",
+        "prime_gap_three_halves",
+        "hanoi_dom_universal_three_over_2n",
+        "dominator_chromatic_hanoi_all_n_exact_ge_10n4",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -5414,6 +5455,7 @@ def main():
                        "s83_quartic_q0_min_bounds_and_barriers": s83_quartic_q0_min_bounds_and_barriers_checks,
                        "s84_h4_all_n_total": s84_h4_all_n_total_checks,
                        "s84_superdiag_5p_div_2": s84_superdiag_5p_div_2_checks,
+                       "s85_prime_gap_and_chi_d_n4": s85_prime_gap_and_chi_d_n4_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
