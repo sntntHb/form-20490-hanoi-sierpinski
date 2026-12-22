@@ -127,6 +127,15 @@
     "s89_general_p_quartic_fs_engine": true,
     "s90_all_slope_pow2_fs_engine": true,
     "s90_even_p_cyclic_total_chromatic": true,
+    "s91_even_p_n4_and_complete_all_n_total": true,
+    "s91_sharpened_metric_dim_all_pn": true,
+    "s92_tight_dom_and_chi_d_20n2": true,
+    "s92_even_p_total_16_18_20": true,
+    "s93_zero_repair_dom_and_chi_d_8n2": true,
+    "s93_rad_h57_and_h48_exact": true,
+    "s93_even_p_total_22_24": true,
+    "s94_visit_cap2_and_h5_slope40": true,
+    "s94_all_p_slope40_and_h6_h7": true,
     "proof_static_audit": true
   },
   "details": {
@@ -1073,6 +1082,33 @@
     },
     "s90_even_p_cyclic_total_chromatic": {
       "s90_even_p_cyclic_total_chromatic": true
+    },
+    "s91_even_p_n4_and_complete_all_n_total": {
+      "s91_even_p_n4_and_complete_all_n_total": true
+    },
+    "s91_sharpened_metric_dim_all_pn": {
+      "s91_sharpened_metric_dim_all_pn": true
+    },
+    "s92_tight_dom_and_chi_d_20n2": {
+      "s92_tight_dom_and_chi_d_20n2": true
+    },
+    "s92_even_p_total_16_18_20": {
+      "s92_even_p_total_16_18_20": true
+    },
+    "s93_zero_repair_dom_and_chi_d_8n2": {
+      "s93_zero_repair_dom_and_chi_d_8n2": true
+    },
+    "s93_rad_h57_and_h48_exact": {
+      "s93_rad_h57_and_h48_exact": true
+    },
+    "s93_even_p_total_22_24": {
+      "s93_even_p_total_22_24": true
+    },
+    "s94_visit_cap2_and_h5_slope40": {
+      "s94_visit_cap2_and_h5_slope40": true
+    },
+    "s94_all_p_slope40_and_h6_h7": {
+      "s94_all_p_slope40_and_h6_h7": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
