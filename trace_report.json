@@ -121,6 +121,8 @@
     "s86_general_k_superdiag_3p_band": true,
     "s87_quadratic_chi_d_and_linear_err_dom": true,
     "s87_korf_ecc_and_linear_diam_3p": true,
+    "s88_poly_metric_dim": true,
+    "s88_stride_quadratic_simplicial_diam": true,
     "proof_static_audit": true
   },
   "details": {
@@ -1049,6 +1051,12 @@
     },
     "s87_korf_ecc_and_linear_diam_3p": {
       "s87_korf_ecc_and_linear_diam_3p": true
+    },
+    "s88_poly_metric_dim": {
+      "s88_poly_metric_dim": true
+    },
+    "s88_stride_quadratic_simplicial_diam": {
+      "s88_stride_quadratic_simplicial_diam": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46

@@ -162017,4 +162017,932 @@ theorem hanoi_diameter_3p_minus_sqrt_bounds {p n : Nat} (hp : 16 ≤ p)
     (∃ u v : State p n, HasDist (HanoiAdj (p := p) (n := n)) u v (4 * n - 2 * p + 1)) := by
   have hok := sqrt_k_ecc_ok_s87 hp hlo hhi
   exact hanoi_diameter_k_band_bounds hok.1 hok.2.1 hlo hok.2.2
+
+/-!
+## Section 1.88 (`v46.0.0`): Track 1 — Super-Exponential Collapse of Universal Hanoi Metric Dimension
+Upper Bounds (`dim(H_p^n) ≤ n * (2 * n + 1) * (p - 1)` for `p ≥ n * (2 * n + 1)` &
+`dim(H_p^n) ≤ n * C(3n, n) * (p - 1) ≤ n * 8^n * (p - 1)` for `p ≥ 3 * n`)
+
+- `hanoi_metric_dim_poly_upper`: For EVERY `n ≥ 1` and EVERY `p ≥ n * (2 * n + 1)`,
+  `dim(H_p^n) ≤ n * (2 * n + 1) * (p - 1)` via `2 * n + 1` disjoint `n`-peg private-peg blocks,
+  collapsing the `v39.0.0` super-exponential factor `n * (3 * n)^n` down to polynomial `n * (2 * n + 1)`!
+- `hanoi_metric_dim_poly_theta_p`: Complete polynomial-constant asymptotic `Θ_n(p)` sandwich
+  `(p - 1) / n ≤ dim(H_p^n) ≤ n * (2 * n + 1) * (p - 1)` for ALL `n ≥ 1, p ≥ n * (2 * n + 1)`.
+- `hanoi_metric_dim_single_exp_upper`: For EVERY `n ≥ 1` and EVERY `p ≥ 3 * n`,
+  `dim(H_p^n) ≤ n * choose_s67 (3 * n) n * (p - 1) ≤ n * 8 ^ n * (p - 1)` via strictly-increasing
+  `n`-subsets of `Fin (3 * n)`.
+- `hanoi_metric_dim_all_pn_sharpened`: Unified 3-regime sharpened metric dimension theorem across ALL `p ≥ 3, n ≥ 1`.
+-/
+
+/-! ### Part 1A: Disjoint-Block Private-Peg Resolving Set (`∀ n ≥ 1, p ≥ n * (2 * n + 1)`) -/
+
+private theorem length_flatMap_const_s88 {α β : Type} (xs : List α) (f : α → List β) (c : Nat)
+    (h : ∀ x ∈ xs, (f x).length = c) : (xs.flatMap f).length = xs.length * c := by
+  induction xs with
+  | nil => simp
+  | cons a t ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.succ_mul]
+      rw [h a (List.mem_cons_self ..), ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
+      omega
+
+private theorem nodup_map_inj_s88 {α β : Type} (f : α → β) (hinj : ∀ a b, f a = f b → a = b)
+    {xs : List α} (hnd : xs.Nodup) : (xs.map f).Nodup := by
+  induction xs with
+  | nil => exact List.Pairwise.nil
+  | cons a t ih =>
+      rw [List.nodup_cons] at hnd
+      simp only [List.map_cons, List.nodup_cons]
+      refine ⟨fun hm => ?_, ih hnd.2⟩
+      obtain ⟨b, hb, hfb⟩ := List.mem_map.mp hm
+      exact hnd.1 ((hinj b a hfb) ▸ hb)
+
+private def blockMap_s88 (n p : Nat) (hp : n * (2 * n + 1) ≤ p)
+    (t : Fin (2 * n + 1)) (i : Fin n) : Fin p :=
+  ⟨t.val * n + i.val, by
+    have ht : t.val + 1 ≤ 2 * n + 1 := t.isLt
+    have hi : i.val < n := i.isLt
+    have hmul : (t.val + 1) * n ≤ (2 * n + 1) * n := Nat.mul_le_mul_right n ht
+    rw [Nat.add_mul, Nat.one_mul] at hmul
+    rw [Nat.mul_comm (2 * n + 1) n] at hmul
+    omega⟩
+
+private theorem blockMap_inj_s88 (n p : Nat) (hp : n * (2 * n + 1) ≤ p)
+    (t : Fin (2 * n + 1)) (i j : Fin n) (hij : i ≠ j) :
+    blockMap_s88 n p hp t i ≠ blockMap_s88 n p hp t j := by
+  intro heq
+  have hv := congrArg Fin.val heq
+  dsimp only [blockMap_s88] at hv
+  exact hij (Fin.ext (by omega))
+
+private theorem exists_disjoint_block_s88 {p n : Nat} (hn : 1 ≤ n) (hp : n * (2 * n + 1) ≤ p)
+    (u v : State p n) :
+    ∃ t : Fin (2 * n + 1),
+      (∀ i j : Fin n, u j ≠ blockMap_s88 n p hp t i) ∧
+      (∀ i j : Fin n, v j ≠ blockMap_s88 n p hp t i) := by
+  let bad : List Nat :=
+    (List.finRange n).map (fun j => (u j).val / n) ++
+    (List.finRange n).map (fun j => (v j).val / n)
+  have hbad_len : bad.length = 2 * n := by
+    dsimp only [bad]
+    rw [List.length_append, List.length_map, List.length_map, List.length_finRange]; omega
+  have hex : ∃ t : Fin (2 * n + 1), t.val ∉ bad := by
+    apply Classical.byContradiction
+    intro hno
+    have hall : ∀ t : Fin (2 * n + 1), t.val ∈ bad := fun t =>
+      Classical.byContradiction fun hnt => hno ⟨t, hnt⟩
+    have hnd : ((List.finRange (2 * n + 1)).map Fin.val).Nodup :=
+      nodup_map_inj_s88 Fin.val (fun _ _ h => Fin.ext h) (List.nodup_finRange (2 * n + 1))
+    have hsub : ∀ z ∈ (List.finRange (2 * n + 1)).map Fin.val, z ∈ bad := by
+      intro z hz
+      obtain ⟨t, _, rfl⟩ := List.mem_map.mp hz
+      exact hall t
+    have hle := nodup_length_le_of_subset _ bad hnd hsub
+    rw [List.length_map, List.length_finRange, hbad_len] at hle
+    omega
+  obtain ⟨t, ht_not⟩ := hex
+  refine ⟨t, fun i j heq => ?_, fun i j heq => ?_⟩
+  · have hdiv : (u j).val / n = t.val := by
+      have hv := congrArg Fin.val heq
+      dsimp only [blockMap_s88] at hv
+      rw [hv, Nat.add_comm (t.val * n) i.val, Nat.add_mul_div_right _ _ (by omega : 0 < n),
+          Nat.div_eq_of_lt i.isLt, Nat.zero_add]
+    exact ht_not (List.mem_append.mpr (Or.inl (List.mem_map.mpr ⟨j, List.mem_finRange j, hdiv⟩)))
+  · have hdiv : (v j).val / n = t.val := by
+      have hv := congrArg Fin.val heq
+      dsimp only [blockMap_s88] at hv
+      rw [hv, Nat.add_comm (t.val * n) i.val, Nat.add_mul_div_right _ _ (by omega : 0 < n),
+          Nat.div_eq_of_lt i.isLt, Nat.zero_add]
+    exact ht_not (List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨j, List.mem_finRange j, hdiv⟩)))
+
+private theorem resolves_pair_fin_pred_s88 {p n : Nat} (hp2 : 2 ≤ p)
+    (u v : State p n) (k : Fin n) (e : Fin n → Fin p)
+    (he_inj : ∀ i j : Fin n, i ≠ j → e i ≠ e j)
+    (he_u : ∀ i j : Fin n, u j ≠ e i)
+    (he_v : ∀ i j : Fin n, v j ≠ e i)
+    (huv : u k ≠ v k) :
+    ∃ a : Fin (p - 1), ∃ d1 d2 : Nat,
+      HasDist (HanoiAdj (p := p) (n := n)) u (privatePegState_s81 k ⟨a.val, by omega⟩ e) d1 ∧
+      HasDist (HanoiAdj (p := p) (n := n)) v (privatePegState_s81 k ⟨a.val, by omega⟩ e) d2 ∧
+      d1 ≠ d2 := by
+  by_cases hu : (u k).val < p - 1
+  · refine ⟨⟨(u k).val, hu⟩, ?_⟩
+    have hcast : (⟨(u k).val, by omega⟩ : Fin p) = u k := Fin.ext rfl
+    rw [hcast]
+    exact hanoi_private_peg_resolves_coord u v k e he_inj he_u he_v huv
+  · have hv : (v k).val < p - 1 := by
+      have h1 := (u k).isLt
+      have h2 := (v k).isLt
+      have hne : (u k).val ≠ (v k).val := fun h => huv (Fin.ext h)
+      omega
+    refine ⟨⟨(v k).val, hv⟩, ?_⟩
+    have hcast : (⟨(v k).val, by omega⟩ : Fin p) = v k := Fin.ext rfl
+    rw [hcast]
+    obtain ⟨d1, d2, h1, h2, hne⟩ := hanoi_private_peg_resolves_coord v u k e he_inj he_v he_u huv.symm
+    exact ⟨d2, d1, h2, h1, hne.symm⟩
+
+private def polyResList_s88 (p n : Nat) (hp : n * (2 * n + 1) ≤ p) : List (State p n) :=
+  (List.finRange n).flatMap fun k =>
+    (List.finRange (2 * n + 1)).flatMap fun t =>
+      (List.finRange (p - 1)).map fun a =>
+        privatePegState_s81 k ⟨a.val, by omega⟩ (blockMap_s88 n p hp t)
+
+private theorem polyResList_s88_length (p n : Nat) (hp : n * (2 * n + 1) ≤ p) :
+    (polyResList_s88 p n hp).length = n * (2 * n + 1) * (p - 1) := by
+  unfold polyResList_s88
+  rw [length_flatMap_const_s88 (List.finRange n) _ ((2 * n + 1) * (p - 1))]
+  · rw [List.length_finRange, Nat.mul_assoc]
+  · intro k _
+    rw [length_flatMap_const_s88 (List.finRange (2 * n + 1)) _ (p - 1)]
+    · rw [List.length_finRange]
+    · intro t _
+      rw [List.length_map, List.length_finRange]
+
+private theorem polyResList_s88_resolving {p n : Nat} (hn : 1 ≤ n) (hp : n * (2 * n + 1) ≤ p) :
+    IsResolvingList (HanoiAdj (p := p) (n := n)) (polyResList_s88 p n hp) := by
+  have hp3 : 3 ≤ p := by
+    have : 1 * (2 * 1 + 1) ≤ n * (2 * n + 1) := Nat.mul_le_mul hn (by omega)
+    omega
+  intro u v huv
+  have hex_k : ∃ k : Fin n, u k ≠ v k :=
+    Classical.byContradiction fun hno => huv (funext fun k => Classical.byContradiction fun hne => hno ⟨k, hne⟩)
+  obtain ⟨k, hkv⟩ := hex_k
+  obtain ⟨t, ht_u, ht_v⟩ := exists_disjoint_block_s88 hn hp u v
+  obtain ⟨a, d1, d2, hd1, hd2, hne⟩ :=
+    resolves_pair_fin_pred_s88 (by omega) u v k (blockMap_s88 n p hp t)
+      (blockMap_inj_s88 n p hp t) ht_u ht_v hkv
+  refine ⟨privatePegState_s81 k ⟨a.val, by omega⟩ (blockMap_s88 n p hp t), ?_, d1, d2, hd1, hd2, hne⟩
+  unfold polyResList_s88
+  rw [List.mem_flatMap]; refine ⟨k, List.mem_finRange k, ?_⟩
+  rw [List.mem_flatMap]; refine ⟨t, List.mem_finRange t, ?_⟩
+  rw [List.mem_map]; exact ⟨a, List.mem_finRange a, rfl⟩
+
+/-- **Polynomial-Constant Metric Dimension Upper Bound (`∀ n ≥ 1, ∀ p ≥ n * (2 * n + 1)`)**:
+    Slashes the `v39.0.0` super-exponential upper bound `n * (3 * n)^n * p` all the way down to
+    polynomial **`dim(H_p^n) ≤ n * (2 * n + 1) * (p - 1)`**! -/
+theorem hanoi_metric_dim_poly_upper {p n : Nat} (hn : 1 ≤ n) (hp : n * (2 * n + 1) ≤ p) :
+    ∃ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+      R.length ≤ n * (2 * n + 1) * (p - 1) :=
+  ⟨polyResList_s88 p n hp, polyResList_s88_resolving hn hp, by rw [polyResList_s88_length]; exact Nat.le_refl _⟩
+
+/-- **Complete Polynomial-Constant Asymptotic `Θ_n(p)` Metric Dimension Sandwich (`∀ n ≥ 1, ∀ p ≥ n * (2 * n + 1)`)**:
+    `(p - 1) / n ≤ dim(H_p^n) ≤ n * (2 * n + 1) * (p - 1)`! -/
+theorem hanoi_metric_dim_poly_theta_p {p n : Nat} (hn : 1 ≤ n) (hp : n * (2 * n + 1) ≤ p) :
+    (∃ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+      R.length ≤ n * (2 * n + 1) * (p - 1)) ∧
+    (∀ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R → p - 1 ≤ n * R.length) := by
+  have hp2 : 2 ≤ p := by
+    have : 1 * (2 * 1 + 1) ≤ n * (2 * n + 1) := Nat.mul_le_mul hn (by omega)
+    omega
+  exact ⟨hanoi_metric_dim_poly_upper hn hp, fun R hR => hanoi_metric_dim_peg_swap_lower hp2 hn R hR⟩
+
+/-! ### Part 1B: Strictly-Increasing `n`-Subset Resolving Set (`∀ n ≥ 1, p ≥ 3 * n`) -/
+
+private def incSubsets_s88 : Nat → Nat → List (List Nat)
+  | _, 0 => [[]]
+  | 0, _ + 1 => []
+  | M + 1, m + 1 => (incSubsets_s88 M m).map (fun xs => xs ++ [M]) ++ incSubsets_s88 M (m + 1)
+
+private theorem incSubsets_s88_length : ∀ M m : Nat, (incSubsets_s88 M m).length = choose_s67 M m
+  | M, 0 => by simp [incSubsets_s88, choose_s67_zero_right]
+  | 0, m + 1 => by rfl
+  | M + 1, m + 1 => by
+      simp only [incSubsets_s88, choose_s67, List.length_append, List.length_map,
+        incSubsets_s88_length M m, incSubsets_s88_length M (m + 1)]
+
+private theorem choose_s67_le_two_pow_s88 : ∀ M m : Nat, choose_s67 M m ≤ 2 ^ M
+  | M, 0 => by rw [choose_s67_zero_right]; exact Nat.one_le_two_pow
+  | 0, m + 1 => by simp [choose_s67]
+  | M + 1, m + 1 => by
+      simp only [choose_s67, Nat.pow_succ]
+      have h1 := choose_s67_le_two_pow_s88 M m
+      have h2 := choose_s67_le_two_pow_s88 M (m + 1)
+      omega
+
+private theorem split_last_of_strict_inc_s88 :
+    ∀ (xs : List Nat) (M : Nat),
+      xs.Pairwise (· < ·) → (∀ x ∈ xs, x ≤ M) → M ∈ xs →
+      ∃ ys : List Nat, xs = ys ++ [M] ∧ ys.Pairwise (· < ·) ∧ (∀ y ∈ ys, y < M)
+  | [], _, _, _, hmem => by cases hmem
+  | [a], M, _, _, hmem => by
+      have ha : a = M := (by simpa using hmem : M = a).symm
+      subst ha
+      exact ⟨[], rfl, List.Pairwise.nil, fun _ h => by cases h⟩
+  | a :: b :: t, M, hpw, hle, hmem => by
+      have ⟨ha_lt, hbt_pw⟩ := List.pairwise_cons.mp hpw
+      have hab : a < b := ha_lt b (List.mem_cons_self ..)
+      have hb_le : b ≤ M := hle b (List.mem_cons_of_mem a (List.mem_cons_self ..))
+      have ha_lt_M : a < M := by omega
+      have hmem_bt : M ∈ b :: t := by
+        rcases List.mem_cons.mp hmem with rfl | hr
+        · omega
+        · exact hr
+      obtain ⟨ys, hbt_eq, hys_pw, hys_lt⟩ := split_last_of_strict_inc_s88 (b :: t) M hbt_pw
+        (fun x hx => hle x (List.mem_cons_of_mem a hx)) hmem_bt
+      refine ⟨a :: ys, by simp [hbt_eq], ?_, ?_⟩
+      · refine List.pairwise_cons.mpr ⟨fun y hy => ?_, hys_pw⟩
+        exact ha_lt y (by rw [hbt_eq]; exact List.mem_append.mpr (Or.inl hy))
+      · intro y hy
+        rcases List.mem_cons.mp hy with rfl | hyr
+        · exact ha_lt_M
+        · exact hys_lt y hyr
+
+private theorem mem_incSubsets_s88 :
+    ∀ (M m : Nat) (xs : List Nat),
+      xs.length = m → xs.Pairwise (· < ·) → (∀ x ∈ xs, x < M) → xs ∈ incSubsets_s88 M m
+  | M, 0, xs, hlen, _, _ => by
+      cases xs with
+      | nil => simp [incSubsets_s88]
+      | cons _ _ => simp at hlen
+  | 0, m + 1, xs, hlen, _, hlt => by
+      cases xs with
+      | nil => simp at hlen
+      | cons a _ => have := hlt a (List.mem_cons_self ..); omega
+  | M + 1, m + 1, xs, hlen, hpw, hlt => by
+      simp only [incSubsets_s88, List.mem_append, List.mem_map]
+      by_cases hM : M ∈ xs
+      · left
+        obtain ⟨ys, hxs_eq, hys_pw, hys_lt⟩ := split_last_of_strict_inc_s88 xs M hpw
+          (fun x hx => by have := hlt x hx; omega) hM
+        have hys_len : ys.length = m := by
+          rw [hxs_eq, List.length_append] at hlen; simp at hlen; omega
+        exact ⟨ys, mem_incSubsets_s88 M m ys hys_len hys_pw hys_lt, hxs_eq.symm⟩
+      · right
+        exact mem_incSubsets_s88 M (m + 1) xs hlen hpw (fun x hx => by
+          have h1 := hlt x hx
+          have hne : x ≠ M := fun e => hM (e ▸ hx)
+          omega)
+
+private theorem pairwise_finRange_val_s88 : ∀ M : Nat, ((List.finRange M).map Fin.val).Pairwise (· < ·) := by
+  intro M
+  have hgen : ∀ k, (List.range k).Pairwise (· < ·) := by
+    intro k; induction k with
+    | zero => exact List.Pairwise.nil
+    | succ k ih =>
+        rw [List.range_succ, List.pairwise_append]
+        refine ⟨ih, List.pairwise_singleton .., fun a ha b hb => ?_⟩
+        rw [List.mem_range] at ha
+        have hb' : b = k := by simpa using hb
+        omega
+  have heq : (List.finRange M).map Fin.val = List.range M := by
+    apply List.ext_getElem
+    · simp
+    · intro i h1 h2; simp
+  rw [heq]; exact hgen M
+
+private theorem pairwise_filter_s88 {α : Type} {R : α → α → Prop} (P : α → Bool) :
+    ∀ {xs : List α}, xs.Pairwise R → (xs.filter P).Pairwise R
+  | [], _ => List.Pairwise.nil
+  | a :: t, hpw => by
+      have ⟨ha, ht⟩ := List.pairwise_cons.mp hpw
+      cases hp : P a
+      · simp only [List.filter, hp]; exact pairwise_filter_s88 P ht
+      · simp only [List.filter, hp]
+        exact List.pairwise_cons.mpr ⟨fun y hy => ha y (List.mem_filter.mp hy).1, pairwise_filter_s88 P ht⟩
+
+private theorem pairwise_take_s88 {α : Type} {R : α → α → Prop} :
+    ∀ (n : Nat) {xs : List α}, xs.Pairwise R → (xs.take n).Pairwise R
+  | 0, _, _ => List.Pairwise.nil
+  | _ + 1, [], _ => List.Pairwise.nil
+  | n + 1, a :: t, hpw => by
+      have ⟨ha, ht⟩ := List.pairwise_cons.mp hpw
+      simp only [List.take_succ_cons]
+      exact List.pairwise_cons.mpr ⟨fun y hy => ha y (List.mem_of_mem_take hy), pairwise_take_s88 n ht⟩
+
+private theorem filter_avoid_len_s88 {M p n : Nat} (u v : State p n) :
+    M ≤ ((List.finRange M).filter (fun x =>
+      !((List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val))))).length + 2 * n := by
+  let P : Fin M → Bool := fun x =>
+    (List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val))
+  have hsplit : ∀ (xs : List (Fin M)), (xs.filter (fun x => !P x)).length + (xs.filter P).length = xs.length := by
+    intro xs; induction xs with
+    | nil => rfl
+    | cons a t ih => cases h : P a <;> simp [List.filter, h] <;> omega
+  have hs := hsplit (List.finRange M)
+  rw [List.length_finRange] at hs
+  let badVals : List Nat := (List.finRange n).map (fun i => (u i).val) ++ (List.finRange n).map (fun i => (v i).val)
+  have hbad_len : badVals.length = 2 * n := by
+    dsimp only [badVals]; rw [List.length_append, List.length_map, List.length_map, List.length_finRange]; omega
+  have hnd : (((List.finRange M).filter P).map Fin.val).Nodup :=
+    nodup_map_inj_s88 Fin.val (fun _ _ h => Fin.ext h) (nodup_filter_fin P _ (List.nodup_finRange M))
+  have hsub : ∀ z ∈ (((List.finRange M).filter P).map Fin.val), z ∈ badVals := by
+    intro z hz
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hz
+    have hpx := (List.mem_filter.mp hx).2
+    obtain ⟨i, _, hi⟩ := List.any_eq_true.mp hpx
+    rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hi
+    dsimp only [badVals]
+    rcases hi with h | h
+    · exact List.mem_append.mpr (Or.inl (List.mem_map.mpr ⟨i, List.mem_finRange i, h⟩))
+    · exact List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨i, List.mem_finRange i, h⟩))
+  have hle := nodup_length_le_of_subset _ badVals hnd hsub
+  rw [List.length_map, hbad_len] at hle
+  dsimp only [P] at hs hle
+  omega
+
+private def listToFinMap_s88 (p n : Nat) (hp : 1 ≤ p) (xs : List Nat) : Fin n → Fin p :=
+  fun i =>
+    match xs[i.val]? with
+    | some v => if h : v < p then ⟨v, h⟩ else ⟨0, hp⟩
+    | none => ⟨0, hp⟩
+
+private theorem listToFinMap_get_s88 {p n : Nat} (hp : 1 ≤ p) {xs : List Nat}
+    (hlen : xs.length = n) (hlt : ∀ x ∈ xs, x < p) (i : Fin n) :
+    (listToFinMap_s88 p n hp xs i).val = xs[i.val]'(by omega) := by
+  unfold listToFinMap_s88
+  have hget : xs[i.val]? = some (xs[i.val]'(by omega)) := List.getElem?_eq_getElem (by omega)
+  rw [hget]
+  dsimp only
+  have hmem : xs[i.val]'(by omega) ∈ xs := List.getElem_mem (by omega)
+  rw [dite_eq_left (hlt _ hmem)]
+
+private theorem pairwise_lt_getElem_inj_s88 :
+    ∀ {xs : List Nat}, xs.Pairwise (· < ·) → ∀ {i j : Nat} (hi : i < xs.length) (hj : j < xs.length),
+      xs[i]'hi = xs[j]'hj → i = j
+  | [], _, _, _, hi, _, _ => absurd hi (Nat.not_lt_zero _)
+  | a :: t, hpw, 0, 0, _, _, _ => rfl
+  | a :: t, hpw, 0, j + 1, _, hj, heq => by
+      have ⟨ha, _⟩ := List.pairwise_cons.mp hpw
+      have hmem : t[j]'(Nat.lt_of_succ_lt_succ hj) ∈ t := List.getElem_mem _
+      have hlt := ha _ hmem
+      change a = t[j]'(Nat.lt_of_succ_lt_succ hj) at heq
+      omega
+  | a :: t, hpw, i + 1, 0, hi, _, heq => by
+      have ⟨ha, _⟩ := List.pairwise_cons.mp hpw
+      have hmem : t[i]'(Nat.lt_of_succ_lt_succ hi) ∈ t := List.getElem_mem _
+      have hlt := ha _ hmem
+      change t[i]'(Nat.lt_of_succ_lt_succ hi) = a at heq
+      omega
+  | a :: t, hpw, i + 1, j + 1, hi, hj, heq =>
+      congrArg Nat.succ (pairwise_lt_getElem_inj_s88 (List.pairwise_cons.mp hpw).2
+        (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) heq)
+
+private def combResList_s88 (p n : Nat) (hn : 1 ≤ n) (hp : 3 * n ≤ p) : List (State p n) :=
+  (List.finRange n).flatMap fun k =>
+    (incSubsets_s88 (3 * n) n).flatMap fun xs =>
+      (List.finRange (p - 1)).map fun a =>
+        privatePegState_s81 k ⟨a.val, by omega⟩ (listToFinMap_s88 p n (by omega) xs)
+
+private theorem combResList_s88_length (p n : Nat) (hn : 1 ≤ n) (hp : 3 * n ≤ p) :
+    (combResList_s88 p n hn hp).length = n * choose_s67 (3 * n) n * (p - 1) := by
+  unfold combResList_s88
+  rw [length_flatMap_const_s88 (List.finRange n) _ (choose_s67 (3 * n) n * (p - 1))]
+  · rw [List.length_finRange, Nat.mul_assoc]
+  · intro k _
+    rw [length_flatMap_const_s88 (incSubsets_s88 (3 * n) n) _ (p - 1)]
+    · rw [incSubsets_s88_length]
+    · intro xs _
+      rw [List.length_map, List.length_finRange]
+
+private theorem combResList_s88_resolving {p n : Nat} (hn : 1 ≤ n) (hp : 3 * n ≤ p) :
+    IsResolvingList (HanoiAdj (p := p) (n := n)) (combResList_s88 p n hn hp) := by
+  intro u v huv
+  have hex_k : ∃ k : Fin n, u k ≠ v k :=
+    Classical.byContradiction fun hno => huv (funext fun k => Classical.byContradiction fun hne => hno ⟨k, hne⟩)
+  obtain ⟨k, hkv⟩ := hex_k
+  let Q : Fin (3 * n) → Bool := fun x =>
+    !((List.finRange n).any (fun i => decide ((u i).val = x.val) || decide ((v i).val = x.val)))
+  let avail := (List.finRange (3 * n)).filter Q
+  have hav_len : n ≤ avail.length := by
+    have h := filter_avoid_len_s88 (M := 3 * n) u v
+    dsimp only [avail, Q]; omega
+  let xs : List Nat := (avail.take n).map Fin.val
+  have hxs_len : xs.length = n := by
+    dsimp only [xs]; rw [List.length_map, List.length_take]; omega
+  have hxs_pw : xs.Pairwise (· < ·) := by
+    have hmap_flt : (avail.map Fin.val).Pairwise (· < ·) := by
+      have hgen : ∀ (ys : List (Fin (3 * n))), (ys.map Fin.val).Pairwise (· < ·) →
+          ((ys.filter Q).map Fin.val).Pairwise (· < ·) := by
+        intro ys; induction ys with
+        | nil => intro _; exact List.Pairwise.nil
+        | cons a t ih =>
+            intro hpw
+            have ⟨ha, ht⟩ := List.pairwise_cons.mp hpw
+            cases hq : Q a
+            · simp only [List.filter, hq]; exact ih ht
+            · simp only [List.filter, hq, List.map_cons]
+              refine List.pairwise_cons.mpr ⟨fun y hy => ?_, ih ht⟩
+              obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hy
+              exact ha z.val (List.mem_map.mpr ⟨z, (List.mem_filter.mp hz).1, rfl⟩)
+      exact hgen (List.finRange (3 * n)) (pairwise_finRange_val_s88 (3 * n))
+    have htake : (avail.take n).map Fin.val = (avail.map Fin.val).take n := by
+      rw [List.map_take]
+    dsimp only [xs]; rw [htake]
+    exact pairwise_take_s88 n hmap_flt
+  have hxs_lt3n : ∀ x ∈ xs, x < 3 * n := by
+    intro x hx
+    obtain ⟨z, _, rfl⟩ := List.mem_map.mp hx
+    exact z.isLt
+  have hxs_ltp : ∀ x ∈ xs, x < p := fun x hx => Nat.lt_of_lt_of_le (hxs_lt3n x hx) hp
+  have hxs_mem : xs ∈ incSubsets_s88 (3 * n) n := mem_incSubsets_s88 (3 * n) n xs hxs_len hxs_pw hxs_lt3n
+  have hxs_avoid : ∀ x ∈ xs, ∀ j : Fin n, (u j).val ≠ x ∧ (v j).val ≠ x := by
+    intro x hx j
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hx
+    have hza : z ∈ avail := List.mem_of_mem_take hz
+    have hqz : Q z = true := (List.mem_filter.mp hza).2
+    have hfl : (List.finRange n).any (fun i => decide ((u i).val = z.val) || decide ((v i).val = z.val)) = false := by
+      dsimp only [Q] at hqz
+      cases hc : (List.finRange n).any (fun i => decide ((u i).val = z.val) || decide ((v i).val = z.val))
+      · rfl
+      · rw [hc] at hqz; cases hqz
+    constructor
+    · intro heq
+      have htr : (List.finRange n).any (fun i => decide ((u i).val = z.val) || decide ((v i).val = z.val)) = true :=
+        List.any_eq_true.mpr ⟨j, List.mem_finRange j, by rw [Bool.or_eq_true, decide_eq_true_eq]; exact Or.inl heq⟩
+      rw [htr] at hfl; cases hfl
+    · intro heq
+      have htr : (List.finRange n).any (fun i => decide ((u i).val = z.val) || decide ((v i).val = z.val)) = true :=
+        List.any_eq_true.mpr ⟨j, List.mem_finRange j, by rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq]; exact Or.inr heq⟩
+      rw [htr] at hfl; cases hfl
+  let e : Fin n → Fin p := listToFinMap_s88 p n (by omega) xs
+  have he_inj : ∀ i j : Fin n, i ≠ j → e i ≠ e j := fun i j hij heq => by
+    have hv := congrArg Fin.val heq
+    dsimp only [e] at hv
+    rw [listToFinMap_get_s88 (by omega) hxs_len hxs_ltp i,
+        listToFinMap_get_s88 (by omega) hxs_len hxs_ltp j] at hv
+    exact hij (Fin.ext (pairwise_lt_getElem_inj_s88 hxs_pw (by omega) (by omega) hv))
+  have he_u : ∀ i j : Fin n, u j ≠ e i := fun i j heq => by
+    have hv := congrArg Fin.val heq
+    dsimp only [e] at hv
+    rw [listToFinMap_get_s88 (by omega) hxs_len hxs_ltp i] at hv
+    exact (hxs_avoid _ (List.getElem_mem (by omega)) j).1 hv
+  have he_v : ∀ i j : Fin n, v j ≠ e i := fun i j heq => by
+    have hv := congrArg Fin.val heq
+    dsimp only [e] at hv
+    rw [listToFinMap_get_s88 (by omega) hxs_len hxs_ltp i] at hv
+    exact (hxs_avoid _ (List.getElem_mem (by omega)) j).2 hv
+  obtain ⟨a, d1, d2, hd1, hd2, hne⟩ :=
+    resolves_pair_fin_pred_s88 (by omega) u v k e he_inj he_u he_v hkv
+  refine ⟨privatePegState_s81 k ⟨a.val, by omega⟩ e, ?_, d1, d2, hd1, hd2, hne⟩
+  unfold combResList_s88
+  rw [List.mem_flatMap]; refine ⟨k, List.mem_finRange k, ?_⟩
+  rw [List.mem_flatMap]; refine ⟨xs, hxs_mem, ?_⟩
+  rw [List.mem_map]; exact ⟨a, List.mem_finRange a, rfl⟩
+
+/-- **Single-Exponential Metric Dimension Upper Bound (`∀ n ≥ 1, ∀ p ≥ 3 * n`)**:
+    Slashes the `v39.0.0` super-exponential factor `n * (3 * n)^n` down to single-exponential
+    `n * choose_s67 (3 * n) n * (p - 1) ≤ n * 8 ^ n * (p - 1)` across ALL `p ≥ 3 * n`! -/
+theorem hanoi_metric_dim_single_exp_upper {p n : Nat} (hn : 1 ≤ n) (hp : 3 * n ≤ p) :
+    ∃ R : List (State p n),
+      IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+      R.length ≤ n * choose_s67 (3 * n) n * (p - 1) ∧
+      n * choose_s67 (3 * n) n * (p - 1) ≤ n * 8 ^ n * (p - 1) := by
+  have hc_le : choose_s67 (3 * n) n ≤ 8 ^ n := by
+    have h1 := choose_s67_le_two_pow_s88 (3 * n) n
+    have h2 : 2 ^ (3 * n) = 8 ^ n := by rw [Nat.pow_mul]
+    omega
+  refine ⟨combResList_s88 p n hn hp, combResList_s88_resolving hn hp,
+    by rw [combResList_s88_length]; exact Nat.le_refl _,
+    Nat.mul_le_mul_right (p - 1) (Nat.mul_le_mul_left n hc_le)⟩
+
+/-- **Unified 3-Regime Sharpened Metric Dimension Theorem (`∀ p ≥ 3, ∀ n ≥ 1`)**:
+    Combines the polynomial upper bound `n * (2 * n + 1) * (p - 1)` (`p ≥ n * (2 * n + 1)`),
+    the single-exponential upper bound `n * choose_s67 (3 * n) n * (p - 1)` (`p ≥ 3 * n`),
+    and the universal peg-swap lower bound `(p - 1) / n ≤ dim(H_p^n)`! -/
+theorem hanoi_metric_dim_all_pn_sharpened {p n : Nat} (hp : 3 ≤ p) (hn : 1 ≤ n) :
+    (n * (2 * n + 1) ≤ p →
+      ∃ R : List (State p n), IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+        R.length ≤ n * (2 * n + 1) * (p - 1)) ∧
+    (3 * n ≤ p →
+      ∃ R : List (State p n), IsResolvingList (HanoiAdj (p := p) (n := n)) R ∧
+        R.length ≤ n * choose_s67 (3 * n) n * (p - 1)) ∧
+    (∀ R : List (State p n), IsResolvingList (HanoiAdj (p := p) (n := n)) R → p - 1 ≤ n * R.length) :=
+  ⟨fun h => hanoi_metric_dim_poly_upper hn h,
+   fun h => let ⟨R, hR, hlen, _⟩ := hanoi_metric_dim_single_exp_upper hn h; ⟨R, hR, hlen⟩,
+   fun R hR => hanoi_metric_dim_peg_swap_lower (by omega) hn R hR⟩
+
+/-!
+## Section 1.88 (`v46.0.0`): Track 2 — Universal `(p - 2)`-Stride Bottom-Peeling Engine:
+Breaking the `3p` Super-Diagonal Barrier Across the ENTIRE Quadratic Regime (`p ≤ n ≤ p(p-1)/2`),
+All Linear Multiples (`n ≤ k * (p - 2)`), and ALL Higher Simplicial Regimes (`n ≤ simpCap (p - 3) m`)
+
+- `strideFS_s88`: Well-founded `(p - 2)`-stride Frame–Stewart recurrence.
+- `hanoi_ext_eccentricity_and_diam_stride_fs_le`: Universal ALL-`(p, n)` (`p ≥ 4, n ≥ 1`) bounds
+  `ε_{H_p^n}(extState a) ≤ strideFS_s88 p n` and `diam(H_p^n) ≤ 2 * strideFS_s88 p n`.
+- `hanoi_quadratic_regime_ecc_rad_diam_bounds`: Across the **ENTIRE quadratic regime** `p ≤ n ≤ p(p-1)/2` (`p ≥ 4`),
+  `(p - 2) * ε(extState a) ≤ 2 * n^2` and `(p - 2) * diam(H_p^n) ≤ 4 * n^2` (shattering `O(n^2) = O(p^4)`
+  down to `O(n^2 / p) = O(p^3)` with matching lower bound `4n - 2p + 1`)!
+- `hanoi_linear_k_mul_p_ecc_diam_bounds`: For **EVERY `k ≥ 1`, `2k + 2 ≤ p`, `p ≤ n ≤ k * (p - 2)`**,
+  `4n - 2p + 1 ≤ ε(extState a) ≤ 2 * k * n` and `4n - 2p + 1 ≤ diam(H_p^n) ≤ 4 * k * n`,
+  shattering the `3p` barrier to EVERY linear multiple `3p, 4p, 5p, ..., k * p`!
+- `hanoi_simplicial_regime_stride_ecc_diam_le`: For **EVERY `m ≥ 1`, `p ≥ 4`, `p ≤ n ≤ simpCap (p - 3) m`**,
+  `(p - 2) * ε(extState a) ≤ 2 ^ m * n ^ 2` and `(p - 2) * diam(H_p^n) ≤ 2 ^ (m + 1) * n ^ 2`,
+  slashing the `v18.0.0` polynomial simplicial diameter bound by a full factor of `(p - 2)` across ALL `m ≥ 1`!
+-/
+
+/-! ### Part 2A: Split-State, Peg-Skipping, Unused-Peg Pigeonhole, & 3-Phase `(p - 2)`-Stride Step -/
+
+private def splitState_s88 {p a b : Nat} (lo : State p a) (hi : State p b) : State p (a + b) :=
+  fun i => if h : i.val < a then lo ⟨i.val, h⟩ else hi ⟨i.val - a, by have := i.isLt; omega⟩
+
+private theorem splitState_lt_s88 {p a b : Nat} (lo : State p a) (hi : State p b)
+    (i : Fin (a + b)) (h : i.val < a) : splitState_s88 lo hi i = lo ⟨i.val, h⟩ := by
+  unfold splitState_s88; rw [dite_eq_left h]
+
+private theorem splitState_ge_s88 {p a b : Nat} (lo : State p a) (hi : State p b)
+    (i : Fin (a + b)) (h : ¬(i.val < a)) :
+    splitState_s88 lo hi i = hi ⟨i.val - a, by have := i.isLt; omega⟩ := by
+  unfold splitState_s88; rw [dite_eq_right h]
+
+private theorem walk_split_lo_s88 {p a b : Nat} (hi : State p b) :
+    ∀ {u v : State p a} {L : Nat}, Walk (HanoiAdj (p := p) (n := a)) u v L →
+      Walk (HanoiAdj (p := p) (n := a + b)) (splitState_s88 u hi) (splitState_s88 v hi) L
+  | _, _, 0, Walk.nil _ => Walk.nil _
+  | u, _, _ + 1, Walk.cons hadj rest => by
+      obtain ⟨d, hne, hsame, htop⟩ := hadj
+      refine Walk.cons ⟨⟨d.val, by have := d.isLt; omega⟩, ?_, ?_, ?_⟩ (walk_split_lo_s88 hi rest)
+      · rw [splitState_lt_s88 _ _ _ d.isLt, splitState_lt_s88 _ _ _ d.isLt]; exact hne
+      · intro i hi_ne
+        by_cases hlt : i.val < a
+        · rw [splitState_lt_s88 _ _ _ hlt, splitState_lt_s88 _ _ _ hlt]
+          exact hsame ⟨i.val, hlt⟩ (fun e => hi_ne (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+        · rw [splitState_ge_s88 _ _ _ hlt, splitState_ge_s88 _ _ _ hlt]
+      · intro j hj
+        have hja : j.val < a := Nat.lt_trans hj d.isLt
+        rw [splitState_lt_s88 _ _ _ hja, splitState_lt_s88 _ _ _ d.isLt, splitState_lt_s88 _ _ _ d.isLt]
+        exact htop ⟨j.val, hja⟩ hj
+
+private def skipPeg_s88 {p : Nat} (e : Fin p) (q : Fin (p - 1)) : Fin p :=
+  if q.val < e.val then ⟨q.val, by have := q.isLt; omega⟩
+  else ⟨q.val + 1, by have := q.isLt; have := e.isLt; omega⟩
+
+private theorem skipPeg_ne_s88 {p : Nat} (e : Fin p) (q : Fin (p - 1)) : skipPeg_s88 e q ≠ e := by
+  unfold skipPeg_s88
+  by_cases h : q.val < e.val
+  · rw [ite_eq_left h]; intro he; have := congrArg Fin.val he; dsimp only at this; omega
+  · rw [ite_eq_right h]; intro he; have := congrArg Fin.val he; dsimp only at this; omega
+
+private theorem skipPeg_inj_s88 {p : Nat} (e : Fin p) (q1 q2 : Fin (p - 1))
+    (h : skipPeg_s88 e q1 = skipPeg_s88 e q2) : q1 = q2 := by
+  have hv := congrArg Fin.val h; dsimp only [skipPeg_s88] at hv
+  by_cases h1 : q1.val < e.val <;> by_cases h2 : q2.val < e.val
+  · rw [ite_eq_left h1, ite_eq_left h2] at hv; dsimp only at hv; exact Fin.ext hv
+  · rw [ite_eq_left h1, ite_eq_right h2] at hv; dsimp only at hv; omega
+  · rw [ite_eq_right h1, ite_eq_left h2] at hv; dsimp only at hv; omega
+  · rw [ite_eq_right h1, ite_eq_right h2] at hv; dsimp only at hv; exact Fin.ext (by omega)
+
+private theorem skipPeg_surj_s88 {p : Nat} (e x : Fin p) (hne : x ≠ e) :
+    ∃ q : Fin (p - 1), skipPeg_s88 e q = x := by
+  have hne' : x.val ≠ e.val := fun h => hne (Fin.ext h)
+  have hx := x.isLt; have he := e.isLt
+  by_cases hlt : x.val < e.val
+  · refine ⟨⟨x.val, by omega⟩, ?_⟩
+    unfold skipPeg_s88; rw [ite_eq_left hlt]
+  · refine ⟨⟨x.val - 1, by omega⟩, ?_⟩
+    unfold skipPeg_s88; rw [ite_eq_right (by dsimp only; omega)]; exact Fin.ext (by dsimp only; omega)
+
+private theorem walk_split_hi_s88 {p a b : Nat} (e : Fin p) :
+    ∀ {u v : State (p - 1) b} {L : Nat}, Walk (HanoiAdj (p := p - 1) (n := b)) u v L →
+      Walk (HanoiAdj (p := p) (n := a + b))
+        (splitState_s88 (extState e) (fun j => skipPeg_s88 e (u j)))
+        (splitState_s88 (extState e) (fun j => skipPeg_s88 e (v j))) L
+  | _, _, 0, Walk.nil _ => Walk.nil _
+  | u, _, _ + 1, Walk.cons hadj rest => by
+      obtain ⟨d, hne, hsame, htop⟩ := hadj
+      refine Walk.cons ⟨⟨a + d.val, by have := d.isLt; omega⟩, ?_, ?_, ?_⟩ (walk_split_hi_s88 e rest)
+      · rw [splitState_ge_s88 _ _ _ (by dsimp only; omega), splitState_ge_s88 _ _ _ (by dsimp only; omega)]
+        dsimp only
+        have hfin : (⟨a + d.val - a, by have := d.isLt; omega⟩ : Fin b) = d := Fin.ext (by dsimp only; omega)
+        rw [hfin]
+        intro heq; exact hne (skipPeg_inj_s88 e _ _ heq)
+      · intro i hi_ne
+        by_cases hlt : i.val < a
+        · rw [splitState_lt_s88 _ _ _ hlt, splitState_lt_s88 _ _ _ hlt]
+        · rw [splitState_ge_s88 _ _ _ hlt, splitState_ge_s88 _ _ _ hlt]
+          have hne_d : (⟨i.val - a, by have := i.isLt; omega⟩ : Fin b) ≠ d := fun h =>
+            hi_ne (Fin.ext (by have := congrArg Fin.val h; dsimp only at this ⊢; omega))
+          exact congrArg (skipPeg_s88 e) (hsame _ hne_d)
+      · intro j hj
+        have hge_ad : ¬((⟨a + d.val, by have := d.isLt; omega⟩ : Fin (a + b)).val < a) := by dsimp only; omega
+        rw [splitState_ge_s88 _ _ ⟨a + d.val, by have := d.isLt; omega⟩ hge_ad,
+            splitState_ge_s88 _ _ ⟨a + d.val, by have := d.isLt; omega⟩ hge_ad]
+        have hfin : (⟨a + d.val - a, by have := d.isLt; omega⟩ : Fin b) = d :=
+          Fin.ext (by change a + d.val - a = d.val; omega)
+        rw [hfin]
+        by_cases hja : j.val < a
+        · rw [splitState_lt_s88 _ _ _ hja]
+          exact ⟨(skipPeg_ne_s88 e (u d)).symm, (skipPeg_ne_s88 e _).symm⟩
+        · rw [splitState_ge_s88 _ _ _ hja]
+          have hj' : j.val < a + d.val := hj
+          have hlt_d : (⟨j.val - a, by have := j.isLt; omega⟩ : Fin b).val < d.val := by dsimp only; omega
+          have ⟨h1, h2⟩ := htop ⟨j.val - a, by have := j.isLt; omega⟩ hlt_d
+          exact ⟨fun heq => h1 (skipPeg_inj_s88 e _ _ heq), fun heq => h2 (skipPeg_inj_s88 e _ _ heq)⟩
+
+private theorem exists_unused_peg_ne_s88 {p b : Nat} (hp : 4 ≤ p) (hb : b ≤ p - 2)
+    (p0 : Fin p) (vHi : State p b) :
+    ∃ e : Fin p, e ≠ p0 ∧ ∀ j : Fin b, vHi j ≠ e := by
+  let used : List (Fin p) := p0 :: (List.finRange b).map vHi
+  have hused_len : used.length = b + 1 := by
+    dsimp only [used]; rw [List.length_cons, List.length_map, List.length_finRange]
+  have hex : ∃ e : Fin p, e ∉ used := by
+    apply Classical.byContradiction
+    intro hno
+    have hall : ∀ e : Fin p, e ∈ used := fun e => Classical.byContradiction fun hne => hno ⟨e, hne⟩
+    have hle := nodup_length_le_of_subset (List.finRange p) used (List.nodup_finRange p) (fun e _ => hall e)
+    rw [List.length_finRange, hused_len] at hle
+    omega
+  obtain ⟨e, he_not⟩ := hex
+  refine ⟨e, fun heq => he_not (heq ▸ List.mem_cons_self ..), fun j heq => ?_⟩
+  exact he_not (List.mem_cons_of_mem p0 (List.mem_map.mpr ⟨j, List.mem_finRange j, heq⟩))
+
+private theorem hanoi_ext_to_any_stride_step_s88 {p a b E : Nat} (hp : 4 ≤ p)
+    (_ha : 1 ≤ a) (hb1 : 1 ≤ b) (hb2 : b ≤ p - 2)
+    (hIH : ∀ (q0 : Fin p) (vLo : State p a), ∃ L, L ≤ E ∧ Walk (HanoiAdj (p := p) (n := a)) (extState q0) vLo L)
+    (p0 : Fin p) (v : State p (a + b)) :
+    ∃ L, L ≤ frameStewart p a + (2 * b - 1) + E ∧
+      Walk (HanoiAdj (p := p) (n := a + b)) (extState p0) v L := by
+  let vLo : State p a := fun i => v ⟨i.val, by omega⟩
+  let vHi : State p b := fun j => v ⟨a + j.val, by omega⟩
+  have hv_eq : v = splitState_s88 vLo vHi := funext fun i => by
+    by_cases hlt : i.val < a
+    · rw [splitState_lt_s88 vLo vHi i hlt]
+    · rw [splitState_ge_s88 vLo vHi i hlt]; dsimp only [vHi]
+      exact congrArg v (Fin.ext (by dsimp only; omega))
+  have hext_eq : (extState p0 : State p (a + b)) = splitState_s88 (extState p0) (extState p0) := funext fun i => by
+    by_cases hlt : i.val < a
+    · rw [splitState_lt_s88 _ _ i hlt]; rfl
+    · rw [splitState_ge_s88 _ _ i hlt]; rfl
+  obtain ⟨e, he_ne0, he_unused⟩ := exists_unused_peg_ne_s88 hp hb2 p0 vHi
+  -- Phase 1: Move top `a` discs `ext p0 -> ext e` in `frameStewart p a` moves
+  have hw1_lo := hanoi_frame_stewart_upper (p := p) (n := a) (by omega) p0 e he_ne0.symm
+  have hw1 := walk_split_lo_s88 (extState p0 : State p b) hw1_lo
+  -- Phase 2: Move bottom `b` discs `ext p0 -> vHi` in `H_{p-1}^b` (`b < p - 1`, cost `≤ 2 * b - 1`)
+  let q0' : Fin (p - 1) := Classical.choose (skipPeg_surj_s88 e p0 he_ne0.symm)
+  let s1 : State (p - 1) b := extState q0'
+  let s2 : State (p - 1) b := fun j => Classical.choose (skipPeg_surj_s88 e (vHi j) (he_unused j))
+  have hs1 : (fun j => skipPeg_s88 e (s1 j)) = (extState p0 : State p b) :=
+    funext fun _ => Classical.choose_spec (skipPeg_surj_s88 e p0 he_ne0.symm)
+  have hs2 : (fun j => skipPeg_s88 e (s2 j)) = vHi :=
+    funext fun j => Classical.choose_spec (skipPeg_surj_s88 e (vHi j) (he_unused j))
+  obtain ⟨L2, hL2, hw2_m⟩ := hanoi_walk_le_of_lt_p b (p - 1) hb1 (by omega) s1 s2
+  have hw2 : Walk (HanoiAdj (p := p) (n := a + b))
+      (splitState_s88 (extState e) (extState p0)) (splitState_s88 (extState e) vHi) L2 := by
+    have h := walk_split_hi_s88 (a := a) e hw2_m
+    rwa [hs1, hs2] at h
+  -- Phase 3: Route top `a` discs `ext e -> vLo` in `H_p^a` (`≤ E` moves)
+  obtain ⟨L3, hL3, hw3_lo⟩ := hIH e vLo
+  have hw3 := walk_split_lo_s88 vHi hw3_lo
+  have hwall := Walk.trans (Walk.trans hw1 hw2) hw3
+  rw [← hext_eq, ← hv_eq] at hwall
+  exact ⟨frameStewart p a + L2 + L3, by omega, hwall⟩
+
+/-! ### Part 2B: Universal `(p - 2)`-Stride Function `strideFS_s88` & All-`(p, n)` Bounds -/
+
+/-- Universal `(p - 2)`-stride Frame–Stewart eccentricity upper bound (`4 ≤ p`). -/
+def strideFS_s88 (p n : Nat) : Nat :=
+  if hp : 4 ≤ p then
+    if h1 : n < p then 2 * n - 1
+    else if h2 : n ≤ 2 * p - 2 then 4 * n - 2 * p + 1
+    else frameStewart p (n - (p - 2)) + (2 * p - 5) + strideFS_s88 p (n - (p - 2))
+  else 0
+termination_by n
+decreasing_by omega
+
+private theorem strideFS_s88_lt_p {p n : Nat} (hp : 4 ≤ p) (h1 : n < p) :
+    strideFS_s88 p n = 2 * n - 1 := by
+  rw [strideFS_s88]; simp only [hp, h1, ↓reduceDIte]
+
+private theorem strideFS_s88_band {p n : Nat} (hp : 4 ≤ p) (h1 : p ≤ n) (h2 : n ≤ 2 * p - 2) :
+    strideFS_s88 p n = 4 * n - 2 * p + 1 := by
+  rw [strideFS_s88]
+  have hn1 : ¬(n < p) := by omega
+  simp only [hp, hn1, h2, ↓reduceDIte]
+
+private theorem strideFS_s88_step {p n : Nat} (hp : 4 ≤ p) (hgt : 2 * p - 2 < n) :
+    strideFS_s88 p n = frameStewart p (n - (p - 2)) + (2 * p - 5) + strideFS_s88 p (n - (p - 2)) := by
+  rw [strideFS_s88]
+  have hn1 : ¬(n < p) := by omega
+  have hn2 : ¬(n ≤ 2 * p - 2) := by omega
+  simp only [hp, hn1, hn2, ↓reduceDIte]
+
+private theorem hanoi_ext_to_any_stride_fs_le_s88 {p : Nat} (hp : 4 ≤ p) :
+    ∀ (n : Nat) (_hn : 1 ≤ n) (p0 : Fin p) (v : State p n),
+      ∃ L, L ≤ strideFS_s88 p n ∧ Walk (HanoiAdj (p := p) (n := n)) (extState p0) v L := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+      intro hn p0 v
+      by_cases h1 : n < p
+      · rw [strideFS_s88_lt_p hp h1]
+        exact hanoi_walk_le_of_lt_p n p hn h1 (extState p0) v
+      · by_cases h2 : n ≤ 2 * p - 2
+        · rw [strideFS_s88_band hp (by omega) h2]
+          obtain ⟨d, hd, hdle⟩ := (hanoi_ext_eccentricity_band_exact hp (by omega) h2 p0).1 v
+          exact ⟨d, hdle, Walk.symm hanoiAdj_symm hd.1⟩
+        · have hgt : 2 * p - 2 < n := by omega
+          rw [strideFS_s88_step hp hgt]
+          have hsub_eq : n = (n - (p - 2)) + (p - 2) := by omega
+          have ha_pos : 1 ≤ n - (p - 2) := by omega
+          have ha_lt : n - (p - 2) < n := by omega
+          have hIH_a : ∀ (q0 : Fin p) (vLo : State p (n - (p - 2))),
+              ∃ L, L ≤ strideFS_s88 p (n - (p - 2)) ∧
+                Walk (HanoiAdj (p := p) (n := n - (p - 2))) (extState q0) vLo L :=
+            ih (n - (p - 2)) ha_lt ha_pos
+          have hb_eq : 2 * (p - 2) - 1 = 2 * p - 5 := by omega
+          rw [← hb_eq]
+          generalize ha_def : n - (p - 2) = a at hsub_eq ha_pos hIH_a ⊢
+          subst hsub_eq
+          exact hanoi_ext_to_any_stride_step_s88 hp ha_pos (by omega) (Nat.le_refl (p - 2)) hIH_a p0 v
+
+/-- **Universal ALL-`(p, n)` `(p - 2)`-Stride Extreme Eccentricity & Diameter Bounds (`∀ p ≥ 4, ∀ n ≥ 1`)**:
+    For EVERY `p ≥ 4`, `n ≥ 1`, and extreme vertex `extState a`,
+    `ε_{H_p^n}(extState a) ≤ strideFS_s88 p n` and `diam(H_p^n) ≤ 2 * strideFS_s88 p n`! -/
+theorem hanoi_ext_eccentricity_and_diam_stride_fs_le {p n : Nat} (hp : 4 ≤ p) (hn : 1 ≤ n) (a : Fin p) :
+    (∀ v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) v d ∧ d ≤ strideFS_s88 p n) ∧
+    (∀ u v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ d ≤ 2 * strideFS_s88 p n) := by
+  constructor
+  · intro v
+    obtain ⟨L, hL, hw⟩ := hanoi_ext_to_any_stride_fs_le_s88 hp n hn a v
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk L hw
+    exact ⟨d, hd, by omega⟩
+  · intro u v
+    obtain ⟨L1, hL1, hw1⟩ := hanoi_ext_to_any_stride_fs_le_s88 hp n hn a u
+    obtain ⟨L2, hL2, hw2⟩ := hanoi_ext_to_any_stride_fs_le_s88 hp n hn a v
+    have hwall := Walk.trans (Walk.symm hanoiAdj_symm hw1) hw2
+    obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk (L1 + L2) hwall
+    exact ⟨d, hd, by omega⟩
+
+/-! ### Part 2C: Entire Quadratic Regime (`p ≤ n ≤ p(p-1)/2`), All Linear Multiples `k*(p-2)`, & All Simplicial Regimes -/
+
+private theorem add_sq_s88 (x y : Nat) : (x + y) ^ 2 = x ^ 2 + 2 * x * y + y ^ 2 := by
+  rw [Nat.pow_two, Nat.pow_two, Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add,
+      Nat.mul_comm y x, Nat.two_mul, Nat.add_mul]
+  omega
+
+private theorem strideFS_base_mul_le_s88 {p n : Nat} (hp : 4 ≤ p) (hpn : p ≤ n) :
+    (p - 2) * (4 * n - 2 * p + 1) ≤ 2 * n ^ 2 := by
+  let b := p - 2
+  let d := n - b
+  have hnb : n = b + d := by dsimp only [b, d]; omega
+  have h2p : 2 * p = 2 * b + 4 := by dsimp only [b]; omega
+  have h4 : 4 * n - 2 * p + 1 = 2 * b + 4 * d - 3 := by omega
+  have hsq : 2 * n ^ 2 = 2 * b ^ 2 + 4 * b * d + 2 * d ^ 2 := by
+    rw [hnb, add_sq_s88, Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc 2 (2 * b) d, ← Nat.mul_assoc 2 2 b]
+  have hmul : b * (2 * b + 4 * d - 3) + 3 * b = 2 * b ^ 2 + 4 * b * d := by
+    have hge : 3 ≤ 2 * b + 4 * d := by dsimp only [b]; omega
+    calc b * (2 * b + 4 * d - 3) + 3 * b
+        = b * (2 * b + 4 * d - 3) + b * 3 := by rw [Nat.mul_comm 3 b]
+      _ = b * (2 * b + 4 * d - 3 + 3) := (Nat.mul_add ..).symm
+      _ = b * (2 * b + 4 * d) := by rw [Nat.sub_add_cancel hge]
+      _ = 2 * b ^ 2 + 4 * b * d := by
+            rw [Nat.mul_add, Nat.pow_two, Nat.mul_left_comm b 2 b, Nat.mul_left_comm b 4 d, Nat.mul_assoc 4 b d]
+  rw [show p - 2 = b by rfl, h4, hsq]
+  omega
+
+private theorem strideFS_quadratic_mul_le_s88 {p : Nat} (hp : 4 ≤ p) :
+    ∀ (n : Nat), p ≤ n → n ≤ p * (p - 1) / 2 → (p - 2) * strideFS_s88 p n ≤ 2 * n ^ 2 := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+      intro hpn hquad
+      by_cases h2 : n ≤ 2 * p - 2
+      · rw [strideFS_s88_band hp hpn h2]
+        exact strideFS_base_mul_le_s88 hp hpn
+      · have hgt : 2 * p - 2 < n := by omega
+        rw [strideFS_s88_step hp hgt]
+        let b := p - 2
+        let a := n - b
+        have hna : n = a + b := by dsimp only [a, b]; omega
+        have hap : p ≤ a := by dsimp only [a, b]; omega
+        have ha_lt : a < n := by dsimp only [a, b]; omega
+        have ha_quad : a ≤ p * (p - 1) / 2 := by omega
+        have hfs := frameStewart_le_quadratic (by omega : 3 ≤ p) hap ha_quad
+        have hih : b * strideFS_s88 p a ≤ 2 * a ^ 2 := ih a ha_lt hap ha_quad
+        have hstep_le : frameStewart p a + (2 * p - 5) ≤ 4 * a := by omega
+        have hmul1 : b * (frameStewart p a + (2 * p - 5)) ≤ 4 * a * b := by
+          calc b * (frameStewart p a + (2 * p - 5))
+              ≤ b * (4 * a) := Nat.mul_le_mul_left b hstep_le
+            _ = 4 * a * b := by rw [Nat.mul_comm b (4 * a)]
+        have hsq : 2 * n ^ 2 = 2 * a ^ 2 + 4 * a * b + 2 * b ^ 2 := by
+          rw [hna, add_sq_s88, Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc 2 (2 * a) b, ← Nat.mul_assoc 2 2 a]
+        change b * (frameStewart p a + (2 * p - 5) + strideFS_s88 p a) ≤ 2 * n ^ 2
+        rw [Nat.mul_add, hsq]
+        omega
+
+private theorem strideFS_simplicial_mul_le_s88 {p m : Nat} (hp : 4 ≤ p) (hm : 1 ≤ m) :
+    ∀ (n : Nat), p ≤ n → n ≤ simpCap (p - 3) m → (p - 2) * strideFS_s88 p n ≤ 2 ^ m * n ^ 2 := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+      intro hpn hcap
+      have h2m_ge2 : 2 ≤ 2 ^ m := by
+        calc 2 = 2 ^ 1 := (Nat.pow_one 2).symm
+          _ ≤ 2 ^ m := Nat.pow_le_pow_right (by decide) hm
+      by_cases h2 : n ≤ 2 * p - 2
+      · rw [strideFS_s88_band hp hpn h2]
+        exact Nat.le_trans (strideFS_base_mul_le_s88 hp hpn) (Nat.mul_le_mul_right (n ^ 2) h2m_ge2)
+      · have hgt : 2 * p - 2 < n := by omega
+        rw [strideFS_s88_step hp hgt]
+        let b := p - 2
+        let a := n - b
+        have hna : n = a + b := by dsimp only [a, b]; omega
+        have hap : p ≤ a := by dsimp only [a, b]; omega
+        have ha_lt : a < n := by dsimp only [a, b]; omega
+        have ha_cap : a ≤ simpCap (p - 3) m := by omega
+        have hfs := frameStewart_le_simplicial (p := p) (m := m) (n := a) (by omega) (by omega) ha_cap
+        have hih : b * strideFS_s88 p a ≤ 2 ^ m * a ^ 2 := ih a ha_lt hap ha_cap
+        have h2p5 : 2 * p - 5 ≤ 2 * b := by dsimp only [b]; omega
+        have hstep_le : frameStewart p a + (2 * p - 5) ≤ 2 ^ (m + 1) * a + 2 * b := by omega
+        have hmul1 : b * (frameStewart p a + (2 * p - 5)) ≤ 2 ^ (m + 1) * a * b + 2 * b ^ 2 := by
+          calc b * (frameStewart p a + (2 * p - 5))
+              ≤ b * (2 ^ (m + 1) * a + 2 * b) := Nat.mul_le_mul_left b hstep_le
+            _ = b * (2 ^ (m + 1) * a) + b * (2 * b) := Nat.mul_add ..
+            _ = 2 ^ (m + 1) * a * b + 2 * b ^ 2 := by
+                  rw [Nat.mul_comm b (2 ^ (m + 1) * a), Nat.pow_two, Nat.mul_left_comm b 2 b, Nat.mul_assoc]
+        have h2b2 : 2 * b ^ 2 ≤ 2 ^ m * b ^ 2 := Nat.mul_le_mul_right (b ^ 2) h2m_ge2
+        have h2m1 : 2 ^ m * (2 * a * b) = 2 ^ (m + 1) * a * b := by
+          rw [Nat.pow_succ]; simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+        have hsq : 2 ^ m * n ^ 2 = 2 ^ m * a ^ 2 + 2 ^ (m + 1) * a * b + 2 ^ m * b ^ 2 := by
+          rw [hna, add_sq_s88, Nat.mul_add, Nat.mul_add, h2m1]
+        change b * (frameStewart p a + (2 * p - 5) + strideFS_s88 p a) ≤ 2 ^ m * n ^ 2
+        rw [Nat.mul_add, hsq]
+        omega
+
+/-- **ENTIRE Quadratic Regime Extreme Eccentricity & Diameter Bounds (`∀ p ≥ 4, ∀ p ≤ n ≤ p(p-1)/2`)**:
+    Shatters the `O(n^2) = O(p^4)` `sumFS` barrier across the ENTIRE quadratic regime down to
+    **`O(n^2 / p) = O(p^3)`** (`(p - 2) * ε(ext_a) ≤ 2 * n^2`, `(p - 2) * diam ≤ 4 * n^2`)
+    with matching exact lower bound `4n - 2p + 1`! -/
+theorem hanoi_quadratic_regime_ecc_rad_diam_bounds {p n : Nat} (hp : 4 ≤ p)
+    (hpn : p ≤ n) (hquad : n ≤ p * (p - 1) / 2) (a : Fin p) :
+    (∀ v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) v d ∧ (p - 2) * d ≤ 2 * n ^ 2) ∧
+    (∀ u v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ (p - 2) * d ≤ 4 * n ^ 2) ∧
+    (∃ v : State p n, HasDist (HanoiAdj (p := p) (n := n)) (extState a) v (4 * n - 2 * p + 1)) := by
+  have hstr := strideFS_quadratic_mul_le_s88 hp n hpn hquad
+  have hall := hanoi_ext_eccentricity_and_diam_stride_fs_le hp (by omega : 1 ≤ n) a
+  refine ⟨fun v => ?_, fun u v => ?_, ?_⟩
+  · obtain ⟨d, hd, hdle⟩ := hall.1 v
+    exact ⟨d, hd, Nat.le_trans (Nat.mul_le_mul_left (p - 2) hdle) hstr⟩
+  · obtain ⟨d, hd, hdle⟩ := hall.2 u v
+    have hmul : (p - 2) * (2 * strideFS_s88 p n) ≤ 4 * n ^ 2 := by
+      rw [Nat.mul_left_comm]
+      have h1 := Nat.mul_le_mul_left 2 hstr
+      rw [← Nat.mul_assoc 2 2] at h1
+      exact h1
+    exact ⟨d, hd, Nat.le_trans (Nat.mul_le_mul_left (p - 2) hdle) hmul⟩
+  · let b : Fin p := if a.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+    have hab : a ≠ b := by
+      intro e; have hv := congrArg Fin.val e; dsimp only [b] at hv
+      by_cases h0 : a.val = 0
+      · rw [ite_eq_left h0] at hv; dsimp only at hv; omega
+      · rw [ite_eq_right h0] at hv; dsimp only at hv; omega
+    exact ⟨extState b, hanoi_ext_dist_exact_quadratic (by omega) hpn hquad a b hab⟩
+
+/-- **Universal Linear Diameter & Extreme Eccentricity Across EVERY Linear Multiple `k * (p - 2)` (`∀ k ≥ 1`)**:
+    Completely shatters the `3p` barrier to `3p, 4p, 5p, ..., k * p` for EVERY `k ≥ 1`:
+    for ALL `2k + 2 ≤ p` and `p ≤ n ≤ k * (p - 2)`,
+    `4n - 2p + 1 ≤ ε(extState a) ≤ 2 * k * n` and `4n - 2p + 1 ≤ diam(H_p^n) ≤ 4 * k * n`! -/
+theorem hanoi_linear_k_mul_p_ecc_diam_bounds {p n k : Nat} (hk : 1 ≤ k)
+    (hp : 2 * k + 2 ≤ p) (hpn : p ≤ n) (hnk : n ≤ k * (p - 2)) (a : Fin p) :
+    (∀ v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) v d ∧ d ≤ 2 * k * n) ∧
+    (∀ u v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ d ≤ 4 * k * n) ∧
+    (∃ v : State p n, HasDist (HanoiAdj (p := p) (n := n)) (extState a) v (4 * n - 2 * p + 1)) := by
+  have hp4 : 4 ≤ p := by omega
+  have hquad : n ≤ p * (p - 1) / 2 := by
+    have h2 : 2 * n ≤ p * (p - 1) := by
+      have h1 : 2 * (k * (p - 2)) ≤ (p - 2) * (p - 2) := by
+        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right (p - 2) (by omega)
+      have h3 : (p - 2) * (p - 2) ≤ p * (p - 1) := Nat.mul_le_mul (by omega) (by omega)
+      omega
+    omega
+  obtain ⟨hecc, hdiam, hlb⟩ := hanoi_quadratic_regime_ecc_rad_diam_bounds hp4 hpn hquad a
+  have hmul_n : 2 * n ^ 2 ≤ (p - 2) * (2 * k * n) := by
+    calc 2 * n ^ 2 = 2 * n * n := by rw [Nat.pow_two, Nat.mul_assoc]
+      _ ≤ 2 * (k * (p - 2)) * n := Nat.mul_le_mul_right n (Nat.mul_le_mul_left 2 hnk)
+      _ = (p - 2) * (2 * k * n) := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  have hmul_n2 : 4 * n ^ 2 ≤ (p - 2) * (4 * k * n) := by
+    calc 4 * n ^ 2 = 4 * n * n := by rw [Nat.pow_two, Nat.mul_assoc]
+      _ ≤ 4 * (k * (p - 2)) * n := Nat.mul_le_mul_right n (Nat.mul_le_mul_left 4 hnk)
+      _ = (p - 2) * (4 * k * n) := by simp only [Nat.mul_assoc, Nat.mul_left_comm, Nat.mul_comm]
+  refine ⟨fun v => ?_, fun u v => ?_, hlb⟩
+  · obtain ⟨d, hd, hle⟩ := hecc v
+    exact ⟨d, hd, Nat.le_of_mul_le_mul_left (Nat.le_trans hle hmul_n) (by omega : 0 < p - 2)⟩
+  · obtain ⟨d, hd, hle⟩ := hdiam u v
+    exact ⟨d, hd, Nat.le_of_mul_le_mul_left (Nat.le_trans hle hmul_n2) (by omega : 0 < p - 2)⟩
+
+/-- **ALL Higher Simplicial Regimes Factor-`(p - 2)` Improvement (`∀ m ≥ 1, ∀ p ≥ 4, ∀ p ≤ n ≤ simpCap (p - 3) m`)**:
+    Slashes the `v18.0.0` polynomial simplicial diameter bound `2^(m+1) * n^2` by a full factor of `(p - 2)`
+    across EVERY simplicial dimension `m ≥ 1`:
+    `(p - 2) * ε(extState a) ≤ 2^m * n^2` and `(p - 2) * diam(H_p^n) ≤ 2^(m+1) * n^2`! -/
+theorem hanoi_simplicial_regime_stride_ecc_diam_le {p m n : Nat} (hm : 1 ≤ m) (hp : 4 ≤ p)
+    (hpn : p ≤ n) (hcap : n ≤ simpCap (p - 3) m) (a : Fin p) :
+    (∀ v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) (extState a) v d ∧
+      (p - 2) * d ≤ 2 ^ m * n ^ 2) ∧
+    (∀ u v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧
+      (p - 2) * d ≤ 2 ^ (m + 1) * n ^ 2) := by
+  have hstr := strideFS_simplicial_mul_le_s88 hp hm n hpn hcap
+  have hall := hanoi_ext_eccentricity_and_diam_stride_fs_le hp (by omega : 1 ≤ n) a
+  constructor
+  · intro v
+    obtain ⟨d, hd, hdle⟩ := hall.1 v
+    exact ⟨d, hd, Nat.le_trans (Nat.mul_le_mul_left (p - 2) hdle) hstr⟩
+  · intro u v
+    obtain ⟨d, hd, hdle⟩ := hall.2 u v
+    have hmul : (p - 2) * (2 * strideFS_s88 p n) ≤ 2 ^ (m + 1) * n ^ 2 := by
+      rw [Nat.mul_left_comm]
+      have h1 := Nat.mul_le_mul_left 2 hstr
+      rw [← Nat.mul_assoc 2 (2 ^ m), show 2 * 2 ^ m = 2 ^ (m + 1) by rw [Nat.pow_succ, Nat.mul_comm]] at h1
+      exact h1
+    exact ⟨d, hd, Nat.le_trans (Nat.mul_le_mul_left (p - 2) hdle) hmul⟩
 end HanoiSierpinski

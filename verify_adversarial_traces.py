@@ -4825,6 +4825,65 @@ def main():
     s87_korf_ecc_and_linear_diam_3p_checks = {"s87_korf_ecc_and_linear_diam_3p": _verify_s87_korf_ecc_and_linear_diam_3p()}
     res["s87_korf_ecc_and_linear_diam_3p"] = all(s87_korf_ecc_and_linear_diam_3p_checks.values())
 
+    # 123. Section 1.88 Track 1 (v46.0.0): Super-exponential collapse of universal Hanoi metric dimension
+    #      upper bound to polynomial n*(2n+1)*(p-1) (p >= n*(2n+1)) and single-exponential n*C(3n,n)*(p-1) (p >= 3n).
+    def _verify_s88_poly_metric_dim():
+        import math
+        for n_val in range(1, 15):
+            c3n = math.comb(3 * n_val, n_val)
+            if not (c3n <= 8 ** n_val and c3n <= (3 * n_val) ** n_val):
+                return False
+            p_poly = n_val * (2 * n_val + 1)
+            poly_ub = n_val * (2 * n_val + 1) * (p_poly - 1)
+            old_ub = n_val * ((3 * n_val) ** n_val) * p_poly
+            if not (poly_ub <= old_ub):
+                return False
+            if n_val >= 3 and not (poly_ub < n_val * c3n * (p_poly - 1)):
+                return False
+        return True
+
+    # 124. Section 1.88 Track 2 (v46.0.0): Universal (p-2)-stride bottom-peeling engine breaking the 3p
+    #      barrier across the entire quadratic regime p <= n <= C(p,2), all linear multiples k*(p-2),
+    #      and all higher simplicial regimes n <= simpCap(p-3, m).
+    def _verify_s88_stride_quadratic_simplicial_diam():
+        def fs_quad(p, n):
+            if n == 0:
+                return 0
+            if n < p:
+                return 2 * n - 1
+            return 4 * n - 2 * p + 1
+
+        def stride_fs_quad(p, n):
+            if n < p:
+                return 2 * n - 1
+            if n <= 2 * p - 2:
+                return 4 * n - 2 * p + 1
+            a = n - (p - 2)
+            return fs_quad(p, a) + (2 * p - 5) + stride_fs_quad(p, a)
+
+        for p_val in range(4, 55):
+            hi_q = p_val * (p_val - 1) // 2
+            for n_val in range(p_val, hi_q + 1):
+                s = stride_fs_quad(p_val, n_val)
+                if not ((p_val - 2) * s <= 2 * n_val * n_val):
+                    return False
+                if not (4 * n_val - 2 * p_val + 1 <= s):
+                    return False
+            for k_val in range(1, (p_val - 2) // 2 + 1):
+                n_max = k_val * (p_val - 2)
+                if not (n_max <= hi_q):
+                    return False
+                if n_max >= p_val:
+                    s = stride_fs_quad(p_val, n_max)
+                    if not (s <= 2 * k_val * n_max):
+                        return False
+        return True
+
+    s88_poly_metric_dim_checks = {"s88_poly_metric_dim": _verify_s88_poly_metric_dim()}
+    res["s88_poly_metric_dim"] = all(s88_poly_metric_dim_checks.values())
+    s88_stride_quadratic_simplicial_diam_checks = {"s88_stride_quadratic_simplicial_diam": _verify_s88_stride_quadratic_simplicial_diam()}
+    res["s88_stride_quadratic_simplicial_diam"] = all(s88_stride_quadratic_simplicial_diam_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -5475,6 +5534,14 @@ def main():
         "hanoi_ext_eccentricity_3p_minus_sqrt_bounds",
         "hanoi_diameter_k_band_bounds",
         "hanoi_diameter_3p_minus_sqrt_bounds",
+        "hanoi_metric_dim_poly_upper",
+        "hanoi_metric_dim_poly_theta_p",
+        "hanoi_metric_dim_single_exp_upper",
+        "hanoi_metric_dim_all_pn_sharpened",
+        "hanoi_ext_eccentricity_and_diam_stride_fs_le",
+        "hanoi_quadratic_regime_ecc_rad_diam_bounds",
+        "hanoi_linear_k_mul_p_ecc_diam_bounds",
+        "hanoi_simplicial_regime_stride_ecc_diam_le",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -5587,6 +5654,8 @@ def main():
                        "s86_general_k_superdiag_3p_band": s86_general_k_superdiag_3p_band_checks,
                        "s87_quadratic_chi_d_and_linear_err_dom": s87_quadratic_chi_d_and_linear_err_dom_checks,
                        "s87_korf_ecc_and_linear_diam_3p": s87_korf_ecc_and_linear_diam_3p_checks,
+                       "s88_poly_metric_dim": s88_poly_metric_dim_checks,
+                       "s88_stride_quadratic_simplicial_diam": s88_stride_quadratic_simplicial_diam_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,
