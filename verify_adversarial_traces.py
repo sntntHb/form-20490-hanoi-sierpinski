@@ -4716,6 +4716,58 @@ def main():
     s85_prime_gap_and_chi_d_n4_checks = {"s85_prime_gap_and_chi_d_n4": _verify_s85_prime_gap_and_chi_d_n4()}
     res["s85_prime_gap_and_chi_d_n4"] = all(s85_prime_gap_and_chi_d_n4_checks.values())
 
+    # 119. Section 1.86 Track 1 (v44.0.0): Sharpened O(q^2)*p^{q-1} prime Hamming-Latin domination
+    #      and degree-3 (cubic!) universal all-n chi_d(H_p^n) = gamma(H_p^n) + p (p >= 15 n^3).
+    def _verify_s86_cubic_chi_d_and_sharp_dom():
+        import math
+        def is_p(k):
+            return k >= 2 and all(k % d != 0 for d in range(2, math.isqrt(k) + 1))
+        for n_val in range(6, 201):
+            ok = False
+            for q in range(3, n_val):
+                if not is_p(q):
+                    continue
+                M = (2 * n_val - 1) * q - n_val * n_val
+                lhs = (n_val ** 2) * (2 * q * q + 4 * q * ((q + 1) ** 2) + q)
+                if M > 0 and lhs < M * 15 * (n_val ** 3):
+                    ok = True
+                    break
+            if not ok:
+                return False
+        for n_val in range(6, 40):
+            if not any(
+                q < n_val and ((2 * n_val - 1) * q - n_val * n_val) > 0 and
+                (n_val ** 2) * (2 * q * q + 4 * q * ((q + 1) ** 2) + q) < ((2 * n_val - 1) * q - n_val * n_val) * 15 * (n_val ** 3)
+                for q in (5, 7, 11, 13, 19, 29)
+            ):
+                return False
+        return True
+
+    # 120. Section 1.86 Track 2 (v44.0.0): 3-parameter k-disc multi-slide super-diagonal radius band
+    #      and full asymptotic [2p, 3p - 2*sqrt(p) - 3] radius & non-self-centeredness.
+    def _verify_s86_general_k_superdiag_3p_band():
+        import math
+        for p_val in range(16, 105):
+            k_val = math.isqrt(p_val)
+            if not (1 <= k_val and 3 * k_val + 3 <= p_val):
+                return False
+            hi_n = 3 * p_val - 2 * k_val - 3
+            for n_val in range(2 * p_val, hi_n + 1):
+                r_val = n_val - 2 * p_val
+                if not ((k_val + 1) * r_val <= k_val * p_val - k_val * k_val - k_val - 2):
+                    return False
+                if p_val >= 64:
+                    ub = (11 * p_val) // 2 + 4 * r_val + 3 * k_val + 8
+                    phi = 4 * n_val - 2 * p_val + 1
+                    if not (ub < phi and n_val <= p_val * (p_val - 1) // 2):
+                        return False
+        return True
+
+    s86_cubic_chi_d_and_sharp_dom_checks = {"s86_cubic_chi_d_and_sharp_dom": _verify_s86_cubic_chi_d_and_sharp_dom()}
+    res["s86_cubic_chi_d_and_sharp_dom"] = all(s86_cubic_chi_d_and_sharp_dom_checks.values())
+    s86_general_k_superdiag_3p_band_checks = {"s86_general_k_superdiag_3p_band": _verify_s86_general_k_superdiag_3p_band()}
+    res["s86_general_k_superdiag_3p_band"] = all(s86_general_k_superdiag_3p_band_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -5348,6 +5400,16 @@ def main():
         "prime_gap_three_halves",
         "hanoi_dom_universal_three_over_2n",
         "dominator_chromatic_hanoi_all_n_exact_ge_10n4",
+        # Section 1.86 (v44.0.0)
+        "hanoi_prime_hamming_latin_dom_sharp",
+        "hanoi_prime_dom_asymp_one_over_q_sharp",
+        "hanoi_dom_universal_three_over_2n_sharp",
+        "dominator_chromatic_hanoi_all_n_exact_ge_15n3",
+        "hanoi_superdiag_k_band_radius_le",
+        "hanoi_superdiag_k_band_not_self_centered",
+        "hanoi_superdiag_3p_minus_sqrt_radius_le",
+        "hanoi_superdiag_3p_minus_sqrt_not_self_centered",
+        "hanoi_self_centered_le_3p_minus_sqrt_iff",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -5456,6 +5518,8 @@ def main():
                        "s84_h4_all_n_total": s84_h4_all_n_total_checks,
                        "s84_superdiag_5p_div_2": s84_superdiag_5p_div_2_checks,
                        "s85_prime_gap_and_chi_d_n4": s85_prime_gap_and_chi_d_n4_checks,
+                       "s86_cubic_chi_d_and_sharp_dom": s86_cubic_chi_d_and_sharp_dom_checks,
+                       "s86_general_k_superdiag_3p_band": s86_general_k_superdiag_3p_band_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

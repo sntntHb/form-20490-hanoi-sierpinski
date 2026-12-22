@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Hanson Primorial Bound, 3/2 Prime-Gap Theorem, (3/(2n)) Universal Domination, Degree-4 All-n chi_d(H_p^n) (p>=10n^4), Complete All-n H_4^n Type-1 Total Coloring, & 2p<=n<=(5p-4)/2 Radius Band (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Cubic All-n chi_d(H_p^n) (p>=15n^3), O(q^2)*p^{q-1} Prime Hamming-Latin Domination, & 3-Parameter k-Disc [2p, 3p-2*sqrt(p)-3] Super-Diagonal Radius Band (FORM-20490)"
 type: software
 authors:
   - alias: "sntntHb"
-version: "43.0.0"
+version: "44.0.0"
 date-released: "2026-12-22"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25520641"

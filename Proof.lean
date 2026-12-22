@@ -153976,4 +153976,3396 @@ theorem dominator_chromatic_hanoi_all_n_exact_ge_10n4 {n p : Nat} (hn : 3 ≤ n)
                       · have h := hcheck 61 62 79 (by omega) (by omega) (hrange 61 62 79 (by decide))
                         exact hfin 61 (by decide) p61 (by omega) h.1 h.2
 
+/-!
+## Section 1.86 (`v44.0.0`): Sharpened `O(q^2) p^{q-1}` Prime Hamming–Latin Domination,
+Degree-3 Universal All-`n` Exact `χ_d(H_p^n) = γ(H_p^n) + p` (`p ≥ 15 n^3`), &
+3-Parameter `k`-Disc Multi-Slide Super-Diagonal Radius Band (`2p ≤ n ≤ 3p - 2√p - 3`)
+
+### Track 1: Cubic-Cutoff Universal Exact Dominator Chromatic Theorem (`p ≥ 15 n^3`)
+By eliminating the redundant second `mod q` equation inside the out-of-range (`domT1Q`) and
+target-collision (`domT2Q`) repair sets via 2-step triangular reconstruction, we slash the
+boundary error of `hanoi_prime_hamming_latin_dom` by a full factor of `q` (from `3(q+1)^3 p^{q-1}`
+down to `4(q+1)^2 p^{q-1}` for EVERY odd prime `q ≥ 3, p ≥ 2q`), slashing the universal all-`n`
+exact dominator chromatic cutoff from `4n^6+1` (`v37`) → `10n^5` (`v39`) → `10n^4` (`v43`) →
+**`15 n^3` (degree 3!)** for EVERY `n ≥ 3`!
+-/
+
+private theorem isPrimeNat_coprime_s86 {q a : Nat} (hq : IsPrimeNat q) (ha0 : 0 < a) (haq : a < q) :
+    Nat.Coprime q a := by
+  unfold Nat.Coprime
+  have hdvd_q : Nat.gcd q a ∣ q := Nat.gcd_dvd_left q a
+  have hdvd_a : Nat.gcd q a ∣ a := Nat.gcd_dvd_right q a
+  have hle_a : Nat.gcd q a ≤ a := Nat.le_of_dvd ha0 hdvd_a
+  have hpos : 0 < Nat.gcd q a := Nat.gcd_pos_of_pos_right q ha0
+  by_cases h1 : Nat.gcd q a = 1
+  · exact h1
+  · have hge2 : 2 ≤ Nat.gcd q a := by omega
+    have hltq : Nat.gcd q a < q := by omega
+    exact absurd (Nat.mod_eq_zero_of_dvd hdvd_q) (hq.2 _ hge2 hltq)
+
+private theorem dvd_sub_of_mod_eq_s86 {q x y : Nat} (hle : x ≤ y) (h : x % q = y % q) :
+    q ∣ (y - x) := by
+  have hx := Nat.div_add_mod x q
+  have hy := Nat.div_add_mod y q
+  refine ⟨y / q - x / q, ?_⟩
+  rw [Nat.mul_sub_left_distrib]
+  omega
+
+private theorem exists_modInv_prime_s86 {q a : Nat} (hq : IsPrimeNat q) (ha0 : 0 < a) (haq : a < q) :
+    ∃ inv : Nat, inv < q ∧ (a * inv) % q = 1 := by
+  have hq0 : 0 < q := by have := hq.1; omega
+  have hcop : Nat.Coprime q a := isPrimeNat_coprime_s86 hq ha0 haq
+  let f : Fin q → Fin q := fun x => ⟨(a * x.val) % q, Nat.mod_lt _ hq0⟩
+  have hfinj : ∀ x y : Fin q, f x = f y → x = y := fun x y hxy => by
+    have hmod : (a * x.val) % q = (a * y.val) % q := congrArg Fin.val hxy
+    by_cases hle : x.val ≤ y.val
+    · have hdvd : q ∣ a * (y.val - x.val) := by
+        rw [Nat.mul_sub_left_distrib]
+        exact dvd_sub_of_mod_eq_s86 (Nat.mul_le_mul_left a hle) hmod
+      have hdvd2 : q ∣ (y.val - x.val) := hcop.dvd_of_dvd_mul_left hdvd
+      have hlt : y.val - x.val < q := by have := y.isLt; omega
+      have h0 : y.val - x.val = 0 := by
+        rcases hdvd2 with ⟨k, hk⟩
+        cases k with
+        | zero => simp at hk; exact hk
+        | succ k' => simp [Nat.mul_succ] at hk; omega
+      exact Fin.ext (by omega)
+    · have hdvd : q ∣ a * (x.val - y.val) := by
+        rw [Nat.mul_sub_left_distrib]
+        exact dvd_sub_of_mod_eq_s86 (Nat.mul_le_mul_left a (by omega)) hmod.symm
+      have hdvd2 : q ∣ (x.val - y.val) := hcop.dvd_of_dvd_mul_left hdvd
+      have hlt : x.val - y.val < q := by have := x.isLt; omega
+      have h0 : x.val - y.val = 0 := by
+        rcases hdvd2 with ⟨k, hk⟩
+        cases k with
+        | zero => simp at hk; exact hk
+        | succ k' => simp [Nat.mul_succ] at hk; omega
+      exact Fin.ext (by omega)
+  let L := (List.finRange q).map f
+  have hL_nd : L.Nodup := nodup_map_inj f hfinj (List.nodup_finRange q)
+  have hL_len : L.length = q := by simp [L]
+  let oneF : Fin q := ⟨1, by have := hq.1; omega⟩
+  have hone_in : oneF ∈ L := by
+    apply Classical.byContradiction
+    intro hnot
+    have hnd' : (oneF :: L).Nodup := List.nodup_cons.mpr ⟨hnot, hL_nd⟩
+    have hle := nodup_length_le_of_subset (oneF :: L) (List.finRange q) hnd' (fun z _ => List.mem_finRange z)
+    rw [List.length_cons, hL_len, List.length_finRange] at hle
+    omega
+  obtain ⟨x, _, hx⟩ := List.mem_map.mp hone_in
+  exact ⟨x.val, x.isLt, congrArg Fin.val hx⟩
+
+/-! #### Pure-`Nat` Sums `sumUpTo_s86`, Modular Recovery, and `State p d` Helpers -/
+
+private def sumUpTo_s86 : Nat → (Nat → Nat) → Nat
+  | 0, _ => 0
+  | k + 1, f => sumUpTo_s86 k f + f k
+
+private theorem sumUpTo_congr_s86 : ∀ (k : Nat) {f g : Nat → Nat},
+    (∀ i, i < k → f i = g i) → sumUpTo_s86 k f = sumUpTo_s86 k g
+  | 0, _, _, _ => rfl
+  | k + 1, f, g, h => by
+      unfold sumUpTo_s86
+      rw [sumUpTo_congr_s86 k (fun i hi => h i (by omega)), h k (by omega)]
+
+private theorem sumUpTo_zero_succ_s86 : ∀ (k : Nat) (f : Nat → Nat),
+    sumUpTo_s86 (k + 1) f = f 0 + sumUpTo_s86 k (fun i => f (i + 1))
+  | 0, f => by simp [sumUpTo_s86]
+  | k + 1, f => by
+      unfold sumUpTo_s86
+      rw [sumUpTo_zero_succ_s86 k f]
+      dsimp only; omega
+
+private theorem sumUpTo_split_at_s86 : ∀ (k j : Nat) (f : Nat → Nat), j < k →
+    sumUpTo_s86 k f = f j + sumUpTo_s86 k (fun i => if i = j then 0 else f i)
+  | 0, _, _, h => by omega
+  | k + 1, j, f, h => by
+      unfold sumUpTo_s86; dsimp only
+      by_cases hjk : j = k
+      · subst hjk
+        rw [ite_eq_left rfl]
+        have heq := sumUpTo_congr_s86 j (f := f) (g := fun i => if i = j then 0 else f i)
+          (fun i hi => (ite_eq_right (by omega : i ≠ j)).symm)
+        rw [heq]; omega
+      · have hlt : j < k := by omega
+        rw [ite_eq_right (by omega : k ≠ j), sumUpTo_split_at_s86 k j f hlt]
+        omega
+
+private theorem sumUpTo_update_s86 : ∀ (k j : Nat) (f : Nat → Nat) (y : Nat), j < k →
+    sumUpTo_s86 k (fun i => if i = j then y else f i) + f j = sumUpTo_s86 k f + y
+  | 0, _, _, _, h => by omega
+  | k + 1, j, f, y, h => by
+      unfold sumUpTo_s86; dsimp only
+      by_cases hjk : j = k
+      · subst hjk
+        rw [ite_eq_left rfl]
+        have heq := sumUpTo_congr_s86 j (f := fun i => if i = j then y else f i) (g := f)
+          (fun i hi => ite_eq_right (by omega : i ≠ j))
+        rw [heq]; omega
+      · have hlt : j < k := by omega
+        rw [ite_eq_right (by omega : k ≠ j)]
+        have ih := sumUpTo_update_s86 k j f y hlt
+        omega
+
+private theorem mod_recover_s86 {M x S : Nat} (hM : 0 < M) (hx : x < M) (h0 : (x + S) % M = 0) :
+    x = (M - S % M) % M := by
+  have h1 : (x + S % M) % M = 0 := by
+    rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod, h0]
+  have hSm : S % M < M := Nat.mod_lt S hM
+  by_cases hS0 : S % M = 0
+  · rw [hS0] at h1 ⊢
+    simp only [Nat.add_zero, Nat.sub_zero, Nat.mod_self] at h1 ⊢
+    rwa [Nat.mod_eq_of_lt hx] at h1
+  · have hlt : M - S % M < M := by omega
+    rw [Nat.mod_eq_of_lt hlt]
+    have hsum : x + S % M < 2 * M := by omega
+    have hpos : 0 < x + S % M := by omega
+    have hdvd : M ∣ (x + S % M) := Nat.dvd_of_mod_eq_zero h1
+    rcases hdvd with ⟨k, hk⟩
+    cases k with
+    | zero => simp at hk; omega
+    | succ k' =>
+        cases k' with
+        | zero => simp at hk; omega
+        | succ k'' => simp [Nat.mul_succ] at hk; omega
+
+private theorem mod_recover_zero_s86 {M S : Nat} (hM : 0 < M) :
+    ((M - S % M) % M + S) % M = 0 := by
+  have hSm : S % M < M := Nat.mod_lt S hM
+  rw [Nat.add_mod, Nat.mod_mod]
+  by_cases hS0 : S % M = 0
+  · rw [hS0]; simp
+  · have hlt : M - S % M < M := by omega
+    rw [Nat.mod_eq_of_lt hlt, show M - S % M + S % M = M by omega, Nat.mod_self]
+
+private def setDisc_s86 {p d : Nat} (u : State p d) (j : Fin d) (y : Fin p) : State p d :=
+  fun i => if i = j then y else u i
+
+private theorem setDisc_self_s86 {p d : Nat} (u : State p d) (j : Fin d) (y : Fin p) :
+    setDisc_s86 u j y j = y := by
+  unfold setDisc_s86; rw [ite_eq_left rfl]
+
+private theorem setDisc_ne_s86 {p d : Nat} (u : State p d) (j i : Fin d) (y : Fin p) (h : i ≠ j) :
+    setDisc_s86 u j y i = u i := by
+  unfold setDisc_s86; rw [ite_eq_right h]
+
+private theorem closedNb_setDisc_s86 {p d : Nat} (u : State p d) (j : Fin d) (y : Fin p)
+    (h1 : ∀ t : Fin d, t.val < j.val → u t ≠ y)
+    (h2 : ∀ t : Fin d, t.val < j.val → u t ≠ u j) :
+    ClosedNb (HanoiAdj (p := p) (n := d)) (setDisc_s86 u j y) u := by
+  by_cases h : y = u j
+  · refine Or.inl ?_
+    funext i
+    by_cases hij : i = j
+    · subst hij; rw [setDisc_self_s86, h]
+    · rw [setDisc_ne_s86 u j i y hij]
+  · refine Or.inr ⟨j, ?_, ?_, ?_⟩
+    · rw [setDisc_self_s86]; exact h
+    · intro i hi; rw [setDisc_ne_s86 u j i y hi]
+    · intro t ht
+      have htj : t ≠ j := fun e => by have := congrArg Fin.val e; omega
+      rw [setDisc_ne_s86 u j t y htj, setDisc_self_s86]
+      exact ⟨h1 t ht, h2 t ht⟩
+
+private theorem length_flatMap_le_const_s86 {α β : Type} (L : List α) (f : α → List β) (k : Nat)
+    (hf : ∀ a ∈ L, (f a).length ≤ k) : (L.flatMap f).length ≤ L.length * k := by
+  induction L with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.flatMap_cons, List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
+      have hx := hf x (List.mem_cons_self ..)
+      have hxs := ih (fun a ha => hf a (List.mem_cons_of_mem x ha))
+      omega
+
+private theorem length_filterMap_le_s86 {α β : Type} (f : α → Option β) (L : List α) :
+    (L.filterMap f).length ≤ L.length := by
+  induction L with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.filterMap_cons, List.length_cons]
+      cases f x <;> simp <;> omega
+
+private theorem pick_free_le_s86 {p d : Nat} (hd : d ≤ p) (u : State p d) (j : Fin d) :
+    ∃ qf : Fin d, qf.val ≤ j.val ∧ ∀ t : Fin d, t.val < j.val → u t ≠ ⟨qf.val, by omega⟩ := by
+  let used := ((List.finRange j.val).map (fun t => u ⟨t.val, by omega⟩))
+  let cands := (List.finRange (j.val + 1)).filter (fun z => !used.contains ⟨z.val, by omega⟩)
+  have hsub : ∀ z ∈ List.finRange (j.val + 1), (⟨z.val, by omega⟩ : Fin p) ∈ used ++ cands.map (fun w => ⟨w.val, by omega⟩) := by
+    intro z hz
+    by_cases hu : (⟨z.val, by omega⟩ : Fin p) ∈ used
+    · exact List.mem_append_left _ hu
+    · apply List.mem_append_right
+      apply List.mem_map.mpr
+      refine ⟨z, List.mem_filter.mpr ⟨hz, ?_⟩, rfl⟩
+      simp [hu]
+  let candsP := (List.finRange (j.val + 1)).map (fun z => (⟨z.val, by omega⟩ : Fin p))
+  have hcP_nd : candsP.Nodup := nodup_map_inj (fun z : Fin (j.val + 1) => (⟨z.val, by omega⟩ : Fin p))
+    (fun a b h => Fin.ext (by have := congrArg Fin.val h; dsimp only at this; exact this)) (List.nodup_finRange _)
+  have hsubP : ∀ x ∈ candsP, x ∈ used ++ cands.map (fun w => (⟨w.val, by omega⟩ : Fin p)) := by
+    intro x hx
+    obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hx
+    exact hsub z hz
+  have hle := nodup_length_le_of_subset candsP _ hcP_nd hsubP
+  simp only [candsP, used, List.length_append, List.length_map, List.length_finRange] at hle
+  cases hc : cands with
+  | nil => rw [hc] at hle; simp at hle; omega
+  | cons z zs =>
+      have hz_in : z ∈ cands := by rw [hc]; exact List.mem_cons_self ..
+      have hz_not : (⟨z.val, by omega⟩ : Fin p) ∉ used := by
+        have := (List.mem_filter.mp hz_in).2
+        simp at this; exact this
+      refine ⟨⟨z.val, by omega⟩, by dsimp only; have := z.isLt; omega, fun t ht hEq => ?_⟩
+      apply hz_not
+      apply List.mem_map.mpr
+      refine ⟨⟨t.val, ht⟩, List.mem_finRange _, ?_⟩
+      exact hEq
+
+/-! #### `putTwo_s86` / `dropTwo_s86`: Generic `(d - 2)`-Coordinate Reconstruction Engine -/
+
+private def putTwo_s86 {p d : Nat} (a b : Nat) (va vb : Fin p) (s : State p (d - 2)) : State p d :=
+  fun i =>
+    if i.val < a then
+      if h1' : i.val < d - 2 then s ⟨i.val, h1'⟩ else va
+    else if i.val = a then va
+    else if i.val < b then
+      if h2' : i.val - 1 < d - 2 then s ⟨i.val - 1, h2'⟩ else va
+    else if i.val = b then vb
+    else
+      if h3' : i.val - 2 < d - 2 then s ⟨i.val - 2, h3'⟩ else vb
+
+private def dropTwo_s86 {p d : Nat} (a b : Nat) (w : State p d) : State p (d - 2) :=
+  fun idx =>
+    if idx.val < a then w ⟨idx.val, by have := idx.isLt; omega⟩
+    else if idx.val + 1 < b then w ⟨idx.val + 1, by have := idx.isLt; omega⟩
+    else w ⟨idx.val + 2, by have := idx.isLt; omega⟩
+
+private theorem putTwo_dropTwo_s86 {p d : Nat} (a b : Nat) (hab : a < b) (hbd : b < d) (w : State p d) :
+    putTwo_s86 a b (w ⟨a, by omega⟩) (w ⟨b, hbd⟩) (dropTwo_s86 a b w) = w := by
+  funext i
+  unfold putTwo_s86
+  by_cases h1 : i.val < a
+  · rw [ite_eq_left h1]
+    have h1' : i.val < d - 2 := by omega
+    rw [dite_eq_left h1']
+    unfold dropTwo_s86
+    rw [ite_eq_left (by dsimp only; exact h1)]
+  · rw [ite_eq_right h1]
+    by_cases h1e : i.val = a
+    · rw [ite_eq_left h1e]; congr 1; exact Fin.ext h1e.symm
+    · rw [ite_eq_right h1e]
+      by_cases h2 : i.val < b
+      · rw [ite_eq_left h2]
+        have h2' : i.val - 1 < d - 2 := by omega
+        rw [dite_eq_left h2']
+        unfold dropTwo_s86
+        rw [ite_eq_right (by dsimp only; omega)]
+        rw [ite_eq_left (by dsimp only; omega)]
+        congr 1; exact Fin.ext (by dsimp only; omega)
+      · rw [ite_eq_right h2]
+        by_cases h2e : i.val = b
+        · rw [ite_eq_left h2e]; congr 1; exact Fin.ext h2e.symm
+        · rw [ite_eq_right h2e]
+          have h3' : i.val - 2 < d - 2 := by have := i.isLt; omega
+          rw [dite_eq_left h3']
+          unfold dropTwo_s86
+          rw [ite_eq_right (by dsimp only; omega)]
+          rw [ite_eq_right (by dsimp only; omega)]
+          congr 1; exact Fin.ext (by dsimp only; omega)
+
+private def putTwoUnord_s86 {p d : Nat} (j k : Nat) (vj vk : Fin p) (s : State p (d - 2)) : State p d :=
+  if j < k then putTwo_s86 j k vj vk s else putTwo_s86 k j vk vj s
+
+private def dropTwoUnord_s86 {p d : Nat} (j k : Nat) (w : State p d) : State p (d - 2) :=
+  if j < k then dropTwo_s86 j k w else dropTwo_s86 k j w
+
+private theorem putTwoUnord_dropTwoUnord_s86 {p d : Nat} (j k : Fin d) (hjk : j ≠ k) (w : State p d) :
+    putTwoUnord_s86 j.val k.val (w j) (w k) (dropTwoUnord_s86 j.val k.val w) = w := by
+  unfold putTwoUnord_s86 dropTwoUnord_s86
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt, ite_eq_left hlt]
+    exact putTwo_dropTwo_s86 j.val k.val hlt k.isLt w
+  · rw [ite_eq_right hlt, ite_eq_right hlt]
+    have hgt : k.val < j.val := by
+      have : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+      omega
+    exact putTwo_dropTwo_s86 k.val j.val hgt j.isLt w
+
+private theorem putTwoUnord_val_other_s86 {p d : Nat} (j k : Fin d) (hjk : j ≠ k)
+    (vj vk : Fin p) (w : State p d) (i : Fin d) (hij : i ≠ j) (hik : i ≠ k) :
+    putTwoUnord_s86 j.val k.val vj vk (dropTwoUnord_s86 j.val k.val w) i = w i := by
+  have hdrop := putTwoUnord_dropTwoUnord_s86 j k hjk w
+  have heq_at : ∀ a b : Nat, a < b → b < d → i.val ≠ a → i.val ≠ b →
+      ∀ v1 v2 : Fin p, putTwo_s86 a b v1 v2 (dropTwo_s86 a b w) i = w i := by
+    intro a b hab hbd hia hib v1 v2
+    have hfull := congrFun (putTwo_dropTwo_s86 a b hab hbd w) i
+    unfold putTwo_s86 at hfull ⊢
+    by_cases h1 : i.val < a
+    · rw [ite_eq_left h1] at hfull ⊢
+      have h1' : i.val < d - 2 := by omega
+      rw [dite_eq_left h1'] at hfull ⊢; exact hfull
+    · rw [ite_eq_right h1, ite_eq_right hia] at hfull ⊢
+      by_cases h2 : i.val < b
+      · rw [ite_eq_left h2] at hfull ⊢
+        have h2' : i.val - 1 < d - 2 := by omega
+        rw [dite_eq_left h2'] at hfull ⊢; exact hfull
+      · rw [ite_eq_right h2, ite_eq_right hib] at hfull ⊢
+        have h3' : i.val - 2 < d - 2 := by have := i.isLt; omega
+        rw [dite_eq_left h3'] at hfull ⊢; exact hfull
+  unfold putTwoUnord_s86 dropTwoUnord_s86
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt, ite_eq_left hlt]
+    exact heq_at j.val k.val hlt k.isLt (fun e => hij (Fin.ext e)) (fun e => hik (Fin.ext e)) vj vk
+  · rw [ite_eq_right hlt, ite_eq_right hlt]
+    have hgt : k.val < j.val := by
+      have : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+      omega
+    exact heq_at k.val j.val hgt j.isLt (fun e => hik (Fin.ext e)) (fun e => hij (Fin.ext e)) vk vj
+
+/-! #### Part 1: Main Prime `q`-ary Hamming–Latin Code `domMainQ_s86` (`≤ q^(q-1) * m^q`) -/
+
+private def s1Block_s86 (q : Nat) (b : Nat → Nat) : Nat :=
+  sumUpTo_s86 q b % q
+
+private def s2Block_s86 (q : Nat) (b : Nat → Nat) : Nat :=
+  (sumUpTo_s86 q (fun i => i * b i) + b q) % q
+
+private def isHq_s86 (q : Nat) (b : Nat → Nat) : Prop :=
+  s1Block_s86 q b = 0 ∧ s2Block_s86 q b = 0
+
+private def buildBlockHq_s86 (q : Nat) (sb : State q (q - 1)) : Nat → Nat :=
+  let sum0 := sumUpTo_s86 (q - 1) (fun i => if h : i < q - 1 then (sb ⟨i, h⟩).val else 0)
+  let bqm1 := (q - sum0 % q) % q
+  let bLo : Nat → Nat := fun i =>
+    if h : i < q - 1 then (sb ⟨i, h⟩).val else bqm1
+  let sumW := sumUpTo_s86 q (fun i => i * bLo i)
+  let bq := (q - sumW % q) % q
+  fun i => if i < q then bLo i else bq
+
+private def buildOff_s86 (q m : Nat) (sr : State m q) : Nat → Nat :=
+  let sumR := sumUpTo_s86 q (fun i => if h : i < q then (sr ⟨i, h⟩).val else 0)
+  let r0 := (m - sumR % m) % m
+  fun i => if i = 0 then r0 else if h : i - 1 < q then (sr ⟨i - 1, h⟩).val else 0
+
+private def buildStateOpt_s86 (p d : Nat) (f : Nat → Nat) : Option (State p d) :=
+  if h : ∀ i : Fin d, f i.val < p then some (fun i => ⟨f i.val, h i⟩) else none
+
+private theorem buildStateOpt_eq_some_s86 {p d : Nat} {f : Nat → Nat} (h : ∀ i : Fin d, f i.val < p) :
+    buildStateOpt_s86 p d f = some (fun i => ⟨f i.val, h i⟩) := by
+  unfold buildStateOpt_s86; rw [dite_eq_left h]
+
+private def domMainQ_s86 (p q : Nat) : List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (allStates q (q - 1)).flatMap fun sb =>
+    let b := buildBlockHq_s86 q sb
+    (allStates m q).filterMap fun sr =>
+      let r := buildOff_s86 q m sr
+      buildStateOpt_s86 p (q + 1) (fun i => b i * m + r i)
+
+private theorem domMainQ_length_le_s86 (p q : Nat) :
+    (domMainQ_s86 p q).length ≤ q ^ (q - 1) * ((p + q - 1) / q) ^ q := by
+  let m := (p + q - 1) / q
+  unfold domMainQ_s86
+  have h1 := length_flatMap_le_const_s86 (L := allStates q (q - 1)) (k := m ^ q)
+    (fun sb => (allStates m q).filterMap fun sr =>
+      buildStateOpt_s86 p (q + 1) (fun i => buildBlockHq_s86 q sb i * m + buildOff_s86 q m sr i))
+    (fun sb _ => by
+      have := length_filterMap_le_s86 (fun sr =>
+        buildStateOpt_s86 p (q + 1) (fun i => buildBlockHq_s86 q sb i * m + buildOff_s86 q m sr i)) (allStates m q)
+      rwa [allStates_length q] at this)
+  rwa [allStates_length (q - 1)] at h1
+
+private theorem mem_domMainQ_s86 {p q : Nat} (hq : 3 ≤ q) (hp : 2 * q ≤ p) (w : State p (q + 1))
+    (hb : isHq_s86 q (fun i => if h : i < q + 1 then (w ⟨i, h⟩).val / ((p + q - 1) / q) else 0))
+    (hr : sumUpTo_s86 (q + 1) (fun i => if h : i < q + 1 then (w ⟨i, h⟩).val % ((p + q - 1) / q) else 0) % ((p + q - 1) / q) = 0) :
+    w ∈ domMainQ_s86 p q := by
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  let bf : Nat → Nat := fun i => if h : i < q + 1 then (w ⟨i, h⟩).val / m else 0
+  let rf : Nat → Nat := fun i => if h : i < q + 1 then (w ⟨i, h⟩).val % m else 0
+  have hbf_lt : ∀ i, i < q + 1 → bf i < q := fun i hi => by
+    dsimp only [bf]; rw [dite_eq_left hi]
+    exact Nat.div_lt_of_lt_mul (by have := (w ⟨i, hi⟩).isLt; rw [Nat.mul_comm] at hqm; omega)
+  have hrf_lt : ∀ i, i < q + 1 → rf i < m := fun i hi => by
+    dsimp only [rf]; rw [dite_eq_left hi]; exact Nat.mod_lt _ (by omega)
+  let sb : State q (q - 1) := fun i => ⟨bf i.val, hbf_lt i.val (by omega)⟩
+  let sr : State m q := fun i => ⟨rf (i.val + 1), hrf_lt (i.val + 1) (by omega)⟩
+  have hbf_eq : ∀ i, i < q + 1 → buildBlockHq_s86 q sb i = bf i := by
+    have hsum0 : sumUpTo_s86 (q - 1) (fun i => if h : i < q - 1 then (sb ⟨i, h⟩).val else 0) = sumUpTo_s86 (q - 1) bf := by
+      apply sumUpTo_congr_s86; intro i hi; rw [dite_eq_left hi]
+    have hsp_q : sumUpTo_s86 q bf = sumUpTo_s86 (q - 1) bf + bf (q - 1) := by
+      cases hq' : q with
+      | zero => omega
+      | succ q' => simp [sumUpTo_s86]
+    have hb_qm1 : bf (q - 1) = (q - sumUpTo_s86 (q - 1) bf % q) % q := by
+      apply mod_recover_s86 (by omega) (hbf_lt (q - 1) (by omega))
+      have hs1 : sumUpTo_s86 q bf % q = 0 := hb.1
+      rw [hsp_q, Nat.add_comm] at hs1
+      exact hs1
+    have hbLo_eq : ∀ i, i < q → (if h : i < q - 1 then (sb ⟨i, h⟩).val else (q - sumUpTo_s86 (q - 1) (fun j => if hj : j < q - 1 then (sb ⟨j, hj⟩).val else 0) % q) % q) = bf i := by
+      intro i hi
+      by_cases h1 : i < q - 1
+      · rw [dite_eq_left h1]
+      · rw [dite_eq_right h1, hsum0]
+        have hiq : i = q - 1 := by omega
+        rw [hiq, hb_qm1]
+    have hsumW : sumUpTo_s86 q (fun i => i * (if h : i < q - 1 then (sb ⟨i, h⟩).val else (q - sumUpTo_s86 (q - 1) (fun j => if hj : j < q - 1 then (sb ⟨j, hj⟩).val else 0) % q) % q)) =
+        sumUpTo_s86 q (fun i => i * bf i) := by
+      apply sumUpTo_congr_s86; intro i hi; rw [hbLo_eq i hi]
+    have hb_q : bf q = (q - sumUpTo_s86 q (fun i => i * bf i) % q) % q := by
+      apply mod_recover_s86 (by omega) (hbf_lt q (by omega))
+      have hs2 : (sumUpTo_s86 q (fun i => i * bf i) + bf q) % q = 0 := hb.2
+      rwa [Nat.add_comm] at hs2
+    intro i hi
+    unfold buildBlockHq_s86; dsimp only
+    by_cases hq' : i < q
+    · rw [ite_eq_left hq']; exact hbLo_eq i hq'
+    · rw [ite_eq_right hq', hsumW]
+      have hiq : i = q := by omega
+      rw [hiq, hb_q]
+  have hrf_eq : ∀ i, i < q + 1 → buildOff_s86 q m sr i = rf i := by
+    have hsumR : sumUpTo_s86 q (fun i => if h : i < q then (sr ⟨i, h⟩).val else 0) =
+        sumUpTo_s86 q (fun i => rf (i + 1)) := by
+      apply sumUpTo_congr_s86; intro i hi; rw [dite_eq_left hi]
+    have hr0 : rf 0 = (m - sumUpTo_s86 q (fun i => rf (i + 1)) % m) % m := by
+      apply mod_recover_s86 (by omega) (hrf_lt 0 (by omega))
+      have hr' : sumUpTo_s86 (q + 1) rf % m = 0 := hr
+      rwa [sumUpTo_zero_succ_s86 q rf] at hr'
+    intro i hi
+    unfold buildOff_s86
+    by_cases h0 : i = 0
+    · rw [ite_eq_left h0, hsumR, h0, hr0]
+    · rw [ite_eq_right h0]
+      have h1 : i - 1 < q := by omega
+      rw [dite_eq_left h1]
+      dsimp only [sr]
+      rw [show i - 1 + 1 = i by omega]
+  unfold domMainQ_s86
+  rw [List.mem_flatMap]; refine ⟨sb, allStates_complete (q - 1) sb, ?_⟩
+  rw [List.mem_filterMap]; refine ⟨sr, allStates_complete q sr, ?_⟩
+  have hval : ∀ i : Fin (q + 1), buildBlockHq_s86 q sb i.val * m + buildOff_s86 q m sr i.val = (w i).val := by
+    intro i
+    rw [hbf_eq i.val i.isLt, hrf_eq i.val i.isLt]
+    dsimp only [bf, rf]
+    rw [dite_eq_left i.isLt, dite_eq_left i.isLt, Nat.mul_comm ((w i).val / m) m]
+    exact Nat.div_add_mod (w i).val m
+  have hlt : ∀ i : Fin (q + 1), buildBlockHq_s86 q sb i.val * m + buildOff_s86 q m sr i.val < p := fun i => by
+    rw [hval i]; exact (w i).isLt
+  rw [buildStateOpt_eq_some_s86 hlt]
+  congr 1; funext i; exact Fin.ext (hval i)
+
+/-! #### Part 2: Collision Repair Set `domCollQ_s86` (`≤ (d^2 + 2d) * p^(d-2)`) -/
+
+private def domCollQ_s86 (p d : Nat) (hd : 4 ≤ d) (hp : 2 ≤ p) : List (State p d) :=
+  let p0 : Fin p := ⟨0, by omega⟩
+  let p1 : Fin p := ⟨1, by omega⟩
+  let qalt : Fin p → Fin p := fun x => if x.val = 0 then p1 else p0
+  let partA := (List.finRange d).flatMap fun a =>
+    (List.finRange d).flatMap fun b =>
+      if h : 0 < a.val ∧ a.val < b.val then
+        (allStates p (d - 2)).map fun s =>
+          let va := s ⟨a.val - 1, by omega⟩
+          putTwo_s86 0 b.val p0 va s
+      else []
+  let partB := (allStates p (d - 2)).flatMap fun s =>
+    let v0 := s ⟨0, by omega⟩
+    [putTwo_s86 1 2 v0 v0 s, putTwo_s86 1 2 v0 (qalt v0) s]
+  let partC := (List.finRange d).flatMap fun b =>
+    if h : 2 ≤ b.val then
+      (allStates p (d - 2)).flatMap fun s =>
+        let v0 := s ⟨0, by omega⟩
+        [putTwo_s86 1 b.val v0 v0 s, putTwo_s86 1 b.val (qalt v0) v0 s]
+    else []
+  partA ++ partB ++ partC
+
+private theorem domCollQ_length_le_s86 (p d : Nat) (hd : 4 ≤ d) (hp : 2 ≤ p) :
+    (domCollQ_s86 p d hd hp).length ≤ (d * d + 2 * d + 2) * p ^ (d - 2) := by
+  unfold domCollQ_s86; dsimp only
+  simp only [List.length_append]
+  have hA : ((List.finRange d).flatMap fun a => (List.finRange d).flatMap fun b =>
+      if h : 0 < a.val ∧ a.val < b.val then
+        (allStates p (d - 2)).map fun s => putTwo_s86 0 b.val ⟨0, by omega⟩ (s ⟨a.val - 1, by omega⟩) s
+      else []).length ≤ d * (d * p ^ (d - 2)) := by
+    calc _ ≤ (List.finRange d).length * (d * p ^ (d - 2)) := by
+          apply length_flatMap_le_const_s86; intro a _
+          calc _ ≤ (List.finRange d).length * p ^ (d - 2) := by
+                apply length_flatMap_le_const_s86; intro b _
+                by_cases h : 0 < a.val ∧ a.val < b.val
+                · rw [dite_eq_left h, List.length_map, allStates_length]; exact Nat.le_refl _
+                · rw [dite_eq_right h]; simp
+            _ = d * p ^ (d - 2) := by rw [List.length_finRange]
+      _ = d * (d * p ^ (d - 2)) := by rw [List.length_finRange]
+  have hB : ((allStates p (d - 2)).flatMap fun s =>
+      [putTwo_s86 1 2 (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+       putTwo_s86 1 2 (s ⟨0, by omega⟩) (if (s ⟨0, by omega⟩).val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩) s]).length ≤ p ^ (d - 2) * 2 := by
+    calc _ ≤ (allStates p (d - 2)).length * 2 := by
+          apply length_flatMap_le_const_s86; intro _ _; exact Nat.le_refl _
+      _ = p ^ (d - 2) * 2 := by rw [allStates_length]
+  have hC : ((List.finRange d).flatMap fun b =>
+      if h : 2 ≤ b.val then
+        (allStates p (d - 2)).flatMap fun s =>
+          [putTwo_s86 1 b.val (s ⟨0, by omega⟩) (s ⟨0, by omega⟩) s,
+           putTwo_s86 1 b.val (if (s ⟨0, by omega⟩).val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩) (s ⟨0, by omega⟩) s]
+      else []).length ≤ d * (p ^ (d - 2) * 2) := by
+    calc _ ≤ (List.finRange d).length * (p ^ (d - 2) * 2) := by
+          apply length_flatMap_le_const_s86; intro b _
+          by_cases h : 2 ≤ b.val
+          · rw [dite_eq_left h]
+            calc _ ≤ (allStates p (d - 2)).length * 2 := by
+                  apply length_flatMap_le_const_s86; intro _ _; exact Nat.le_refl _
+              _ = p ^ (d - 2) * 2 := by rw [allStates_length]
+          · rw [dite_eq_right h]; simp
+      _ = d * (p ^ (d - 2) * 2) := by rw [List.length_finRange]
+  have hmulA : d * (d * p ^ (d - 2)) = (d * d) * p ^ (d - 2) := (Nat.mul_assoc d d _).symm
+  have hmulB : p ^ (d - 2) * 2 = 2 * p ^ (d - 2) := Nat.mul_comm _ 2
+  have hmulC : d * (p ^ (d - 2) * 2) = (2 * d) * p ^ (d - 2) := by
+    rw [Nat.mul_comm (p ^ (d - 2)) 2, ← Nat.mul_assoc, Nat.mul_comm d 2]
+  have hdist : (d * d + 2 * d + 2) * p ^ (d - 2) = (d * d) * p ^ (d - 2) + (2 * d) * p ^ (d - 2) + 2 * p ^ (d - 2) := by
+    rw [Nat.add_mul, Nat.add_mul]
+  omega
+
+private theorem domCollQ_covers_s86 {p d : Nat} (hd : 4 ≤ d) (hp : 2 ≤ p) (u : State p d)
+    (a b : Fin d) (hab : a.val < b.val) (heq : u a = u b) :
+    ∃ w ∈ domCollQ_s86 p d hd hp, ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+  let p0 : Fin p := ⟨0, by omega⟩
+  let p1 : Fin p := ⟨1, by omega⟩
+  let qalt : Fin p → Fin p := fun x => if x.val = 0 then p1 else p0
+  have hqne : ∀ x : Fin p, x ≠ qalt x := fun x => by
+    dsimp only [qalt]
+    by_cases hx0 : x.val = 0
+    · rw [ite_eq_left hx0]; intro h; have := congrArg Fin.val h; dsimp only [p1] at this; omega
+    · rw [ite_eq_right hx0]; intro h; have := congrArg Fin.val h; dsimp only [p0] at this; omega
+  by_cases ha0 : 0 < a.val
+  · let w := setDisc_s86 u ⟨0, by omega⟩ p0
+    have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u :=
+      closedNb_setDisc_s86 u ⟨0, by omega⟩ p0 (fun t ht => by dsimp only at ht; omega) (fun t ht => by dsimp only at ht; omega)
+    refine ⟨w, ?_, hnb⟩
+    unfold domCollQ_s86; dsimp only
+    apply List.mem_append_left; apply List.mem_append_left
+    rw [List.mem_flatMap]; refine ⟨a, List.mem_finRange a, ?_⟩
+    rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+    rw [dite_eq_left ⟨ha0, hab⟩, List.mem_map]
+    refine ⟨dropTwo_s86 0 b.val w, allStates_complete (d - 2) _, ?_⟩
+    have hw0 : w ⟨0, by omega⟩ = p0 := setDisc_self_s86 u ⟨0, by omega⟩ p0
+    have hwb : w b = dropTwo_s86 0 b.val w ⟨a.val - 1, by omega⟩ := by
+      unfold dropTwo_s86
+      rw [ite_eq_right (by dsimp only; omega), ite_eq_left (by dsimp only; omega)]
+      have hwa : w ⟨a.val - 1 + 1, by omega⟩ = u a := by
+        have hne : (⟨a.val - 1 + 1, by omega⟩ : Fin d) ≠ ⟨0, by omega⟩ := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+        dsimp only [w]; rw [setDisc_ne_s86 u _ _ _ hne]; congr 1; exact Fin.ext (by dsimp only; omega)
+      have hwb' : w b = u b := setDisc_ne_s86 u _ _ _ (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+      rw [hwa, hwb', heq]
+    have hr := putTwo_dropTwo_s86 0 b.val (by omega) b.isLt w
+    rw [hw0, hwb] at hr
+    exact hr
+  · have ha_eq : a = ⟨0, by omega⟩ := Fin.ext (by dsimp only; omega)
+    rw [ha_eq] at hab heq
+    by_cases hb1 : b.val = 1
+    · have hb_eq : b = ⟨1, by omega⟩ := Fin.ext (by dsimp only; exact hb1)
+      rw [hb_eq] at heq
+      let d0 : Fin d := ⟨0, by omega⟩
+      let d1 : Fin d := ⟨1, by omega⟩
+      let d2 : Fin d := ⟨2, by omega⟩
+      by_cases h2 : u d2 = u d0
+      · refine ⟨u, ?_, Or.inl rfl⟩
+        unfold domCollQ_s86; dsimp only
+        apply List.mem_append_left; apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨dropTwo_s86 1 2 u, allStates_complete (d - 2) _, ?_⟩
+        have hs0 : dropTwo_s86 1 2 u ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s86; rw [ite_eq_left (by dsimp only; omega)]
+        have hr := putTwo_dropTwo_s86 1 2 (by decide) (by omega) u
+        rw [← heq, h2, ← hs0] at hr
+        simp [hr]
+      · let w := setDisc_s86 u d2 (qalt (u d0))
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+          apply closedNb_setDisc_s86
+          · intro t ht
+            by_cases ht0 : t.val = 0
+            · have : t = d0 := Fin.ext ht0; rw [this]; exact hqne (u d0)
+            · have : t = d1 := Fin.ext (by dsimp only [d2] at ht; omega); rw [this, ← heq]; exact hqne (u d0)
+          · intro t ht
+            by_cases ht0 : t.val = 0
+            · have : t = d0 := Fin.ext ht0; rw [this]; exact fun e => h2 e.symm
+            · have : t = d1 := Fin.ext (by dsimp only [d2] at ht; omega); rw [this, ← heq]; exact fun e => h2 e.symm
+        refine ⟨w, ?_, hnb⟩
+        unfold domCollQ_s86; dsimp only
+        apply List.mem_append_left; apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨dropTwo_s86 1 2 w, allStates_complete (d - 2) _, ?_⟩
+        have hw0 : w d0 = u d0 := setDisc_ne_s86 u d2 d0 _ (fun e => by have := congrArg Fin.val e; dsimp only [d0, d2] at this; omega)
+        have hw1 : w d1 = u d0 := by
+          dsimp only [w]; rw [setDisc_ne_s86 u d2 d1 _ (fun e => by have := congrArg Fin.val e; dsimp only [d1, d2] at this; omega), ← heq]
+        have hw2 : w d2 = qalt (u d0) := setDisc_self_s86 u d2 _
+        have hs0 : dropTwo_s86 1 2 w ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s86; rw [ite_eq_left (by dsimp only; omega)]; exact hw0
+        have hr := putTwo_dropTwo_s86 1 2 (by decide) (by omega) w
+        have h1' : w ⟨1, by omega⟩ = dropTwo_s86 1 2 w ⟨0, by omega⟩ := by rw [hs0]; exact hw1
+        have h2' : w ⟨2, by omega⟩ = qalt (dropTwo_s86 1 2 w ⟨0, by omega⟩) := by rw [hs0]; exact hw2
+        rw [h1', h2'] at hr
+        dsimp only [qalt, p0, p1] at hr
+        simp [hr]
+    · have hb2 : 2 ≤ b.val := by dsimp only at hab; omega
+      let d0 : Fin d := ⟨0, by omega⟩
+      let d1 : Fin d := ⟨1, by omega⟩
+      by_cases h1 : u d1 = u d0
+      · refine ⟨u, ?_, Or.inl rfl⟩
+        unfold domCollQ_s86; dsimp only
+        apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+        rw [dite_eq_left hb2, List.mem_flatMap]
+        refine ⟨dropTwo_s86 1 b.val u, allStates_complete (d - 2) _, ?_⟩
+        have hs0 : dropTwo_s86 1 b.val u ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s86; rw [ite_eq_left (by dsimp only; omega)]
+        have hr := putTwo_dropTwo_s86 1 b.val (by omega) b.isLt u
+        have hu1 : u ⟨1, by omega⟩ = dropTwo_s86 1 b.val u ⟨0, by omega⟩ := by rw [hs0]; exact h1
+        have hub : u ⟨b.val, b.isLt⟩ = dropTwo_s86 1 b.val u ⟨0, by omega⟩ := by rw [hs0]; exact heq.symm
+        rw [hu1, hub] at hr
+        simp [hr]
+      · let w := setDisc_s86 u d1 (qalt (u d0))
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := d)) w u := by
+          apply closedNb_setDisc_s86
+          · intro t ht
+            have : t = d0 := Fin.ext (by dsimp only [d1] at ht; omega)
+            rw [this]; exact hqne (u d0)
+          · intro t ht
+            have : t = d0 := Fin.ext (by dsimp only [d1] at ht; omega)
+            rw [this]; exact fun e => h1 e.symm
+        refine ⟨w, ?_, hnb⟩
+        unfold domCollQ_s86; dsimp only
+        apply List.mem_append_right
+        rw [List.mem_flatMap]; refine ⟨b, List.mem_finRange b, ?_⟩
+        rw [dite_eq_left hb2, List.mem_flatMap]
+        refine ⟨dropTwo_s86 1 b.val w, allStates_complete (d - 2) _, ?_⟩
+        have hw0 : w d0 = u d0 := setDisc_ne_s86 u d1 d0 _ (fun e => by have := congrArg Fin.val e; dsimp only [d0, d1] at this; omega)
+        have hw1 : w d1 = qalt (u d0) := setDisc_self_s86 u d1 _
+        have hwb : w b = u d0 := by
+          dsimp only [w]; rw [setDisc_ne_s86 u d1 b _ (fun e => by have := congrArg Fin.val e; dsimp only [d1] at this; omega), ← heq]
+        have hs0 : dropTwo_s86 1 b.val w ⟨0, by omega⟩ = u d0 := by
+          unfold dropTwo_s86; rw [ite_eq_left (by dsimp only; omega)]; exact hw0
+        have hr := putTwo_dropTwo_s86 1 b.val (by omega) b.isLt w
+        have h1' : w ⟨1, by omega⟩ = qalt (dropTwo_s86 1 b.val w ⟨0, by omega⟩) := by rw [hs0]; exact hw1
+        have hb' : w ⟨b.val, b.isLt⟩ = dropTwo_s86 1 b.val w ⟨0, by omega⟩ := by rw [hs0]; exact hwb
+        rw [h1', hb'] at hr
+        dsimp only [qalt, p0, p1] at hr
+        simp [hr]
+
+/-! #### Part 3: Out-of-Range (`domT1Q_s86`) & Target-Collision (`domT2Q_s86`) Repair Sets -/
+
+private def reconstructWk_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (j k : Fin (q + 1)) (qf : Fin p) (bstar rstar : Nat) (s : State p (q + 1 - 2)) : Option (Fin p) :=
+  let m := (p + q - 1) / q
+  let dummy : Fin p := ⟨0, by omega⟩
+  let wBase := putTwoUnord_s86 j.val k.val qf dummy s
+  let bk :=
+    if j.val < q then
+      let sw := sumUpTo_s86 q (fun i =>
+        if i = j.val then i * bstar
+        else if hi : i < q + 1 then i * ((wBase ⟨i, hi⟩).val / m) else 0)
+      (q - sw % q) % q
+    else
+      let sb := sumUpTo_s86 q (fun i =>
+        if i = k.val then 0
+        else if hi : i < q + 1 then (wBase ⟨i, hi⟩).val / m else 0)
+      (q - sb % q) % q
+  let sr := sumUpTo_s86 (q + 1) (fun i =>
+    if i = j.val then rstar
+    else if i = k.val then 0
+    else if hi : i < q + 1 then (wBase ⟨i, hi⟩).val % m else 0)
+  let rk := (m - sr % m) % m
+  let xk := bk * m + rk
+  if h : xk < p then some ⟨xk, h⟩ else none
+
+private theorem reconstructWk_eq_some_s86 {p q : Nat} (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (u : State p (q + 1)) (j k : Fin (q + 1)) (hjk : j ≠ k) (qf : Fin p)
+    (bstar rstar : Nat)
+    (hk_spec : (j.val < q ∧ k.val = q) ∨ (j.val = q ∧ k.val < q))
+    (hs1 : (sumUpTo_s86 q (fun i => if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / ((p + q - 1) / q) else 0)) % q = 0)
+    (hs2 : (sumUpTo_s86 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / ((p + q - 1) / q) else 0)) +
+            (if q = j.val then bstar else (u ⟨q, by omega⟩).val / ((p + q - 1) / q))) % q = 0)
+    (hrmod : (sumUpTo_s86 (q + 1) (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % ((p + q - 1) / q) else 0)) % ((p + q - 1) / q) = 0) :
+    let w := setDisc_s86 u j qf
+    reconstructWk_s86 p q hq hp j k qf bstar rstar (dropTwoUnord_s86 j.val k.val w) = some (w k) := by
+  intro w
+  let m := (p + q - 1) / q
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  have hwk_u : w k = u k := setDisc_ne_s86 u j k qf hjk.symm
+  have hbase_other : ∀ i : Fin (q + 1), i ≠ j → i ≠ k →
+      putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) i = u i := by
+    intro i hij hik
+    rw [putTwoUnord_val_other_s86 j k hjk qf ⟨0, by omega⟩ w i hij hik]
+    exact setDisc_ne_s86 u j i qf hij
+  have hbk_lt : (u k).val / m < q := Nat.div_lt_of_lt_mul (by have := (u k).isLt; rw [Nat.mul_comm] at hqm; omega)
+  have hrk_lt : (u k).val % m < m := Nat.mod_lt _ (by omega)
+  have hbk_eq : (if j.val < q then
+      (q - sumUpTo_s86 q (fun i =>
+        if i = j.val then i * bstar
+        else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) ⟨i, hi⟩).val / m) else 0) % q) % q
+    else
+      (q - sumUpTo_s86 q (fun i =>
+        if i = k.val then 0
+        else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) ⟨i, hi⟩).val / m else 0) % q) % q) = (u k).val / m := by
+    rcases hk_spec with ⟨hjlt, hkq⟩ | ⟨hjq, hklt⟩
+    · rw [ite_eq_left hjlt]
+      have hkeq : k = ⟨q, by omega⟩ := Fin.ext hkq
+      have hsum_eq : sumUpTo_s86 q (fun i =>
+          if i = j.val then i * bstar
+          else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) ⟨i, hi⟩).val / m) else 0) =
+          sumUpTo_s86 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) := by
+        apply sumUpTo_congr_s86; intro i hi
+        by_cases hij : i = j.val
+        · rw [ite_eq_left hij, ite_eq_left hij]
+        · rw [ite_eq_right hij, ite_eq_right hij, dite_eq_left (by omega : i < q + 1), dite_eq_left (by omega : i < q + 1)]
+          have hne_j : (⟨i, by omega⟩ : Fin (q + 1)) ≠ j := fun e => hij (congrArg Fin.val e)
+          have hne_k : (⟨i, by omega⟩ : Fin (q + 1)) ≠ k := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+          rw [hbase_other ⟨i, by omega⟩ hne_j hne_k]
+      rw [hsum_eq]
+      have hs2' : ((u k).val / m + sumUpTo_s86 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0))) % q = 0 := by
+        rw [ite_eq_right (by omega : q ≠ j.val)] at hs2
+        rw [hkeq, Nat.add_comm]; exact hs2
+      exact (mod_recover_s86 (by omega) hbk_lt hs2').symm
+    · rw [ite_eq_right (by omega : ¬ j.val < q)]
+      have hsum_eq : sumUpTo_s86 q (fun i =>
+          if i = k.val then 0
+          else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) ⟨i, hi⟩).val / m else 0) =
+          sumUpTo_s86 q (fun i => if i = k.val then 0 else if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0) := by
+        apply sumUpTo_congr_s86; intro i hi
+        by_cases hik : i = k.val
+        · rw [ite_eq_left hik, ite_eq_left hik]
+        · rw [ite_eq_right hik, ite_eq_right hik, ite_eq_right (by omega : i ≠ j.val),
+              dite_eq_left (by omega : i < q + 1), dite_eq_left (by omega : i < q + 1)]
+          have hne_j : (⟨i, by omega⟩ : Fin (q + 1)) ≠ j := fun e => by have := congrArg Fin.val e; dsimp only at this; omega
+          have hne_k : (⟨i, by omega⟩ : Fin (q + 1)) ≠ k := fun e => hik (congrArg Fin.val e)
+          rw [hbase_other ⟨i, by omega⟩ hne_j hne_k]
+      rw [hsum_eq]
+      have hsp := sumUpTo_split_at_s86 q k.val (fun i => if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0) hklt
+      rw [ite_eq_right (by omega : k.val ≠ j.val), dite_eq_left k.isLt] at hsp
+      have hs1' : ((u k).val / m + sumUpTo_s86 q (fun i => if i = k.val then 0 else if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) % q = 0 := by
+        rw [← hsp]; exact hs1
+      exact (mod_recover_s86 (by omega) hbk_lt hs1').symm
+  have hrk_eq : (m - sumUpTo_s86 (q + 1) (fun i =>
+      if i = j.val then rstar
+      else if i = k.val then 0
+      else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) ⟨i, hi⟩).val % m else 0) % m) % m = (u k).val % m := by
+    have hsum_eq : sumUpTo_s86 (q + 1) (fun i =>
+        if i = j.val then rstar
+        else if i = k.val then 0
+        else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (dropTwoUnord_s86 j.val k.val w) ⟨i, hi⟩).val % m else 0) =
+        sumUpTo_s86 (q + 1) (fun i => if i = k.val then 0 else if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0) := by
+      apply sumUpTo_congr_s86; intro i hi
+      by_cases hij : i = j.val
+      · have hik : i ≠ k.val := fun e => hjk (Fin.ext (by omega))
+        rw [ite_eq_left hij, ite_eq_right hik, ite_eq_left hij]
+      · by_cases hik : i = k.val
+        · rw [ite_eq_right hij, ite_eq_left hik, ite_eq_left hik]
+        · rw [ite_eq_right hij, ite_eq_right hik, ite_eq_right hik, ite_eq_right hij,
+              dite_eq_left hi, dite_eq_left hi]
+          have hne_j : (⟨i, hi⟩ : Fin (q + 1)) ≠ j := fun e => hij (congrArg Fin.val e)
+          have hne_k : (⟨i, hi⟩ : Fin (q + 1)) ≠ k := fun e => hik (congrArg Fin.val e)
+          rw [hbase_other ⟨i, hi⟩ hne_j hne_k]
+    rw [hsum_eq]
+    have hsp := sumUpTo_split_at_s86 (q + 1) k.val (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0) k.isLt
+    have hkj : k.val ≠ j.val := fun e => hjk (Fin.ext e.symm)
+    rw [ite_eq_right hkj, dite_eq_left k.isLt] at hsp
+    have hr' : ((u k).val % m + sumUpTo_s86 (q + 1) (fun i => if i = k.val then 0 else if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % m else 0)) % m = 0 := by
+      rw [← hsp]; exact hrmod
+    exact (mod_recover_s86 (by omega) hrk_lt hr').symm
+  unfold reconstructWk_s86; dsimp only
+  rw [hbk_eq, hrk_eq]
+  have hdiv : ((u k).val / m) * m + (u k).val % m = (u k).val := by
+    rw [Nat.mul_comm]; exact Nat.div_add_mod (u k).val m
+  have hlt : ((u k).val / m) * m + (u k).val % m < p := by rw [hdiv]; exact (u k).isLt
+  rw [dite_eq_left hlt, hwk_u]
+  congr 1; exact Fin.ext hdiv
+
+
+/-! #### Part 3B: Single-Coordinate `putAt_s86` / `dropAt_s86` & 2-Step Triangular Reconstruction (`reconstructTwo_s86`) -/
+
+private def putAt_s86 {p d : Nat} (idx : Fin (d + 1)) (val : Fin p) (s : State p d) : State p (d + 1) :=
+  fun i =>
+    if h1 : i.val < idx.val then s ⟨i.val, by have := idx.isLt; omega⟩
+    else if h2 : i.val = idx.val then val
+    else s ⟨i.val - 1, by have := i.isLt; omega⟩
+
+private def dropAt_s86 {p d : Nat} (idx : Fin (d + 1)) (w : State p (d + 1)) : State p d :=
+  fun i =>
+    if h1 : i.val < idx.val then w ⟨i.val, by have := i.isLt; omega⟩
+    else w ⟨i.val + 1, by have := i.isLt; omega⟩
+
+private theorem putAt_dropAt_s86 {p d : Nat} (idx : Fin (d + 1)) (w : State p (d + 1)) :
+    putAt_s86 idx (w idx) (dropAt_s86 idx w) = w := by
+  funext i
+  unfold putAt_s86 dropAt_s86
+  by_cases h1 : i.val < idx.val
+  · rw [dite_eq_left h1, dite_eq_left h1]
+  · rw [dite_eq_right h1]
+    by_cases h2 : i.val = idx.val
+    · rw [dite_eq_left h2]; exact congrArg w (Fin.ext h2.symm)
+    · rw [dite_eq_right h2]; dsimp only; rw [dite_eq_right (by omega)]
+      exact congrArg w (Fin.ext (by dsimp only; omega))
+
+private theorem putAt_val_ne_s86 {p d : Nat} (idx : Fin (d + 1)) (v1 v2 : Fin p) (s : State p d)
+    (i : Fin (d + 1)) (hne : i ≠ idx) :
+    putAt_s86 idx v1 s i = putAt_s86 idx v2 s i := by
+  unfold putAt_s86
+  by_cases h1 : i.val < idx.val
+  · rw [dite_eq_left h1, dite_eq_left h1]
+  · rw [dite_eq_right h1, dite_eq_right h1]
+    have h2 : i.val ≠ idx.val := fun e => hne (Fin.ext e)
+    rw [dite_eq_right h2, dite_eq_right h2]
+
+private def skip2Idx_s86 (j k l : Nat) : Nat :=
+  let a := if j < k then j else k
+  let b := if j < k then k else j
+  if l < a then l else if l < b then l - 1 else l - 2
+
+private theorem skip2Idx_lt_s86 {d : Nat} (j k l : Fin d) (hjk : j ≠ k) (hjl : j ≠ l) (hkl : k ≠ l) :
+    skip2Idx_s86 j.val k.val l.val < d - 2 := by
+  unfold skip2Idx_s86; dsimp only
+  have h1 : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+  have h2 : j.val ≠ l.val := fun e => hjl (Fin.ext e)
+  have h3 : k.val ≠ l.val := fun e => hkl (Fin.ext e)
+  by_cases hlt : j.val < k.val
+  · rw [ite_eq_left hlt, ite_eq_left hlt]
+    by_cases hlj : l.val < j.val
+    · rw [ite_eq_left hlj]; omega
+    · rw [ite_eq_right hlj]
+      by_cases hlk : l.val < k.val
+      · rw [ite_eq_left hlk]; omega
+      · rw [ite_eq_right hlk]; omega
+  · rw [ite_eq_right hlt, ite_eq_right hlt]
+    by_cases hlk : l.val < k.val
+    · rw [ite_eq_left hlk]; omega
+    · rw [ite_eq_right hlk]
+      by_cases hlj : l.val < j.val
+      · rw [ite_eq_left hlj]; omega
+      · rw [ite_eq_right hlj]; omega
+
+private theorem dropTwoUnord_skip2Idx_s86 {p d : Nat} (j k l : Fin d)
+    (hjk : j ≠ k) (hjl : j ≠ l) (hkl : k ≠ l) (w : State p d) :
+    dropTwoUnord_s86 j.val k.val w ⟨skip2Idx_s86 j.val k.val l.val, skip2Idx_lt_s86 j k l hjk hjl hkl⟩ = w l := by
+  have h1 : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+  have h2 : j.val ≠ l.val := fun e => hjl (Fin.ext e)
+  have h3 : k.val ≠ l.val := fun e => hkl (Fin.ext e)
+  have hgo : ∀ (m : Nat) (hm : m < d - 2), m = skip2Idx_s86 j.val k.val l.val →
+      dropTwoUnord_s86 j.val k.val w ⟨m, hm⟩ = w l := by
+    intro m hm heq
+    unfold dropTwoUnord_s86 dropTwo_s86
+    unfold skip2Idx_s86 at heq; dsimp only at heq
+    by_cases hlt : j.val < k.val
+    · rw [ite_eq_left hlt]; rw [ite_eq_left hlt, ite_eq_left hlt] at heq
+      by_cases hlj : l.val < j.val
+      · rw [ite_eq_left hlj] at heq; dsimp only; rw [ite_eq_left (by omega)]
+        exact congrArg w (Fin.ext (by dsimp only; omega))
+      · rw [ite_eq_right hlj] at heq; dsimp only
+        by_cases hlk : l.val < k.val
+        · rw [ite_eq_left hlk] at heq; rw [ite_eq_right (by omega), ite_eq_left (by omega)]
+          exact congrArg w (Fin.ext (by dsimp only; omega))
+        · rw [ite_eq_right hlk] at heq; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+          exact congrArg w (Fin.ext (by dsimp only; omega))
+    · rw [ite_eq_right hlt]; rw [ite_eq_right hlt, ite_eq_right hlt] at heq
+      by_cases hlk : l.val < k.val
+      · rw [ite_eq_left hlk] at heq; dsimp only; rw [ite_eq_left (by omega)]
+        exact congrArg w (Fin.ext (by dsimp only; omega))
+      · rw [ite_eq_right hlk] at heq; dsimp only
+        by_cases hlj : l.val < j.val
+        · rw [ite_eq_left hlj] at heq; rw [ite_eq_right (by omega), ite_eq_left (by omega)]
+          exact congrArg w (Fin.ext (by dsimp only; omega))
+        · rw [ite_eq_right hlj] at heq; rw [ite_eq_right (by omega), ite_eq_right (by omega)]
+          exact congrArg w (Fin.ext (by dsimp only; omega))
+  exact hgo (skip2Idx_s86 j.val k.val l.val) (skip2Idx_lt_s86 j k l hjk hjl hkl) rfl
+
+private def putAtCast_s86 {p q : Nat} (hq : 3 ≤ q) (lidx : Nat) (hl : lidx < q - 2 + 1)
+    (val : Fin p) (s : State p (q - 2)) : State p (q + 1 - 2) :=
+  fun x => putAt_s86 ⟨lidx, hl⟩ val s ⟨x.val, by have := x.isLt; omega⟩
+
+private def dropAtCast_s86 {p q : Nat} (hq : 3 ≤ q) (lidx : Nat) (hl : lidx < q - 2 + 1)
+    (w2 : State p (q + 1 - 2)) : State p (q - 2) :=
+  dropAt_s86 ⟨lidx, hl⟩ (fun x => w2 ⟨x.val, by have := x.isLt; omega⟩)
+
+private theorem putAtCast_dropAtCast_s86 {p q : Nat} (hq : 3 ≤ q) (lidx : Nat) (hl : lidx < q - 2 + 1)
+    (w2 : State p (q + 1 - 2)) :
+    putAtCast_s86 hq lidx hl (w2 ⟨lidx, by omega⟩) (dropAtCast_s86 hq lidx hl w2) = w2 := by
+  funext x
+  unfold putAtCast_s86 dropAtCast_s86
+  have h1 := congrFun (putAt_dropAt_s86 (idx := ⟨lidx, hl⟩) (w := fun y : Fin (q - 2 + 1) => w2 ⟨y.val, by have := y.isLt; omega⟩))
+    ⟨x.val, by have := x.isLt; omega⟩
+  simpa using h1
+
+private theorem putTwoUnord_putAtCast_other_s86 {p q : Nat} (hq : 3 ≤ q) (j k l : Fin (q + 1))
+    (hjk : j ≠ k) (hjl : j ≠ l) (hkl : k ≠ l) (vj vk vl : Fin p) (w : State p (q + 1))
+    (i : Fin (q + 1)) (hij : i ≠ j) (hik : i ≠ k) (hil : i ≠ l) :
+    let lidx := skip2Idx_s86 j.val k.val l.val
+    let hl : lidx < q - 2 + 1 := by have := skip2Idx_lt_s86 j k l hjk hjl hkl; omega
+    let s := dropAtCast_s86 hq lidx hl (dropTwoUnord_s86 j.val k.val w)
+    putTwoUnord_s86 j.val k.val vj vk (putAtCast_s86 hq lidx hl vl s) i = w i := by
+  intro lidx hl s
+  have hput_eq : ∀ (f : State p (q + 1 - 2)),
+      putTwoUnord_s86 j.val k.val vj vk f i =
+      f ⟨skip2Idx_s86 j.val k.val i.val, skip2Idx_lt_s86 j k i hjk hij.symm hik.symm⟩ := by
+    intro f
+    have h1 : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+    have h2 : i.val ≠ j.val := fun e => hij (Fin.ext e)
+    have h3 : i.val ≠ k.val := fun e => hik (Fin.ext e)
+    have hgo : ∀ (m : Nat) (hm : m < q + 1 - 2), m = skip2Idx_s86 j.val k.val i.val →
+        putTwoUnord_s86 j.val k.val vj vk f i = f ⟨m, hm⟩ := by
+      intro m hm heq
+      unfold putTwoUnord_s86 putTwo_s86
+      unfold skip2Idx_s86 at heq; dsimp only at heq
+      by_cases hlt : j.val < k.val
+      · rw [ite_eq_left hlt]; rw [ite_eq_left hlt, ite_eq_left hlt] at heq
+        by_cases hij1 : i.val < j.val
+        · rw [ite_eq_left hij1] at heq; subst heq; simp only [hij1, ↓reduceIte]; rw [dite_eq_left hm]
+        · rw [ite_eq_right hij1] at heq
+          by_cases hik1 : i.val < k.val
+          · rw [ite_eq_left hik1] at heq; subst heq; simp only [hij1, hik1, h2, ↓reduceIte]; rw [dite_eq_left hm]
+          · rw [ite_eq_right hik1] at heq; subst heq; simp only [hij1, hik1, h2, h3, ↓reduceIte]; rw [dite_eq_left hm]
+      · rw [ite_eq_right hlt]; rw [ite_eq_right hlt, ite_eq_right hlt] at heq
+        by_cases hik1 : i.val < k.val
+        · rw [ite_eq_left hik1] at heq; subst heq; simp only [hik1, ↓reduceIte]; rw [dite_eq_left hm]
+        · rw [ite_eq_right hik1] at heq
+          by_cases hij1 : i.val < j.val
+          · rw [ite_eq_left hij1] at heq; subst heq; simp only [hik1, hij1, h3, ↓reduceIte]; rw [dite_eq_left hm]
+          · rw [ite_eq_right hij1] at heq; subst heq; simp only [hik1, hij1, h3, h2, ↓reduceIte]; rw [dite_eq_left hm]
+    exact hgo (skip2Idx_s86 j.val k.val i.val) (skip2Idx_lt_s86 j k i hjk hij.symm hik.symm) rfl
+  have hskip_ne : skip2Idx_s86 j.val k.val i.val ≠ lidx := by
+    dsimp only [lidx]; unfold skip2Idx_s86; dsimp only
+    have h1 : j.val ≠ k.val := fun e => hjk (Fin.ext e)
+    have h2 : i.val ≠ j.val := fun e => hij (Fin.ext e)
+    have h3 : i.val ≠ k.val := fun e => hik (Fin.ext e)
+    have h4 : l.val ≠ j.val := fun e => hjl (Fin.ext e.symm)
+    have h5 : l.val ≠ k.val := fun e => hkl (Fin.ext e.symm)
+    have h6 : i.val ≠ l.val := fun e => hil (Fin.ext e)
+    by_cases hlt : j.val < k.val
+    · rw [ite_eq_left hlt, ite_eq_left hlt]
+      by_cases a1 : i.val < j.val <;> by_cases a2 : l.val < j.val
+      · rw [ite_eq_left a1, ite_eq_left a2]; omega
+      · rw [ite_eq_left a1, ite_eq_right a2]; by_cases b2 : l.val < k.val <;> simp [b2] <;> omega
+      · rw [ite_eq_right a1, ite_eq_left a2]; by_cases b1 : i.val < k.val <;> simp [b1] <;> omega
+      · rw [ite_eq_right a1, ite_eq_right a2]
+        by_cases b1 : i.val < k.val <;> by_cases b2 : l.val < k.val <;> simp [b1, b2] <;> omega
+    · rw [ite_eq_right hlt, ite_eq_right hlt]
+      by_cases a1 : i.val < k.val <;> by_cases a2 : l.val < k.val
+      · rw [ite_eq_left a1, ite_eq_left a2]; omega
+      · rw [ite_eq_left a1, ite_eq_right a2]; by_cases b2 : l.val < j.val <;> simp [b2] <;> omega
+      · rw [ite_eq_right a1, ite_eq_left a2]; by_cases b1 : i.val < j.val <;> simp [b1] <;> omega
+      · rw [ite_eq_right a1, ite_eq_right a2]
+        by_cases b1 : i.val < j.val <;> by_cases b2 : l.val < j.val <;> simp [b1, b2] <;> omega
+  rw [hput_eq]
+  unfold putAtCast_s86
+  have hi_lt : skip2Idx_s86 j.val k.val i.val < q - 2 + 1 := by
+    have := skip2Idx_lt_s86 j k i hjk hij.symm hik.symm; omega
+  have hne_fin : (⟨skip2Idx_s86 j.val k.val i.val, hi_lt⟩ : Fin (q - 2 + 1)) ≠ ⟨lidx, hl⟩ :=
+    fun e => hskip_ne (congrArg Fin.val e)
+  rw [putAt_val_ne_s86 ⟨lidx, hl⟩ vl (dropTwoUnord_s86 j.val k.val w ⟨lidx, by omega⟩) s _ hne_fin]
+  have hback := congrFun (putAtCast_dropAtCast_s86 hq lidx hl (dropTwoUnord_s86 j.val k.val w))
+    ⟨skip2Idx_s86 j.val k.val i.val, skip2Idx_lt_s86 j k i hjk hij.symm hik.symm⟩
+  unfold putAtCast_s86 at hback
+  dsimp only [s] at hback ⊢
+  rw [hback]
+  exact dropTwoUnord_skip2Idx_s86 j k i hjk hij.symm hik.symm w
+
+/-- 2-step triangular reconstruction of `w(l)` and `w(k)` from the `q - 2` remaining coordinates `s`
+    and `rl = w(l) % m`! Eliminates a full factor of `q` from `domT1Q` and `domT2Q`. -/
+private def reconstructTwo_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p)
+    (mode : Nat) (j k l : Fin (q + 1)) (hjk : j ≠ k) (hjl : j ≠ l) (hkl : k ≠ l)
+    (qf : Fin p) (bstar rstar rl : Nat)
+    (s : State p (q - 2)) : Option (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  let dummy : Fin p := ⟨0, by omega⟩
+  let lidx := skip2Idx_s86 j.val k.val l.val
+  let hl : lidx < q - 2 + 1 := by have := skip2Idx_lt_s86 j k l hjk hjl hkl; omega
+  let sDummy : State p (q + 1 - 2) := putAtCast_s86 hq lidx hl dummy s
+  let wBase := putTwoUnord_s86 j.val k.val qf dummy sDummy
+  let bl :=
+    if mode = 0 then
+      let sb := sumUpTo_s86 q (fun i =>
+        if i = l.val then 0
+        else if i = j.val then bstar
+        else if hi : i < q + 1 then (wBase ⟨i, hi⟩).val / m else 0)
+      (q - sb % q) % q
+    else if mode = 1 then
+      let sw := sumUpTo_s86 q (fun i =>
+        if i = 1 then 0
+        else if hi : i < q + 1 then i * ((wBase ⟨i, hi⟩).val / m) else 0) + bstar
+      (q - sw % q) % q
+    else if mode = 2 then
+      let sd := sumUpTo_s86 q (fun i =>
+        if i = 2 then 0
+        else if hi : i < q + 1 then ((i + q - 1) % q) * ((wBase ⟨i, hi⟩).val / m) else 0) + bstar
+      (q - sd % q) % q
+    else
+      let sw := sumUpTo_s86 q (fun i =>
+        if i = 2 then 0
+        else if hi : i < q + 1 then i * ((wBase ⟨i, hi⟩).val / m) else 0) + bstar
+      (((q + 1) / 2) * ((q - sw % q) % q)) % q
+  let xl := bl * m + rl
+  if hxl : xl < p then
+    let wl : Fin p := ⟨xl, hxl⟩
+    let s2 : State p (q + 1 - 2) := putAtCast_s86 hq lidx hl wl s
+    match reconstructWk_s86 p q hq hp j k qf bstar rstar s2 with
+    | some wk => some (putTwoUnord_s86 j.val k.val qf wk s2)
+    | none => none
+  else none
+
+private theorem mod_sum_sub_s86 {q : Nat} (hq : 3 ≤ q) :
+    ∀ (f : Nat → Nat),
+      (sumUpTo_s86 q (fun i => ((i + q - 1) % q) * f i) + sumUpTo_s86 q f) % q =
+      (sumUpTo_s86 q (fun i => i * f i)) % q := by
+  intro f
+  have hgen : ∀ k ≤ q, (sumUpTo_s86 k (fun i => ((i + q - 1) % q) * f i) + sumUpTo_s86 k f) % q =
+      (sumUpTo_s86 k (fun i => i * f i)) % q := by
+    intro k; induction k with
+    | zero => intro _; simp [sumUpTo_s86]
+    | succ k' ih =>
+        intro hk
+        unfold sumUpTo_s86
+        have hstep : ((k' + q - 1) % q * f k' + f k') % q = (k' * f k') % q := by
+          have hc : ((k' + q - 1) % q + 1) % q = k' % q := by
+            by_cases hk0 : k' = 0
+            · subst hk0
+              have h1 : (0 + q - 1) % q = q - 1 := by rw [Nat.zero_add]; exact Nat.mod_eq_of_lt (by omega)
+              rw [h1, show q - 1 + 1 = q by omega, Nat.mod_self, Nat.zero_mod]
+            · have h1 : (k' + q - 1) % q = k' - 1 := by
+                have hlt : k' - 1 < q := by omega
+                have hadd : k' + q - 1 = (k' - 1) + q := by omega
+                rw [hadd, Nat.add_mod_right, Nat.mod_eq_of_lt hlt]
+              rw [h1, show k' - 1 + 1 = k' by omega]
+          rw [show (k' + q - 1) % q * f k' + f k' = ((k' + q - 1) % q + 1) * f k' by rw [Nat.add_mul, Nat.one_mul]]
+          rw [Nat.mul_mod, hc, ← Nat.mul_mod]
+        have hre : sumUpTo_s86 k' (fun i => (i + q - 1) % q * f i) + (k' + q - 1) % q * f k' +
+            (sumUpTo_s86 k' f + f k') =
+            (sumUpTo_s86 k' (fun i => (i + q - 1) % q * f i) + sumUpTo_s86 k' f) +
+            ((k' + q - 1) % q * f k' + f k') := by omega
+        rw [hre, Nat.add_mod, ih (by omega), hstep, ← Nat.add_mod]
+  exact hgen q (Nat.le_refl q)
+
+private theorem reconstructTwo_eq_some_s86 {p q : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q) (hp : 2 * q ≤ p)
+    (u : State p (q + 1)) (mode : Nat) (j k l : Fin (q + 1))
+    (hjk : j ≠ k) (hjl : j ≠ l) (hkl : k ≠ l) (qf : Fin p)
+    (bstar rstar : Nat)
+    (hmode : (mode = 0 ∧ j.val < q ∧ k.val = q ∧ l.val < q) ∨
+             (mode = 1 ∧ j.val = q ∧ k.val = 0 ∧ l.val = 1) ∨
+             (mode = 2 ∧ j.val = q ∧ k.val = 1 ∧ l.val = 2) ∨
+             (mode = 3 ∧ j.val = q ∧ k.val = 0 ∧ l.val = 2))
+    (hs1 : (sumUpTo_s86 q (fun i => if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / ((p + q - 1) / q) else 0)) % q = 0)
+    (hs2 : (sumUpTo_s86 q (fun i => i * (if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / ((p + q - 1) / q) else 0)) +
+            (if q = j.val then bstar else (u ⟨q, by omega⟩).val / ((p + q - 1) / q))) % q = 0)
+    (hrmod : (sumUpTo_s86 (q + 1) (fun i => if i = j.val then rstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val % ((p + q - 1) / q) else 0)) % ((p + q - 1) / q) = 0) :
+    let m := (p + q - 1) / q
+    let w := setDisc_s86 u j qf
+    let lidx := skip2Idx_s86 j.val k.val l.val
+    let hl : lidx < q - 2 + 1 := by have := skip2Idx_lt_s86 j k l hjk hjl hkl; omega
+    let s : State p (q - 2) := dropAtCast_s86 hq lidx hl (dropTwoUnord_s86 j.val k.val w)
+    reconstructTwo_s86 p q hq hp mode j k l hjk hjl hkl qf bstar rstar ((w l).val % m) s = some w := by
+  intro m w lidx hl s
+  have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+  have hqm : p ≤ q * m := by
+    dsimp only [m]
+    have h1 := Nat.div_add_mod (p + q - 1) q
+    have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+    omega
+  have hqodd : q % 2 = 1 := by
+    have hne0 : q % 2 ≠ 0 := hprime.2 2 (by decide) (by omega)
+    omega
+  have hwl_u : w l = u l := setDisc_ne_s86 u j l qf hjl.symm
+  have hbl_lt : (u l).val / m < q :=
+    Nat.div_lt_of_lt_mul (by have := (u l).isLt; rw [Nat.mul_comm] at hqm; omega)
+  have hbase_other : ∀ i : Fin (q + 1), i ≠ j → i ≠ k → i ≠ l →
+      putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) i = u i := by
+    intro i hij hik hil
+    have h1 := putTwoUnord_putAtCast_other_s86 hq j k l hjk hjl hkl qf ⟨0, by omega⟩ ⟨0, by omega⟩ w i hij hik hil
+    rw [h1]; exact setDisc_ne_s86 u j i qf hij
+  let bf : Nat → Nat := fun i => if i = j.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0
+  have hbf_l : bf l.val = (u l).val / m := by
+    dsimp only [bf]
+    rw [ite_eq_right (fun e => hjl (Fin.ext e.symm)), dite_eq_left l.isLt]
+  have hbl_eq :
+      (if mode = 0 then
+        (q - sumUpTo_s86 q (fun i => if i = l.val then 0 else if i = j.val then bstar
+          else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m else 0) % q) % q
+      else if mode = 1 then
+        (q - (sumUpTo_s86 q (fun i => if i = 1 then 0
+          else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) + bstar) % q) % q
+      else if mode = 2 then
+        (q - (sumUpTo_s86 q (fun i => if i = 2 then 0
+          else if hi : i < q + 1 then ((i + q - 1) % q) * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) + bstar) % q) % q
+      else
+        (((q + 1) / 2) * ((q - (sumUpTo_s86 q (fun i => if i = 2 then 0
+          else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) + bstar) % q) % q)) % q) =
+      (u l).val / m := by
+    rcases hmode with ⟨hm0, hjlt, hkq, hllt⟩ | ⟨hm1, hjq, hk0, hl1⟩ | ⟨hm2, hjq, hk1, hl2⟩ | ⟨hm3, hjq, hk0, hl2⟩
+    · rw [ite_eq_left hm0]
+      have hsp := sumUpTo_split_at_s86 q l.val bf hllt
+      have hcon : sumUpTo_s86 q (fun i => if i = l.val then 0 else if i = j.val then bstar
+            else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m else 0) =
+          sumUpTo_s86 q (fun i => if i = l.val then 0 else bf i) := by
+        apply sumUpTo_congr_s86; intro i hi
+        by_cases hil : i = l.val
+        · rw [ite_eq_left hil, ite_eq_left hil]
+        · rw [ite_eq_right hil, ite_eq_right hil]
+          by_cases hij : i = j.val
+          · rw [ite_eq_left hij]; dsimp only [bf]; rw [ite_eq_left hij]
+          · rw [ite_eq_right hij, dite_eq_left (by omega)]
+            dsimp only [bf]; rw [ite_eq_right hij, dite_eq_left (by omega)]
+            have h1 := hbase_other ⟨i, by omega⟩ (fun e => hij (congrArg Fin.val e))
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => hil (congrArg Fin.val e))
+            rw [h1]
+      rw [hcon]
+      have hs1' : ((u l).val / m + sumUpTo_s86 q (fun i => if i = l.val then 0 else bf i)) % q = 0 := by
+        rw [← hbf_l, ← hsp]; exact hs1
+      exact (mod_recover_s86 (by omega) hbl_lt hs1').symm
+    · rw [ite_eq_right (by omega), ite_eq_left hm1]
+      have hsp := sumUpTo_split_at_s86 q 1 (fun i => i * bf i) (by omega)
+      have hcon : sumUpTo_s86 q (fun i => if i = 1 then 0
+            else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) =
+          sumUpTo_s86 q (fun i => if i = 1 then 0 else i * bf i) := by
+        apply sumUpTo_congr_s86; intro i hi
+        by_cases hi1 : i = 1
+        · rw [ite_eq_left hi1, ite_eq_left hi1]
+        · rw [ite_eq_right hi1, ite_eq_right hi1, dite_eq_left (by omega)]
+          by_cases hi0 : i = 0
+          · subst hi0; simp
+          · dsimp only [bf]; rw [ite_eq_right (by omega), dite_eq_left (by omega)]
+            have h1 := hbase_other ⟨i, by omega⟩
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+            rw [h1]
+      rw [hcon]
+      have hq_eq_j : q = j.val := hjq.symm
+      rw [ite_eq_left hq_eq_j] at hs2
+      have h1bf : 1 * bf 1 = (u l).val / m := by rw [Nat.one_mul, ← hl1]; exact hbf_l
+      have hs2' : ((u l).val / m + (sumUpTo_s86 q (fun i => if i = 1 then 0 else i * bf i) + bstar)) % q = 0 := by
+        rw [← Nat.add_assoc, ← h1bf, ← hsp]; exact hs2
+      exact (mod_recover_s86 (by omega) hbl_lt hs2').symm
+    · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left hm2]
+      have hq_eq_j : q = j.val := hjq.symm
+      rw [ite_eq_left hq_eq_j] at hs2
+      have hdiff0 : (sumUpTo_s86 q (fun i => ((i + q - 1) % q) * bf i) + bstar) % q = 0 := by
+        have hsub := mod_sum_sub_s86 hq bf
+        have h1 : (sumUpTo_s86 q (fun i => ((i + q - 1) % q) * bf i) + bstar + sumUpTo_s86 q bf) % q = 0 := by
+          have hre : sumUpTo_s86 q (fun i => ((i + q - 1) % q) * bf i) + bstar + sumUpTo_s86 q bf =
+              (sumUpTo_s86 q (fun i => ((i + q - 1) % q) * bf i) + sumUpTo_s86 q bf) + bstar := by omega
+          rw [hre, Nat.add_mod, hsub, ← Nat.add_mod]; exact hs2
+        rw [Nat.add_mod, hs1, Nat.add_zero, Nat.mod_mod] at h1
+        exact h1
+      have hsp := sumUpTo_split_at_s86 q 2 (fun i => ((i + q - 1) % q) * bf i) (by omega)
+      have hcon : sumUpTo_s86 q (fun i => if i = 2 then 0
+            else if hi : i < q + 1 then ((i + q - 1) % q) * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) =
+          sumUpTo_s86 q (fun i => if i = 2 then 0 else ((i + q - 1) % q) * bf i) := by
+        apply sumUpTo_congr_s86; intro i hi
+        by_cases hi2 : i = 2
+        · rw [ite_eq_left hi2, ite_eq_left hi2]
+        · rw [ite_eq_right hi2, ite_eq_right hi2, dite_eq_left (by omega)]
+          by_cases hi1 : i = 1
+          · subst hi1; rw [show (1 + q - 1) % q = 0 by rw [show 1 + q - 1 = q by omega, Nat.mod_self]]; simp
+          · dsimp only [bf]; rw [ite_eq_right (by omega), dite_eq_left (by omega)]
+            have h1 := hbase_other ⟨i, by omega⟩
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+            rw [h1]
+      rw [hcon]
+      have h2bf : ((2 + q - 1) % q) * bf 2 = (u l).val / m := by
+        rw [show (2 + q - 1) % q = 1 by rw [show 2 + q - 1 = 1 + q by omega, Nat.add_mod_right, Nat.mod_eq_of_lt (by omega)],
+            Nat.one_mul, ← hl2]; exact hbf_l
+      have hd' : ((u l).val / m + (sumUpTo_s86 q (fun i => if i = 2 then 0 else ((i + q - 1) % q) * bf i) + bstar)) % q = 0 := by
+        rw [← Nat.add_assoc, ← h2bf, ← hsp]; exact hdiff0
+      exact (mod_recover_s86 (by omega) hbl_lt hd').symm
+    · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+      have hq_eq_j : q = j.val := hjq.symm
+      rw [ite_eq_left hq_eq_j] at hs2
+      have hsp := sumUpTo_split_at_s86 q 2 (fun i => i * bf i) (by omega)
+      have hcon : sumUpTo_s86 q (fun i => if i = 2 then 0
+            else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) =
+          sumUpTo_s86 q (fun i => if i = 2 then 0 else i * bf i) := by
+        apply sumUpTo_congr_s86; intro i hi
+        by_cases hi2 : i = 2
+        · rw [ite_eq_left hi2, ite_eq_left hi2]
+        · rw [ite_eq_right hi2, ite_eq_right hi2, dite_eq_left (by omega)]
+          by_cases hi0 : i = 0
+          · subst hi0; simp
+          · dsimp only [bf]; rw [ite_eq_right (by omega), dite_eq_left (by omega)]
+            have h1 := hbase_other ⟨i, by omega⟩
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+              (fun e => by have := congrArg Fin.val e; dsimp only at this; omega)
+            rw [h1]
+      rw [hcon]
+      let S := sumUpTo_s86 q (fun i => if i = 2 then 0 else i * bf i) + bstar
+      have h2bl : (2 * ((u l).val / m) + S) % q = 0 := by
+        dsimp only [S]; rw [← Nat.add_assoc, ← hbf_l, hl2, ← hsp]; exact hs2
+      have h2eq : (2 * ((u l).val / m)) % q = (q - S % q) % q := by
+        have h1 : ((2 * ((u l).val / m)) % q + S) % q = 0 := by rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]; exact h2bl
+        exact mod_recover_s86 (by omega) (Nat.mod_lt _ (by omega)) h1
+      rw [← h2eq, Nat.mul_mod ((q + 1) / 2), Nat.mod_mod, ← Nat.mul_mod, ← Nat.mul_assoc,
+          show (q + 1) / 2 * 2 = q + 1 by omega, Nat.add_mul, Nat.one_mul, Nat.mul_add_mod,
+          Nat.mod_eq_of_lt hbl_lt]
+  unfold reconstructTwo_s86; dsimp only
+  have hbl_eq' : (if mode = 0 then
+        (q - sumUpTo_s86 q (fun i => if i = l.val then 0 else if i = j.val then bstar
+          else if hi : i < q + 1 then (putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m else 0) % q) % q
+      else if mode = 1 then
+        (q - (sumUpTo_s86 q (fun i => if i = 1 then 0
+          else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) + bstar) % q) % q
+      else if mode = 2 then
+        (q - (sumUpTo_s86 q (fun i => if i = 2 then 0
+          else if hi : i < q + 1 then ((i + q - 1) % q) * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) + bstar) % q) % q
+      else
+        (((q + 1) / 2) * ((q - (sumUpTo_s86 q (fun i => if i = 2 then 0
+          else if hi : i < q + 1 then i * ((putTwoUnord_s86 j.val k.val qf ⟨0, by omega⟩ (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) ⟨i, hi⟩).val / m) else 0) + bstar) % q) % q)) % q) =
+      (w l).val / m := by rw [hwl_u]; exact hbl_eq
+  have hxl_eq : (w l).val / m * m + (w l).val % m = (w l).val := by
+    rw [Nat.mul_comm]; exact Nat.div_add_mod (w l).val m
+  have hxl_lt : (w l).val / m * m + (w l).val % m < p := by rw [hxl_eq]; exact (w l).isLt
+  rw [hbl_eq']
+  rw [dite_eq_left hxl_lt]
+  have hwl_fin : (⟨(w l).val / m * m + (w l).val % m, hxl_lt⟩ : Fin p) = w l := Fin.ext hxl_eq
+  rw [hwl_fin]
+  have hs2_eq : putAtCast_s86 hq lidx hl (w l) s = dropTwoUnord_s86 j.val k.val w := by
+    have hwl_drop : w l = dropTwoUnord_s86 j.val k.val w ⟨lidx, by omega⟩ :=
+      (dropTwoUnord_skip2Idx_s86 j k l hjk hjl hkl w).symm
+    rw [hwl_drop]
+    exact putAtCast_dropAtCast_s86 hq lidx hl (dropTwoUnord_s86 j.val k.val w)
+  rw [hs2_eq]
+  have hk_spec : (j.val < q ∧ k.val = q) ∨ (j.val = q ∧ k.val < q) := by
+    rcases hmode with ⟨_, hjlt, hkq, _⟩ | ⟨_, hjq, hk0, _⟩ | ⟨_, hjq, hk1, _⟩ | ⟨_, hjq, hk0, _⟩
+    · exact Or.inl ⟨hjlt, hkq⟩
+    · exact Or.inr ⟨hjq, by omega⟩
+    · exact Or.inr ⟨hjq, by omega⟩
+    · exact Or.inr ⟨hjq, by omega⟩
+  have hrec := reconstructWk_eq_some_s86 hq hp u j k hjk qf bstar rstar hk_spec hs1 hs2 hrmod
+  dsimp only at hrec ⊢
+  rw [hrec]
+  have hwj : w j = qf := setDisc_self_s86 u j qf
+  have hput := putTwoUnord_dropTwoUnord_s86 j k hjk w
+  rw [hwj] at hput
+  exact congrArg some hput
+
+/-! #### Part 3C: Sharpened `domT1Q_sharp_s86` & `domT2Q_sharp_s86` (`O(q^2) * p^{q-1}`) -/
+
+private def domT1Q_sharp_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) : List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (List.finRange (q + 1)).flatMap fun j =>
+    let mode := if j.val < q then 0 else 1
+    let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩
+    let l : Fin (q + 1) := if j.val < q then (if j.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩) else ⟨1, by omega⟩
+    have hjk : j ≠ k := by
+      intro e; have hv := congrArg Fin.val e; dsimp only [k] at hv
+      by_cases h1 : j.val < q
+      · rw [ite_eq_left h1] at hv; dsimp only at hv; omega
+      · rw [ite_eq_right h1] at hv; dsimp only at hv; omega
+    have hjl : j ≠ l := by
+      intro e; have hv := congrArg Fin.val e; dsimp only [l] at hv
+      by_cases h1 : j.val < q
+      · rw [ite_eq_left h1] at hv
+        by_cases h2 : j.val = 0
+        · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h2] at hv; dsimp only at hv; omega
+      · rw [ite_eq_right h1] at hv; dsimp only at hv; omega
+    have hkl : k ≠ l := by
+      intro e; have hv := congrArg Fin.val e; dsimp only [k, l] at hv
+      by_cases h1 : j.val < q
+      · rw [ite_eq_left h1, ite_eq_left h1] at hv
+        by_cases h2 : j.val = 0
+        · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h2] at hv; dsimp only at hv; omega
+      · rw [ite_eq_right h1, ite_eq_right h1] at hv; dsimp only at hv; omega
+    (List.finRange (q + 1)).flatMap fun qf =>
+      let qfp : Fin p := ⟨qf.val, by omega⟩
+      (List.finRange q).flatMap fun e =>
+        let xstar := p + e.val
+        let bstar := xstar / m
+        let rstar := xstar % m
+        (List.finRange m).flatMap fun rl =>
+          (allStates p (q - 2)).filterMap fun s =>
+            reconstructTwo_s86 p q hq hp mode j k l hjk hjl hkl qfp bstar rstar rl.val s
+
+private theorem domT1Q_sharp_length_le_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (domT1Q_sharp_s86 p q hq hp).length ≤ (q + 1) ^ 2 * (q * ((p + q - 1) / q)) * p ^ (q - 2) := by
+  let m := (p + q - 1) / q
+  unfold domT1Q_sharp_s86; dsimp only
+  have heq : (q + 1) * ((q + 1) * (q * (m * p ^ (q - 2)))) = (q + 1) ^ 2 * (q * m) * p ^ (q - 2) := by
+    rw [Nat.pow_two]; simp only [Nat.mul_assoc]
+  rw [← heq]
+  calc _ ≤ (List.finRange (q + 1)).length * ((q + 1) * (q * (m * p ^ (q - 2)))) := by
+        apply length_flatMap_le_const_s86; intro j _
+        calc _ ≤ (List.finRange (q + 1)).length * (q * (m * p ^ (q - 2))) := by
+              apply length_flatMap_le_const_s86; intro qf _
+              calc _ ≤ (List.finRange q).length * (m * p ^ (q - 2)) := by
+                    apply length_flatMap_le_const_s86; intro e _
+                    calc _ ≤ (List.finRange m).length * p ^ (q - 2) := by
+                          apply length_flatMap_le_const_s86; intro rl _
+                          calc _ ≤ (allStates p (q - 2)).length := length_filterMap_le_s86 _ _
+                            _ = p ^ (q - 2) := allStates_length (q - 2)
+                      _ = m * p ^ (q - 2) := by rw [List.length_finRange]
+                _ = q * (m * p ^ (q - 2)) := by rw [List.length_finRange]
+          _ = (q + 1) * (q * (m * p ^ (q - 2))) := by rw [List.length_finRange]
+    _ = (q + 1) * ((q + 1) * (q * (m * p ^ (q - 2)))) := by rw [List.length_finRange]
+
+private def domT2Q_sharp_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) : List (State p (q + 1)) :=
+  let m := (p + q - 1) / q
+  (List.finRange (q + 1)).flatMap fun j =>
+    (List.finRange j.val).flatMap fun t =>
+      let mode := if j.val < q then 0 else if t.val = 0 then 2 else if t.val = 1 then 3 else 1
+      let k : Fin (q + 1) := if j.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+      let l : Fin (q + 1) :=
+        if j.val < q then
+          if t.val ≠ 0 ∧ j.val ≠ 0 then ⟨0, by omega⟩
+          else if t.val ≠ 1 ∧ j.val ≠ 1 then ⟨1, by omega⟩
+          else ⟨2, by omega⟩
+        else if t.val = 0 then ⟨2, by omega⟩
+        else if t.val = 1 then ⟨2, by omega⟩
+        else ⟨1, by omega⟩
+      have hjk : j ≠ k := by
+        intro e; have hv := congrArg Fin.val e; dsimp only [k] at hv
+        by_cases h1 : j.val < q
+        · rw [ite_eq_left h1] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h1] at hv; split at hv <;> dsimp only at hv <;> omega
+      have hjl : j ≠ l := by
+        intro e; have hv := congrArg Fin.val e; dsimp only [l] at hv
+        by_cases h1 : j.val < q
+        · rw [ite_eq_left h1] at hv
+          by_cases h2 : t.val ≠ 0 ∧ j.val ≠ 0
+          · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h2] at hv
+            by_cases h3 : t.val ≠ 1 ∧ j.val ≠ 1
+            · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h1] at hv
+          by_cases h2 : t.val = 0
+          · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h2] at hv
+            by_cases h3 : t.val = 1
+            · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+      have hkl : k ≠ l := by
+        intro e; have hv := congrArg Fin.val e; dsimp only [k, l] at hv
+        by_cases h1 : j.val < q
+        · rw [ite_eq_left h1, ite_eq_left h1] at hv
+          by_cases h2 : t.val ≠ 0 ∧ j.val ≠ 0
+          · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h2] at hv
+            by_cases h3 : t.val ≠ 1 ∧ j.val ≠ 1
+            · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h1, ite_eq_right h1] at hv
+          by_cases h2 : t.val = 0
+          · rw [ite_eq_left h2, ite_eq_left h2] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h2, ite_eq_right h2] at hv
+            by_cases h3 : t.val = 1
+            · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+      let tFin : Fin (q + 1) := ⟨t.val, by omega⟩
+      let lidx := skip2Idx_s86 j.val k.val l.val
+      let hl : lidx < q - 2 + 1 := by have := skip2Idx_lt_s86 j k l hjk hjl hkl; omega
+      (List.finRange (q + 1)).flatMap fun qf =>
+        let qfp : Fin p := ⟨qf.val, by omega⟩
+        (List.finRange m).flatMap fun rl =>
+          (allStates p (q - 2)).filterMap fun s =>
+            let sDummy : State p (q + 1 - 2) := putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s
+            let wt := putTwoUnord_s86 j.val k.val qfp ⟨0, by omega⟩ sDummy tFin
+            reconstructTwo_s86 p q hq hp mode j k l hjk hjl hkl qfp (wt.val / m) (wt.val % m) rl.val s
+
+private theorem length_flatMap_finRange_tri_s86 (n C : Nat) {β : Type} (f : Fin n → List β)
+    (hf : ∀ j : Fin n, (f j).length ≤ j.val * C) :
+    2 * ((List.finRange n).flatMap f).length ≤ n * (n - 1) * C := by
+  have hgen : ∀ (L : List (Fin n)), 2 * (L.flatMap f).length ≤ (2 * (L.map (fun j => j.val)).sum) * C := by
+    intro L; induction L with
+    | nil => simp
+    | cons x xs ih =>
+        simp only [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons]
+        have hx := hf x
+        have hre : 2 * (x.val + (xs.map fun j => j.val).sum) * C = 2 * (x.val * C) + 2 * (xs.map fun j => j.val).sum * C := by
+          rw [Nat.mul_add, Nat.add_mul, Nat.mul_assoc]
+        rw [hre]; omega
+  have hsum : 2 * ((List.finRange n).map (fun j : Fin n => j.val)).sum = n * (n - 1) := by
+    have hmap : (List.finRange n).map (fun j : Fin n => j.val) = List.range n := by
+      have hlen : ((List.finRange n).map (fun j : Fin n => j.val)).length = (List.range n).length := by simp
+      apply List.ext_getElem hlen; intro i h1 h2; simp
+    rw [hmap]
+    clear hmap hgen hf f
+    induction n with
+    | zero => rfl
+    | succ n' ih =>
+        rw [List.range_succ, List.sum_append, List.sum_cons, List.sum_nil, Nat.add_zero, Nat.mul_add, ih]
+        cases n' with
+        | zero => rfl
+        | succ n'' =>
+            rw [show n'' + 1 + 1 - 1 = n'' + 1 by omega, show n'' + 1 - 1 = n'' by omega]
+            calc (n'' + 1) * n'' + 2 * (n'' + 1)
+                = n'' * (n'' + 1) + 2 * (n'' + 1) := by rw [Nat.mul_comm]
+              _ = (n'' + 2) * (n'' + 1) := (Nat.add_mul ..).symm
+              _ = (n'' + 1 + 1) * (n'' + 1) := by rfl
+  have h := hgen (List.finRange n)
+  rwa [hsum] at h
+
+private theorem domT2Q_sharp_length_le_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    2 * (domT2Q_sharp_s86 p q hq hp).length ≤ (q + 1) ^ 2 * (q * ((p + q - 1) / q)) * p ^ (q - 2) := by
+  let m := (p + q - 1) / q
+  unfold domT2Q_sharp_s86; dsimp only
+  have heq : (q + 1) * (q + 1 - 1) * ((q + 1) * (m * p ^ (q - 2))) = (q + 1) ^ 2 * (q * m) * p ^ (q - 2) := by
+    rw [show q + 1 - 1 = q by omega, Nat.pow_two]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+  rw [← heq]
+  apply length_flatMap_finRange_tri_s86 (q + 1) ((q + 1) * (m * p ^ (q - 2)))
+  intro j
+  calc _ ≤ (List.finRange j.val).length * ((q + 1) * (m * p ^ (q - 2))) := by
+        apply length_flatMap_le_const_s86; intro t _
+        calc _ ≤ (List.finRange (q + 1)).length * (m * p ^ (q - 2)) := by
+              apply length_flatMap_le_const_s86; intro qf _
+              calc _ ≤ (List.finRange m).length * p ^ (q - 2) := by
+                    apply length_flatMap_le_const_s86; intro rl _
+                    calc _ ≤ (allStates p (q - 2)).length := length_filterMap_le_s86 _ _
+                      _ = p ^ (q - 2) := allStates_length (q - 2)
+                _ = m * p ^ (q - 2) := by rw [List.length_finRange]
+          _ = (q + 1) * (m * p ^ (q - 2)) := by rw [List.length_finRange]
+    _ = j.val * ((q + 1) * (m * p ^ (q - 2))) := by rw [List.length_finRange]
+
+private def primeHammingDom_sharp_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) : List (State p (q + 1)) :=
+  domMainQ_s86 p q ++ domCollQ_s86 p (q + 1) (by omega) (by omega) ++
+    domT1Q_sharp_s86 p q hq hp ++ domT2Q_sharp_s86 p q hq hp
+
+private theorem primeHammingDom_sharp_length_le_s86 (p q : Nat) (hq : 3 ≤ q) (hp : 2 * q ≤ p) :
+    (primeHammingDom_sharp_s86 p q hq hp).length ≤
+      q ^ (q - 1) * ((p + q - 1) / q) ^ q + 4 * (q + 1) ^ 2 * p ^ (q - 1) := by
+  let m := (p + q - 1) / q
+  unfold primeHammingDom_sharp_s86
+  simp only [List.length_append]
+  have h1 := domMainQ_length_le_s86 p q
+  have h2 := domCollQ_length_le_s86 p (q + 1) (by omega) (by omega)
+  rw [show q + 1 - 2 = q - 1 by omega] at h2
+  have h3 := domT1Q_sharp_length_le_s86 p q hq hp
+  have h4 := domT2Q_sharp_length_le_s86 p q hq hp
+  have hqm : 2 * (q * m) ≤ 3 * p := by
+    have hdm : q * m ≤ p + q - 1 := by
+      dsimp only [m]; have := Nat.div_add_mod (p + q - 1) q; omega
+    omega
+  have hp_split : p ^ (q - 1) = p * p ^ (q - 2) := by
+    rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+  have h4bound : 4 * ((domCollQ_s86 p (q + 1) (by omega) (by omega)).length +
+      (domT1Q_sharp_s86 p q hq hp).length + (domT2Q_sharp_s86 p q hq hp).length) ≤
+      4 * (4 * (q + 1) ^ 2 * p ^ (q - 1)) := by
+    have hcoll_le : 4 * ((q + 1) * (q + 1) + 2 * (q + 1) + 2) ≤ 7 * (q + 1) ^ 2 := by
+      rw [Nat.pow_two]
+      have hsq : 4 * (q + 1) ≤ (q + 1) * (q + 1) := Nat.mul_le_mul_right (q + 1) (by omega)
+      omega
+    have h1a : 4 * (domCollQ_s86 p (q + 1) (by omega) (by omega)).length ≤ 7 * (q + 1) ^ 2 * p ^ (q - 1) := by
+      calc 4 * (domCollQ_s86 p (q + 1) (by omega) (by omega)).length
+          ≤ 4 * (((q + 1) * (q + 1) + 2 * (q + 1) + 2) * p ^ (q - 1)) := Nat.mul_le_mul_left 4 h2
+        _ = (4 * ((q + 1) * (q + 1) + 2 * (q + 1) + 2)) * p ^ (q - 1) := (Nat.mul_assoc ..).symm
+        _ ≤ (7 * (q + 1) ^ 2) * p ^ (q - 1) := Nat.mul_le_mul_right _ hcoll_le
+    have h3a : 4 * (domT1Q_sharp_s86 p q hq hp).length ≤ 6 * (q + 1) ^ 2 * p ^ (q - 1) := by
+      calc 4 * (domT1Q_sharp_s86 p q hq hp).length
+          ≤ 4 * ((q + 1) ^ 2 * (q * m) * p ^ (q - 2)) := Nat.mul_le_mul_left 4 h3
+        _ = 2 * (q + 1) ^ 2 * (2 * (q * m)) * p ^ (q - 2) := by
+            rw [show (4 : Nat) = 2 * 2 by decide]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+        _ ≤ 2 * (q + 1) ^ 2 * (3 * p) * p ^ (q - 2) :=
+            Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hqm)
+        _ = 6 * (q + 1) ^ 2 * (p * p ^ (q - 2)) := by
+            rw [show (6 : Nat) = 2 * 3 by decide]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+        _ = 6 * (q + 1) ^ 2 * p ^ (q - 1) := by rw [← hp_split]
+    have h4a : 4 * (domT2Q_sharp_s86 p q hq hp).length ≤ 3 * (q + 1) ^ 2 * p ^ (q - 1) := by
+      calc 4 * (domT2Q_sharp_s86 p q hq hp).length
+          = 2 * (2 * (domT2Q_sharp_s86 p q hq hp).length) := by omega
+        _ ≤ 2 * ((q + 1) ^ 2 * (q * m) * p ^ (q - 2)) := Nat.mul_le_mul_left 2 h4
+        _ = (q + 1) ^ 2 * (2 * (q * m)) * p ^ (q - 2) := by simp only [Nat.mul_assoc, Nat.mul_left_comm]
+        _ ≤ (q + 1) ^ 2 * (3 * p) * p ^ (q - 2) :=
+            Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hqm)
+        _ = 3 * (q + 1) ^ 2 * (p * p ^ (q - 2)) := by simp only [Nat.mul_assoc, Nat.mul_left_comm]
+        _ = 3 * (q + 1) ^ 2 * p ^ (q - 1) := by rw [← hp_split]
+    have hsum16 : 7 * (q + 1) ^ 2 * p ^ (q - 1) + 6 * (q + 1) ^ 2 * p ^ (q - 1) + 3 * (q + 1) ^ 2 * p ^ (q - 1) =
+        4 * (4 * (q + 1) ^ 2 * p ^ (q - 1)) := by
+      rw [← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul,
+          show (7 + 6 + 3 : Nat) = 4 * 4 by decide]
+      simp only [Nat.mul_assoc]
+    omega
+  omega
+
+private theorem primeHammingDom_sharp_isDom_s86 {p q : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q) (hp : 2 * q ≤ p) :
+    IsDomList (HanoiAdj (p := p) (n := q + 1)) (primeHammingDom_sharp_s86 p q hq hp) := by
+  intro u
+  by_cases hcoll : ∃ a b : Fin (q + 1), a.val < b.val ∧ u a = u b
+  · obtain ⟨a, b, hab, heq⟩ := hcoll
+    obtain ⟨w, hw, hnb⟩ := domCollQ_covers_s86 (hd := by omega) (hp := by omega) u a b hab heq
+    refine ⟨w, ?_, hnb⟩
+    unfold primeHammingDom_sharp_s86
+    exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ hw))
+  · have hdist : ∀ a b : Fin (q + 1), a.val < b.val → u a ≠ u b := fun a b hab heq => hcoll ⟨a, b, hab, heq⟩
+    let m := (p + q - 1) / q
+    have hm : 2 ≤ m := (Nat.le_div_iff_mul_le (by omega : 0 < q)).mpr (by omega)
+    have hqm : p ≤ q * m := by
+      dsimp only [m]
+      have h1 := Nat.div_add_mod (p + q - 1) q
+      have h2 := Nat.mod_lt (p + q - 1) (by omega : 0 < q)
+      omega
+    have hqm_lt : q * m < p + q := by
+      dsimp only [m]
+      have h1 := Nat.div_add_mod (p + q - 1) q
+      omega
+    let bf : Nat → Nat := fun i => if h : i < q + 1 then (u ⟨i, h⟩).val / m else 0
+    let rf : Nat → Nat := fun i => if h : i < q + 1 then (u ⟨i, h⟩).val % m else 0
+    have hbf_lt : ∀ i, i < q + 1 → bf i < q := fun i hi => by
+      dsimp only [bf]; rw [dite_eq_left hi]
+      exact Nat.div_lt_of_lt_mul (by have := (u ⟨i, hi⟩).isLt; rw [Nat.mul_comm] at hqm; omega)
+    let s1 := sumUpTo_s86 q bf % q
+    let s2 := (sumUpTo_s86 q (fun i => i * bf i) + bf q) % q
+    -- Choose target coordinate jstar and target block bstar so updated block satisfies isHq
+    have htarget : ∃ (jstar : Fin (q + 1)) (bstar : Nat),
+        bstar < q ∧
+        (sumUpTo_s86 q (fun i => if i = jstar.val then bstar else bf i)) % q = 0 ∧
+        (sumUpTo_s86 q (fun i => i * (if i = jstar.val then bstar else bf i)) +
+          (if q = jstar.val then bstar else bf q)) % q = 0 := by
+      by_cases hs10 : s1 = 0
+      · refine ⟨⟨q, by omega⟩, (bf q + q - s2) % q, Nat.mod_lt _ (by omega), ?_, ?_⟩
+        · have heq : sumUpTo_s86 q (fun i => if i = q then (bf q + q - s2) % q else bf i) = sumUpTo_s86 q bf := by
+            apply sumUpTo_congr_s86; intro i hi; rw [ite_eq_right (by omega)]
+          rw [heq]; exact hs10
+        · have heq : sumUpTo_s86 q (fun i => i * (if i = q then (bf q + q - s2) % q else bf i)) =
+              sumUpTo_s86 q (fun i => i * bf i) := by
+            apply sumUpTo_congr_s86; intro i hi; rw [ite_eq_right (by omega)]
+          rw [heq, ite_eq_left rfl]
+          have hs2_lt : s2 < q := Nat.mod_lt _ (by omega)
+          have hadd : (sumUpTo_s86 q (fun i => i * bf i) + (bf q + q - s2) % q) % q =
+              (sumUpTo_s86 q (fun i => i * bf i) + bf q + q - s2) % q := by
+            rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+            congr 1; omega
+          rw [hadd]
+          have hsub : sumUpTo_s86 q (fun i => i * bf i) + bf q + q - s2 =
+              (sumUpTo_s86 q (fun i => i * bf i) + bf q - s2) + q := by
+            have : s2 ≤ sumUpTo_s86 q (fun i => i * bf i) + bf q := Nat.mod_le _ _
+            omega
+          rw [hsub, Nat.add_mod_right]
+          have hdvd : q ∣ (sumUpTo_s86 q (fun i => i * bf i) + bf q - s2) := by
+            have := Nat.div_add_mod (sumUpTo_s86 q (fun i => i * bf i) + bf q) q
+            refine ⟨(sumUpTo_s86 q (fun i => i * bf i) + bf q) / q, ?_⟩
+            dsimp only [s2] at this ⊢; omega
+          exact Nat.mod_eq_zero_of_dvd hdvd
+      · have hs1_pos : 0 < s1 := by omega
+        have hs1_lt : s1 < q := Nat.mod_lt _ (by omega)
+        obtain ⟨inv, hinv_lt, hinv⟩ := exists_modInv_prime_s86 hprime hs1_pos hs1_lt
+        let jval := (s2 * inv) % q
+        have hjlt : jval < q := Nat.mod_lt _ (by omega)
+        let bstar := (bf jval + q - s1) % q
+        refine ⟨⟨jval, by omega⟩, bstar, Nat.mod_lt _ (by omega), ?_, ?_⟩
+        · have hup := sumUpTo_update_s86 q jval bf bstar hjlt
+          have h1 : (sumUpTo_s86 q (fun i => if i = jval then bstar else bf i) + bf jval) % q =
+              (sumUpTo_s86 q bf + bstar) % q := congrArg (· % q) hup
+          have h2 : (sumUpTo_s86 q bf + bstar) % q = bf jval % q := by
+            dsimp only [bstar]
+            rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]
+            have hle_s1 : s1 ≤ sumUpTo_s86 q bf := Nat.mod_le _ _
+            have hrew : sumUpTo_s86 q bf + (bf jval + q - s1) = (sumUpTo_s86 q bf - s1) + q + bf jval := by omega
+            rw [hrew, Nat.add_mod, Nat.add_mod_right]
+            have h0 : (sumUpTo_s86 q bf - s1) % q = 0 := by
+              have := Nat.div_add_mod (sumUpTo_s86 q bf) q
+              exact Nat.mod_eq_zero_of_dvd ⟨sumUpTo_s86 q bf / q, by dsimp only [s1] at this ⊢; omega⟩
+            rw [h0, Nat.zero_add, Nat.mod_mod]
+          rw [h2] at h1
+          have hlt_bj : bf jval < q := hbf_lt jval (by omega)
+          rw [Nat.mod_eq_of_lt hlt_bj] at h1
+          have h3 : (sumUpTo_s86 q (fun i => if i = jval then bstar else bf i) % q + bf jval) % q = bf jval := by
+            rw [Nat.add_mod, Nat.mod_mod, ← Nat.add_mod]; exact h1
+          have hmod_lt : sumUpTo_s86 q (fun i => if i = jval then bstar else bf i) % q < q := Nat.mod_lt _ (by omega)
+          by_cases hz : sumUpTo_s86 q (fun i => if i = jval then bstar else bf i) % q = 0
+          · exact hz
+          · have hdvd : q ∣ (sumUpTo_s86 q (fun i => if i = jval then bstar else bf i) % q + bf jval - bf jval) := by
+              have hmod_eq : bf jval % q = (sumUpTo_s86 q (fun i => if i = jval then bstar else bf i) % q + bf jval) % q := by
+                rw [h3, Nat.mod_eq_of_lt hlt_bj]
+              exact dvd_sub_of_mod_eq_s86 (by omega) hmod_eq
+            rw [Nat.add_sub_cancel] at hdvd
+            rcases hdvd with ⟨c, hc⟩
+            cases c with
+            | zero => simp at hc; omega
+            | succ c' => simp [Nat.mul_succ] at hc; omega
+        · rw [ite_eq_right (by omega : q ≠ jval)]
+          have hf_eq : (fun i => i * (if i = jval then bstar else bf i)) =
+              (fun i => if i = jval then jval * bstar else i * bf i) := by
+            funext i
+            by_cases hij : i = jval
+            · rw [ite_eq_left hij, ite_eq_left hij, hij]
+            · rw [ite_eq_right hij, ite_eq_right hij]
+          rw [hf_eq]
+          have hup := sumUpTo_update_s86 q jval (fun i => i * bf i) (jval * bstar) hjlt
+          have hS : sumUpTo_s86 q (fun i => if i = jval then jval * bstar else i * bf i) + bf q + jval * bf jval =
+              (sumUpTo_s86 q (fun i => i * bf i) + bf q) + jval * bstar := by omega
+          have hmod_eq := congrArg (· % q) hS
+          have hrhs_mod : ((sumUpTo_s86 q (fun i => i * bf i) + bf q) + jval * bstar) % q = (jval * bf jval) % q := by
+            have hjs : (jval * s1) % q = s2 := by
+              dsimp only [jval]
+              rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, Nat.mul_assoc,
+                  Nat.mul_mod s2 (inv * s1), Nat.mul_comm inv s1, hinv, Nat.mul_one, Nat.mod_mod]
+              exact Nat.mod_eq_of_lt (Nat.mod_lt _ (by omega))
+            have h1 : (jval * bstar + jval * s1) % q = (jval * bf jval) % q := by
+              have hb_mod : (jval * bstar) % q = (jval * (bf jval + q - s1)) % q := by
+                have hgen : ∀ a b : Nat, (a * (b % q)) % q = (a * b) % q := fun a b => by
+                  rw [Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod]
+                exact hgen jval (bf jval + q - s1)
+              rw [Nat.add_mod, hb_mod, ← Nat.add_mod, ← Nat.mul_add]
+              have hsub : bf jval + q - s1 + s1 = bf jval + q := by omega
+              rw [hsub, Nat.mul_add, Nat.mul_comm jval q, Nat.add_mul_mod_self_left]
+            have h2 : (s2 + jval * bstar) % q = (jval * bstar + jval * s1) % q := by
+              rw [Nat.add_mod, ← hjs, Nat.mod_mod, Nat.add_comm, ← Nat.add_mod]
+            have hstep : ∀ a b : Nat, (a % q + b % q) % q = (a % q + b) % q := fun a b => by
+              symm; rw [Nat.add_mod (a % q) b, Nat.mod_mod]
+            calc ((sumUpTo_s86 q (fun i => i * bf i) + bf q) + jval * bstar) % q
+                = (s2 + (jval * bstar) % q) % q := Nat.add_mod _ _ q
+              _ = (s2 + jval * bstar) % q := hstep (sumUpTo_s86 q (fun i => i * bf i) + bf q) (jval * bstar)
+              _ = (jval * bstar + jval * s1) % q := h2
+              _ = (jval * bf jval) % q := h1
+          rw [hrhs_mod] at hmod_eq
+          let A := sumUpTo_s86 q (fun i => if i = jval then jval * bstar else i * bf i) + bf q
+          have hA : (A % q + (jval * bf jval) % q) % q = (jval * bf jval) % q := by
+            rw [← Nat.add_mod]; exact hmod_eq
+          have hAlt : A % q < q := Nat.mod_lt _ (by omega)
+          have hBlt : (jval * bf jval) % q < q := Nat.mod_lt _ (by omega)
+          by_cases hA0 : A % q = 0
+          · exact hA0
+          · have hdvd : q ∣ (A % q + (jval * bf jval) % q - (jval * bf jval) % q) := by
+              have hme : ((jval * bf jval) % q) % q = (A % q + (jval * bf jval) % q) % q := by
+                rw [hA, Nat.mod_eq_of_lt hBlt]
+              exact dvd_sub_of_mod_eq_s86 (by omega) hme
+            rw [Nat.add_sub_cancel] at hdvd
+            rcases hdvd with ⟨c, hc⟩
+            cases c with
+            | zero => simp at hc; omega
+            | succ c' => simp [Nat.mul_succ] at hc; omega
+    obtain ⟨jstar, bstar, hbstar_lt, hs1_0, hs2_0⟩ := htarget
+    let sumR_other := sumUpTo_s86 (q + 1) (fun i => if i = jstar.val then 0 else rf i)
+    let rstar := (m - sumR_other % m) % m
+    have hrstar_lt : rstar < m := Nat.mod_lt _ (by omega)
+    have hrmod_0 : sumUpTo_s86 (q + 1) (fun i => if i = jstar.val then rstar else rf i) % m = 0 := by
+      have hsp := sumUpTo_split_at_s86 (q + 1) jstar.val (fun i => if i = jstar.val then rstar else rf i) jstar.isLt
+      rw [ite_eq_left rfl] at hsp
+      have hcon : sumUpTo_s86 (q + 1) (fun i => if i = jstar.val then 0 else if i = jstar.val then rstar else rf i) = sumR_other := by
+        apply sumUpTo_congr_s86; intro i _
+        by_cases hij : i = jstar.val
+        · rw [ite_eq_left hij, ite_eq_left hij]
+        · rw [ite_eq_right hij, ite_eq_right hij, ite_eq_right hij]
+      rw [hcon] at hsp
+      rw [hsp]
+      exact mod_recover_zero_s86 (by omega)
+    let xstar := bstar * m + rstar
+    have hxstar_lt_qm : xstar < q * m := by
+      have h1 : (bstar + 1) * m ≤ q * m := Nat.mul_le_mul_right m (by omega)
+      rw [Nat.add_mul, Nat.one_mul] at h1; omega
+    have hxstar_div : xstar / m = bstar := by
+      dsimp only [xstar]
+      rw [Nat.mul_comm bstar m, Nat.mul_add_div (by omega : 0 < m), Nat.div_eq_of_lt hrstar_lt, Nat.add_zero]
+    have hxstar_mod : xstar % m = rstar := by
+      dsimp only [xstar]
+      rw [Nat.mul_comm bstar m, Nat.mul_add_mod, Nat.mod_eq_of_lt hrstar_lt]
+    by_cases hx_in : xstar < p
+    · let xfin : Fin p := ⟨xstar, hx_in⟩
+      by_cases hfree : ∀ t : Fin (q + 1), t.val < jstar.val → u t ≠ xfin
+      · -- Case A: direct legal move into domMainQ_s86!
+        let w := setDisc_s86 u jstar xfin
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+          closedNb_setDisc_s86 u jstar xfin hfree (fun t ht => hdist t jstar ht)
+        refine ⟨w, ?_, hnb⟩
+        unfold primeHammingDom_sharp_s86
+        apply List.mem_append_left; apply List.mem_append_left; apply List.mem_append_left
+        apply mem_domMainQ_s86 hq hp w
+        · have hb_eq : ∀ i, i < q + 1 → (if h : i < q + 1 then (w ⟨i, h⟩).val / m else 0) =
+              (if i = jstar.val then bstar else bf i) := fun i hi => by
+            rw [dite_eq_left hi]
+            by_cases hij : i = jstar.val
+            · have hfeq : (⟨i, hi⟩ : Fin (q + 1)) = jstar := Fin.ext hij
+              dsimp only [w]; rw [hfeq, setDisc_self_s86, ite_eq_left hij]; exact hxstar_div
+            · have hne : (⟨i, hi⟩ : Fin (q + 1)) ≠ jstar := fun e => hij (congrArg Fin.val e)
+              dsimp only [w]; rw [setDisc_ne_s86 u jstar _ xfin hne, ite_eq_right hij]
+              dsimp only [bf]; rw [dite_eq_left hi]
+          constructor
+          · unfold s1Block_s86
+            rw [sumUpTo_congr_s86 q (fun i hi => hb_eq i (by omega))]
+            exact hs1_0
+          · unfold s2Block_s86
+            dsimp only
+            rw [sumUpTo_congr_s86 q (fun i hi => congrArg (i * ·) (hb_eq i (by omega))),
+                hb_eq q (by omega)]
+            exact hs2_0
+        · have hr_eq : ∀ i, i < q + 1 → (if h : i < q + 1 then (w ⟨i, h⟩).val % m else 0) =
+              (if i = jstar.val then rstar else rf i) := fun i hi => by
+            rw [dite_eq_left hi]
+            by_cases hij : i = jstar.val
+            · have hfeq : (⟨i, hi⟩ : Fin (q + 1)) = jstar := Fin.ext hij
+              dsimp only [w]; rw [hfeq, setDisc_self_s86, ite_eq_left hij]; exact hxstar_mod
+            · have hne : (⟨i, hi⟩ : Fin (q + 1)) ≠ jstar := fun e => hij (congrArg Fin.val e)
+              dsimp only [w]; rw [setDisc_ne_s86 u jstar _ xfin hne, ite_eq_right hij]
+              dsimp only [rf]; rw [dite_eq_left hi]
+          rw [sumUpTo_congr_s86 (q + 1) hr_eq]
+          exact hrmod_0
+      · -- Case C: target collision u t = xfin for some t < jstar → domT2Q_s86!
+        have hex_t : ∃ t : Fin (q + 1), t.val < jstar.val ∧ u t = xfin := by
+          apply Classical.byContradiction
+          intro hno
+          exact hfree (fun t ht hEq => hno ⟨t, ht, hEq⟩)
+        obtain ⟨t, htj, hut⟩ := hex_t
+
+        obtain ⟨qf, hqf_le, hqf_free⟩ := pick_free_le_s86 (by omega : q + 1 ≤ p) u jstar
+        let qfp : Fin p := ⟨qf.val, by omega⟩
+        let w := setDisc_s86 u jstar qfp
+        have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+          closedNb_setDisc_s86 u jstar qfp hqf_free (fun s hs => hdist s jstar hs)
+        refine ⟨w, ?_, hnb⟩
+        unfold primeHammingDom_sharp_s86
+        apply List.mem_append_right
+        unfold domT2Q_sharp_s86; dsimp only
+        rw [List.mem_flatMap]; refine ⟨jstar, List.mem_finRange jstar, ?_⟩
+        let tSub : Fin jstar.val := ⟨t.val, htj⟩
+        rw [List.mem_flatMap]; refine ⟨tSub, List.mem_finRange tSub, ?_⟩
+        let mode := if jstar.val < q then 0 else if t.val = 0 then 2 else if t.val = 1 then 3 else 1
+        let k : Fin (q + 1) := if jstar.val < q then ⟨q, by omega⟩ else if t.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩
+        let l : Fin (q + 1) :=
+          if jstar.val < q then
+            if t.val ≠ 0 ∧ jstar.val ≠ 0 then ⟨0, by omega⟩
+            else if t.val ≠ 1 ∧ jstar.val ≠ 1 then ⟨1, by omega⟩
+            else ⟨2, by omega⟩
+          else if t.val = 0 then ⟨2, by omega⟩
+          else if t.val = 1 then ⟨2, by omega⟩
+          else ⟨1, by omega⟩
+        have hjk : jstar ≠ k := by
+          intro e; have hv := congrArg Fin.val e; dsimp only [k] at hv
+          by_cases h1 : jstar.val < q
+          · rw [ite_eq_left h1] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h1] at hv; split at hv <;> dsimp only at hv <;> omega
+        have hjl : jstar ≠ l := by
+          intro e; have hv := congrArg Fin.val e; dsimp only [l] at hv
+          by_cases h1 : jstar.val < q
+          · rw [ite_eq_left h1] at hv
+            by_cases h2 : t.val ≠ 0 ∧ jstar.val ≠ 0
+            · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2] at hv
+              by_cases h3 : t.val ≠ 1 ∧ jstar.val ≠ 1
+              · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+              · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h1] at hv
+            by_cases h2 : t.val = 0
+            · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2] at hv
+              by_cases h3 : t.val = 1
+              · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+              · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+        have hkl : k ≠ l := by
+          intro e; have hv := congrArg Fin.val e; dsimp only [k, l] at hv
+          by_cases h1 : jstar.val < q
+          · rw [ite_eq_left h1, ite_eq_left h1] at hv
+            by_cases h2 : t.val ≠ 0 ∧ jstar.val ≠ 0
+            · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2] at hv
+              by_cases h3 : t.val ≠ 1 ∧ jstar.val ≠ 1
+              · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+              · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h1, ite_eq_right h1] at hv
+            by_cases h2 : t.val = 0
+            · rw [ite_eq_left h2, ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2, ite_eq_right h2] at hv
+              by_cases h3 : t.val = 1
+              · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+              · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+        have htj_ne : t ≠ jstar := fun e => by have := congrArg Fin.val e; omega
+        have htk : t ≠ k := by
+          intro e; have hv := congrArg Fin.val e; dsimp only [k] at hv
+          by_cases h1 : jstar.val < q
+          · rw [ite_eq_left h1] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h1] at hv
+            by_cases h2 : t.val = 0
+            · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2] at hv; dsimp only at hv; omega
+        have htl : t ≠ l := by
+          intro e; have hv := congrArg Fin.val e; dsimp only [l] at hv
+          by_cases h1 : jstar.val < q
+          · rw [ite_eq_left h1] at hv
+            by_cases h2 : t.val ≠ 0 ∧ jstar.val ≠ 0
+            · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2] at hv
+              by_cases h3 : t.val ≠ 1 ∧ jstar.val ≠ 1
+              · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+              · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h1] at hv
+            by_cases h2 : t.val = 0
+            · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+            · rw [ite_eq_right h2] at hv
+              by_cases h3 : t.val = 1
+              · rw [ite_eq_left h3] at hv; dsimp only at hv; omega
+              · rw [ite_eq_right h3] at hv; dsimp only at hv; omega
+        have hmode : (mode = 0 ∧ jstar.val < q ∧ k.val = q ∧ l.val < q) ∨
+            (mode = 1 ∧ jstar.val = q ∧ k.val = 0 ∧ l.val = 1) ∨
+            (mode = 2 ∧ jstar.val = q ∧ k.val = 1 ∧ l.val = 2) ∨
+            (mode = 3 ∧ jstar.val = q ∧ k.val = 0 ∧ l.val = 2) := by
+          dsimp only [mode, k, l]
+          by_cases h1 : jstar.val < q
+          · left; rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left h1]
+            refine ⟨rfl, h1, rfl, ?_⟩
+            by_cases h2 : t.val ≠ 0 ∧ jstar.val ≠ 0
+            · rw [ite_eq_left h2]; dsimp only; omega
+            · rw [ite_eq_right h2]
+              by_cases h3 : t.val ≠ 1 ∧ jstar.val ≠ 1
+              · rw [ite_eq_left h3]; dsimp only; omega
+              · rw [ite_eq_right h3]; dsimp only; omega
+          · have hjq : jstar.val = q := by have := jstar.isLt; omega
+            rw [ite_eq_right h1, ite_eq_right h1, ite_eq_right h1]
+            by_cases h2 : t.val = 0
+            · right; right; left; rw [ite_eq_left h2, ite_eq_left h2, ite_eq_left h2]; exact ⟨rfl, hjq, rfl, rfl⟩
+            · rw [ite_eq_right h2, ite_eq_right h2, ite_eq_right h2]
+              by_cases h3 : t.val = 1
+              · right; right; right; rw [ite_eq_left h3, ite_eq_left h3]; exact ⟨rfl, hjq, rfl, rfl⟩
+              · right; left; rw [ite_eq_right h3, ite_eq_right h3]; exact ⟨rfl, hjq, rfl, rfl⟩
+        rw [List.mem_flatMap]; refine ⟨qf, List.mem_finRange qf, ?_⟩
+        let rlFin : Fin m := ⟨(w l).val % m, Nat.mod_lt _ (by omega)⟩
+        rw [List.mem_flatMap]; refine ⟨rlFin, List.mem_finRange rlFin, ?_⟩
+        let lidx := skip2Idx_s86 jstar.val k.val l.val
+        let hl : lidx < q - 2 + 1 := by have := skip2Idx_lt_s86 jstar k l hjk hjl hkl; omega
+        let s : State p (q - 2) := dropAtCast_s86 hq lidx hl (dropTwoUnord_s86 jstar.val k.val w)
+        rw [List.mem_filterMap]; refine ⟨s, allStates_complete _ _, ?_⟩
+        have hwt : putTwoUnord_s86 jstar.val k.val qfp ⟨0, by omega⟩
+            (putAtCast_s86 hq lidx hl ⟨0, by omega⟩ s) t = xfin := by
+          have h1 := putTwoUnord_putAtCast_other_s86 hq jstar k l hjk hjl hkl qfp ⟨0, by omega⟩ ⟨0, by omega⟩ w t htj_ne htk htl
+          rw [h1]; dsimp only [w]; rw [setDisc_ne_s86 u jstar t qfp htj_ne, hut]
+        have hs2_0' : (sumUpTo_s86 q (fun i => i * (if i = jstar.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) +
+            (if q = jstar.val then bstar else (u ⟨q, by omega⟩).val / m)) % q = 0 := by
+          have hbq : bf q = (u ⟨q, by omega⟩).val / m := by dsimp only [bf]; rw [dite_eq_left (by omega)]
+          rwa [← hbq]
+        have hrec := reconstructTwo_eq_some_s86 hq hprime hp u mode jstar k l hjk hjl hkl qfp bstar rstar hmode hs1_0 hs2_0' hrmod_0
+        dsimp only at hrec ⊢
+        have ht_fin : (⟨tSub.val, by omega⟩ : Fin (q + 1)) = t := Fin.ext rfl
+        rw [ht_fin, hwt, hxstar_div, hxstar_mod]
+        exact hrec
+    · -- Case B: out-of-range p ≤ xstar < q * m → domT1Q_sharp_s86!
+      obtain ⟨qf, hqf_le, hqf_free⟩ := pick_free_le_s86 (by omega : q + 1 ≤ p) u jstar
+      let qfp : Fin p := ⟨qf.val, by omega⟩
+      let w := setDisc_s86 u jstar qfp
+      have hnb : ClosedNb (HanoiAdj (p := p) (n := q + 1)) w u :=
+        closedNb_setDisc_s86 u jstar qfp hqf_free (fun s hs => hdist s jstar hs)
+      refine ⟨w, ?_, hnb⟩
+      unfold primeHammingDom_sharp_s86
+      apply List.mem_append_left; apply List.mem_append_right
+      unfold domT1Q_sharp_s86; dsimp only
+      rw [List.mem_flatMap]; refine ⟨jstar, List.mem_finRange jstar, ?_⟩
+      let mode := if jstar.val < q then 0 else 1
+      let k : Fin (q + 1) := if jstar.val < q then ⟨q, by omega⟩ else ⟨0, by omega⟩
+      let l : Fin (q + 1) := if jstar.val < q then (if jstar.val = 0 then ⟨1, by omega⟩ else ⟨0, by omega⟩) else ⟨1, by omega⟩
+      have hjk : jstar ≠ k := by
+        intro e; have hv := congrArg Fin.val e; dsimp only [k] at hv
+        by_cases h1 : jstar.val < q
+        · rw [ite_eq_left h1] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h1] at hv; dsimp only at hv; omega
+      have hjl : jstar ≠ l := by
+        intro e; have hv := congrArg Fin.val e; dsimp only [l] at hv
+        by_cases h1 : jstar.val < q
+        · rw [ite_eq_left h1] at hv
+          by_cases h2 : jstar.val = 0
+          · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h2] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h1] at hv; dsimp only at hv; omega
+      have hkl : k ≠ l := by
+        intro e; have hv := congrArg Fin.val e; dsimp only [k, l] at hv
+        by_cases h1 : jstar.val < q
+        · rw [ite_eq_left h1, ite_eq_left h1] at hv
+          by_cases h2 : jstar.val = 0
+          · rw [ite_eq_left h2] at hv; dsimp only at hv; omega
+          · rw [ite_eq_right h2] at hv; dsimp only at hv; omega
+        · rw [ite_eq_right h1, ite_eq_right h1] at hv; dsimp only at hv; omega
+      have hmode : (mode = 0 ∧ jstar.val < q ∧ k.val = q ∧ l.val < q) ∨
+          (mode = 1 ∧ jstar.val = q ∧ k.val = 0 ∧ l.val = 1) ∨
+          (mode = 2 ∧ jstar.val = q ∧ k.val = 1 ∧ l.val = 2) ∨
+          (mode = 3 ∧ jstar.val = q ∧ k.val = 0 ∧ l.val = 2) := by
+        dsimp only [mode, k, l]
+        by_cases h1 : jstar.val < q
+        · left; rw [ite_eq_left h1, ite_eq_left h1, ite_eq_left h1]
+          refine ⟨rfl, h1, rfl, ?_⟩
+          split <;> dsimp only <;> omega
+        · right; left; rw [ite_eq_right h1, ite_eq_right h1, ite_eq_right h1]
+          exact ⟨rfl, by have := jstar.isLt; omega, rfl, rfl⟩
+      rw [List.mem_flatMap]; refine ⟨qf, List.mem_finRange qf, ?_⟩
+      let ef : Fin q := ⟨xstar - p, by omega⟩
+      rw [List.mem_flatMap]; refine ⟨ef, List.mem_finRange ef, ?_⟩
+      let rlFin : Fin m := ⟨(w l).val % m, Nat.mod_lt _ (by omega)⟩
+      rw [List.mem_flatMap]; refine ⟨rlFin, List.mem_finRange rlFin, ?_⟩
+      let lidx := skip2Idx_s86 jstar.val k.val l.val
+      let hl : lidx < q - 2 + 1 := by have := skip2Idx_lt_s86 jstar k l hjk hjl hkl; omega
+      let s : State p (q - 2) := dropAtCast_s86 hq lidx hl (dropTwoUnord_s86 jstar.val k.val w)
+      rw [List.mem_filterMap]; refine ⟨s, allStates_complete _ _, ?_⟩
+      have hpe : p + ef.val = xstar := by dsimp only [ef]; omega
+      have hs2_0' : (sumUpTo_s86 q (fun i => i * (if i = jstar.val then bstar else if hi : i < q + 1 then (u ⟨i, hi⟩).val / m else 0)) +
+          (if q = jstar.val then bstar else (u ⟨q, by omega⟩).val / m)) % q = 0 := by
+        have hbq : bf q = (u ⟨q, by omega⟩).val / m := by dsimp only [bf]; rw [dite_eq_left (by omega)]
+        rwa [← hbq]
+      have hrec := reconstructTwo_eq_some_s86 hq hprime hp u mode jstar k l hjk hjl hkl qfp bstar rstar hmode hs1_0 hs2_0' hrmod_0
+      dsimp only at hrec ⊢
+      rw [hpe, hxstar_div, hxstar_mod]
+      exact hrec
+
+/-! #### Part 4: Track 1 Headlines — Sharpened Domination & Degree-3 All-`n` `χ_d(H_p^n) = γ(H_p^n) + p` (`p ≥ 15 n^3`) -/
+
+/-- **Sharpened Prime `q`-ary Hamming–Latin Dominating Set (`v44.0.0`, `∀ q ≥ 3 prime, p ≥ 2q`)**:
+    Slashes the boundary error of `hanoi_prime_hamming_latin_dom` by a full factor of `q`,
+    from `3 * (q + 1)^3 * p^{q-1}` down to `4 * (q + 1)^2 * p^{q-1}`! -/
+theorem hanoi_prime_hamming_latin_dom_sharp {q p : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p (q + 1)),
+      IsDomList (HanoiAdj (p := p) (n := q + 1)) L ∧
+      L.length ≤ q ^ (q - 1) * ((p + q - 1) / q) ^ q + 4 * (q + 1) ^ 2 * p ^ (q - 1) :=
+  ⟨primeHammingDom_sharp_s86 p q hq hp, primeHammingDom_sharp_isDom_s86 hq hprime hp,
+   primeHammingDom_sharp_length_le_s86 p q hq hp⟩
+
+/-- **Sharpened Division-Free `(1/q) * p^{n-1} + 4q(q+1)^2 p^{n-2}` Bound (`∀ q ≥ 3 prime, n ≥ q+1, p ≥ 2q`)** -/
+theorem hanoi_prime_dom_asymp_one_over_q_sharp {q n p : Nat} (hq : 3 ≤ q) (hprime : IsPrimeNat q)
+    (hn : q + 1 ≤ n) (hp : 2 * q ≤ p) :
+    ∃ L : List (State p n),
+      IsDomList (HanoiAdj (p := p) (n := n)) L ∧
+      q * L.length ≤ ((p + q - 1) ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1)) * p ^ (n - (q + 1)) := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = q + 1 + k := ⟨n - (q + 1), by omega⟩
+  obtain ⟨L0, hdom0, hlen0⟩ := hanoi_prime_hamming_latin_dom_sharp hq hprime hp
+  obtain ⟨L, hdom, hlen⟩ := hanoi_dom_lift_prefix (p := p) (n0 := q + 1) (k := k) (by omega) hdom0
+  refine ⟨L, hdom, ?_⟩
+  let m := (p + q - 1) / q
+  have hqm : q * m ≤ p + q - 1 := by
+    dsimp only [m]; have := Nat.div_add_mod (p + q - 1) q; omega
+  have hpow : q ^ q * m ^ q ≤ (p + q - 1) ^ q := by
+    rw [← Nat.mul_pow]; exact Nat.pow_le_pow_left hqm q
+  have hqmul : q * q ^ (q - 1) = q ^ q := by
+    rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+  have hL0 : q * L0.length ≤ (p + q - 1) ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1) := by
+    calc q * L0.length
+        ≤ q * (q ^ (q - 1) * m ^ q + 4 * (q + 1) ^ 2 * p ^ (q - 1)) := Nat.mul_le_mul_left q hlen0
+      _ = (q * q ^ (q - 1)) * m ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1) := by
+          rw [Nat.mul_add]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+      _ = q ^ q * m ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1) := by rw [hqmul]
+      _ ≤ (p + q - 1) ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1) := Nat.add_le_add_right hpow _
+  rw [show q + 1 + k - (q + 1) = k by omega]
+  calc q * L.length = q * (L0.length * p ^ k) := by rw [hlen]
+    _ = (q * L0.length) * p ^ k := (Nat.mul_assoc ..).symm
+    _ ≤ ((p + q - 1) ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1)) * p ^ k := Nat.mul_le_mul_right _ hL0
+
+/-- **Sharpened Universal `(3 / (2n))` Domination Upper Bound (`v44.0.0`, `∀ n ≥ 7, p ≥ 2n`)**:
+    Slashes the lower-order error term from `3 n^4 p^{n-2}` down to `4 n^3 p^{n-2}`! -/
+theorem hanoi_dom_universal_three_over_2n_sharp {n p : Nat} (hn : 7 ≤ n) (hp : 2 * n ≤ p) :
+    ∃ L : List (State p n),
+      IsDomList (HanoiAdj (p := p) (n := n)) L ∧
+      (2 * n - 3) * L.length ≤ 3 * ((p + n) ^ (n - 1) + 4 * n ^ 3 * p ^ (n - 2)) := by
+  obtain ⟨q, hqp, hlo, hhi⟩ := prime_gap_three_halves ((n - 1) / 3) (by omega)
+  have hq3 : 3 ≤ q := by omega
+  have hqlo : q + 1 ≤ n := by omega
+  have hqhi : 2 * n - 3 ≤ 3 * q := by omega
+  obtain ⟨L, hdom, hlen⟩ := hanoi_prime_dom_asymp_one_over_q_sharp (p := p) hq3 hqp hqlo (by omega)
+  refine ⟨L, hdom, ?_⟩
+  have h1 : (p + q - 1) ^ q * p ^ (n - (q + 1)) ≤ (p + n) ^ (n - 1) := by
+    calc (p + q - 1) ^ q * p ^ (n - (q + 1))
+        ≤ (p + n) ^ q * (p + n) ^ (n - (q + 1)) :=
+          Nat.mul_le_mul (Nat.pow_le_pow_left (by omega) q) (Nat.pow_le_pow_left (by omega) _)
+      _ = (p + n) ^ (q + (n - (q + 1))) := (Nat.pow_add ..).symm
+      _ = (p + n) ^ (n - 1) := by congr 1; omega
+  have h2 : 4 * q * (q + 1) ^ 2 * p ^ (q - 1) * p ^ (n - (q + 1)) ≤ 4 * n ^ 3 * p ^ (n - 2) := by
+    rw [Nat.mul_assoc (4 * q * (q + 1) ^ 2), ← Nat.pow_add, show q - 1 + (n - (q + 1)) = n - 2 by omega]
+    apply Nat.mul_le_mul_right
+    have hq3' : q * (q + 1) ^ 2 ≤ n ^ 3 := by
+      calc q * (q + 1) ^ 2 ≤ n * n ^ 2 := Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) 2)
+        _ = n ^ 3 := by rw [Nat.mul_comm, ← Nat.pow_succ]
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 4 hq3'
+  have hq_ub : q * L.length ≤ (p + n) ^ (n - 1) + 4 * n ^ 3 * p ^ (n - 2) := by
+    rw [Nat.add_mul] at hlen
+    exact Nat.le_trans hlen (Nat.add_le_add h1 h2)
+  calc (2 * n - 3) * L.length ≤ (3 * q) * L.length := Nat.mul_le_mul_right _ hqhi
+    _ = 3 * (q * L.length) := Nat.mul_assoc ..
+    _ ≤ 3 * ((p + n) ^ (n - 1) + 4 * n ^ 3 * p ^ (n - 2)) := Nat.mul_le_mul_left 3 hq_ub
+
+private theorem pow_add_le_s86 {p q : Nat} (hp : 2 * q ^ 2 ≤ p) :
+    ∀ k ≤ q, (p + q) ^ k ≤ p ^ k + 2 * k * q * p ^ (k - 1)
+  | 0, _ => by simp
+  | k + 1, hk => by
+      have ih := pow_add_le_s86 hp k (by omega)
+      rw [Nat.pow_succ, Nat.pow_succ]
+      cases k with
+      | zero => simp; omega
+      | succ k' =>
+          have hmul : (p + q) ^ (k' + 1) * (p + q) ≤
+              (p ^ (k' + 1) + 2 * (k' + 1) * q * p ^ k') * (p + q) :=
+            Nat.mul_le_mul_right (p + q) ih
+          have hexp : (p ^ (k' + 1) + 2 * (k' + 1) * q * p ^ k') * (p + q) =
+              p ^ (k' + 1) * p + (2 * (k' + 1) + 1) * q * p ^ (k' + 1) + 2 * (k' + 1) * q * q * p ^ k' := by
+            rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]
+            have t1 : 2 * (k' + 1) * q * p ^ k' * p = (2 * (k' + 1)) * q * p ^ (k' + 1) := by
+              rw [Nat.mul_assoc (2 * (k' + 1) * q), ← Nat.pow_succ]
+            have t3 : 2 * (k' + 1) * q * p ^ k' * q = 2 * (k' + 1) * q * q * p ^ k' := by
+              rw [Nat.mul_right_comm (2 * (k' + 1) * q) (p ^ k') q]
+            rw [t1, t3]
+            have t4 : (2 * (k' + 1) + 1) * q * p ^ (k' + 1) =
+                (2 * (k' + 1)) * q * p ^ (k' + 1) + p ^ (k' + 1) * q := by
+              rw [Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.mul_comm q (p ^ (k' + 1))]
+            omega
+          have htail : 2 * (k' + 1) * q * q * p ^ k' ≤ q * p ^ (k' + 1) := by
+            have h1 : 2 * (k' + 1) * q ≤ p := by
+              have hq2 : q ^ 2 = q * q := Nat.pow_two q
+              have : 2 * (k' + 1) * q ≤ 2 * q * q := Nat.mul_le_mul_right q (Nat.mul_le_mul_left 2 (by omega))
+              rw [hq2, ← Nat.mul_assoc] at hp; omega
+            calc 2 * (k' + 1) * q * q * p ^ k'
+                = (2 * (k' + 1) * q) * (q * p ^ k') := by simp only [Nat.mul_assoc]
+              _ ≤ p * (q * p ^ k') := Nat.mul_le_mul_right _ h1
+              _ = q * (p ^ k' * p) := by simp only [Nat.mul_left_comm, Nat.mul_comm]
+              _ = q * p ^ (k' + 1) := by rw [← Nat.pow_succ]
+          have hgoal : (2 * (k' + 1) + 1) * q * p ^ (k' + 1) + q * p ^ (k' + 1) =
+              2 * (k' + 1 + 1) * q * p ^ (k' + 1) := by
+            rw [← Nat.add_mul]; congr 1
+            rw [show 2 * (k' + 1 + 1) = (2 * (k' + 1) + 1) + 1 by omega,
+                Nat.add_mul (2 * (k' + 1) + 1) 1 q, Nat.one_mul]
+          rw [hexp] at hmul
+          rw [show k' + 1 + 1 - 1 = k' + 1 by omega]
+          omega
+
+private theorem dominator_chromatic_hanoi_of_prime_margin_s86 {n p q : Nat}
+    (hn6 : 6 ≤ n) (hp : 15 * n ^ 3 ≤ p) (hq3 : 3 ≤ q) (hqp : IsPrimeNat q) (hq_le : q + 1 ≤ n)
+    (hmargin : n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) < ((2 * n - 1) * q - n ^ 2) * p)
+    (hgap_pos : n ^ 2 ≤ (2 * n - 1) * q) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p n), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := n)) L) ∧
+       (∀ L : List (State p n), IsDomList (HanoiAdj (p := p) (n := n)) L → γ ≤ L.length)) ∧
+      (∃ c : State p n → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := n)) (γ + p) c) ∧
+      (∀ k (c : State p n → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := n)) k c → γ + p ≤ k) := by
+  have hn : 3 ≤ n := by omega
+  have hn_le_p : n + 1 ≤ p := by
+    have h1 : n ≤ n ^ 3 := Nat.le_self_pow (by decide) n
+    omega
+  have h2q2_le_p : 2 * q ^ 2 ≤ p := by
+    have h1 : q ^ 2 ≤ n ^ 3 := by
+      calc q ^ 2 ≤ n ^ 2 := Nat.pow_le_pow_left (by omega) 2
+        _ ≤ n ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
+    omega
+  have h2q_le_p : 2 * q ≤ p := by
+    have hq_le_q2 : q ≤ q ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self q
+    omega
+  obtain ⟨L, hdom, hqL⟩ := hanoi_prime_dom_asymp_one_over_q_sharp (p := p) hq3 hqp hq_le h2q_le_p
+  apply dominator_chromatic_hanoi_all_pn_exact_of_ub (B := L.length) hn hn_le_p ⟨L, hdom, Nat.le_refl _⟩
+  have hmaxD : hanoiMaxDeg p n = n * p - n * (n + 1) / 2 := by
+    unfold hanoiMaxDeg; dsimp only; rw [show min n (p - 1) = n by omega]
+  have htri_le : n * (n + 1) / 2 ≤ n ^ 2 := by
+    have h1 : n * (n + 1) ≤ 2 * n ^ 2 := by
+      rw [Nat.pow_two, Nat.mul_add, Nat.mul_one]
+      have : n ≤ n * n := Nat.le_mul_self n; omega
+    omega
+  have hcoeff_le : n * (hanoiMaxDeg p n + 1) - 1 ≤ n ^ 2 * p := by
+    rw [hmaxD, Nat.pow_two]
+    have h1 : 1 ≤ n * (n + 1) / 2 := by
+      have : 6 * 7 ≤ n * (n + 1) := Nat.mul_le_mul hn6 (by omega); omega
+    have hnp : n * (n + 1) / 2 ≤ n * p := by
+      have : n * (n + 1) ≤ n * p := Nat.mul_le_mul_left n hn_le_p; omega
+    have h2 : n * p - n * (n + 1) / 2 + 1 ≤ n * p := by omega
+    calc n * (n * p - n * (n + 1) / 2 + 1) - 1
+        ≤ n * (n * p) := Nat.le_trans (Nat.sub_le _ 1) (Nat.mul_le_mul_left n h2)
+      _ = n * n * p := (Nat.mul_assoc n n p).symm
+  have hpow_q : (p + q - 1) ^ q ≤ p ^ q + 2 * q ^ 2 * p ^ (q - 1) := by
+    have h1 : (p + q - 1) ^ q ≤ (p + q) ^ q := Nat.pow_le_pow_left (by omega) q
+    have h2 := pow_add_le_s86 h2q2_le_p q (Nat.le_refl q)
+    rw [show 2 * q * q = 2 * q ^ 2 by rw [Nat.pow_two, Nat.mul_assoc]] at h2
+    exact Nat.le_trans h1 h2
+  have hqL_ub : q * L.length ≤ p ^ (n - 1) + (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (n - 2) := by
+    have h1 : (p + q - 1) ^ q + 4 * q * (q + 1) ^ 2 * p ^ (q - 1) ≤
+        p ^ q + (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (q - 1) := by
+      rw [Nat.add_mul]; omega
+    have h2 := Nat.le_trans hqL (Nat.mul_le_mul_right (p ^ (n - (q + 1))) h1)
+    rw [Nat.add_mul, ← Nat.pow_add, Nat.mul_assoc, ← Nat.pow_add,
+        show q + (n - (q + 1)) = n - 1 by omega, show q - 1 + (n - (q + 1)) = n - 2 by omega] at h2
+    exact h2
+  have hp1 : p * p ^ (n - 1) = p ^ n := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+  have hp2 : p * p ^ (n - 2) = p ^ (n - 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]; congr 1; omega
+  have hLHS_q : q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length) ≤
+      n ^ 2 * p ^ n + n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (n - 1) := by
+    calc q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length)
+        = (n * (hanoiMaxDeg p n + 1) - 1) * (q * L.length) := by rw [Nat.mul_left_comm]
+      _ ≤ (n ^ 2 * p) * (p ^ (n - 1) + (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (n - 2)) :=
+          Nat.mul_le_mul hcoeff_le hqL_ub
+      _ = n ^ 2 * (p * p ^ (n - 1)) + n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * (p * p ^ (n - 2)) := by
+          rw [Nat.mul_add]; simp only [Nat.mul_assoc, Nat.mul_left_comm]
+      _ = n ^ 2 * p ^ n + n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (n - 1) := by rw [hp1, hp2]
+  have hRHS_lb : (2 * n - 1) * p ^ n ≤ (n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1) + n ^ 2 * p ^ (n - 1) := by
+    rw [hmaxD]
+    have hsub : n * p ≤ n * p - n * (n + 1) / 2 + n ^ 2 := by omega
+    have h1 : n * p ^ n ≤ (n * p - n * (n + 1) / 2) * p ^ (n - 1) + n ^ 2 * p ^ (n - 1) := by
+      rw [← Nat.add_mul]
+      calc n * p ^ n = (n * p) * p ^ (n - 1) := by rw [Nat.mul_assoc, hp1]
+        _ ≤ (n * p - n * (n + 1) / 2 + n ^ 2) * p ^ (n - 1) := Nat.mul_le_mul_right _ hsub
+    have h2 : (n - 1) * p ^ n + n * p ^ n = (2 * n - 1) * p ^ n := by
+      rw [← Nat.add_mul]; congr 1; omega
+    omega
+  have hRHS_q : (n ^ 2 + ((2 * n - 1) * q - n ^ 2)) * p ^ n ≤
+      q * ((n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1)) + q * n ^ 2 * p ^ (n - 1) := by
+    have h1 := Nat.mul_le_mul_left q hRHS_lb
+    rw [Nat.mul_add, ← Nat.mul_assoc q (2 * n - 1), Nat.mul_comm q (2 * n - 1),
+        ← Nat.mul_assoc q (n ^ 2)] at h1
+    rw [show n ^ 2 + ((2 * n - 1) * q - n ^ 2) = (2 * n - 1) * q by omega]
+    exact h1
+  have hstrict : n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (n - 1) + q * n ^ 2 * p ^ (n - 1) <
+      ((2 * n - 1) * q - n ^ 2) * p ^ n := by
+    have hl : n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2) * p ^ (n - 1) + q * n ^ 2 * p ^ (n - 1) =
+        n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) * p ^ (n - 1) := by
+      rw [← Nat.add_mul]; congr 1
+      rw [Nat.mul_comm q (n ^ 2), ← Nat.mul_add]
+    rw [hl, ← hp1, ← Nat.mul_assoc]
+    exact Nat.mul_lt_mul_of_pos_right hmargin (Nat.pow_pos (by omega))
+  have hfinal_q : q * ((n * (hanoiMaxDeg p n + 1) - 1) * L.length) <
+      q * ((n - 1) * p ^ n + hanoiMaxDeg p n * p ^ (n - 1)) := by
+    rw [Nat.add_mul] at hRHS_q; omega
+  exact Nat.lt_of_mul_lt_mul_left hfinal_q
+
+private theorem small_primes_s86 :
+    IsPrimeNat 5 ∧ IsPrimeNat 7 ∧ IsPrimeNat 11 ∧ IsPrimeNat 13 ∧ IsPrimeNat 19 ∧ IsPrimeNat 29 := by
+  have chk : ∀ n : Nat, 2 ≤ n → ((List.range (n - 2)).all (fun i => decide (n % (i + 2) ≠ 0)) = true) → IsPrimeNat n := by
+    intro n hn hall
+    refine ⟨hn, fun d hd1 hd2 hmod => ?_⟩
+    have hmem : d - 2 ∈ List.range (n - 2) := List.mem_range.mpr (by omega)
+    have h1 := of_decide_eq_true (List.all_eq_true.mp hall (d - 2) hmem)
+    rw [show d - 2 + 2 = d by omega] at h1
+    exact h1 hmod
+  exact ⟨chk 5 (by decide) (by decide), chk 7 (by decide) (by decide), chk 11 (by decide) (by decide),
+         chk 13 (by decide) (by decide), chk 19 (by decide) (by decide), chk 29 (by decide) (by decide)⟩
+
+/-- **HISTORIC DEGREE-3 (CUBIC!) UNIVERSAL ALL-`n` EXACT DOMINATOR CHROMATIC THEOREM (`v44.0.0`)**:
+    For **EVERY `n ≥ 3`** and **EVERY `p ≥ 15 * n^3`**, exact **`χ_d(H_p^n) = γ(H_p^n) + p`**!
+    Slashes the universal polynomial cutoff by YET ANOTHER FULL POLYNOMIAL DEGREE:
+    `4 n^6 + 1` (`v37.0.0`) → `10 n^5` (`v39.0.0`) → `10 n^4` (`v43.0.0`) → **`15 n^3` (`v44.0.0`)**! -/
+theorem dominator_chromatic_hanoi_all_n_exact_ge_15n3 {n p : Nat} (hn : 3 ≤ n) (hp : 15 * n ^ 3 ≤ p) :
+    ∃ γ : Nat,
+      ((∃ L : List (State p n), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := n)) L) ∧
+       (∀ L : List (State p n), IsDomList (HanoiAdj (p := p) (n := n)) L → γ ≤ L.length)) ∧
+      (∃ c : State p n → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := n)) (γ + p) c) ∧
+      (∀ k (c : State p n → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := n)) k c → γ + p ≤ k) := by
+  by_cases hn3 : n = 3
+  · subst hn3; exact dominator_chromatic_hanoi_n3_exact_ge_3 (by omega)
+  · by_cases hn4 : n = 4
+    · subst hn4; exact dominator_chromatic_hanoi_n4_exact_ge_476 (by omega)
+    · by_cases hn5 : n = 5
+      · subst hn5; exact dominator_chromatic_hanoi_n5_exact_ge_960 (by omega)
+      · have hn6 : 6 ≤ n := by omega
+        by_cases hbig : 40 ≤ n
+        · obtain ⟨q, hqp, hlo, hhi⟩ := prime_gap_three_halves ((n - 1) / 3) (by omega)
+          have hq3 : 3 ≤ q := by omega
+          have hq_le : q + 1 ≤ n := by omega
+          have h3q : 2 * n - 3 ≤ 3 * q := by omega
+          have hgap3 : n ^ 2 - 8 * n + 3 ≤ 3 * ((2 * n - 1) * q - n ^ 2) := by
+            have h1 : (2 * n - 1) * (2 * n - 3) ≤ (2 * n - 1) * (3 * q) := Nat.mul_le_mul_left _ h3q
+            have h2 : (2 * n - 1) * (2 * n - 3) = 4 * n ^ 2 - 8 * n + 3 := by
+              rw [Nat.pow_two]
+              have ha : (2 * n - 1) * (2 * n - 3) + (2 * n - 1) * 3 = (2 * n - 1) * (2 * n) := by
+                rw [← Nat.mul_add, show 2 * n - 3 + 3 = 2 * n by omega]
+              have hb : (2 * n - 1) * (2 * n) + 2 * n = 4 * (n * n) := by
+                rw [show (2 * n - 1) * (2 * n) + 2 * n = (2 * n - 1) * (2 * n) + 1 * (2 * n) by rw [Nat.one_mul],
+                    ← Nat.add_mul, show 2 * n - 1 + 1 = 2 * n by omega]
+                rw [Nat.mul_assoc, Nat.mul_left_comm n 2 n, ← Nat.mul_assoc]
+              have hc : 8 * n ≤ 4 * (n * n) := by
+                have : 8 * n ≤ n * n := Nat.mul_le_mul_right n (by omega); omega
+              omega
+            have h3 : (2 * n - 1) * (3 * q) = 3 * ((2 * n - 1) * q) := by
+              rw [← Nat.mul_assoc, Nat.mul_comm (2 * n - 1) 3, Nat.mul_assoc]
+            have hn2_ge : 8 * n ≤ n ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right n (by omega)
+            omega
+          have hgap_pos : n ^ 2 ≤ (2 * n - 1) * q := by
+            have h1 : 40 * n ≤ n ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right n hbig
+            omega
+          have herr_le : 2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q ≤ 4 * n ^ 3 := by
+            have h1 : 2 * q ^ 2 + q ≤ 4 * n ^ 2 := by
+              have hq2 : q ^ 2 ≤ n ^ 2 := Nat.pow_le_pow_left (by omega) 2
+              have hq1 : q ≤ n ^ 2 := Nat.le_trans (by omega : q ≤ n) (by rw [Nat.pow_two]; exact Nat.le_mul_self n)
+              omega
+            have h3 : 4 * q * (q + 1) ^ 2 ≤ 4 * (n - 1) * n ^ 2 :=
+              Nat.mul_le_mul (Nat.mul_le_mul_left 4 (by omega)) (Nat.pow_le_pow_left hq_le 2)
+            have h4 : 4 * (n - 1) * n ^ 2 + 4 * n ^ 2 = 4 * n ^ 3 := by
+              rw [show 4 * n ^ 2 = 4 * 1 * n ^ 2 by simp, ← Nat.add_mul, ← Nat.mul_add,
+                  show n - 1 + 1 = n by omega, Nat.mul_assoc, Nat.mul_comm n (n ^ 2), ← Nat.pow_succ]
+            omega
+          have h4n2_lt : 4 * n ^ 2 < ((2 * n - 1) * q - n ^ 2) * 15 := by
+            have h40 : 40 * n ≤ n ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right n hbig
+            omega
+          have hmargin : n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) < ((2 * n - 1) * q - n ^ 2) * p := by
+            have h1 : n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) ≤ 4 * n ^ 5 := by
+              calc n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q)
+                  ≤ n ^ 2 * (4 * n ^ 3) := Nat.mul_le_mul_left _ herr_le
+                _ = 4 * (n ^ 2 * n ^ 3) := by rw [Nat.mul_left_comm]
+                _ = 4 * n ^ 5 := by rw [← Nat.pow_add]
+            have h2 : 4 * n ^ 5 < ((2 * n - 1) * q - n ^ 2) * (15 * n ^ 3) := by
+              have h5 : 4 * n ^ 5 = (4 * n ^ 2) * n ^ 3 := by rw [Nat.mul_assoc, ← Nat.pow_add]
+              rw [h5, ← Nat.mul_assoc]
+              exact Nat.mul_lt_mul_of_pos_right h4n2_lt (Nat.pow_pos (by omega))
+            exact Nat.lt_of_le_of_lt h1 (Nat.lt_of_lt_of_le h2 (Nat.mul_le_mul_left _ hp))
+          exact dominator_chromatic_hanoi_of_prime_margin_s86 hn6 hp hq3 hqp hq_le hmargin hgap_pos
+        · obtain ⟨p5, p7, p11, p13, p19, p29⟩ := small_primes_s86
+          have hfin : ∀ (q : Nat), 3 ≤ q → IsPrimeNat q → q + 1 ≤ n →
+              n ^ 2 ≤ (2 * n - 1) * q →
+              n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) < ((2 * n - 1) * q - n ^ 2) * (15 * n ^ 3) →
+              ∃ γ : Nat,
+                ((∃ L : List (State p n), L.length = γ ∧ IsDomList (HanoiAdj (p := p) (n := n)) L) ∧
+                 (∀ L : List (State p n), IsDomList (HanoiAdj (p := p) (n := n)) L → γ ≤ L.length)) ∧
+                (∃ c : State p n → Fin (γ + p), IsDominatorColoring (HanoiAdj (p := p) (n := n)) (γ + p) c) ∧
+                (∀ k (c : State p n → Fin k), IsDominatorColoring (HanoiAdj (p := p) (n := n)) k c → γ + p ≤ k) :=
+            fun q hq3 hqp hq_le hgp hm =>
+              dominator_chromatic_hanoi_of_prime_margin_s86 hn6 hp hq3 hqp hq_le
+                (Nat.lt_of_lt_of_le hm (Nat.mul_le_mul_left _ hp)) hgp
+          have hrange : ∀ (q lo hi : Nat),
+              (List.range (hi + 1 - lo)).all (fun i =>
+                let k := lo + i
+                decide (k ^ 2 ≤ (2 * k - 1) * q ∧
+                  k ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) < ((2 * k - 1) * q - k ^ 2) * (15 * k ^ 3))) = true →
+              lo ≤ n → n ≤ hi →
+                n ^ 2 ≤ (2 * n - 1) * q ∧
+                n ^ 2 * (2 * q ^ 2 + 4 * q * (q + 1) ^ 2 + q) < ((2 * n - 1) * q - n ^ 2) * (15 * n ^ 3) := by
+            intro q lo hi hall hlo hhi
+            have hmem : n - lo ∈ List.range (hi + 1 - lo) := List.mem_range.mpr (by omega)
+            have h1 := List.all_eq_true.mp hall (n - lo) hmem
+            rw [show lo + (n - lo) = n by omega] at h1
+            exact of_decide_eq_true h1
+          by_cases r1 : n ≤ 7
+          · have h := hrange 5 6 7 (by decide) (by omega) r1
+            exact hfin 5 (by decide) p5 (by omega) h.1 h.2
+          · by_cases r2 : n ≤ 11
+            · have h := hrange 7 8 11 (by decide) (by omega) r2
+              exact hfin 7 (by decide) p7 (by omega) h.1 h.2
+            · by_cases r3 : n ≤ 16
+              · have h := hrange 11 12 16 (by decide) (by omega) r3
+                exact hfin 11 (by decide) p11 (by omega) h.1 h.2
+              · by_cases r4 : n ≤ 19
+                · have h := hrange 13 17 19 (by decide) (by omega) r4
+                  exact hfin 13 (by decide) p13 (by omega) h.1 h.2
+                · by_cases r5 : n ≤ 29
+                  · have h := hrange 19 20 29 (by decide) (by omega) r5
+                    exact hfin 19 (by decide) p19 (by omega) h.1 h.2
+                  · have h := hrange 29 30 39 (by decide) (by omega) (by omega)
+                    exact hfin 29 (by decide) p29 (by omega) h.1 h.2
+
+/-!
+## Section 1.86 — Track 2: 3-Parameter `k`-Disc Multi-Slide Super-Diagonal Radius Band &
+Full Asymptotic `[2p, 3p)` Non-Self-Centeredness (`2p ≤ n ≤ 3p - 2√p - 3`)
+
+- `hanoi_superdiag_k_band_radius_le`: For ALL `k ≥ 1`, `3k + 3 ≤ p`, `2p ≤ n`,
+  `(k + 1) * (n - 2p) ≤ k * p - k^2 - k - 2`,
+  `rad(H_p^n) ≤ 11 * p / 2 + 4 * (n - 2 * p) + 3 * k + 8`.
+- `hanoi_superdiag_k_band_not_self_centered`: For ALL `k ≥ 1`, `6k + 15 ≤ p`, `2p ≤ n`,
+  `(k + 1) * (n - 2p) ≤ k * p - k^2 - k - 2`,
+  `H_p^n` is NOT self-centered (`rad < 4n - 2p + 1 = d(ext_0, ext_1)`).
+- `hanoi_superdiag_3p_minus_sqrt_radius_le`: Setting `k = Nat.sqrt p`, for ALL `p ≥ 16` and ALL
+  `2p ≤ n ≤ 3p - 2 * Nat.sqrt p - 3`,
+  `rad(H_p^n) ≤ 11 * p / 2 + 4 * (n - 2 * p) + 3 * Nat.sqrt p + 8`.
+- `hanoi_superdiag_3p_minus_sqrt_not_self_centered`: For ALL `p ≥ 64` and ALL
+  `2p ≤ n ≤ 3p - 2 * Nat.sqrt p - 3`, `H_p^n` is NOT self-centered (covering asymptotically 100%
+  of the entire `[2p, 3p)` super-diagonal band!).
+- `hanoi_self_centered_le_3p_minus_sqrt_iff`: Extended Complete Self-Centeredness Classification
+  up to `n ≤ 3p - 2 * Nat.sqrt p - 3` (`p ≥ 64`).
+-/
+
+/-! ### Part 2A: Split-State, Peg-Skipping, Single-Move, & `ext → any` Band Helpers -/
+
+private def splitState_s86 {p a b : Nat} (lo : State p a) (hi : State p b) : State p (a + b) :=
+  fun i => if h : i.val < a then lo ⟨i.val, h⟩ else hi ⟨i.val - a, by have := i.isLt; omega⟩
+
+private theorem splitState_lt_s86 {p a b : Nat} (lo : State p a) (hi : State p b)
+    (i : Fin (a + b)) (h : i.val < a) :
+    splitState_s86 lo hi i = lo ⟨i.val, h⟩ := by
+  unfold splitState_s86; rw [dite_eq_left h]
+
+private theorem splitState_ge_s86 {p a b : Nat} (lo : State p a) (hi : State p b)
+    (i : Fin (a + b)) (h : ¬ i.val < a) :
+    splitState_s86 lo hi i = hi ⟨i.val - a, by have := i.isLt; omega⟩ := by
+  unfold splitState_s86; rw [dite_eq_right h]
+
+private theorem hanoiAdj_split_lo_s86 {p a b : Nat} {lo1 lo2 : State p a} (hi : State p b)
+    (h : HanoiAdj lo1 lo2) : HanoiAdj (splitState_s86 lo1 hi) (splitState_s86 lo2 hi) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨d.val, by omega⟩, ?_, ?_, ?_⟩
+  · rw [splitState_lt_s86 lo1 hi _ d.isLt, splitState_lt_s86 lo2 hi _ d.isLt]; exact hne
+  · intro i hi_ne
+    by_cases hlt : i.val < a
+    · rw [splitState_lt_s86 lo1 hi i hlt, splitState_lt_s86 lo2 hi i hlt]
+      exact hsame ⟨i.val, hlt⟩ (fun e => hi_ne (Fin.ext (by have := congrArg Fin.val e; dsimp only at this; exact this)))
+    · rw [splitState_ge_s86 lo1 hi i hlt, splitState_ge_s86 lo2 hi i hlt]
+  · intro j hj
+    have hja : j.val < a := Nat.lt_trans hj d.isLt
+    rw [splitState_lt_s86 lo1 hi j hja, splitState_lt_s86 lo1 hi _ d.isLt, splitState_lt_s86 lo2 hi _ d.isLt]
+    exact htop ⟨j.val, hja⟩ hj
+
+private theorem walk_split_lo_s86 {p a b : Nat} (hi : State p b) :
+    ∀ {lo1 lo2 : State p a} {L : Nat},
+      Walk (HanoiAdj (p := p) (n := a)) lo1 lo2 L →
+      Walk (HanoiAdj (p := p) (n := a + b)) (splitState_s86 lo1 hi) (splitState_s86 lo2 hi) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_lo_s86 hi h) (walk_split_lo_s86 hi hw)
+
+private def skipPeg_s86 {p : Nat} (e : Fin p) (x : Fin (p - 1)) : Fin p :=
+  if x.val < e.val then ⟨x.val, by have := x.isLt; omega⟩ else ⟨x.val + 1, by have := x.isLt; omega⟩
+
+private theorem skipPeg_ne_s86 {p : Nat} (e : Fin p) (x : Fin (p - 1)) : skipPeg_s86 e x ≠ e := by
+  unfold skipPeg_s86
+  by_cases h : x.val < e.val
+  · rw [ite_eq_left h]; intro h'; have := congrArg Fin.val h'; dsimp only at this; omega
+  · rw [ite_eq_right h]; intro h'; have := congrArg Fin.val h'; dsimp only at this; omega
+
+private theorem skipPeg_inj_s86 {p : Nat} (e : Fin p) (x y : Fin (p - 1))
+    (h : skipPeg_s86 e x = skipPeg_s86 e y) : x = y := by
+  have hv := congrArg Fin.val h
+  unfold skipPeg_s86 at hv
+  by_cases hx : x.val < e.val <;> by_cases hy : y.val < e.val
+  · rw [ite_eq_left hx, ite_eq_left hy] at hv; exact Fin.ext hv
+  · rw [ite_eq_left hx, ite_eq_right hy] at hv; dsimp only at hv; omega
+  · rw [ite_eq_right hx, ite_eq_left hy] at hv; dsimp only at hv; omega
+  · rw [ite_eq_right hx, ite_eq_right hy] at hv; dsimp only at hv; exact Fin.ext (by omega)
+
+private theorem skipPeg_surj_s86 {p : Nat} (e y : Fin p) (hy : y ≠ e) :
+    ∃ x : Fin (p - 1), skipPeg_s86 e x = y := by
+  have hne : y.val ≠ e.val := fun h => hy (Fin.ext h)
+  by_cases hlt : y.val < e.val
+  · refine ⟨⟨y.val, by have := e.isLt; omega⟩, ?_⟩; unfold skipPeg_s86; rw [ite_eq_left hlt]
+  · refine ⟨⟨y.val - 1, by have := y.isLt; omega⟩, ?_⟩
+    unfold skipPeg_s86; rw [ite_eq_right (by dsimp only; omega)]; exact Fin.ext (by dsimp only; omega)
+
+private theorem hanoiAdj_split_hi_s86 {p a b : Nat} (e : Fin p)
+    {s1 s2 : State (p - 1) b} (h : HanoiAdj s1 s2) :
+    HanoiAdj (splitState_s86 (a := a) (extState e) (fun j => skipPeg_s86 e (s1 j)))
+             (splitState_s86 (a := a) (extState e) (fun j => skipPeg_s86 e (s2 j))) := by
+  obtain ⟨d, hne, hsame, htop⟩ := h
+  refine ⟨⟨a + d.val, by omega⟩, ?_, ?_, ?_⟩
+  · have hge : ¬ a + d.val < a := by omega
+    rw [splitState_ge_s86 _ _ _ hge, splitState_ge_s86 _ _ _ hge]
+    have hfin : (⟨a + d.val - a, by omega⟩ : Fin b) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]; exact fun h' => hne (skipPeg_inj_s86 e _ _ h')
+  · intro i hi_ne
+    by_cases hlt : i.val < a
+    · rw [splitState_lt_s86 _ _ i hlt, splitState_lt_s86 _ _ i hlt]
+    · rw [splitState_ge_s86 _ _ i hlt, splitState_ge_s86 _ _ i hlt]
+      have hne' : (⟨i.val - a, by have := i.isLt; omega⟩ : Fin b) ≠ d := fun h' =>
+        hi_ne (Fin.ext (by have := congrArg Fin.val h'; dsimp only at this ⊢; omega))
+      exact congrArg (skipPeg_s86 e) (hsame _ hne')
+  · intro j hj
+    have hge : ¬ (⟨a + d.val, by omega⟩ : Fin (a + b)).val < a := by dsimp only; omega
+    rw [splitState_ge_s86 _ _ ⟨a + d.val, by omega⟩ hge, splitState_ge_s86 _ _ ⟨a + d.val, by omega⟩ hge]
+    have hfin : (⟨a + d.val - a, by omega⟩ : Fin b) = d := Fin.ext (by dsimp only; omega)
+    rw [hfin]
+    by_cases hlt : j.val < a
+    · rw [splitState_lt_s86 _ _ j hlt]
+      exact ⟨(skipPeg_ne_s86 e _).symm, (skipPeg_ne_s86 e _).symm⟩
+    · rw [splitState_ge_s86 _ _ j hlt]
+      have hlt' : (⟨j.val - a, by have := j.isLt; omega⟩ : Fin b).val < d.val := by dsimp only at hj ⊢; omega
+      have ht := htop ⟨j.val - a, by have := j.isLt; omega⟩ hlt'
+      exact ⟨fun h' => ht.1 (skipPeg_inj_s86 e _ _ h'), fun h' => ht.2 (skipPeg_inj_s86 e _ _ h')⟩
+
+private theorem walk_split_hi_s86 {p a b : Nat} (e : Fin p) :
+    ∀ {s1 s2 : State (p - 1) b} {L : Nat},
+      Walk (HanoiAdj (p := p - 1) (n := b)) s1 s2 L →
+      Walk (HanoiAdj (p := p) (n := a + b))
+        (splitState_s86 (a := a) (extState e) (fun j => skipPeg_s86 e (s1 j)))
+        (splitState_s86 (a := a) (extState e) (fun j => skipPeg_s86 e (s2 j))) L
+  | _, _, _, Walk.nil _ => Walk.nil _
+  | _, _, _, Walk.cons h hw => Walk.cons (hanoiAdj_split_hi_s86 e h) (walk_split_hi_s86 e hw)
+
+private def setDisc_s86 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p) : State p n :=
+  fun i => if i = d then x else s i
+
+private theorem hanoiAdj_setDisc_s86 {p n : Nat} (s : State p n) (d : Fin n) (x : Fin p)
+    (hne : s d ≠ x) (htop : ∀ j : Fin n, j.val < d.val → s j ≠ s d ∧ s j ≠ x) :
+    HanoiAdj (p := p) (n := n) s (setDisc_s86 s d x) :=
+  ⟨d, by simp only [setDisc_s86]; exact hne,
+   fun i hi => by simp only [setDisc_s86, ite_eq_right hi],
+   fun j hj => by simp only [setDisc_s86]; exact htop j hj⟩
+
+private theorem exists_peg_not_in_s86 {p : Nat} (L : List (Fin p)) (hlen : L.length < p) :
+    ∃ e : Fin p, e ∉ L := by
+  apply Classical.byContradiction; intro hno
+  have hsub : ∀ x ∈ List.finRange p, x ∈ L := fun x _ => Classical.byContradiction (fun hx => hno ⟨x, hx⟩)
+  have hle := nodup_length_le_of_subset (List.finRange p) L (List.nodup_finRange p) hsub
+  rw [List.length_finRange] at hle; omega
+
+private theorem list_nodup_getElem_inj_s86 {α : Type} :
+    ∀ {xs : List α}, xs.Nodup → ∀ {i j : Nat} (hi : i < xs.length) (hj : j < xs.length),
+      xs[i]'hi = xs[j]'hj → i = j
+  | [], _, _, _, hi, _, _ => absurd hi (Nat.not_lt_zero _)
+  | _ :: _, _, 0, 0, _, _, _ => rfl
+  | a :: t, hnd, 0, j + 1, _, hj, heq => by
+      exfalso; have hmem : t[j]'(Nat.lt_of_succ_lt_succ hj) ∈ t := List.getElem_mem _
+      have h1 : a = t[j]'(Nat.lt_of_succ_lt_succ hj) := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | a :: t, hnd, i + 1, 0, hi, _, heq => by
+      exfalso; have hmem : t[i]'(Nat.lt_of_succ_lt_succ hi) ∈ t := List.getElem_mem _
+      have h1 : t[i]'(Nat.lt_of_succ_lt_succ hi) = a := heq
+      exact (List.nodup_cons.mp hnd).1 (h1 ▸ hmem)
+  | _ :: _, hnd, i + 1, j + 1, hi, hj, heq =>
+      congrArg Nat.succ (list_nodup_getElem_inj_s86 (List.nodup_cons.mp hnd).2
+        (Nat.lt_of_succ_lt_succ hi) (Nat.lt_of_succ_lt_succ hj) heq)
+
+private theorem hanoi_ext_to_any_split_le_s86 {m r : Nat} (hm : 5 ≤ m) (hr : r + 4 ≤ m)
+    (p0 : Fin m) (s : State m ((r + 3) + (m - 2))) :
+    ∃ L, L ≤ 2 * m + 4 * r + 5 ∧ Walk (HanoiAdj (p := m) (n := (r + 3) + (m - 2))) (extState p0) s L := by
+  let sLo : State m (r + 3) := fun i => s ⟨i.val, by omega⟩
+  let sHi : State m (m - 2) := fun j => s ⟨(r + 3) + j.val, by omega⟩
+  have hs_eq : s = splitState_s86 sLo sHi := funext fun i => by
+    by_cases hlt : i.val < r + 3
+    · rw [splitState_lt_s86 sLo sHi i hlt]
+    · rw [splitState_ge_s86 sLo sHi i hlt]; dsimp only [sHi]
+      exact congrArg s (Fin.ext (by dsimp only; omega))
+  have hext_eq : (extState p0 : State m ((r + 3) + (m - 2))) = splitState_s86 (extState p0) (extState p0) := funext fun i => by
+    by_cases hlt : i.val < r + 3
+    · rw [splitState_lt_s86 _ _ i hlt]; rfl
+    · rw [splitState_ge_s86 _ _ i hlt]; rfl
+  let used : List (Fin m) := p0 :: (List.finRange (m - 2)).map sHi
+  have hused_lt : used.length < m := by
+    dsimp only [used]; rw [List.length_cons, List.length_map, List.length_finRange]; omega
+  obtain ⟨f, hf_not⟩ := exists_peg_not_in_s86 used hused_lt
+  have hf_ne0 : p0 ≠ f := fun h => hf_not (h ▸ List.mem_cons_self ..)
+  have hf_sHi : ∀ j : Fin (m - 2), sHi j ≠ f := fun j hj =>
+    hf_not (List.mem_cons_of_mem p0 (List.mem_map.mpr ⟨j, List.mem_finRange j, hj⟩))
+  obtain ⟨L1, hL1, hw1_lo⟩ := hanoi_walk_le_of_lt_p (r + 3) m (by omega) (by omega) (extState p0) (extState f)
+  have hw1 := walk_split_lo_s86 (extState p0 : State m (m - 2)) hw1_lo
+  let t1 : State (m - 1) (m - 2) := fun _ => Classical.choose (skipPeg_surj_s86 f p0 hf_ne0)
+  let t2 : State (m - 1) (m - 2) := fun j => Classical.choose (skipPeg_surj_s86 f (sHi j) (hf_sHi j))
+  have ht1 : (fun j => skipPeg_s86 f (t1 j)) = (extState p0 : State m (m - 2)) :=
+    funext fun _ => Classical.choose_spec (skipPeg_surj_s86 f p0 hf_ne0)
+  have ht2 : (fun j => skipPeg_s86 f (t2 j)) = sHi :=
+    funext fun j => Classical.choose_spec (skipPeg_surj_s86 f (sHi j) (hf_sHi j))
+  obtain ⟨L2, hL2, hw2_hi⟩ := hanoi_walk_le_of_lt_p (m - 2) (m - 1) (by omega) (by omega) t1 t2
+  have hw2 : Walk (HanoiAdj (p := m) (n := (r + 3) + (m - 2)))
+      (splitState_s86 (extState f) (extState p0)) (splitState_s86 (extState f) sHi) L2 := by
+    have h := walk_split_hi_s86 (a := r + 3) f hw2_hi
+    rwa [ht1, ht2] at h
+  obtain ⟨L3, hL3, hw3_lo⟩ := hanoi_walk_le_of_lt_p (r + 3) m (by omega) (by omega) (extState f) sLo
+  have hw3 := walk_split_lo_s86 sHi hw3_lo
+  have hwall := Walk.trans (Walk.trans hw1 hw2) hw3
+  rw [← hext_eq, ← hs_eq] at hwall
+  exact ⟨L1 + L2 + L3, by omega, hwall⟩
+
+private theorem hanoi_ext_to_any_band_le_s86 {m r : Nat} (hm : 5 ≤ m) (hr : r + 4 ≤ m)
+    (p0 : Fin m) :
+    ∀ s : State m (m + 1 + r),
+      ∃ L, L ≤ 2 * m + 4 * r + 5 ∧ Walk (HanoiAdj (p := m) (n := m + 1 + r)) (extState p0) s L := by
+  have heq_n : m + 1 + r = (r + 3) + (m - 2) := by omega
+  rw [heq_n]
+  exact hanoi_ext_to_any_split_le_s86 hm hr p0
+
+/-! ### Part 2B: General `k`-Disc Pigeonhole, Greedy Free-Peg Assignment, & Complement Pegs -/
+
+private theorem pairwise_map_s86 {α β : Type} {R : α → α → Prop} {S : β → β → Prop}
+    (f : α → β) (hf : ∀ a b, R a b → S (f a) (f b)) :
+    ∀ {xs : List α}, xs.Pairwise R → (xs.map f).Pairwise S
+  | [], _ => List.Pairwise.nil
+  | _ :: _, List.Pairwise.cons h1 h2 =>
+      List.Pairwise.cons (fun y hy => by
+        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hy
+        exact hf _ _ (h1 b hb)) (pairwise_map_s86 f hf h2)
+
+private theorem finRange_pairwise_lt_s86 :
+    ∀ m : Nat, (List.finRange m).Pairwise (fun a b => a.val < b.val)
+  | 0 => List.Pairwise.nil
+  | m + 1 => by
+      rw [List.finRange_succ]
+      refine List.Pairwise.cons ?_ (pairwise_map_s86 Fin.succ (fun a b hab => Nat.succ_lt_succ hab) (finRange_pairwise_lt_s86 m))
+      intro y hy
+      obtain ⟨b, _, rfl⟩ := List.mem_map.mp hy
+      exact Nat.zero_lt_succ b.val
+
+private theorem pairwise_filter_s86 {α : Type} {R : α → α → Prop} (P : α → Bool) :
+    ∀ {xs : List α}, xs.Pairwise R → (xs.filter P).Pairwise R
+  | [], _ => List.Pairwise.nil
+  | a :: t, List.Pairwise.cons h1 h2 => by
+      rw [List.filter_cons]
+      cases hP : P a
+      · exact pairwise_filter_s86 P h2
+      · exact List.Pairwise.cons (fun b hb => h1 b (List.mem_filter.mp hb).1) (pairwise_filter_s86 P h2)
+
+private theorem pairwise_reverse_s86 {α : Type} {R : α → α → Prop} :
+    ∀ {xs : List α}, xs.Pairwise R → xs.reverse.Pairwise (fun a b => R b a)
+  | [], _ => List.Pairwise.nil
+  | a :: t, List.Pairwise.cons h1 h2 => by
+      rw [List.reverse_cons]
+      refine List.pairwise_append.mpr ⟨pairwise_reverse_s86 h2, List.pairwise_singleton _ _, ?_⟩
+      intro x hx y hy
+      rw [List.mem_singleton] at hy; subst hy
+      exact h1 x (List.mem_reverse.mp hx)
+
+private theorem r_bounds_of_k_band_s86 {p r k : Nat} (hk : 1 ≤ k) (hp : 3 * k + 3 ≤ p)
+    (hr : (k + 1) * r ≤ k * p - k * k - k - 2) :
+    r + 4 ≤ p - 1 ∧ k + r + 1 ≤ p - 1 := by
+  have hk_sq : k ≤ k * k := Nat.le_mul_self k
+  have h1 : (k + 1) * (p - 5) = k * p + p - 5 * k - 5 := by
+    have hge5 : 5 ≤ p := by omega
+    calc (k + 1) * (p - 5) = k * (p - 5) + (p - 5) := by rw [Nat.add_mul, Nat.one_mul]
+      _ = k * p - k * 5 + (p - 5) := by rw [Nat.mul_sub]
+      _ = k * p + p - 5 * k - 5 := by
+            have : k * 5 ≤ k * p := Nat.mul_le_mul_left k hge5
+            omega
+  have hle1 : (k + 1) * r ≤ (k + 1) * (p - 5) := by
+    have : k * p - k * k - k - 2 ≤ k * p + p - 5 * k - 5 := by omega
+    omega
+  have hr1 : r ≤ p - 5 := Nat.le_of_mul_le_mul_left hle1 (by omega)
+  have h2 : (k + 1) * (p - k - 2) = k * p + p - k * k - 3 * k - 2 := by
+    have hge : k + 2 ≤ p := by omega
+    calc (k + 1) * (p - k - 2) = (k + 1) * (p - (k + 2)) := by rw [Nat.sub_sub]
+      _ = (k + 1) * p - (k + 1) * (k + 2) := by rw [Nat.mul_sub]
+      _ = k * p + p - (k * k + 3 * k + 2) := by
+            have ha : (k + 1) * p = k * p + p := by rw [Nat.add_mul, Nat.one_mul]
+            have hb : (k + 1) * (k + 2) = k * k + 3 * k + 2 := by
+              rw [Nat.add_mul, Nat.mul_add, Nat.one_mul]; omega
+            rw [ha, hb]
+      _ = k * p + p - k * k - 3 * k - 2 := by omega
+  have hle2 : (k + 1) * r ≤ (k + 1) * (p - k - 2) := by
+    have : k * p - k * k - k - 2 ≤ k * p + p - k * k - 3 * k - 2 := by omega
+    omega
+  have hr2 : r ≤ p - k - 2 := Nat.le_of_mul_le_mul_left hle2 (by omega)
+  exact ⟨by omega, by omega⟩
+
+private theorem superdiag_good_peg_k_s86 {p r k : Nat} (hk : 1 ≤ k) (hp : 3 * k + 3 ≤ p)
+    (hr : (k + 1) * r ≤ k * p - k * k - k - 2) (p0 : Fin p) (vHi : State p (p + r)) :
+    ∃ (e : Fin p) (js : List (Fin (p - k))),
+      e ≠ p0 ∧
+      js.length ≤ k ∧
+      js.Pairwise (fun a b => b.val < a.val) ∧
+      (∀ j ∈ js, vHi ⟨j.val, by have := j.isLt; omega⟩ = e) ∧
+      (∀ j : Fin (p + r), vHi j = e → ∃ j' ∈ js, j'.val = j.val) := by
+  have hrb := r_bounds_of_k_band_s86 hk hp hr
+  let bad : List (Fin p) := p0 :: (List.finRange (k + r)).map (fun t => vHi ⟨p - k + t.val, by have := t.isLt; omega⟩)
+  let good : List (Fin p) := (List.finRange p).filter (fun x => !bad.contains x)
+  have hgood_nd : good.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hgood_len : p - (k + r + 1) ≤ good.length := by
+    have hsplit : ∀ (xs : List (Fin p)),
+        (xs.filter (fun x => !bad.contains x)).length + (xs.filter (fun x => bad.contains x)).length = xs.length := by
+      intro xs; induction xs with
+      | nil => rfl
+      | cons a t ih =>
+          cases h : bad.contains a
+          · simp only [List.filter_cons, h, Bool.not_false, ↓reduceIte, Bool.false_eq_true, List.length_cons]; omega
+          · simp only [List.filter_cons, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.length_cons]; omega
+    have hs := hsplit (List.finRange p)
+    rw [List.length_finRange] at hs
+    have hsub : ∀ x ∈ (List.finRange p).filter (fun x => bad.contains x), x ∈ bad := fun x hx =>
+      List.elem_iff.mp (List.mem_filter.mp hx).2
+    have hle := nodup_length_le_of_subset _ bad (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub
+    have hbad_len : bad.length = k + r + 1 := by
+      dsimp only [bad]; rw [List.length_cons, List.length_map, List.length_finRange]
+    change good.length + ((List.finRange p).filter (fun x => bad.contains x)).length = p at hs
+    omega
+  let cnt : Fin p → Nat := fun x =>
+    ((List.finRange (p - k)).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == x)).length
+  have hsum_le : (good.map cnt).sum ≤ p - k := by
+    have hgen : ∀ (ys : List (Fin p)) (xs : List (Fin (p - k))), ys.Nodup →
+        (ys.map (fun y => (xs.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length)).sum ≤ xs.length := by
+      intro ys xs hnd
+      induction xs with
+      | nil =>
+          have h0 : ∀ zs : List (Fin p), (zs.map (fun _ => 0)).sum = 0 := by
+            intro zs; induction zs with | nil => rfl | cons _ t ih => simp [ih]
+          simp [h0]
+      | cons a t ih =>
+          simp only [List.length_cons]
+          have hstep : ∀ (zs : List (Fin p)), zs.Nodup →
+              (zs.map (fun y => ((a :: t).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length)).sum ≤
+              (zs.map (fun y => (t.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length)).sum + 1 := by
+            intro zs; induction zs with
+            | nil => intro _; simp
+            | cons z s ihs =>
+                intro hndz
+                have ⟨hznot, hsnd⟩ := List.nodup_cons.mp hndz
+                by_cases haz : vHi ⟨a.val, by have := a.isLt; omega⟩ = z
+                · have hrest : s.map (fun y => ((a :: t).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length) =
+                               s.map (fun y => (t.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == y)).length) := by
+                    apply List.map_congr_left
+                    intro y hy
+                    have hne : vHi ⟨a.val, by have := a.isLt; omega⟩ ≠ y := fun h => hznot (haz ▸ h ▸ hy)
+                    simp [hne]
+                  simp only [List.map_cons, List.sum_cons]
+                  rw [hrest]
+                  simp only [List.filter_cons, haz, beq_self_eq_true, ↓reduceIte, List.length_cons]
+                  omega
+                · simp only [List.map_cons, List.sum_cons]
+                  have hhead : ((a :: t).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == z)).length =
+                               (t.filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == z)).length := by
+                    simp [haz]
+                  rw [hhead]
+                  have := ihs hsnd; omega
+          have := hstep ys hnd; omega
+    have h := hgen good (List.finRange (p - k)) hgood_nd
+    rwa [List.length_finRange] at h
+  have hex : ∃ e ∈ good, cnt e ≤ k := by
+    apply Classical.byContradiction; intro hno
+    have hall : ∀ x ∈ good, k + 1 ≤ cnt x := fun x hx =>
+      Classical.byContradiction fun hlt => hno ⟨x, hx, by omega⟩
+    have hge_mul : ∀ (zs : List (Fin p)), (∀ x ∈ zs, k + 1 ≤ cnt x) → (k + 1) * zs.length ≤ (zs.map cnt).sum := by
+      intro zs; induction zs with
+      | nil => intro _; simp
+      | cons a t ih =>
+          intro h; simp only [List.length_cons, List.map_cons, List.sum_cons]
+          have ha := h a (List.mem_cons_self ..)
+          have ht := ih (fun x hx => h x (List.mem_cons_of_mem a hx))
+          rw [Nat.mul_succ]; omega
+    have hge := hge_mul good hall
+    have hmul_good : (k + 1) * (p - (k + r + 1)) ≤ (k + 1) * good.length := Nat.mul_le_mul_left (k + 1) hgood_len
+    have hexpand : (k + 1) * (p - (k + r + 1)) + (k + 1) * (k + r + 1) = (k + 1) * p := by
+      rw [← Nat.mul_add]; congr 1; omega
+    have hexp_lhs : (k + 1) * (k + r + 1) = k * k + 2 * k + 1 + (k + 1) * r := by
+      calc (k + 1) * (k + r + 1) = (k + 1) * (k + 1) + (k + 1) * r := by
+            rw [show k + r + 1 = (k + 1) + r by omega, Nat.mul_add]
+        _ = k * k + 2 * k + 1 + (k + 1) * r := by
+            rw [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+    have hexp_p : (k + 1) * p = k * p + p := by rw [Nat.add_mul, Nat.one_mul]
+    have hkp_ge : k * k + k + 2 ≤ k * p := by
+      have : k * (k + 3) ≤ k * p := Nat.mul_le_mul_left k (by omega)
+      rw [Nat.mul_add] at this; omega
+    omega
+  obtain ⟨e, he_good, he_cnt⟩ := hex
+  have he_not_bad : e ∉ bad := by
+    have hf := (List.mem_filter.mp he_good).2
+    intro hmem
+    have hcont : bad.contains e = true := List.elem_iff.mpr hmem
+    rw [hcont] at hf; cases hf
+  have he_ne0 : e ≠ p0 := fun h => he_not_bad (h ▸ List.mem_cons_self ..)
+  have he_hi : ∀ j : Fin (p + r), p - k ≤ j.val → vHi j ≠ e := by
+    intro j hj heq
+    apply he_not_bad
+    apply List.mem_cons_of_mem p0
+    exact List.mem_map.mpr ⟨⟨j.val - (p - k), by have := j.isLt; omega⟩, List.mem_finRange _,
+      by have : (⟨p - k + (j.val - (p - k)), by have := j.isLt; omega⟩ : Fin (p + r)) = j := Fin.ext (by dsimp only; omega)
+         rw [this]; exact heq⟩
+  let hits := (List.finRange (p - k)).filter (fun j => vHi ⟨j.val, by have := j.isLt; omega⟩ == e)
+  let js := hits.reverse
+  refine ⟨e, js, he_ne0, ?_, ?_, ?_, ?_⟩
+  · dsimp only [js]; rw [List.length_reverse]; exact he_cnt
+  · exact pairwise_reverse_s86 (pairwise_filter_s86 _ (finRange_pairwise_lt_s86 (p - k)))
+  · intro j hj
+    have hjh : j ∈ hits := List.mem_reverse.mp hj
+    exact beq_iff_eq.mp (List.mem_filter.mp hjh).2
+  · intro j hje
+    by_cases hlt : j.val < p - k
+    · refine ⟨⟨j.val, hlt⟩, ?_, rfl⟩
+      exact List.mem_reverse.mpr (List.mem_filter.mpr ⟨List.mem_finRange _, beq_iff_eq.mpr hje⟩)
+    · exact absurd hje (he_hi j (by omega))
+
+private theorem assignFreePegs_s86 {p r k : Nat} (hp : 3 * k + 3 ≤ p) (vHi : State p (p + r)) :
+    ∀ (js : List (Fin (p - k))) (used : List (Fin p)),
+      used.length + js.length ≤ k + 1 →
+      ∃ ps : List (Fin (p - k) × Fin p),
+        ps.map Prod.fst = js ∧
+        (ps.map Prod.snd).Nodup ∧
+        (∀ x ∈ ps, x.2 ∉ used) ∧
+        (∀ x ∈ ps, ∀ s : Fin (p + r), s.val < x.1.val → vHi s ≠ x.2)
+  | [], _, _ => ⟨[], rfl, List.Pairwise.nil, (fun _ h => by cases h), (fun _ h => by cases h)⟩
+  | j :: rest, used, hlen => by
+      let forb : List (Fin p) := used ++ (List.finRange j.val).map (fun s => vHi ⟨s.val, by have := s.isLt; have := j.isLt; omega⟩)
+      have hforb_lt : forb.length < p := by
+        dsimp only [forb]
+        rw [List.length_append, List.length_map, List.length_finRange]
+        have := j.isLt; simp only [List.length_cons] at hlen; omega
+      obtain ⟨q, hq_not⟩ := exists_peg_not_in_s86 forb hforb_lt
+      have hq_used : q ∉ used := fun hm => hq_not (List.mem_append.mpr (Or.inl hm))
+      have hq_clear : ∀ s : Fin (p + r), s.val < j.val → vHi s ≠ q := fun s hs heq =>
+        hq_not (List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨⟨s.val, hs⟩, List.mem_finRange _, heq⟩)))
+      obtain ⟨ps, hfst, hnd, hnot_u, hcl⟩ := assignFreePegs_s86 hp vHi rest (q :: used)
+        (by simp only [List.length_cons] at hlen ⊢; omega)
+      refine ⟨(j, q) :: ps, ?_, ?_, ?_, ?_⟩
+      · simp only [List.map_cons, hfst]
+      · refine List.nodup_cons.mpr ⟨?_, hnd⟩
+        intro hm
+        obtain ⟨x, hx, hxq⟩ := List.mem_map.mp hm
+        exact hnot_u x hx (hxq ▸ List.mem_cons_self ..)
+      · intro x hx
+        rcases List.mem_cons.mp hx with rfl | hxr
+        · exact hq_used
+        · exact fun hm => hnot_u x hxr (List.mem_cons_of_mem q hm)
+      · intro x hx s hs
+        rcases List.mem_cons.mp hx with rfl | hxr
+        · exact hq_clear s hs
+        · exact hcl x hxr s hs
+
+private theorem exists_skipListPegs_s86 {p : Nat} (forb : List (Fin p))
+    (hnd_f : forb.Nodup) :
+    ∃ c : Fin (p - forb.length) → Fin p,
+      (∀ i j : Fin (p - forb.length), i ≠ j → c i ≠ c j) ∧
+      (∀ i : Fin (p - forb.length), c i ∉ forb) := by
+  let cs := (List.finRange p).filter (fun x => !forb.contains x)
+  have hnd_c : cs.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+  have hlen : cs.length = p - forb.length := by
+    have hsplit : ∀ (xs : List (Fin p)),
+        (xs.filter (fun x => !forb.contains x)).length + (xs.filter (fun x => forb.contains x)).length = xs.length := by
+      intro xs; induction xs with
+      | nil => rfl
+      | cons a t ih =>
+          cases h : forb.contains a
+          · simp only [List.filter_cons, h, Bool.not_false, ↓reduceIte, Bool.false_eq_true, List.length_cons]; omega
+          · simp only [List.filter_cons, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.length_cons]; omega
+    have hs := hsplit (List.finRange p)
+    rw [List.length_finRange] at hs
+    let inc := (List.finRange p).filter (fun x => forb.contains x)
+    have hsub1 : ∀ x ∈ inc, x ∈ forb := fun x hx => List.elem_iff.mp (List.mem_filter.mp hx).2
+    have hsub2 : ∀ x ∈ forb, x ∈ inc := fun x hx =>
+      List.mem_filter.mpr ⟨List.mem_finRange x, List.elem_iff.mpr hx⟩
+    have hle1 := nodup_length_le_of_subset inc forb (nodup_filter_fin _ _ (List.nodup_finRange p)) hsub1
+    have hle2 := nodup_length_le_of_subset forb inc hnd_f hsub2
+    change cs.length + inc.length = p at hs
+    omega
+  refine ⟨fun i => cs[i.val]'(by omega), ?_, ?_⟩
+  · intro i j hij heq
+    exact hij (Fin.ext (list_nodup_getElem_inj_s86 hnd_c (by omega) (by omega) heq))
+  · intro i hmem
+    have hmc : cs[i.val]'(by omega) ∈ cs := List.getElem_mem _
+    have hf := (List.mem_filter.mp hmc).2
+    have hcont : forb.contains (cs[i.val]'(by omega)) = true := List.elem_iff.mpr hmem
+    rw [hcont] at hf; cases hf
+
+/-! ### Part 2C: Uniform `t`-Stack Evacuation, Decreasing Multi-Slide, & Unstack to Rainbow -/
+
+private def mLoState_s86 {p t : Nat} (ht : 3 * (t + 1) ≤ p)
+    (c : Fin (p - (t + 1)) → Fin p) : State p p :=
+  fun d =>
+    if hlt : d.val < p - (t + 1) then
+      if h2 : d.val % 2 = 0 ∧ d.val < 2 * (t + 1) then c ⟨d.val + 1, by omega⟩
+      else c ⟨d.val, hlt⟩
+    else
+      c ⟨2 * (d.val - (p - (t + 1))), by have := d.isLt; omega⟩
+
+private theorem mLoState_in_c_s86 {p t : Nat} (ht : 3 * (t + 1) ≤ p)
+    (c : Fin (p - (t + 1)) → Fin p) (d : Fin p) :
+    ∃ idx : Fin (p - (t + 1)), mLoState_s86 ht c d = c idx := by
+  dsimp only [mLoState_s86]
+  by_cases hlt : d.val < p - (t + 1)
+  · rw [dite_eq_left hlt]
+    by_cases h2 : d.val % 2 = 0 ∧ d.val < 2 * (t + 1)
+    · rw [dite_eq_left h2]; exact ⟨_, rfl⟩
+    · rw [dite_eq_right h2]; exact ⟨_, rfl⟩
+  · rw [dite_eq_right hlt]; exact ⟨_, rfl⟩
+
+private theorem evacuate_avoid_list_s86 {p t : Nat} (ht : 3 * (t + 1) ≤ p)
+    (e : Fin p) (c : Fin (p - (t + 1)) → Fin p)
+    (hc_inj : ∀ i j : Fin (p - (t + 1)), i ≠ j → c i ≠ c j)
+    (hc_ne_e : ∀ i : Fin (p - (t + 1)), c i ≠ e) :
+    Walk (HanoiAdj (p := p) (n := p)) (extState e) (mLoState_s86 ht c) (p + t + 1) := by
+  let M := p - (t + 1)
+  -- Stage A: move discs `0 .. M - 1` onto `c[0 .. M - 1]` in `M` moves
+  have hStageA : ∀ m (hm : m ≤ M), Walk (HanoiAdj (p := p) (n := p)) (extState e) (fun d => if h : d.val < m then c ⟨d.val, by omega⟩ else e) m := by
+    intro m
+    induction m with
+    | zero =>
+        intro _
+        have h0 : (fun d : Fin p => if h : d.val < 0 then c ⟨d.val, by omega⟩ else e) = extState e := funext fun d => by
+          rw [dite_eq_right (Nat.not_lt_zero _)]; rfl
+        rw [h0]; exact Walk.nil _
+    | succ m' ih =>
+        intro hm
+        have hprev := ih (by omega)
+        let st := fun d : Fin p => if h : d.val < m' then c ⟨d.val, by omega⟩ else e
+        let d0 : Fin p := ⟨m', by omega⟩
+        let tgt : Fin p := c ⟨m', by omega⟩
+        have hadj : HanoiAdj st (setDisc_s86 st d0 tgt) := by
+          apply hanoiAdj_setDisc_s86
+          · dsimp only [st, d0]; rw [dite_eq_right (by omega)]; exact (hc_ne_e _).symm
+          · intro j hj
+            have hjlt : j.val < m' := hj
+            dsimp only [st, d0, tgt]
+            rw [dite_eq_left hjlt, dite_eq_right (by omega)]
+            exact ⟨hc_ne_e _, hc_inj ⟨j.val, by omega⟩ ⟨m', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+        have hnext : setDisc_s86 st d0 tgt = (fun d : Fin p => if h : d.val < m' + 1 then c ⟨d.val, by omega⟩ else e) := funext fun d => by
+          dsimp only [setDisc_s86, st, d0, tgt]
+          by_cases hd : d = ⟨m', by omega⟩
+          · subst hd; rw [ite_eq_left rfl, dite_eq_left (by dsimp only; omega)]
+          · rw [ite_eq_right hd]
+            have hne : d.val ≠ m' := fun h => hd (Fin.ext h)
+            by_cases hlt : d.val < m'
+            · rw [dite_eq_left hlt, dite_eq_left (by omega)]
+            · rw [dite_eq_right hlt, dite_eq_right (by omega)]
+        rw [hnext] at hadj
+        exact Walk.trans hprev (Walk.cons hadj (Walk.nil _))
+  have hwA := hStageA M (Nat.le_refl M)
+  -- Stage B: for `u = 0 .. t`, stack disc `2*u` onto `c[2*u + 1]` and move disc `M + u` from `e` onto `c[2*u]` (`2*(t + 1)` moves)
+  let sB : (u : Nat) → u ≤ t + 1 → State p p := fun u hu d =>
+    if hlt : d.val < p - (t + 1) then
+      if h2 : d.val % 2 = 0 ∧ d.val < 2 * u then c ⟨d.val + 1, by omega⟩
+      else c ⟨d.val, hlt⟩
+    else if hlt2 : d.val < p - (t + 1) + u then
+      c ⟨2 * (d.val - (p - (t + 1))), by omega⟩
+    else e
+  have hStageB : ∀ u (hu : u ≤ t + 1),
+      Walk (HanoiAdj (p := p) (n := p)) (sB 0 (Nat.zero_le _)) (sB u hu) (2 * u) := by
+    intro u
+    induction u with
+    | zero => intro _; exact Walk.nil _
+    | succ u' ih =>
+        intro hu
+        have hprev := ih (by omega)
+        let st0 := sB u' (by omega)
+        let d_ev : Fin p := ⟨2 * u', by omega⟩
+        let d_hi : Fin p := ⟨M + u', by omega⟩
+        let st1 := setDisc_s86 st0 d_ev (c ⟨2 * u' + 1, by omega⟩)
+        have ha1 : HanoiAdj st0 st1 := by
+          apply hanoiAdj_setDisc_s86
+          · dsimp only [st0, sB, d_ev]
+            rw [dite_eq_left (by omega), dite_eq_right (by omega)]
+            exact hc_inj ⟨2 * u', by omega⟩ ⟨2 * u' + 1, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)
+          · intro j hj
+            have hjlt : j.val < 2 * u' := hj
+            have hst0_ev : st0 d_ev = c ⟨2 * u', by omega⟩ := by
+              dsimp only [st0, sB, d_ev]; rw [dite_eq_left (by omega), dite_eq_right (by omega)]
+            rw [hst0_ev]
+            dsimp only [st0, sB]
+            rw [dite_eq_left (by omega)]
+            by_cases h2 : j.val % 2 = 0 ∧ j.val < 2 * u'
+            · rw [dite_eq_left h2]
+              exact ⟨hc_inj ⟨j.val + 1, by omega⟩ ⟨2 * u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega),
+                     hc_inj ⟨j.val + 1, by omega⟩ ⟨2 * u' + 1, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+            · rw [dite_eq_right h2]
+              exact ⟨hc_inj ⟨j.val, by omega⟩ ⟨2 * u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega),
+                     hc_inj ⟨j.val, by omega⟩ ⟨2 * u' + 1, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+        let st2 := setDisc_s86 st1 d_hi (c ⟨2 * u', by omega⟩)
+        have ha2 : HanoiAdj st1 st2 := by
+          apply hanoiAdj_setDisc_s86
+          · dsimp only [st1, setDisc_s86, st0, sB, d_hi, d_ev]
+            rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only at this; omega),
+                dite_eq_right (by omega), dite_eq_right (by omega)]
+            exact (hc_ne_e _).symm
+          · intro j hj
+            have hjlt : j.val < M + u' := hj
+            have hst1_hi : st1 d_hi = e := by
+              dsimp only [st1, setDisc_s86, st0, sB, d_hi, d_ev]
+              rw [ite_eq_right (fun h => by have := congrArg Fin.val h; dsimp only at this; omega),
+                  dite_eq_right (by omega), dite_eq_right (by omega)]
+            rw [hst1_hi]
+            by_cases hjev : j = d_ev
+            · subst hjev
+              have : st1 d_ev = c ⟨2 * u' + 1, by omega⟩ := by dsimp only [st1, setDisc_s86]; rw [ite_eq_left rfl]
+              rw [this]
+              exact ⟨hc_ne_e _, hc_inj ⟨2 * u' + 1, by omega⟩ ⟨2 * u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+            · have hne_ev : j.val ≠ 2 * u' := fun h => hjev (Fin.ext h)
+              have hst1j : st1 j = st0 j := by dsimp only [st1, setDisc_s86]; rw [ite_eq_right hjev]
+              rw [hst1j]; dsimp only [st0, sB]
+              by_cases hjM : j.val < M
+              · rw [dite_eq_left hjM]
+                by_cases h2 : j.val % 2 = 0 ∧ j.val < 2 * u'
+                · rw [dite_eq_left h2]
+                  exact ⟨hc_ne_e _, hc_inj ⟨j.val + 1, by omega⟩ ⟨2 * u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+                · rw [dite_eq_right h2]
+                  exact ⟨hc_ne_e _, hc_inj ⟨j.val, by omega⟩ ⟨2 * u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+              · rw [dite_eq_right hjM, dite_eq_left hjlt]
+                exact ⟨hc_ne_e _, hc_inj ⟨2 * (j.val - M), by omega⟩ ⟨2 * u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+        have hst2_eq : st2 = sB (u' + 1) hu := funext fun d => by
+          dsimp only [st2, st1, setDisc_s86, st0, sB, d_hi, d_ev]
+          by_cases hdhi : d = ⟨M + u', by omega⟩
+          · subst hdhi
+            rw [ite_eq_left rfl, dite_eq_right (by dsimp only [M]; omega), dite_eq_left (by dsimp only [M]; omega)]
+            congr 1; exact Fin.ext (by dsimp only [M]; omega)
+          · rw [ite_eq_right hdhi]
+            have hne_hi : d.val ≠ M + u' := fun h => hdhi (Fin.ext h)
+            by_cases hdev : d = ⟨2 * u', by omega⟩
+            · subst hdev
+              rw [ite_eq_left rfl, dite_eq_left (by dsimp only; omega), dite_eq_left (by dsimp only; omega)]
+            · rw [ite_eq_right hdev]
+              have hne_ev : d.val ≠ 2 * u' := fun h => hdev (Fin.ext h)
+              by_cases hdM : d.val < M
+              · rw [dite_eq_left hdM, dite_eq_left hdM]
+                by_cases h2 : d.val % 2 = 0 ∧ d.val < 2 * u'
+                · rw [dite_eq_left h2, dite_eq_left (by omega)]
+                · rw [dite_eq_right h2, dite_eq_right (by omega)]
+              · rw [dite_eq_right hdM, dite_eq_right hdM]
+                by_cases hlt' : d.val < M + u'
+                · rw [dite_eq_left hlt', dite_eq_left (by omega)]
+                · rw [dite_eq_right hlt', dite_eq_right (by omega)]
+        rw [hst2_eq] at ha2
+        have hw := Walk.trans hprev (Walk.cons ha1 (Walk.cons ha2 (Walk.nil _)))
+        rwa [show 2 * u' + 2 = 2 * (u' + 1) by omega] at hw
+  have hsB0 : (fun d : Fin p => if h : d.val < M then c ⟨d.val, by omega⟩ else e) = sB 0 (Nat.zero_le _) := funext fun d => by
+    dsimp only [sB]
+    by_cases hdM : d.val < M
+    · rw [dite_eq_left hdM, dite_eq_left hdM, dite_eq_right (by omega)]
+    · rw [dite_eq_right hdM, dite_eq_right hdM, dite_eq_right (by omega)]
+  have hsBend : sB (t + 1) (Nat.le_refl _) = mLoState_s86 ht c := funext fun d => by
+    dsimp only [sB, mLoState_s86]
+    by_cases hdM : d.val < M
+    · rw [dite_eq_left hdM, dite_eq_left hdM]
+    · rw [dite_eq_right hdM, dite_eq_right hdM, dite_eq_left (by have := d.isLt; omega)]
+  rw [hsB0] at hwA
+  have hwB := hStageB (t + 1) (Nat.le_refl _)
+  rw [hsBend] at hwB
+  have htot := Walk.trans hwA hwB
+  rwa [show M + 2 * (t + 1) = p + t + 1 by omega] at htot
+
+private def patchHi_s86 {p r k : Nat} (vHi : State p (p + r)) :
+    List (Fin (p - k) × Fin p) → State p (p + r)
+  | [] => vHi
+  | (j, q) :: rest =>
+      let base := patchHi_s86 vHi rest
+      fun d => if d.val = j.val then q else base d
+
+private theorem patchHi_of_not_mem_s86 {p r k : Nat} (vHi : State p (p + r)) :
+    ∀ (ps : List (Fin (p - k) × Fin p)) (d : Fin (p + r)),
+      (∀ x ∈ ps, x.1.val ≠ d.val) → patchHi_s86 vHi ps d = vHi d
+  | [], _, _ => rfl
+  | (j, q) :: rest, d, hall => by
+      dsimp only [patchHi_s86]
+      rw [ite_eq_right (fun h => hall (j, q) (List.mem_cons_self ..) h.symm)]
+      exact patchHi_of_not_mem_s86 vHi rest d (fun x hx => hall x (List.mem_cons_of_mem _ hx))
+
+private theorem patchHi_ne_e_pt_s86 {p r k : Nat} (vHi : State p (p + r)) (e : Fin p) :
+    ∀ (ps : List (Fin (p - k) × Fin p)) (d : Fin (p + r)),
+      (∀ x ∈ ps, x.2 ≠ e) →
+      (vHi d = e → ∃ x ∈ ps, x.1.val = d.val) →
+      patchHi_s86 vHi ps d ≠ e
+  | [], d, _, hcov => fun heq => by
+      obtain ⟨_, hx, _⟩ := hcov heq; cases hx
+  | (j, q) :: rest, d, hne, hcov => by
+      dsimp only [patchHi_s86]
+      by_cases hdj : d.val = j.val
+      · rw [ite_eq_left hdj]; exact hne (j, q) (List.mem_cons_self ..)
+      · rw [ite_eq_right hdj]
+        apply patchHi_ne_e_pt_s86 vHi e rest d (fun x hx => hne x (List.mem_cons_of_mem _ hx))
+        intro hd
+        obtain ⟨x, hx, hxd⟩ := hcov hd
+        rcases List.mem_cons.mp hx with rfl | hxr
+        · exact absurd hxd.symm hdj
+        · exact ⟨x, hxr, hxd⟩
+
+private theorem patchHi_ne_q_pt_s86 {p r k : Nat} (vHi : State p (p + r)) (q : Fin p) :
+    ∀ (ps : List (Fin (p - k) × Fin p)) (d : Fin (p + r)),
+      (∀ x ∈ ps, x.2 ≠ q) →
+      vHi d ≠ q →
+      patchHi_s86 vHi ps d ≠ q
+  | [], _, _, hne => hne
+  | (j, q') :: rest, d, hall, hne => by
+      dsimp only [patchHi_s86]
+      by_cases hdj : d.val = j.val
+      · rw [ite_eq_left hdj]; exact hall (j, q') (List.mem_cons_self ..)
+      · rw [ite_eq_right hdj]
+        exact patchHi_ne_q_pt_s86 vHi q rest d (fun x hx => hall x (List.mem_cons_of_mem _ hx)) hne
+
+private theorem slide_ps_s86 {p r k : Nat} (vHi : State p (p + r)) (e : Fin p) (mLo : State p p) :
+    ∀ (ps : List (Fin (p - k) × Fin p)),
+      ps.Pairwise (fun a b => b.1.val < a.1.val) →
+      (ps.map Prod.snd).Nodup →
+      (∀ x ∈ ps, x.2 ≠ e) →
+      (∀ x ∈ ps, vHi ⟨x.1.val, by have := x.1.isLt; omega⟩ = e) →
+      (∀ x ∈ ps, ∀ s : Fin (p + r), s.val < x.1.val → vHi s ≠ x.2) →
+      (∀ d : Fin (p + r), ∀ x ∈ ps, d.val < x.1.val → vHi d = e → ∃ y ∈ ps, y.1.val = d.val) →
+      (∀ i : Fin p, mLo i ≠ e) →
+      (∀ x ∈ ps, ∀ i : Fin p, mLo i ≠ x.2) →
+      Walk (HanoiAdj (p := p) (n := p + (p + r)))
+        (splitState_s86 mLo (patchHi_s86 vHi ps))
+        (splitState_s86 mLo vHi) ps.length
+  | [], _, _, _, _, _, _, _, _ => Walk.nil _
+  | (j, q) :: rest, hpw, hnd, hne_e, hvHi_e, hclear, hcov_lt, hmLo_e, hmLo_ps => by
+      have ⟨hpw_hd, hpw_tl⟩ := List.pairwise_cons.mp hpw
+      have ⟨hq_not_rest, hnd_rest⟩ := List.nodup_cons.mp hnd
+      have hqe : q ≠ e := hne_e (j, q) (List.mem_cons_self ..)
+      have hvj : vHi ⟨j.val, by have := j.isLt; omega⟩ = e := hvHi_e (j, q) (List.mem_cons_self ..)
+      have hrest_j : patchHi_s86 vHi rest ⟨j.val, by have := j.isLt; omega⟩ = e := by
+        rw [patchHi_of_not_mem_s86 vHi rest ⟨j.val, by have := j.isLt; omega⟩
+          (fun x hx => by have := hpw_hd x hx; dsimp only at this ⊢; omega)]
+        exact hvj
+      have hadj : HanoiAdj (p := p) (n := p + (p + r))
+          (splitState_s86 mLo (patchHi_s86 vHi ((j, q) :: rest)))
+          (splitState_s86 mLo (patchHi_s86 vHi rest)) := by
+        refine ⟨⟨p + j.val, by have := j.isLt; omega⟩, ?_, ?_, ?_⟩
+        · have hge : ¬ p + j.val < p := by omega
+          rw [splitState_ge_s86 _ _ _ hge, splitState_ge_s86 _ _ _ hge]
+          have hfj : (⟨p + j.val - p, by have := j.isLt; omega⟩ : Fin (p + r)) = ⟨j.val, by have := j.isLt; omega⟩ :=
+            Fin.ext (by dsimp only; omega)
+          rw [hfj]; dsimp only [patchHi_s86]; rw [ite_eq_left rfl, hrest_j]; exact hqe
+        · intro i hi
+          by_cases hlt : i.val < p
+          · rw [splitState_lt_s86 _ _ i hlt, splitState_lt_s86 _ _ i hlt]
+          · rw [splitState_ge_s86 _ _ i hlt, splitState_ge_s86 _ _ i hlt]
+            dsimp only [patchHi_s86]
+            have hne_v : i.val - p ≠ j.val := fun h => hi (Fin.ext (by dsimp only; omega))
+            rw [ite_eq_right hne_v]
+        · intro d hd
+          have hge : ¬ p + j.val < p := by omega
+          rw [splitState_ge_s86 _ _ ⟨p + j.val, by have := j.isLt; omega⟩ hge,
+              splitState_ge_s86 _ _ ⟨p + j.val, by have := j.isLt; omega⟩ hge]
+          have hfj : (⟨p + j.val - p, by have := j.isLt; omega⟩ : Fin (p + r)) = ⟨j.val, by have := j.isLt; omega⟩ :=
+            Fin.ext (by dsimp only; omega)
+          rw [hfj]; dsimp only [patchHi_s86]; rw [ite_eq_left rfl, hrest_j]
+          by_cases hlt : d.val < p
+          · rw [splitState_lt_s86 _ _ d hlt]
+            exact ⟨hmLo_ps (j, q) (List.mem_cons_self ..) ⟨d.val, hlt⟩, hmLo_e ⟨d.val, hlt⟩⟩
+          · rw [splitState_ge_s86 _ _ d hlt]
+            let d' : Fin (p + r) := ⟨d.val - p, by have := d.isLt; omega⟩
+            have hd'lt : d'.val < j.val := by dsimp only [d'] at hd ⊢; omega
+            have hd'ne : d'.val ≠ j.val := by omega
+            dsimp only [patchHi_s86]; rw [ite_eq_right hd'ne]
+            constructor
+            · exact patchHi_ne_q_pt_s86 vHi q rest d'
+                (fun x hx hxq => hq_not_rest (List.mem_map.mpr ⟨x, hx, hxq⟩))
+                (hclear (j, q) (List.mem_cons_self ..) d' hd'lt)
+            · exact patchHi_ne_e_pt_s86 vHi e rest d'
+                (fun x hx => hne_e x (List.mem_cons_of_mem _ hx))
+                (fun hd'e => by
+                  obtain ⟨y, hy, hyd⟩ := hcov_lt d' (j, q) (List.mem_cons_self ..) hd'lt hd'e
+                  rcases List.mem_cons.mp hy with rfl | hyr
+                  · exact absurd hyd.symm hd'ne
+                  · exact ⟨y, hyr, hyd⟩)
+      have hw_rest := slide_ps_s86 vHi e mLo rest hpw_tl hnd_rest
+        (fun x hx => hne_e x (List.mem_cons_of_mem _ hx))
+        (fun x hx => hvHi_e x (List.mem_cons_of_mem _ hx))
+        (fun x hx => hclear x (List.mem_cons_of_mem _ hx))
+        (fun d x hx hdx hde => by
+          obtain ⟨y, hy, hyd⟩ := hcov_lt d x (List.mem_cons_of_mem _ hx) hdx hde
+          rcases List.mem_cons.mp hy with rfl | hyr
+          · have hxj := hpw_hd x hx; dsimp only at hxj hyd; omega
+          · exact ⟨y, hyr, hyd⟩)
+        hmLo_e
+        (fun x hx => hmLo_ps x (List.mem_cons_of_mem _ hx))
+      have hw := Walk.cons hadj hw_rest
+      rwa [show rest.length + 1 = ((j, q) :: rest).length by rfl] at hw
+
+private theorem unstack_to_rainbow_s86 {p t : Nat} (ht : 3 * (t + 1) ≤ p)
+    (c : Fin (p - (t + 1)) → Fin p)
+    (hc_inj : ∀ i j : Fin (p - (t + 1)), i ≠ j → c i ≠ c j)
+    (f : Fin (t + 1) → Fin p)
+    (hf_inj : ∀ i j : Fin (t + 1), i ≠ j → f i ≠ f j)
+    (hdisj : ∀ (i : Fin (p - (t + 1))) (j : Fin (t + 1)), c i ≠ f j) :
+    ∃ rLo : State p p,
+      (∀ i j : Fin p, rLo i = rLo j → i = j) ∧
+      Walk (HanoiAdj (p := p) (n := p)) (mLoState_s86 ht c) rLo (t + 1) := by
+  let M := p - (t + 1)
+  let sU : (u : Nat) → u ≤ t + 1 → State p p := fun u hu d =>
+    if h : d.val % 2 = 0 ∧ d.val < 2 * u then f ⟨d.val / 2, by omega⟩
+    else mLoState_s86 ht c d
+  have hwalk : ∀ u (hu : u ≤ t + 1),
+      Walk (HanoiAdj (p := p) (n := p)) (mLoState_s86 ht c) (sU u hu) u := by
+    intro u
+    induction u with
+    | zero =>
+        intro _
+        have h0 : sU 0 (Nat.zero_le _) = mLoState_s86 ht c := funext fun d => by
+          dsimp only [sU]; rw [dite_eq_right (by omega)]
+        rw [h0]; exact Walk.nil _
+    | succ u' ih =>
+        intro hu
+        have hprev := ih (by omega)
+        let st := sU u' (by omega)
+        let d0 : Fin p := ⟨2 * u', by omega⟩
+        let tgt : Fin p := f ⟨u', by omega⟩
+        have hst_d0 : st d0 = c ⟨2 * u' + 1, by omega⟩ := by
+          dsimp only [st, sU, mLoState_s86, d0]
+          rw [dite_eq_right (by omega), dite_eq_left (by omega), dite_eq_left (by omega)]
+        have hadj : HanoiAdj st (setDisc_s86 st d0 tgt) := by
+          apply hanoiAdj_setDisc_s86
+          · rw [hst_d0]; exact hdisj _ _
+          · intro j hj
+            have hjlt : j.val < 2 * u' := hj
+            rw [hst_d0]
+            dsimp only [st, sU]
+            by_cases h2 : j.val % 2 = 0 ∧ j.val < 2 * u'
+            · rw [dite_eq_left h2]
+              exact ⟨(hdisj _ _).symm, hf_inj ⟨j.val / 2, by omega⟩ ⟨u', by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)⟩
+            · rw [dite_eq_right h2]
+              dsimp only [mLoState_s86]
+              rw [dite_eq_left (by omega), dite_eq_right (by omega)]
+              exact ⟨hc_inj ⟨j.val, by omega⟩ ⟨2 * u' + 1, by omega⟩ (fun h => by have := congrArg Fin.val h; dsimp only at this; omega), hdisj _ _⟩
+        have hnext : setDisc_s86 st d0 tgt = sU (u' + 1) hu := funext fun d => by
+          dsimp only [setDisc_s86, st, sU, d0, tgt]
+          by_cases hd : d = ⟨2 * u', by omega⟩
+          · subst hd
+            rw [ite_eq_left rfl, dite_eq_left (by dsimp only; omega)]
+            congr 1; exact Fin.ext (by dsimp only; omega)
+          · rw [ite_eq_right hd]
+            have hne : d.val ≠ 2 * u' := fun h => hd (Fin.ext h)
+            by_cases h2 : d.val % 2 = 0 ∧ d.val < 2 * u'
+            · rw [dite_eq_left h2, dite_eq_left (by omega)]
+            · rw [dite_eq_right h2, dite_eq_right (by omega)]
+        rw [hnext] at hadj
+        exact Walk.trans hprev (Walk.cons hadj (Walk.nil _))
+  let rLo := sU (t + 1) (Nat.le_refl _)
+  refine ⟨rLo, ?_, hwalk (t + 1) (Nat.le_refl _)⟩
+  -- Prove `rLo` is injective (rainbow)
+  have hc_eq_idx : ∀ (x y : Fin M), c x = c y → x.val = y.val := fun x y h =>
+    congrArg Fin.val (Classical.byContradiction fun hne => hc_inj x y hne h)
+  have hf_eq_idx : ∀ (x y : Fin (t + 1)), f x = f y → x.val = y.val := fun x y h =>
+    congrArg Fin.val (Classical.byContradiction fun hne => hf_inj x y hne h)
+  have htoC : ∀ d : Fin p, ¬ (d.val % 2 = 0 ∧ d.val < 2 * (t + 1)) →
+      ∃ idx : Fin M, rLo d = c idx ∧
+        ((d.val < M ∧ idx.val = d.val) ∨ (M ≤ d.val ∧ idx.val = 2 * (d.val - M))) := fun d hnot => by
+    have hr : rLo d = mLoState_s86 ht c d := by dsimp only [rLo, sU]; rw [dite_eq_right hnot]
+    rw [hr]; dsimp only [mLoState_s86]
+    by_cases hdM : d.val < M
+    · rw [dite_eq_left hdM, dite_eq_right hnot]
+      exact ⟨⟨d.val, hdM⟩, rfl, Or.inl ⟨hdM, rfl⟩⟩
+    · rw [dite_eq_right hdM]
+      exact ⟨⟨2 * (d.val - M), by have := d.isLt; omega⟩, rfl, Or.inr ⟨by omega, rfl⟩⟩
+  intro i j heq
+  by_cases hi : i.val % 2 = 0 ∧ i.val < 2 * (t + 1)
+  · have hri : rLo i = f ⟨i.val / 2, by omega⟩ := by dsimp only [rLo, sU]; rw [dite_eq_left hi]
+    by_cases hj : j.val % 2 = 0 ∧ j.val < 2 * (t + 1)
+    · have hrj : rLo j = f ⟨j.val / 2, by omega⟩ := by dsimp only [rLo, sU]; rw [dite_eq_left hj]
+      have hdiv := hf_eq_idx _ _ (hri.symm.trans (heq.trans hrj))
+      dsimp only at hdiv; exact Fin.ext (by omega)
+    · exfalso
+      obtain ⟨kj, hkj, _⟩ := htoC j hj
+      exact hdisj kj ⟨i.val / 2, by omega⟩ (hkj.symm.trans (heq.symm.trans hri))
+  · obtain ⟨ki, hki, hsi⟩ := htoC i hi
+    by_cases hj : j.val % 2 = 0 ∧ j.val < 2 * (t + 1)
+    · exfalso
+      have hrj : rLo j = f ⟨j.val / 2, by omega⟩ := by dsimp only [rLo, sU]; rw [dite_eq_left hj]
+      exact hdisj ki ⟨j.val / 2, by omega⟩ (hki.symm.trans (heq.trans hrj))
+    · obtain ⟨kj, hkj, hsj⟩ := htoC j hj
+      have hk_eq := hc_eq_idx ki kj (hki.symm.trans (heq.trans hkj))
+      rcases hsi with ⟨hiM, hki_v⟩ | ⟨hiM, hki_v⟩ <;>
+        rcases hsj with ⟨hjM, hkj_v⟩ | ⟨hjM, hkj_v⟩
+      · exact Fin.ext (by omega)
+      · -- `i.val = 2 * (j.val - M) < 2 * (t + 1)`, so `i.val % 2 = 0 ∧ i.val < 2*(t+1)`, contradicting `hi`!
+        have := j.isLt; omega
+      · have := i.isLt; omega
+      · exact Fin.ext (by omega)
+
+/-! ### Part 2D: 3-Parameter `k`-Disc Band & Full `[2p, 3p - 2√p - 3]` Headlines -/
+
+private theorem hanoi_p_plus_p_plus_r_k_radius_le_s86 {p r k : Nat} (hk : 1 ≤ k)
+    (hp : 3 * k + 3 ≤ p) (hr : (k + 1) * r ≤ k * p - k * k - k - 2) :
+    ∃ u : State p (p + (p + r)), ∀ v : State p (p + (p + r)),
+      ∃ d, HasDist (HanoiAdj (p := p) (n := p + (p + r))) u v d ∧
+        d ≤ 11 * p / 2 + 4 * r + 3 * k + 8 := by
+  have hrb := r_bounds_of_k_band_s86 hk hp hr
+  let lo0 : State p p := fun i => i
+  let p0 : Fin p := ⟨0, by omega⟩
+  let hi0 : State p (p + r) := fun _ => p0
+  let u0 : State p (p + (p + r)) := splitState_s86 lo0 hi0
+  refine ⟨u0, fun v => ?_⟩
+  let vLo : State p p := fun i => v ⟨i.val, by omega⟩
+  let vHi : State p (p + r) := fun j => v ⟨p + j.val, by omega⟩
+  have hv_eq : v = splitState_s86 vLo vHi := funext fun i => by
+    by_cases hlt : i.val < p
+    · rw [splitState_lt_s86 vLo vHi i hlt]
+    · rw [splitState_ge_s86 vLo vHi i hlt]; dsimp only [vHi]
+      exact congrArg v (Fin.ext (by dsimp only; omega))
+  obtain ⟨e, js, he_ne0, hjs_le, hjs_pw, hjs_eq, hjs_cov⟩ := superdiag_good_peg_k_s86 hk hp hr p0 vHi
+  obtain ⟨ps, hps_fst, hps_nd, hps_not_e, hps_clear⟩ :=
+    assignFreePegs_s86 hp vHi js [e] (by simp only [List.length_cons, List.length_nil]; omega)
+  let t := ps.length
+  have ht_le_k : t ≤ k := by
+    have : ps.length = js.length := by rw [← List.length_map (f := Prod.fst), hps_fst]
+    omega
+  have ht3 : 3 * (t + 1) ≤ p := by omega
+  let forb : List (Fin p) := e :: ps.map Prod.snd
+  have hforb_len : forb.length = t + 1 := by dsimp only [forb, t]; rw [List.length_cons, List.length_map]
+  have hforb_nd : forb.Nodup := by
+    refine List.nodup_cons.mpr ⟨?_, hps_nd⟩
+    intro hm
+    obtain ⟨x, hx, hxe⟩ := List.mem_map.mp hm
+    exact hps_not_e x hx (hxe ▸ List.mem_cons_self ..)
+  have hps_pw : ps.Pairwise (fun a b => b.1.val < a.1.val) := by
+    have hgen : ∀ (l : List (Fin (p - k) × Fin p)),
+        (l.map Prod.fst).Pairwise (fun a b => b.val < a.val) → l.Pairwise (fun a b => b.1.val < a.1.val) := by
+      intro l; induction l with
+      | nil => intro _; exact List.Pairwise.nil
+      | cons a rest ih =>
+          intro h
+          have ⟨h1, h2⟩ := List.pairwise_cons.mp h
+          exact List.Pairwise.cons (fun b hb => h1 b.1 (List.mem_map.mpr ⟨b, hb, rfl⟩)) (ih h2)
+    exact hgen ps (hps_fst.symm ▸ hjs_pw)
+  have hps_vHi_e : ∀ x ∈ ps, vHi ⟨x.1.val, by have := x.1.isLt; omega⟩ = e := fun x hx =>
+    hjs_eq x.1 (hps_fst ▸ List.mem_map.mpr ⟨x, hx, rfl⟩)
+  have hps_cov : ∀ d : Fin (p + r), vHi d = e → ∃ x ∈ ps, x.1.val = d.val := fun d hde => by
+    obtain ⟨j', hj', hjd⟩ := hjs_cov d hde
+    rw [← hps_fst] at hj'
+    obtain ⟨x, hx, hxj⟩ := List.mem_map.mp hj'
+    exact ⟨x, hx, hxj ▸ hjd⟩
+  have hps_ne_e : ∀ x ∈ ps, x.2 ≠ e := fun x hx heq =>
+    hps_not_e x hx (heq ▸ List.mem_cons_self ..)
+  let hiMid : State p (p + r) := patchHi_s86 vHi ps
+  have hhiMid_ne_e : ∀ d : Fin (p + r), hiMid d ≠ e := fun d =>
+    patchHi_ne_e_pt_s86 vHi e ps d hps_ne_e (hps_cov d)
+  -- Phase 1: `lo0 -> extState e` (`≤ p + 3` moves)
+  obtain ⟨L1, hL1, hw1_p⟩ := hanoi_eq_p_rainbow_to_ext_le (p := p) (by omega)
+    (u := lo0) (fun _ _ h => h) e
+  have hw1 := walk_split_lo_s86 hi0 hw1_p
+  -- Phase 2: `hi0 -> hiMid` in `H_{p-1}^{p+r}` (`≤ 2*(p-1) + 4*r + 5 = 2*p + 4*r + 3` moves)
+  let q0' : Fin (p - 1) := Classical.choose (skipPeg_surj_s86 e p0 he_ne0.symm)
+  let s1 : State (p - 1) (p + r) := extState q0'
+  let sMid : State (p - 1) (p + r) := fun j => Classical.choose (skipPeg_surj_s86 e (hiMid j) (hhiMid_ne_e j))
+  have hs1 : (fun j => skipPeg_s86 e (s1 j)) = hi0 := funext fun _ => Classical.choose_spec (skipPeg_surj_s86 e p0 he_ne0.symm)
+  have hsMid : (fun j => skipPeg_s86 e (sMid j)) = hiMid := funext fun j => Classical.choose_spec (skipPeg_surj_s86 e (hiMid j) (hhiMid_ne_e j))
+  have hpr_eq : p + r = (p - 1) + 1 + r := by omega
+  obtain ⟨L2, hL2, hw2_m⟩ : ∃ L2, L2 ≤ 2 * (p - 1) + 4 * r + 5 ∧
+      Walk (HanoiAdj (p := p - 1) (n := p + r)) s1 sMid L2 := by
+    have hcast := hanoi_ext_to_any_band_le_s86 (m := p - 1) (r := r) (by omega) (by omega) q0'
+    rw [← hpr_eq] at hcast
+    exact hcast sMid
+  have hw2 : Walk (HanoiAdj (p := p) (n := p + (p + r)))
+      (splitState_s86 (extState e) hi0) (splitState_s86 (extState e) hiMid) L2 := by
+    have h := walk_split_hi_s86 (a := p) e hw2_m
+    rwa [hs1, hsMid] at h
+  -- Phase 3: Evacuate `extState e -> mLo` avoiding `forb = e :: qs` (`p + t + 1` moves)
+  obtain ⟨c0, hc0_inj, hc0_not⟩ := exists_skipListPegs_s86 forb hforb_nd
+  let c : Fin (p - (t + 1)) → Fin p := fun i => c0 ⟨i.val, by have := i.isLt; omega⟩
+  have hc_inj : ∀ i j : Fin (p - (t + 1)), i ≠ j → c i ≠ c j := fun i j hij =>
+    hc0_inj ⟨i.val, by have := i.isLt; omega⟩ ⟨j.val, by have := j.isLt; omega⟩
+      (fun h => hij (Fin.ext (by have := congrArg Fin.val h; dsimp only at this; exact this)))
+  have hc_not_forb : ∀ i : Fin (p - (t + 1)), c i ∉ forb := fun i => hc0_not _
+  have hc_ne_e : ∀ i : Fin (p - (t + 1)), c i ≠ e := fun i h =>
+    hc_not_forb i (h ▸ List.mem_cons_self ..)
+  let mLo := mLoState_s86 ht3 c
+  have hw3_p := evacuate_avoid_list_s86 ht3 e c hc_inj hc_ne_e
+  have hw3 := walk_split_lo_s86 hiMid hw3_p
+  -- Slide `ps` from `qs` onto `e` in decreasing order (`t` moves)
+  have hmLo_not_forb : ∀ i : Fin p, mLo i ∉ forb := fun i => by
+    obtain ⟨idx, hidx⟩ := mLoState_in_c_s86 ht3 c i
+    dsimp only [mLo]; rw [hidx]; exact hc_not_forb idx
+  have hw_slide := slide_ps_s86 vHi e mLo ps hps_pw hps_nd hps_ne_e hps_vHi_e hps_clear
+    (fun d _ _ _ hde => hps_cov d hde)
+    (fun i h => hmLo_not_forb i (h ▸ List.mem_cons_self ..))
+    (fun x hx i h => hmLo_not_forb i (List.mem_cons_of_mem e (List.mem_map.mpr ⟨x, hx, h.symm⟩)))
+  -- Unstack `mLo -> rLo` onto `forb` (`t + 1` moves)
+  let f : Fin (t + 1) → Fin p := fun i => forb[i.val]'(by omega)
+  have hf_inj : ∀ i j : Fin (t + 1), i ≠ j → f i ≠ f j := fun i j hij heq =>
+    hij (Fin.ext (list_nodup_getElem_inj_s86 hforb_nd (by omega) (by omega) heq))
+  have hdisj : ∀ (i : Fin (p - (t + 1))) (j : Fin (t + 1)), c i ≠ f j := fun i j heq =>
+    hc_not_forb i (heq ▸ List.getElem_mem _)
+  obtain ⟨rLo, hrLo_inj, hw4_p⟩ := unstack_to_rainbow_s86 ht3 c hc_inj f hf_inj hdisj
+  have hw4 := walk_split_lo_s86 vHi hw4_p
+  -- Phase 4: `rLo` (rainbow) `-> vLo` (`≤ 3 * p / 2` moves)
+  obtain ⟨L5, hL5, hw5_p⟩ := hanoi_eq_p_rainbow_walk_le_ge_6 (by omega : 6 ≤ p) (u := rLo) hrLo_inj vLo
+  have hw5 := walk_split_lo_s86 vHi hw5_p
+  have hwall := Walk.trans (Walk.trans (Walk.trans (Walk.trans (Walk.trans hw1 hw2) hw3) hw_slide) hw4) hw5
+  rw [← hv_eq] at hwall
+  obtain ⟨d, hd, hdle⟩ := exists_hasDist_of_walk _ hwall
+  refine ⟨d, hd, ?_⟩
+  by_cases hp2 : p % 2 = 0 <;> omega
+
+/-- **3-Parameter `k`-Disc Multi-Slide Super-Diagonal Radius Band (`∀ k ≥ 1, 3k + 3 ≤ p`)**:
+    For ALL `k ≥ 1`, `3k + 3 ≤ p`, and ALL `2p ≤ n` with `(k + 1) * (n - 2p) ≤ k * p - k^2 - k - 2`,
+    `rad(H_p^n) ≤ 11 * p / 2 + 4 * (n - 2 * p) + 3 * k + 8`! -/
+theorem hanoi_superdiag_k_band_radius_le {p n k : Nat} (hk : 1 ≤ k)
+    (hp : 3 * k + 3 ≤ p) (hlo : 2 * p ≤ n)
+    (hhi : (k + 1) * (n - 2 * p) ≤ k * p - k * k - k - 2) :
+    ∃ u : State p n, ∀ v : State p n,
+      ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧
+        d ≤ 11 * p / 2 + 4 * (n - 2 * p) + 3 * k + 8 := by
+  let r := n - 2 * p
+  have heq : n = p + (p + r) := by dsimp only [r]; omega
+  rw [heq]
+  simpa [show p + (p + r) - 2 * p = r by omega] using hanoi_p_plus_p_plus_r_k_radius_le_s86 hk hp hhi
+
+/-- **3-Parameter `k`-Disc Multi-Slide Non-Self-Centeredness (`∀ k ≥ 1, 6k + 15 ≤ p`)**:
+    Across the entire 3-parameter super-diagonal band `(k + 1) * (n - 2p) ≤ k * p - k^2 - k - 2`
+    with `6k + 15 ≤ p`, `rad(H_p^n) ≤ 11*p/2 + 4*(n - 2*p) + 3*k + 8 < 4*n - 2*p + 1 = d(ext_0, ext_1)`,
+    so `H_p^n` is NOT self-centered! -/
+theorem hanoi_superdiag_k_band_not_self_centered {p n k : Nat} (hk : 1 ≤ k)
+    (hp : 6 * k + 15 ≤ p) (hlo : 2 * p ≤ n)
+    (hhi : (k + 1) * (n - 2 * p) ≤ k * p - k * k - k - 2) :
+    ¬ ∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r := by
+  rintro ⟨rad, hrad⟩
+  obtain ⟨u, hu⟩ := hanoi_superdiag_k_band_radius_le hk (by omega) hlo hhi
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun e => by have := congrArg Fin.val e; dsimp only [a, b] at this; omega
+  obtain ⟨dab, hdab, hdab_le⟩ := (hrad (extState a)).1 (extState b)
+  obtain ⟨v, hv⟩ := (hrad u).2
+  obtain ⟨duv, hduv, hduv_le⟩ := hu v
+  have hrad_eq : duv = rad := HasDist.unique hduv hv
+  have hrb := r_bounds_of_k_band_s86 hk (by omega : 3 * k + 3 ≤ p) hhi
+  have hquad_le : n ≤ p * (p - 1) / 2 := by
+    have h2 : 2 * n ≤ p * (p - 1) := by
+      have h20 : 20 * p ≤ p * (p - 1) := by rw [Nat.mul_comm 20 p]; exact Nat.mul_le_mul_left p (by omega)
+      omega
+    omega
+  have hdist := hanoi_ext_dist_exact_quadratic (p := p) (n := n) (by omega) (by omega) hquad_le a b hab
+  have heq := HasDist.unique hdist hdab
+  by_cases hp2 : p % 2 = 0 <;> omega
+
+private theorem sqrt_k_band_ok_s86 {p n : Nat} (hp : 16 ≤ p) (hlo : 2 * p ≤ n)
+    (hhi : n ≤ 3 * p - 2 * Nat.sqrt p - 3) :
+    let k := Nat.sqrt p
+    1 ≤ k ∧ 3 * k + 3 ≤ p ∧ (k + 1) * (n - 2 * p) ≤ k * p - k * k - k - 2 := by
+  intro k
+  have hk_sq : k * k ≤ p := Nat.sqrt_le p
+  have hp_lt : p < (k + 1) * (k + 1) := Nat.lt_succ_sqrt p
+  have hk4 : 4 ≤ k := by
+    apply Classical.byContradiction; intro hlt
+    have : (k + 1) * (k + 1) ≤ 4 * 4 := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  have h3k : 3 * k + 3 ≤ p := by
+    have h4k : 4 * k ≤ k * k := by rw [Nat.mul_comm 4 k]; exact Nat.mul_le_mul_left k hk4
+    omega
+  have hp_le : p ≤ k * k + 2 * k := by
+    have hexp : (k + 1) * (k + 1) = k * k + 2 * k + 1 := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+    omega
+  refine ⟨by omega, h3k, ?_⟩
+  have hr_le : n - 2 * p ≤ p - 2 * k - 3 := by omega
+  have hmul : (k + 1) * (n - 2 * p) ≤ (k + 1) * (p - 2 * k - 3) := Nat.mul_le_mul_left (k + 1) hr_le
+  have h2k3 : 2 * k + 3 ≤ p := by omega
+  have h2kk : 2 * k * k = k * k + k * k := by rw [Nat.two_mul, Nat.add_mul]
+  have hexp1 : (k + 1) * (p - 2 * k - 3) = k * p + p - 2 * k * k - 5 * k - 3 := by
+    calc (k + 1) * (p - 2 * k - 3) = (k + 1) * (p - (2 * k + 3)) := by rw [Nat.sub_sub]
+      _ = (k + 1) * p - (k + 1) * (2 * k + 3) := by rw [Nat.mul_sub]
+      _ = k * p + p - (2 * k * k + 5 * k + 3) := by
+            have ha : (k + 1) * p = k * p + p := by rw [Nat.add_mul, Nat.one_mul]
+            have hb : (k + 1) * (2 * k + 3) = 2 * k * k + 5 * k + 3 := by
+              rw [Nat.add_mul, Nat.mul_add, Nat.one_mul]
+              have h2k : k * (2 * k) = 2 * k * k := by rw [Nat.mul_left_comm, Nat.mul_assoc]
+              omega
+            rw [ha, hb]
+      _ = k * p + p - 2 * k * k - 5 * k - 3 := by omega
+  have hkp_big : 2 * k * k + 5 * k + 3 ≤ k * p + p := by
+    have h1 : k * (2 * k + 3) ≤ k * p := Nat.mul_le_mul_left k h2k3
+    rw [Nat.mul_add] at h1
+    have h2k : k * (2 * k) = 2 * k * k := by rw [Nat.mul_left_comm, Nat.mul_assoc]
+    omega
+  omega
+
+/-- **Full Asymptotic `[2p, 3p)` Super-Diagonal Radius Band (`∀ p ≥ 16, 2p ≤ n ≤ 3p - 2√p - 3`)**:
+    Setting `k = Nat.sqrt p` in `hanoi_superdiag_k_band_radius_le`, for ALL `p ≥ 16` and ALL
+    `2p ≤ n ≤ 3p - 2 * Nat.sqrt p - 3`,
+    `rad(H_p^n) ≤ 11 * p / 2 + 4 * (n - 2 * p) + 3 * Nat.sqrt p + 8`! -/
+theorem hanoi_superdiag_3p_minus_sqrt_radius_le {p n : Nat} (hp : 16 ≤ p)
+    (hlo : 2 * p ≤ n) (hhi : n ≤ 3 * p - 2 * Nat.sqrt p - 3) :
+    ∃ u : State p n, ∀ v : State p n,
+      ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧
+        d ≤ 11 * p / 2 + 4 * (n - 2 * p) + 3 * Nat.sqrt p + 8 := by
+  have hok := sqrt_k_band_ok_s86 hp hlo hhi
+  exact hanoi_superdiag_k_band_radius_le hok.1 hok.2.1 hlo hok.2.2
+
+/-- **Full Asymptotic `[2p, 3p)` Super-Diagonal Non-Self-Centeredness (`∀ p ≥ 64, 2p ≤ n ≤ 3p - 2√p - 3`)**:
+    For ALL `p ≥ 64` and ALL `2p ≤ n ≤ 3p - 2 * Nat.sqrt p - 3`, `H_p^n` is NOT self-centered
+    (`rad(H_p^n) < 4n - 2p + 1 = d(ext_0, ext_1)`), covering asymptotically 100% of `[2p, 3p)`! -/
+theorem hanoi_superdiag_3p_minus_sqrt_not_self_centered {p n : Nat} (hp : 64 ≤ p)
+    (hlo : 2 * p ≤ n) (hhi : n ≤ 3 * p - 2 * Nat.sqrt p - 3) :
+    ¬ ∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r := by
+  have hok := sqrt_k_band_ok_s86 (by omega : 16 ≤ p) hlo hhi
+  have hk8 : 8 ≤ Nat.sqrt p := by
+    apply Classical.byContradiction; intro hlt
+    have hp_lt : p < (Nat.sqrt p + 1) * (Nat.sqrt p + 1) := Nat.lt_succ_sqrt p
+    have : (Nat.sqrt p + 1) * (Nat.sqrt p + 1) ≤ 8 * 8 := Nat.mul_le_mul (by omega) (by omega)
+    omega
+  have h6k : 6 * Nat.sqrt p + 15 ≤ p := by
+    have hk_sq : Nat.sqrt p * Nat.sqrt p ≤ p := Nat.sqrt_le p
+    have h8k : 8 * Nat.sqrt p ≤ Nat.sqrt p * Nat.sqrt p := by
+      rw [Nat.mul_comm 8 (Nat.sqrt p)]; exact Nat.mul_le_mul_left (Nat.sqrt p) hk8
+    omega
+  exact hanoi_superdiag_k_band_not_self_centered hok.1 h6k hlo hok.2.2
+
+/-- **Extended Complete Self-Centeredness Classification (`v44.0.0`, up to `n ≤ 3p - 2√p - 3`)**:
+    Across ALL `n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2p - 3) ∨ (7 ≤ p ∧ n ≤ 2p - 2) ∨ (13 ≤ p ∧ n ≤ 2p - 1) ∨
+    (21 ≤ p ∧ 2n ≤ 5p - 4) ∨ (64 ≤ p ∧ n ≤ 3p - 2√p - 3) ∨ (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3`,
+    `H_p^n` is self-centered iff `p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)`! -/
+theorem hanoi_self_centered_le_3p_minus_sqrt_iff {p n : Nat} (hp : 1 ≤ p) (hn : 1 ≤ n)
+    (hdom : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ (7 ≤ p ∧ n ≤ 2 * p - 2) ∨
+      (13 ≤ p ∧ n ≤ 2 * p - 1) ∨ (21 ≤ p ∧ 2 * n ≤ 5 * p - 4) ∨
+      (64 ≤ p ∧ n ≤ 3 * p - 2 * Nat.sqrt p - 3) ∨
+      (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3) :
+    (∃ r, IsSelfCentered (HanoiAdj (p := p) (n := n)) r) ↔
+      (p = 1 ∨ n = 1 ∨ (n = 2 ∧ 3 ≤ p)) := by
+  by_cases hprev : n ≤ p + 1 ∨ (6 ≤ p ∧ n ≤ 2 * p - 3) ∨ (7 ≤ p ∧ n ≤ 2 * p - 2) ∨
+      (13 ≤ p ∧ n ≤ 2 * p - 1) ∨ (21 ≤ p ∧ 2 * n ≤ 5 * p - 4) ∨
+      (p = 4 ∧ n = 6) ∨ (p = 4 ∧ n = 7) ∨ p ≤ 3 ∨ n ≤ 3
+  · exact hanoi_self_centered_le_5p_div_2_iff hp hn hprev
+  · rcases hdom with h | h | h | h | h | ⟨hp64, hn3⟩ | h | h | h | h
+    · exact absurd (Or.inl h) hprev
+    · exact absurd (Or.inr (Or.inl h)) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inl h))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inl h)))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))) hprev
+    · have h2p : 2 * p ≤ n := by
+        have : ¬ (13 ≤ p ∧ n ≤ 2 * p - 1) := fun hc => hprev (Or.inr (Or.inr (Or.inr (Or.inl hc))))
+        omega
+      constructor
+      · intro hsc; exact absurd hsc (hanoi_superdiag_3p_minus_sqrt_not_self_centered hp64 h2p hn3)
+      · intro h; omega
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h))))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h)))))))) hprev
+    · exact absurd (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h)))))))) hprev
+
 end HanoiSierpinski
