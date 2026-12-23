@@ -192733,4 +192733,3141 @@ theorem hanoi_p_radius_septic_lower_all_p {p n R : Nat} (hp : 5 ≤ p) (hn : 1 �
   have h64 := hanoi_p_ext_dist_lower_64n_all_p hp hn a b hab hw
   exact ⟨by omega, by omega, by omega⟩
 
+/-! ## Section 1.96 (v54.0.0): Closed-Form Multivariate Dual Potential Theory on ALL `p` Pegs of `H_p^n` (Zero Finite Enumeration)
+
+This section discovers and machine-verifies a completely closed-form, finite-enumeration-free
+multivariate dual potential framework over all `p` peg configurations `(E_0, E_1, ..., E_{p-1})`
+of the Hanoi graph `H_p^n` (uniformly for all `p ≥ 3, n ≥ 1`):
+1. **Exact Quotient Impossibility Barriers**: Any 1-Lipschitz potential on `H_p^n` depending only
+   on peg cardinalities `(|E_0|, ..., |E_{p-1}|)` — or blind to the split among any `≥ 2` auxiliary
+   pegs — is strictly capped at `n` (`oneLip_card_only_ceiling_s96`, `oneLip_unseen_aux_pool_ceiling_s96`).
+2. **Exact Closed-Form Full-Walk Multi-Peg 1-Lipschitz Potential `Φ₁*`**: 1-Lipschitz on every edge
+   of `H_p^n`, attaining `2n - 1` at `extState a` and `0` at `extState b` (`phi1Star_oneLip_s96`).
+3. **Universal `S`-Forbidden Depth-Coupled Quadratic Multi-Peg 1-Lipschitz Potential `Ψ₂^depth`**:
+   Couples all `|T_S| = p - |S|` auxiliary pegs simultaneously via `U_{T_S}(d)` and
+   `M_{T_S}(d) = min_{r ∈ T_S} |E_r^{<d}|`, proving `d(s, T_S^n) ≥ Ψ₂^depth(s; S)` for every state
+   `s ∈ H_p^n`, recovering the entire quadratic Frame–Stewart bound `4n - 2p + 1` via pure 1-step
+   Bellman duality, and strictly dominating `Ψ₂` by arbitrarily large `+(k - 1)` on deep-blocked states.
+4. **Self-Contained Disjoint-Disc Multi-Peg Partition Dual `D_p^half, D_p^full`**: Proves ALL
+   exponential slopes `2^{r+1} n` (`∀ p ≥ 3, ∀ r ∈ Nat, ∀ n ≥ 1`) with explicit closed-form constants
+   and zero 4-peg Bousch / zero finite-table dependence, lifting to multivariate states as
+   `D_p^half(|E_a|) + D_p^half(|E_b|) ≤ L`.
+5. **Universal Auxiliary-Peg Traffic-Conservation Dual `ℳ_p`**: Proves `∑_{r ∈ T} |W_r| ≤ L` across
+   all `p - 2` auxiliary pegs via an injective first-entry timestamp map, yielding a unified
+   closed-form multivariate dual combining `Ψ₂^depth`, `D_p^half`, and `(p - 1)`-peg traffic projection.
+-/
+
+/-! ### Part 0: Elementary List / `Fin` Counting & Fold Helpers -/
+
+private theorem filter_length_le_of_imp_s96 {α : Type} (l : List α) (P Q : α → Bool)
+    (h : ∀ x ∈ l, P x = true → Q x = true) :
+    (l.filter P).length ≤ (l.filter Q).length := by
+  induction l with
+  | nil => simp
+  | cons a t ih =>
+      have ht : (t.filter P).length ≤ (t.filter Q).length :=
+        ih (fun x hx => h x (List.mem_cons_of_mem a hx))
+      cases hP : P a <;> cases hQ : Q a
+      · simp [hP, hQ]; exact ht
+      · simp [hP, hQ]; omega
+      · exfalso; have := h a (List.mem_cons_self ..) hP; rw [this] at hQ; cases hQ
+      · simp [hP, hQ]; exact ht
+
+private theorem filter_length_congr_s96 {α : Type} (l : List α) (P Q : α → Bool)
+    (h : ∀ x ∈ l, P x = Q x) :
+    (l.filter P).length = (l.filter Q).length := by
+  have h1 := filter_length_le_of_imp_s96 l P Q (fun x hx hp => by rw [← h x hx]; exact hp)
+  have h2 := filter_length_le_of_imp_s96 l Q P (fun x hx hq => by rw [h x hx]; exact hq)
+  omega
+
+private theorem filter_length_point_diff_le_one_s96 {α : Type} (l : List α) (d : α) (P Q : α → Bool)
+    (hnd : l.Nodup) (h : ∀ x ∈ l, x ≠ d → P x = true → Q x = true) :
+    (l.filter P).length ≤ (l.filter Q).length + 1 := by
+  induction l with
+  | nil => simp
+  | cons a t ih =>
+      have hcons := List.nodup_cons.mp hnd
+      by_cases had : a = d
+      · subst had
+        have hsub : (t.filter P).length ≤ (t.filter Q).length :=
+          filter_length_le_of_imp_s96 t P Q (fun x hx hp =>
+            h x (List.mem_cons_of_mem a hx) (fun e => hcons.1 (e ▸ hx)) hp)
+        cases hP : P a <;> cases hQ : Q a <;> simp [hP, hQ] <;> omega
+      · have ht := ih hcons.2 (fun x hx hne hp => h x (List.mem_cons_of_mem a hx) hne hp)
+        cases hP : P a <;> cases hQ : Q a
+        · simp [hP, hQ]; exact ht
+        · simp [hP, hQ]; omega
+        · exfalso; have := h a (List.mem_cons_self ..) had hP; rw [this] at hQ; cases hQ
+        · simp [hP, hQ]; omega
+
+private theorem filter_length_point_strict_lt_s96 {α : Type} (l : List α) (d : α) (P Q : α → Bool)
+    (hd : d ∈ l) (hPd : P d = false) (hQd : Q d = true)
+    (h : ∀ x ∈ l, P x = true → Q x = true) :
+    (l.filter P).length + 1 ≤ (l.filter Q).length := by
+  induction l with
+  | nil => cases hd
+  | cons a t ih =>
+      cases List.mem_cons.mp hd with
+      | inl had =>
+          rcases had with rfl
+          have hsub : (t.filter P).length ≤ (t.filter Q).length :=
+            filter_length_le_of_imp_s96 t P Q (fun x hx => h x (List.mem_cons_of_mem d hx))
+          simp [hPd, hQd]; omega
+      | inr hdt =>
+          have ht := ih hdt (fun x hx => h x (List.mem_cons_of_mem a hx))
+          cases hP : P a <;> cases hQ : Q a
+          · simp [hP, hQ]; exact ht
+          · simp [hP, hQ]; omega
+          · exfalso; have := h a (List.mem_cons_self ..) hP; rw [this] at hQ; cases hQ
+          · simp [hP, hQ]; omega
+
+private theorem foldl_max_ge_acc_s96 {α : Type} (l : List α) (f : α → Nat) (acc : Nat) :
+    acc ≤ l.foldl (fun a x => max a (f x)) acc := by
+  induction l generalizing acc with
+  | nil => exact Nat.le_refl acc
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      exact Nat.le_trans (Nat.le_max_left acc (f a)) (ih (max acc (f a)))
+
+private theorem foldl_max_le_s96 {α : Type} (l : List α) (f : α → Nat) (acc M : Nat)
+    (hacc : acc ≤ M) (h : ∀ x ∈ l, f x ≤ M) :
+    l.foldl (fun a x => max a (f x)) acc ≤ M := by
+  induction l generalizing acc with
+  | nil => exact hacc
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      exact ih (max acc (f a)) (Nat.max_le.mpr ⟨hacc, h a (List.mem_cons_self ..)⟩)
+        (fun x hx => h x (List.mem_cons_of_mem a hx))
+
+private theorem le_foldl_max_of_mem_s96 {α : Type} (l : List α) (f : α → Nat) (acc : Nat)
+    {x : α} (hx : x ∈ l) :
+    f x ≤ l.foldl (fun a y => max a (f y)) acc := by
+  induction l generalizing acc with
+  | nil => cases hx
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      cases List.mem_cons.mp hx with
+      | inl hxa =>
+          subst hxa
+          exact Nat.le_trans (Nat.le_max_right acc (f x)) (foldl_max_ge_acc_s96 t f (max acc (f x)))
+      | inr hxt => exact ih (max acc (f a)) hxt
+
+private theorem foldl_min_le_acc_s96 {α : Type} (l : List α) (f : α → Nat) (acc : Nat) :
+    l.foldl (fun a x => min a (f x)) acc ≤ acc := by
+  induction l generalizing acc with
+  | nil => exact Nat.le_refl acc
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      exact Nat.le_trans (ih (min acc (f a))) (Nat.min_le_left acc (f a))
+
+private theorem foldl_min_le_of_mem_s96 {α : Type} (l : List α) (f : α → Nat) (acc : Nat)
+    {x : α} (hx : x ∈ l) :
+    l.foldl (fun a y => min a (f y)) acc ≤ f x := by
+  induction l generalizing acc with
+  | nil => cases hx
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      cases List.mem_cons.mp hx with
+      | inl hxa =>
+          subst hxa
+          exact Nat.le_trans (foldl_min_le_acc_s96 t f (min acc (f x))) (Nat.min_le_right acc (f x))
+      | inr hxt => exact ih (min acc (f a)) hxt
+
+private theorem le_foldl_min_s96 {α : Type} (l : List α) (f : α → Nat) (acc M : Nat)
+    (hacc : M ≤ acc) (h : ∀ x ∈ l, M ≤ f x) :
+    M ≤ l.foldl (fun a x => min a (f x)) acc := by
+  induction l generalizing acc with
+  | nil => exact hacc
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      exact ih (min acc (f a)) (Nat.le_min.mpr ⟨hacc, h a (List.mem_cons_self ..)⟩)
+        (fun x hx => h x (List.mem_cons_of_mem a hx))
+
+private theorem foldl_min_mem_or_acc_s96 {α : Type} (l : List α) (f : α → Nat) (acc : Nat) :
+    l.foldl (fun a y => min a (f y)) acc = acc ∨
+    ∃ x ∈ l, l.foldl (fun a y => min a (f y)) acc = f x := by
+  induction l generalizing acc with
+  | nil => exact Or.inl rfl
+  | cons a t ih =>
+      simp only [List.foldl_cons]
+      by_cases hle : acc ≤ f a
+      · rw [Nat.min_eq_left hle]
+        cases ih acc with
+        | inl h => exact Or.inl h
+        | inr h => obtain ⟨x, hx, heq⟩ := h; exact Or.inr ⟨x, List.mem_cons_of_mem a hx, heq⟩
+      · rw [Nat.min_eq_right (by omega)]
+        cases ih (f a) with
+        | inl h => exact Or.inr ⟨a, List.mem_cons_self .., h⟩
+        | inr h => obtain ⟨x, hx, heq⟩ := h; exact Or.inr ⟨x, List.mem_cons_of_mem a hx, heq⟩
+
+
+private theorem exists_eq_foldl_min_s96 {α : Type} (l : List α) (f : α → Nat) (acc : Nat)
+    (hne : l ≠ []) (hle : ∀ x ∈ l, f x ≤ acc) :
+    ∃ x ∈ l, l.foldl (fun a y => min a (f y)) acc = f x := by
+  cases l with
+  | nil => exact absurd rfl hne
+  | cons a t =>
+      simp only [List.foldl_cons]
+      rw [Nat.min_eq_right (hle a (List.mem_cons_self ..))]
+      cases foldl_min_mem_or_acc_s96 t f (f a) with
+      | inl h => exact ⟨a, List.mem_cons_self .., h⟩
+      | inr h =>
+          obtain ⟨x, hx, heq⟩ := h
+          exact ⟨x, List.mem_cons_of_mem a hx, heq⟩
+
+private theorem filter_length_pos_iff_exists_s96 {α : Type} (l : List α) (P : α → Bool) :
+    1 ≤ (l.filter P).length ↔ ∃ x ∈ l, P x = true := by
+  constructor
+  · intro h
+    cases hf : l.filter P with
+    | nil => rw [hf] at h; simp at h
+    | cons x _ =>
+        have hx : x ∈ l.filter P := by rw [hf]; exact List.mem_cons_self ..
+        exact ⟨x, (List.mem_filter.mp hx).1, (List.mem_filter.mp hx).2⟩
+  · rintro ⟨x, hx, hPx⟩
+    have hmem : x ∈ l.filter P := List.mem_filter.mpr ⟨hx, hPx⟩
+    cases hf : l.filter P with
+    | nil => rw [hf] at hmem; cases hmem
+    | cons _ _ => simp
+
+private theorem length_finRange_filter_lt_s96 (n k : Nat) (hk : k ≤ n) :
+    ((List.finRange n).filter (fun i => decide (i.val < k))).length = k := by
+  induction n generalizing k with
+  | zero => have hk0 : k = 0 := (by omega); rw [hk0]; rfl
+  | succ n' ih =>
+      by_cases hkn : k ≤ n'
+      · have hsplit : List.finRange (n' + 1) =
+            (List.finRange n').map (fun i : Fin n' => (⟨i.val, by omega⟩ : Fin (n' + 1))) ++
+            [⟨n', by omega⟩] := by
+          apply List.ext_getElem
+          · simp
+          · intro idx h1 h2
+            simp only [List.getElem_finRange]
+            by_cases hidx : idx < n'
+            · rw [List.getElem_append_left (by simp [hidx])]; simp
+            · have heq : idx = n' := by simp at h1; omega
+              subst heq
+              rw [List.getElem_append_right (by simp)]
+              simp
+        rw [hsplit, List.filter_append, List.length_append]
+        have hlast : ([⟨n', by omega⟩] : List (Fin (n' + 1))).filter (fun i => decide (i.val < k)) = [] := by
+          simp [show ¬ (n' < k) by omega]
+        rw [hlast, List.length_nil, Nat.add_zero, List.filter_map, List.length_map]
+        exact ih k hkn
+      · have hkeq : k = n' + 1 := by omega
+        subst hkeq
+        have hall : (List.finRange (n' + 1)).filter (fun i => decide (i.val < n' + 1)) = List.finRange (n' + 1) := by
+          apply List.filter_eq_self.mpr
+          intro i _
+          exact decide_eq_true i.isLt
+        rw [hall, List.length_finRange]
+
+/-! ### Part 1: Universal 1-Lipschitz Metric Duality & Exact Quotient Impossibility Barriers -/
+
+/-- A state potential `Φ : State p n → Nat` is **1-Lipschitz** on `H_p^n` iff every legal
+    single-disc move drops `Φ` by at most `1`. -/
+def IsOneLipHanoi_s96 {p n : Nat} (Φ : State p n → Nat) : Prop :=
+  ∀ u v : State p n, HanoiAdj u v → Φ u ≤ Φ v + 1
+
+/-- **Universal 1-Lipschitz Metric Dual Principle (`v54.0.0`)**:
+    Any 1-Lipschitz potential `Φ` on `H_p^n` yields an immediate pointwise distance lower bound
+    `Φ u ≤ Φ v + L` along every legal walk of length `L`. -/
+theorem walk_len_ge_of_oneLip_s96 {p n : Nat} (Φ : State p n → Nat)
+    (hlip : IsOneLipHanoi_s96 Φ) :
+    ∀ {u v : State p n} {L : Nat}, Walk (HanoiAdj (p := p) (n := n)) u v L → Φ u ≤ Φ v + L
+  | _, _, _, Walk.nil _ => Nat.le_refl _
+  | u, _, _, Walk.cons (w := w) hadj rest => by
+      have h1 := hlip u w hadj
+      have h2 := walk_len_ge_of_oneLip_s96 Φ hlip rest
+      omega
+
+theorem walkData_len_ge_of_oneLip_s96 {p n : Nat} (Φ : State p n → Nat)
+    (hlip : IsOneLipHanoi_s96 Φ) :
+    ∀ {u v : State p n} {L : Nat}, WalkData (HanoiAdj (p := p) (n := n)) u v L → Φ u ≤ Φ v + L
+  | _, _, _, WalkData.nil _ => Nat.le_refl _
+  | u, _, _, WalkData.cons (w := w) hadj rest => by
+      have h1 := hlip u w hadj
+      have h2 := walkData_len_ge_of_oneLip_s96 Φ hlip rest
+      omega
+
+private theorem walkData_toWalk_s96 {V : Type} {Adj : V → V → Prop} :
+    ∀ {u v : V} {L : Nat}, WalkData Adj u v L → Walk Adj u v L
+  | _, _, _, WalkData.nil u => Walk.nil u
+  | _, _, _, WalkData.cons h rest => Walk.cons h (walkData_toWalk_s96 rest)
+
+/-- Number of discs on peg `q` in state `s : State p n` (`|E_q(s)|`). -/
+def pegCard_s96 {p n : Nat} (s : State p n) (q : Fin p) : Nat :=
+  ((List.finRange n).filter (fun i => decide (s i = q))).length
+
+/-- Level-1 forbidden-peg cardinality potential `Ψ₁(s; S) = ∑_{q ∈ S} |E_q(s)|`. -/
+def psi1_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) : Nat :=
+  ((List.finRange n).filter (fun i => S (s i))).length
+
+theorem psi1_avoid_oneLip_s96 {p n : Nat} (S : Fin p → Bool) :
+    IsOneLipHanoi_s96 (psi1_s96 (n := n) S) := by
+  intro u v hadj
+  obtain ⟨d, _, heq, _⟩ := hadj
+  exact filter_length_point_diff_le_one_s96 (List.finRange n) d
+    (fun i => S (u i)) (fun i => S (v i)) (List.nodup_finRange n)
+    (fun x _ hne hp => by rw [← heq x hne]; exact hp)
+
+theorem psi1_avoid_ext_eq_s96 {p n : Nat} (S : Fin p → Bool) (a : Fin p) (ha : S a = true) :
+    psi1_s96 (n := n) S (extState a) = n := by
+  dsimp only [psi1_s96, extState]
+  have hall : (List.finRange n).filter (fun _ => S a) = List.finRange n :=
+    List.filter_eq_self.mpr (fun _ _ => ha)
+  rw [hall, List.length_finRange]
+
+/-- **Headline 1 (`v54.0.0`) — Exact Cardinality-Only 1-Lipschitz Ceiling Barrier (ALL `p ≥ 2, n ≥ 0`)**:
+    ANY 1-Lipschitz potential `Φ` on `H_p^n` depending only on the `p`-tuple of peg cardinalities
+    `(|E_0|, ..., |E_{p-1}|)` and vanishing at `extState r` satisfies `Φ (extState a) ≤ n`
+    (sharp via `Ψ₁`, proving disc-order coupling is mathematically mandatory beyond slope `1n`). -/
+theorem oneLip_card_only_ceiling_s96 {p n : Nat} (a r : Fin p) (har : a ≠ r)
+    (Φ : State p n → Nat) (hlip : IsOneLipHanoi_s96 Φ)
+    (hcard : ∀ u v : State p n, (∀ q : Fin p, pegCard_s96 u q = pegCard_s96 v q) → Φ u = Φ v)
+    (hzero : Φ (extState r) = 0) :
+    Φ (extState a) ≤ n := by
+  let ch : Nat → State p n := fun k i => if i.val < n - k then a else r
+  have hstep : ∀ k : Nat, k < n → Φ (ch k) ≤ Φ (ch (k + 1)) + 1 := by
+    intro k hk
+    let d0 : Fin n := ⟨0, by omega⟩
+    let v : State p n := fun i => if i = d0 then r else ch k i
+    have hadj : HanoiAdj (ch k) v := by
+      refine ⟨d0, ?_, ?_, ?_⟩
+      · dsimp only [v, ch, d0]
+        simp only [ite_true, show (0 : Nat) < n - k by omega]
+        exact har
+      · intro i hi; dsimp only [v]; simp [hi]
+      · intro j hj; dsimp only [d0] at hj; omega
+    have hcard_eq : ∀ q : Fin p, pegCard_s96 v q = pegCard_s96 (ch (k + 1)) q := by
+      intro q
+      by_cases hqa : q = a
+      · rw [hqa]
+        have hv_a : pegCard_s96 v a = n - (k + 1) := by
+          dsimp only [pegCard_s96, v, ch, d0]
+          have h1 : ((List.finRange n).filter (fun i => decide ((if i = ⟨0, by omega⟩ then r else if i.val < n - k then a else r) = a))).length =
+              ((List.finRange n).filter (fun i => decide (0 < i.val ∧ i.val < n - k))).length := by
+            apply filter_length_congr_s96
+            intro i _
+            by_cases hi0 : i = ⟨0, by omega⟩
+            · subst hi0; simp [har.symm]
+            · have hi_pos : 0 < i.val := by
+                cases hi : i.val with
+                | zero => exfalso; exact hi0 (Fin.ext hi)
+                | succ _ => omega
+              by_cases hilt : i.val < n - k <;> simp [hi0, hi_pos, hilt, har.symm]
+          rw [h1]
+          have h2 : ((List.finRange n).filter (fun i => decide (i.val < n - k))).length =
+              ((List.finRange n).filter (fun i => decide (0 < i.val ∧ i.val < n - k))).length + 1 := by
+            have hle := filter_length_point_diff_le_one_s96 (List.finRange n) ⟨0, by omega⟩
+              (fun i => decide (i.val < n - k)) (fun i => decide (0 < i.val ∧ i.val < n - k))
+              (List.nodup_finRange n) (fun x _ hne hp => by
+                simp only [decide_eq_true_eq] at hp ⊢
+                refine ⟨?_, hp⟩
+                cases hx : x.val with
+                | zero => exfalso; exact hne (Fin.ext hx)
+                | succ _ => omega)
+            have hge := filter_length_point_strict_lt_s96 (List.finRange n) ⟨0, by omega⟩
+              (fun i => decide (0 < i.val ∧ i.val < n - k)) (fun i => decide (i.val < n - k))
+              (List.mem_finRange _) (by simp) (by simp; omega)
+              (fun x _ hp => by simp only [decide_eq_true_eq] at hp ⊢; exact hp.2)
+            omega
+          have h3 := length_finRange_filter_lt_s96 n (n - k) (by omega)
+          omega
+        have hch_a : pegCard_s96 (ch (k + 1)) a = n - (k + 1) := by
+          dsimp only [pegCard_s96, ch]
+          have h1 : ((List.finRange n).filter (fun i => decide ((if i.val < n - (k + 1) then a else r) = a))).length =
+              ((List.finRange n).filter (fun i => decide (i.val < n - (k + 1)))).length := by
+            apply filter_length_congr_s96
+            intro i _; by_cases h : i.val < n - (k + 1) <;> simp [h, har.symm]
+          rw [h1, length_finRange_filter_lt_s96 n (n - (k + 1)) (by omega)]
+        rw [hv_a, hch_a]
+      · by_cases hqr : q = r
+        · rw [hqr]
+          have htot_v : pegCard_s96 v a + pegCard_s96 v r = n := by
+            have hsum : ∀ (l : List (Fin n)),
+                (l.filter (fun i => decide (v i = a))).length +
+                (l.filter (fun i => decide (v i = r))).length = l.length := by
+              intro l
+              induction l with
+              | nil => rfl
+              | cons x xs ihx =>
+                  have hvx : v x = a ∨ v x = r := by
+                    dsimp only [v, ch]
+                    by_cases h1 : x = d0
+                    · simp [h1]
+                    · by_cases h2 : x.val < n - k <;> simp [h1, h2]
+                  cases hvx with
+                  | inl ha' => simp [ha', har]; omega
+                  | inr hr' => simp [hr', har.symm]; omega
+            dsimp only [pegCard_s96]; rw [hsum, List.length_finRange]
+          have htot_ch : pegCard_s96 (ch (k + 1)) a + pegCard_s96 (ch (k + 1)) r = n := by
+            have hsum : ∀ (l : List (Fin n)),
+                (l.filter (fun i => decide (ch (k + 1) i = a))).length +
+                (l.filter (fun i => decide (ch (k + 1) i = r))).length = l.length := by
+              intro l
+              induction l with
+              | nil => rfl
+              | cons x xs ihx =>
+                  have hvx : ch (k + 1) x = a ∨ ch (k + 1) x = r := by
+                    dsimp only [ch]
+                    by_cases h2 : x.val < n - (k + 1) <;> simp [h2]
+                  cases hvx with
+                  | inl ha' => simp [ha', har]; omega
+                  | inr hr' => simp [hr', har.symm]; omega
+            dsimp only [pegCard_s96]; rw [hsum, List.length_finRange]
+          have hva_eq : pegCard_s96 v a = pegCard_s96 (ch (k + 1)) a := by
+            dsimp only [pegCard_s96, v, ch, d0]
+            have h1 : ((List.finRange n).filter (fun i => decide ((if i = ⟨0, by omega⟩ then r else if i.val < n - k then a else r) = a))).length =
+                ((List.finRange n).filter (fun i => decide (0 < i.val ∧ i.val < n - k))).length := by
+              apply filter_length_congr_s96
+              intro i _
+              by_cases hi0 : i = ⟨0, by omega⟩
+              · subst hi0; simp [har.symm]
+              · have hi_pos : 0 < i.val := by
+                  cases hi : i.val with
+                  | zero => exfalso; exact hi0 (Fin.ext hi)
+                  | succ _ => omega
+                by_cases hilt : i.val < n - k <;> simp [hi0, hi_pos, hilt, har.symm]
+            have h2 : ((List.finRange n).filter (fun i => decide ((if i.val < n - (k + 1) then a else r) = a))).length =
+                ((List.finRange n).filter (fun i => decide (i.val < n - (k + 1)))).length := by
+              apply filter_length_congr_s96
+              intro i _; by_cases h : i.val < n - (k + 1) <;> simp [h, har.symm]
+            rw [h1, h2, length_finRange_filter_lt_s96 n (n - (k + 1)) (by omega)]
+            have h3 := filter_length_point_diff_le_one_s96 (List.finRange n) ⟨0, by omega⟩
+              (fun i => decide (i.val < n - k)) (fun i => decide (0 < i.val ∧ i.val < n - k))
+              (List.nodup_finRange n) (fun x _ hne hp => by
+                simp only [decide_eq_true_eq] at hp ⊢
+                refine ⟨?_, hp⟩
+                cases hx : x.val with
+                | zero => exfalso; exact hne (Fin.ext hx)
+                | succ _ => omega)
+            have h4 := filter_length_point_strict_lt_s96 (List.finRange n) ⟨0, by omega⟩
+              (fun i => decide (0 < i.val ∧ i.val < n - k)) (fun i => decide (i.val < n - k))
+              (List.mem_finRange _) (by simp) (by simp; omega)
+              (fun x _ hp => by simp only [decide_eq_true_eq] at hp ⊢; exact hp.2)
+            have h5 := length_finRange_filter_lt_s96 n (n - k) (by omega)
+            omega
+          omega
+        · have hv0 : pegCard_s96 v q = 0 := by
+            dsimp only [pegCard_s96, v, ch]
+            have hnil : (List.finRange n).filter (fun i => decide ((if i = d0 then r else if i.val < n - k then a else r) = q)) = [] := by
+              apply List.filter_eq_nil_iff.mpr
+              intro i _
+              by_cases h1 : i = d0
+              · simp [h1, Ne.symm hqr]
+              · by_cases h2 : i.val < n - k <;> simp [h1, h2, Ne.symm hqa, Ne.symm hqr]
+            rw [hnil]; rfl
+          have hch0 : pegCard_s96 (ch (k + 1)) q = 0 := by
+            dsimp only [pegCard_s96, ch]
+            have hnil : (List.finRange n).filter (fun i => decide ((if i.val < n - (k + 1) then a else r) = q)) = [] := by
+              apply List.filter_eq_nil_iff.mpr
+              intro i _
+              by_cases h2 : i.val < n - (k + 1) <;> simp [h2, Ne.symm hqa, Ne.symm hqr]
+            rw [hnil]; rfl
+          rw [hv0, hch0]
+    have hlip1 := hlip (ch k) v hadj
+    rw [hcard v (ch (k + 1)) hcard_eq] at hlip1
+    exact hlip1
+  have hind : ∀ k : Nat, k ≤ n → Φ (ch 0) ≤ Φ (ch k) + k := by
+    intro k
+    induction k with
+    | zero => intro _; exact Nat.le_refl _
+    | succ k' ih =>
+        intro hk
+        have h1 := ih (by omega)
+        have h2 := hstep k' (by omega)
+        omega
+  have h0 : ch 0 = extState a := funext fun i => by dsimp only [ch, extState]; simp [i.isLt]
+  have hn : ch n = extState r := funext fun i => by dsimp only [ch, extState]; simp
+  have hres := hind n (Nat.le_refl n)
+  rw [h0, hn, hzero, Nat.zero_add] at hres
+  exact hres
+
+/-- **Headline 2 (`v54.0.0`) — Exact Unseen-Auxiliary-Pool 1-Lipschitz Ceiling Barrier (ALL `p ≥ 3, n ≥ 0`)**:
+    ANY 1-Lipschitz potential `Φ` on `H_p^n` vanishing on `T_S^n` that is blind to the split of discs
+    between any two distinct auxiliary pegs `r₁, r₂ ∈ T_S` satisfies `Φ (extState a) ≤ n`!
+    Hence simultaneous disc-order coupling across ALL `p` pegs is mathematically unavoidable beyond slope `1n`. -/
+theorem oneLip_unseen_aux_pool_ceiling_s96 {p n : Nat} (S : Fin p → Bool)
+    (a r₁ r₂ : Fin p) (ha : S a = true) (hr1 : S r₁ = false) (hr2 : S r₂ = false) (hr12 : r₁ ≠ r₂)
+    (Φ : State p n → Nat) (hlip : IsOneLipHanoi_s96 Φ)
+    (hzero : ∀ u : State p n, (∀ i : Fin n, S (u i) = false) → Φ u = 0)
+    (hblind : ∀ u v : State p n,
+      (∀ i : Fin n, (u i = r₁ ∨ u i = r₂) ↔ (v i = r₁ ∨ v i = r₂)) →
+      (∀ i : Fin n, u i ≠ r₁ → u i ≠ r₂ → u i = v i) →
+      Φ u = Φ v) :
+    Φ (extState a) ≤ n := by
+  have har1 : a ≠ r₁ := fun h => by rw [h, hr1] at ha; cases ha
+  have har2 : a ≠ r₂ := fun h => by rw [h, hr2] at ha; cases ha
+  let st : Nat → State p n := fun k i => if i.val < k then r₁ else a
+  have hstep : ∀ k : Nat, k < n → Φ (st k) ≤ Φ (st (k + 1)) + 1 := by
+    intro k hk
+    let dk : Fin n := ⟨k, hk⟩
+    let w : State p n := fun i => if i = dk then r₂ else st k i
+    have hadj : HanoiAdj (st k) w := by
+      refine ⟨dk, ?_, ?_, ?_⟩
+      · dsimp only [w, st, dk]; simp [har2]
+      · intro i hi; dsimp only [w]; simp [hi]
+      · intro j hj
+        dsimp only [w, st, dk] at hj ⊢
+        simp only [hj, ite_true, ite_false, show ¬ (k < k) by omega]
+        exact ⟨har1.symm, hr12⟩
+    have hpool : Φ w = Φ (st (k + 1)) := by
+      apply hblind
+      · intro i
+        dsimp only [w, st, dk]
+        by_cases hik : i = ⟨k, hk⟩
+        · subst hik; simp [show k < k + 1 by omega]
+        · have hne : i.val ≠ k := fun e => hik (Fin.ext e)
+          by_cases hilt : i.val < k
+          · simp [hik, hilt, show i.val < k + 1 by omega]
+          · simp [hik, hilt, show ¬ (i.val < k + 1) by omega]
+      · intro i h1 h2
+        dsimp only [w, st, dk] at h1 h2 ⊢
+        by_cases hik : i = ⟨k, hk⟩
+        · subst hik; simp at h2
+        · have hne : i.val ≠ k := fun e => hik (Fin.ext e)
+          by_cases hilt : i.val < k
+          · simp [hik, hilt] at h1
+          · simp [hik, hilt, show ¬ (i.val < k + 1) by omega]
+    have hlip1 := hlip (st k) w hadj
+    rw [hpool] at hlip1
+    exact hlip1
+  have hind : ∀ k : Nat, k ≤ n → Φ (st 0) ≤ Φ (st k) + k := by
+    intro k
+    induction k with
+    | zero => intro _; exact Nat.le_refl _
+    | succ k' ih =>
+        intro hk
+        have h1 := ih (by omega)
+        have h2 := hstep k' (by omega)
+        omega
+  have h0 : st 0 = extState a := funext fun i => by dsimp only [st, extState]; simp
+  have hn0 : Φ (st n) = 0 := hzero (st n) (fun i => by dsimp only [st]; simp [i.isLt, hr1])
+  have hres := hind n (Nat.le_refl n)
+  rw [h0, hn0, Nat.zero_add] at hres
+  exact hres
+
+/-! ### Part 2: Exact Closed-Form Full-Walk Multi-Peg 1-Lipschitz Potential `Φ₁*` (ALL `p ≥ 3, n ≥ 1`) -/
+
+/-- Number of discs `< k` sitting on peg `q` in state `s` (`|E_q^{<k}(s)|`). -/
+def countLtOnPeg_s96 {p n : Nat} (s : State p n) (q : Fin p) (k : Nat) : Nat :=
+  ((List.finRange n).filter (fun i => decide (i.val < k ∧ s i = q))).length
+
+/-- Per-disc term of the closed-form full-walk 1-Lipschitz potential `Φ₁*`. -/
+def phi1Term_s96 {p n : Nat} (s : State p n) (b : Fin p) (k : Fin n) : Nat :=
+  if s k = b then 0
+  else 1 + k.val + countLtOnPeg_s96 s b k.val + countLtOnPeg_s96 s (s k) k.val
+
+/-- **Exact Closed-Form Full-Walk Multi-Peg 1-Lipschitz Potential (`v54.0.0`)**:
+    `Φ₁*(E_0, ..., E_{p-1}; b) = max(0, max_{k : s(k) ≠ b} (1 + k + |E_b^{<k}| + |E_{s(k)}^{<k}|))`. -/
+def phi1Star_s96 {p n : Nat} (s : State p n) (b : Fin p) : Nat :=
+  (List.finRange n).foldl (fun acc k => max acc (phi1Term_s96 s b k)) 0
+
+theorem phi1Star_ext_self_s96 {p n : Nat} (b : Fin p) :
+    phi1Star_s96 (n := n) (extState b) b = 0 := by
+  dsimp only [phi1Star_s96]
+  have hle : (List.finRange n).foldl (fun acc k => max acc (phi1Term_s96 (extState b) b k)) 0 ≤ 0 :=
+    foldl_max_le_s96 (List.finRange n) _ 0 0 (Nat.le_refl 0) (fun k _ => by
+      dsimp only [phi1Term_s96, extState]; simp)
+  omega
+
+theorem phi1Star_ext_ne_s96 {p n : Nat} (hn : 1 ≤ n) (a b : Fin p) (hab : a ≠ b) :
+    phi1Star_s96 (n := n) (extState a) b = 2 * n - 1 := by
+  dsimp only [phi1Star_s96]
+  have hle : (List.finRange n).foldl (fun acc k => max acc (phi1Term_s96 (extState a) b k)) 0 ≤ 2 * n - 1 := by
+    apply foldl_max_le_s96 _ _ 0 (2 * n - 1) (Nat.zero_le _)
+    intro k _
+    dsimp only [phi1Term_s96]
+    have hab' : extState (n := n) a k ≠ b := hab
+    rw [ite_eq_right hab']
+    have h0 : countLtOnPeg_s96 (extState (n := n) a) b k.val = 0 := by
+      dsimp only [countLtOnPeg_s96]
+      have hnil : (List.finRange n).filter (fun i => decide (i.val < k.val ∧ extState a i = b)) = [] :=
+        List.filter_eq_nil_iff.mpr (fun _ _ => by dsimp only [extState]; simp [hab])
+      rw [hnil]; rfl
+    have ha_eq : countLtOnPeg_s96 (extState (n := n) a) a k.val = k.val := by
+      dsimp only [countLtOnPeg_s96]
+      rw [filter_length_congr_s96 _ _ (fun i => decide (i.val < k.val)) (fun _ _ => by dsimp only [extState]; simp)]
+      exact length_finRange_filter_lt_s96 n k.val (Nat.le_of_lt k.isLt)
+    dsimp only [extState]; rw [h0, ha_eq]; have := k.isLt; omega
+  have hge : 2 * n - 1 ≤ (List.finRange n).foldl (fun acc k => max acc (phi1Term_s96 (extState a) b k)) 0 := by
+    let kmax : Fin n := ⟨n - 1, by omega⟩
+    have hmem := le_foldl_max_of_mem_s96 (List.finRange n) (phi1Term_s96 (extState a) b) 0 (List.mem_finRange kmax)
+    have hval : phi1Term_s96 (extState a) b kmax = 2 * n - 1 := by
+      dsimp only [phi1Term_s96]
+      have hab' : extState (n := n) a kmax ≠ b := hab
+      rw [ite_eq_right hab']
+      have h0 : countLtOnPeg_s96 (extState (n := n) a) b (n - 1) = 0 := by
+        dsimp only [countLtOnPeg_s96]
+        have hnil : (List.finRange n).filter (fun i => decide (i.val < n - 1 ∧ extState a i = b)) = [] :=
+          List.filter_eq_nil_iff.mpr (fun _ _ => by dsimp only [extState]; simp [hab])
+        rw [hnil]; rfl
+      have ha_eq : countLtOnPeg_s96 (extState (n := n) a) a (n - 1) = n - 1 := by
+        dsimp only [countLtOnPeg_s96]
+        rw [filter_length_congr_s96 _ _ (fun i => decide (i.val < n - 1)) (fun _ _ => by dsimp only [extState]; simp)]
+        exact length_finRange_filter_lt_s96 n (n - 1) (by omega)
+      dsimp only [extState, kmax]; rw [h0, ha_eq]; omega
+    omega
+  omega
+
+/-- **Headline 3 (`v54.0.0`)**: `Φ₁*(E_0, ..., E_{p-1}; b)` is **1-Lipschitz** on EVERY legal edge of `H_p^n`
+    for ALL `p, n, b` (zero finite enumeration). -/
+theorem phi1Star_oneLip_s96 {p n : Nat} (b : Fin p) :
+    IsOneLipHanoi_s96 (fun s : State p n => phi1Star_s96 s b) := by
+  intro u v hadj
+  obtain ⟨d, hd_ne, hd_eq, hd_top⟩ := hadj
+  dsimp only [phi1Star_s96]
+  apply foldl_max_le_s96 _ _ 0 _ (Nat.zero_le _)
+  intro k _
+  by_cases hkb : u k = b
+  · dsimp only [phi1Term_s96]; simp [hkb]
+  · by_cases hkd : k.val < d.val
+    · have hk_ne_d : k ≠ d := fun e => by rw [e] at hkd; omega
+      have hvk : v k = u k := (hd_eq k hk_ne_d).symm
+      have hcnt : ∀ q : Fin p, countLtOnPeg_s96 u q k.val = countLtOnPeg_s96 v q k.val := fun q => by
+        dsimp only [countLtOnPeg_s96]
+        apply filter_length_congr_s96
+        intro i _
+        by_cases hik : i.val < k.val
+        · have hid : i ≠ d := fun e => by rw [e] at hik; omega
+          simp [hik, hd_eq i hid]
+        · simp [hik]
+      have hterm : phi1Term_s96 u b k = phi1Term_s96 v b k := by
+        dsimp only [phi1Term_s96]; rw [hvk, hcnt b, hcnt (u k)]
+      rw [hterm]
+      exact Nat.le_trans (le_foldl_max_of_mem_s96 (List.finRange n) (phi1Term_s96 v b) 0 (List.mem_finRange k)) (Nat.le_succ _)
+    · by_cases hdk : d.val < k.val
+      · have hk_ne_d : k ≠ d := fun e => by rw [e] at hdk; omega
+        have hvk : v k = u k := (hd_eq k hk_ne_d).symm
+        have hcnt_le : ∀ q : Fin p, u d ≠ q → countLtOnPeg_s96 u q k.val ≤ countLtOnPeg_s96 v q k.val := fun q hq => by
+          dsimp only [countLtOnPeg_s96]
+          apply filter_length_le_of_imp_s96
+          intro i _ hp
+          simp only [decide_eq_true_eq] at hp ⊢
+          have hid : i ≠ d := fun e => hq (e ▸ hp.2)
+          exact ⟨hp.1, (hd_eq i hid).symm.trans hp.2⟩
+        have hcnt_diff : ∀ q : Fin p, countLtOnPeg_s96 u q k.val ≤ countLtOnPeg_s96 v q k.val + 1 := fun q => by
+          dsimp only [countLtOnPeg_s96]
+          apply filter_length_point_diff_le_one_s96 (List.finRange n) d _ _ (List.nodup_finRange n)
+          intro i _ hid hp
+          simp only [decide_eq_true_eq] at hp ⊢
+          exact ⟨hp.1, (hd_eq i hid).symm.trans hp.2⟩
+        have hterm : phi1Term_s96 u b k ≤ phi1Term_s96 v b k + 1 := by
+          dsimp only [phi1Term_s96]
+          rw [hvk]
+          simp only [hkb, ite_false]
+          by_cases hudb : u d = b
+          · have huduk : u d ≠ u k := fun e => hkb (hudb.symm.trans e).symm
+            have h1 := hcnt_diff b
+            have h2 := hcnt_le (u k) huduk
+            omega
+          · have h1 := hcnt_le b hudb
+            have h2 := hcnt_diff (u k)
+            omega
+        have hmem := le_foldl_max_of_mem_s96 (List.finRange n) (phi1Term_s96 v b) 0 (List.mem_finRange k)
+        omega
+      · have hkeq : k = d := Fin.ext (by omega)
+        subst hkeq
+        have hcu : countLtOnPeg_s96 u (u k) k.val = 0 := by
+          dsimp only [countLtOnPeg_s96]
+          have hnil : (List.finRange n).filter (fun i => decide (i.val < k.val ∧ u i = u k)) = [] :=
+            List.filter_eq_nil_iff.mpr (fun i _ => by
+              by_cases hilt : i.val < k.val
+              · simp [hilt, (hd_top i hilt).1]
+              · simp [hilt])
+          rw [hnil]; rfl
+        have hcv : countLtOnPeg_s96 v (v k) k.val = 0 := by
+          dsimp only [countLtOnPeg_s96]
+          have hnil : (List.finRange n).filter (fun i => decide (i.val < k.val ∧ v i = v k)) = [] :=
+            List.filter_eq_nil_iff.mpr (fun i _ => by
+              by_cases hilt : i.val < k.val
+              · have hik : i ≠ k := fun e => by rw [e] at hilt; omega
+                rw [← hd_eq i hik]
+                simp [hilt, (hd_top i hilt).2]
+              · simp [hilt])
+          rw [hnil]; rfl
+        have hcb : countLtOnPeg_s96 u b k.val = countLtOnPeg_s96 v b k.val := by
+          dsimp only [countLtOnPeg_s96]
+          apply filter_length_congr_s96
+          intro i _
+          by_cases hilt : i.val < k.val
+          · have hik : i ≠ k := fun e => by rw [e] at hilt; omega
+            simp [hilt, hd_eq i hik]
+          · simp [hilt]
+        by_cases hvb : v k = b
+        · have hcb0 : countLtOnPeg_s96 u b k.val = 0 := by rw [hcb, ← hvb]; exact hcv
+          have htu : phi1Term_s96 u b k = 1 + k.val := by
+            dsimp only [phi1Term_s96]; simp [hkb, hcu, hcb0]
+          rw [htu]
+          cases hkval : k.val with
+          | zero => omega
+          | succ m =>
+              let k' : Fin n := ⟨m, by have := k.isLt; omega⟩
+              have hk'lt : k'.val < k.val := by dsimp only [k']; omega
+              have hk'ne : k' ≠ k := fun e => by have := congrArg Fin.val e; dsimp only [k'] at this; omega
+              have hvk'_ne_b : v k' ≠ b := by
+                rw [← hd_eq k' hk'ne, ← hvb]
+                exact (hd_top k' hk'lt).2
+              have hterm' : m + 1 ≤ phi1Term_s96 v b k' := by
+                dsimp only [phi1Term_s96]
+                rw [ite_eq_right hvk'_ne_b]
+                dsimp only [k']
+                omega
+              have hmem := le_foldl_max_of_mem_s96 (List.finRange n) (phi1Term_s96 v b) 0 (List.mem_finRange k')
+              omega
+        · have hterm : phi1Term_s96 u b k = phi1Term_s96 v b k := by
+            dsimp only [phi1Term_s96]
+            rw [ite_eq_right hkb, ite_eq_right hvb, hcu, hcv, hcb]
+          rw [hterm]
+          exact Nat.le_trans (le_foldl_max_of_mem_s96 (List.finRange n) (phi1Term_s96 v b) 0 (List.mem_finRange k)) (Nat.le_succ _)
+
+/-- **Headline 4 (`v54.0.0`)**: Closed-form pointwise full-walk distance lower bound from EVERY state `s ∈ H_p^n`
+    to `extState b` via `Φ₁*` (recovering `2n - 1` at `extState a` with zero walk-decomposition induction). -/
+theorem hanoi_dist_to_ext_ge_phi1Star_s96 {p n L : Nat} (s : State p n) (b : Fin p)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) s (extState b) L) :
+    phi1Star_s96 s b ≤ L := by
+  have h := walk_len_ge_of_oneLip_s96 (fun x => phi1Star_s96 x b) (phi1Star_oneLip_s96 b) hw
+  rw [phi1Star_ext_self_s96 b, Nat.zero_add] at h
+  exact h
+
+/-! ### Part 3: Universal `S`-Forbidden Depth-Coupled Quadratic Multi-Peg 1-Lipschitz Potential `Ψ₂^depth` -/
+
+/-- Number of discs `≥ d` sitting on peg `q` in state `s` (`|E_q^{≥ d}(s)|`). -/
+def countGeOnPeg_s96 {p n : Nat} (s : State p n) (q : Fin p) (d : Nat) : Nat :=
+  ((List.finRange n).filter (fun i => decide (d ≤ i.val ∧ s i = q))).length
+
+/-- Number of auxiliary pegs `r ∈ T_S` (`S r = false`) unblocked below disc `d` (`U_{T_S}(s, d)`). -/
+def unblockedAux_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) (d : Nat) : Nat :=
+  ((List.finRange p).filter (fun r => decide (S r = false ∧ countLtOnPeg_s96 s r d = 0))).length
+
+/-- Joint minimum stack depth below disc `d` across ALL auxiliary pegs `r ∈ T_S` (`M_{T_S}(s, d)`). -/
+def minAuxDepth_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) (d : Nat) : Nat :=
+  let aux := (List.finRange p).filter (fun r => !S r)
+  if aux.isEmpty then 0
+  else aux.foldl (fun acc r => min acc (countLtOnPeg_s96 s r d)) n
+
+private theorem countLtOnPeg_le_n_s96 {p n : Nat} (s : State p n) (q : Fin p) (d : Nat) :
+    countLtOnPeg_s96 s q d ≤ n := by
+  dsimp only [countLtOnPeg_s96]
+  have h := List.length_filter_le (fun i : Fin n => decide (i.val < d ∧ s i = q)) (List.finRange n)
+  rw [List.length_finRange] at h
+  exact h
+
+private theorem minAuxDepth_le_of_aux_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) (d : Nat)
+    (r : Fin p) (hr : S r = false) :
+    minAuxDepth_s96 S s d ≤ countLtOnPeg_s96 s r d := by
+  dsimp only [minAuxDepth_s96]
+  have hmem : r ∈ (List.finRange p).filter (fun x => !S x) :=
+    List.mem_filter.mpr ⟨List.mem_finRange r, by simp [hr]⟩
+  have hne : ((List.finRange p).filter (fun x => !S x)).isEmpty = false := by
+    cases h : (List.finRange p).filter (fun x => !S x) with
+    | nil => rw [h] at hmem; cases hmem
+    | cons _ _ => rfl
+  simp only [hne, Bool.false_eq_true, ite_false]
+  exact foldl_min_le_of_mem_s96 _ _ n hmem
+
+private theorem le_minAuxDepth_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) (d M : Nat)
+    (hT : ∃ r : Fin p, S r = false) (hM : M ≤ n)
+    (h : ∀ r : Fin p, S r = false → M ≤ countLtOnPeg_s96 s r d) :
+    M ≤ minAuxDepth_s96 S s d := by
+  dsimp only [minAuxDepth_s96]
+  obtain ⟨r0, hr0⟩ := hT
+  have hmem : r0 ∈ (List.finRange p).filter (fun x => !S x) :=
+    List.mem_filter.mpr ⟨List.mem_finRange r0, by simp [hr0]⟩
+  have hne : ((List.finRange p).filter (fun x => !S x)).isEmpty = false := by
+    cases hf : (List.finRange p).filter (fun x => !S x) with
+    | nil => rw [hf] at hmem; cases hmem
+    | cons _ _ => rfl
+  simp only [hne, Bool.false_eq_true, ite_false]
+  apply le_foldl_min_s96 _ _ n M hM
+  intro r hr
+  have hrS : S r = false := by
+    have := (List.mem_filter.mp hr).2
+    cases hSr : S r with
+    | false => rfl
+    | true => simp [hSr] at this
+  exact h r hrS
+
+private theorem minAuxDepth_zero_iff_unblocked_pos_s96 {p n : Nat} (S : Fin p → Bool)
+    (s : State p n) (d : Nat) (hT : ∃ r : Fin p, S r = false) :
+    minAuxDepth_s96 S s d = 0 ↔ 1 ≤ unblockedAux_s96 S s d := by
+  constructor
+  · intro hm0
+    dsimp only [minAuxDepth_s96] at hm0
+    obtain ⟨r0, hr0⟩ := hT
+    have hmem0 : r0 ∈ (List.finRange p).filter (fun x => !S x) :=
+      List.mem_filter.mpr ⟨List.mem_finRange r0, by simp [hr0]⟩
+    have hne_l : (List.finRange p).filter (fun x => !S x) ≠ [] := fun e => by rw [e] at hmem0; cases hmem0
+    have hne : ((List.finRange p).filter (fun x => !S x)).isEmpty = false := by
+      cases hf : (List.finRange p).filter (fun x => !S x) with
+      | nil => exact absurd hf hne_l
+      | cons _ _ => rfl
+    simp only [hne, Bool.false_eq_true, ite_false] at hm0
+    obtain ⟨r, hr, hreq⟩ := exists_eq_foldl_min_s96 _ (fun x => countLtOnPeg_s96 s x d) n hne_l
+      (fun x _ => countLtOnPeg_le_n_s96 s x d)
+    have hrS : S r = false := by
+      have := (List.mem_filter.mp hr).2
+      cases hSr : S r with | false => rfl | true => simp [hSr] at this
+    have hc0 : countLtOnPeg_s96 s r d = 0 := by omega
+    exact (filter_length_pos_iff_exists_s96 _ _).mpr ⟨r, List.mem_finRange r, by simp [hrS, hc0]⟩
+  · intro hu
+    obtain ⟨r, _, hrp⟩ := (filter_length_pos_iff_exists_s96 _ _).mp hu
+    simp only [decide_eq_true_eq] at hrp
+    have hle := minAuxDepth_le_of_aux_s96 S s d r hrp.1
+    omega
+
+/-- Standard quadratic blockage term (`Ψ₂`) and depth-coupled blockage term (`Ψ₂^depth`). -/
+def psi2Term_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) (d : Fin n) : Nat :=
+  if S (s d) = true then countGeOnPeg_s96 s (s d) d.val - unblockedAux_s96 S s d.val else 0
+
+def psi2DepthTerm_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) (d : Fin n) : Nat :=
+  if S (s d) = true then
+    (countGeOnPeg_s96 s (s d) d.val + (minAuxDepth_s96 S s d.val - 1)) - unblockedAux_s96 S s d.val
+  else 0
+
+/-- **Closed-Form Quadratic Multi-Peg 1-Lipschitz Potential `Ψ₂(E_0, ..., E_{p-1}; S)` (`v54.0.0`)**. -/
+def psi2_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) : Nat :=
+  psi1_s96 S s + (List.finRange n).foldl (fun acc d => max acc (psi2Term_s96 S s d)) 0
+
+/-- **Closed-Form Depth-Coupled Quadratic Multi-Peg 1-Lipschitz Potential `Ψ₂^depth(E_0, ..., E_{p-1}; S)` (`v54.0.0`)**:
+    Simultaneously couples ALL `|T_S| = p - |S|` auxiliary pegs via both `U_{T_S}(d)` and
+    `M_{T_S}(d) = min_{r ∈ T_S} |E_r^{<d}|`. -/
+def psi2Depth_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) : Nat :=
+  psi1_s96 S s + (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S s d)) 0
+
+theorem psi2Depth_ge_psi2_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n) :
+    psi2_s96 S s ≤ psi2Depth_s96 S s := by
+  dsimp only [psi2_s96, psi2Depth_s96]
+  have hle : (List.finRange n).foldl (fun acc d => max acc (psi2Term_s96 S s d)) 0 ≤
+      (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S s d)) 0 := by
+    apply foldl_max_le_s96 _ _ 0 _ (Nat.zero_le _)
+    intro d _
+    have ht : psi2Term_s96 S s d ≤ psi2DepthTerm_s96 S s d := by
+      dsimp only [psi2Term_s96, psi2DepthTerm_s96]
+      split <;> omega
+    exact Nat.le_trans ht (le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S s) 0 (List.mem_finRange d))
+  omega
+
+theorem psi2Depth_target_zero_s96 {p n : Nat} (S : Fin p → Bool) (s : State p n)
+    (hs : ∀ i : Fin n, S (s i) = false) :
+    psi2Depth_s96 S s = 0 := by
+  dsimp only [psi2Depth_s96, psi1_s96]
+  have h1 : ((List.finRange n).filter (fun i => S (s i))).length = 0 := by
+    have hnil : (List.finRange n).filter (fun i => S (s i)) = [] :=
+      List.filter_eq_nil_iff.mpr (fun i _ => by simp [hs i])
+    rw [hnil]; rfl
+  have h2 : (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S s d)) 0 ≤ 0 :=
+    foldl_max_le_s96 _ _ 0 0 (Nat.le_refl 0) (fun d _ => by dsimp only [psi2DepthTerm_s96]; simp [hs d])
+  omega
+
+/-- Key auxiliary-peg 1-step perturbation lemma for `Ψ₂^depth`:
+    when at most one peg `r₀ ∈ T_S` loses 1 disc `< d` (and no other peg in `T_S` loses any disc `< d`),
+    the depth-coupled penalty `(c + (M - 1)) - U` drops by at most `1`. -/
+private theorem aux_block_one_step_s96 {p n : Nat} (S : Fin p → Bool) (u v : State p n) (d c : Nat)
+    (hT : ∃ r : Fin p, S r = false) (r₀ : Fin p)
+    (hother : ∀ r : Fin p, S r = false → r ≠ r₀ → countLtOnPeg_s96 u r d ≤ countLtOnPeg_s96 v r d)
+    (hr0 : countLtOnPeg_s96 u r₀ d ≤ countLtOnPeg_s96 v r₀ d + 1) :
+    (c + (minAuxDepth_s96 S u d - 1)) - unblockedAux_s96 S u d ≤
+    ((c + (minAuxDepth_s96 S v d - 1)) - unblockedAux_s96 S v d) + 1 := by
+  have hUv_le : unblockedAux_s96 S v d ≤ unblockedAux_s96 S u d + 1 := by
+    dsimp only [unblockedAux_s96]
+    apply filter_length_point_diff_le_one_s96 (List.finRange p) r₀ _ _ (List.nodup_finRange p)
+    intro r _ hne hp
+    simp only [decide_eq_true_eq] at hp ⊢
+    have hle := hother r hp.1 hne
+    exact ⟨hp.1, by omega⟩
+  by_cases hUu : 1 ≤ unblockedAux_s96 S u d
+  · have hMu : minAuxDepth_s96 S u d = 0 := (minAuxDepth_zero_iff_unblocked_pos_s96 S u d hT).mpr hUu
+    rw [hMu]; omega
+  · have hUu0 : unblockedAux_s96 S u d = 0 := by omega
+    have hMu_pos : 1 ≤ minAuxDepth_s96 S u d := by
+      have hne : minAuxDepth_s96 S u d ≠ 0 := fun h0 =>
+        hUu ((minAuxDepth_zero_iff_unblocked_pos_s96 S u d hT).mp h0)
+      omega
+    by_cases hMu1 : minAuxDepth_s96 S u d = 1
+    · rw [hUu0, hMu1]; omega
+    · have hMu2 : 2 ≤ minAuxDepth_s96 S u d := by omega
+      have hMv_ge : minAuxDepth_s96 S u d - 1 ≤ minAuxDepth_s96 S v d := by
+        apply le_minAuxDepth_s96 S v d _ hT
+        · have ⟨r1, hr1⟩ := hT
+          have hle1 := minAuxDepth_le_of_aux_s96 S u d r1 hr1
+          have hle2 := countLtOnPeg_le_n_s96 u r1 d
+          omega
+        · intro r hr
+          have hle := minAuxDepth_le_of_aux_s96 S u d r hr
+          by_cases hrr0 : r = r₀
+          · subst hrr0; omega
+          · have ho := hother r hr hrr0; omega
+      have hUv0 : unblockedAux_s96 S v d = 0 := by
+        have hMv_pos : minAuxDepth_s96 S v d ≠ 0 := by omega
+        have hnot : ¬ (1 ≤ unblockedAux_s96 S v d) := fun hpos =>
+          hMv_pos ((minAuxDepth_zero_iff_unblocked_pos_s96 S v d hT).mpr hpos)
+        omega
+      rw [hUu0, hUv0]; omega
+
+/-- Monotonicity lemma: if no peg in `T_S` loses any disc `< d`, then `(c + (M - 1)) - U` cannot decrease. -/
+private theorem aux_block_mono_s96 {p n : Nat} (S : Fin p → Bool) (u v : State p n) (d c : Nat)
+    (hT : ∃ r : Fin p, S r = false)
+    (hall : ∀ r : Fin p, S r = false → countLtOnPeg_s96 u r d ≤ countLtOnPeg_s96 v r d) :
+    (c + (minAuxDepth_s96 S u d - 1)) - unblockedAux_s96 S u d ≤
+    (c + (minAuxDepth_s96 S v d - 1)) - unblockedAux_s96 S v d := by
+  have hUv_le : unblockedAux_s96 S v d ≤ unblockedAux_s96 S u d := by
+    dsimp only [unblockedAux_s96]
+    apply filter_length_le_of_imp_s96
+    intro r _ hp
+    simp only [decide_eq_true_eq] at hp ⊢
+    have hle := hall r hp.1
+    exact ⟨hp.1, by omega⟩
+  have hMv_ge : minAuxDepth_s96 S u d ≤ minAuxDepth_s96 S v d := by
+    apply le_minAuxDepth_s96 S v d _ hT
+    · obtain ⟨r1, hr1⟩ := hT
+      exact Nat.le_trans (minAuxDepth_le_of_aux_s96 S u d r1 hr1) (countLtOnPeg_le_n_s96 u r1 d)
+    · intro r hr
+      exact Nat.le_trans (minAuxDepth_le_of_aux_s96 S u d r hr) (hall r hr)
+  omega
+
+/-- **Headline 5 (`v54.0.0`)**: `Ψ₂^depth(E_0, ..., E_{p-1}; S)` is **1-Lipschitz** on EVERY legal edge of `H_p^n`
+    for ALL `p, n` and ANY forbidden peg subset `S` with at least one allowed peg (`∃ r, S r = false`). -/
+theorem psi2Depth_oneLip_s96 {p n : Nat} (S : Fin p → Bool) (hT : ∃ r : Fin p, S r = false) :
+    IsOneLipHanoi_s96 (psi2Depth_s96 (n := n) S) := by
+  intro u v hadj
+  obtain ⟨x, hx_ne, hx_eq, hx_top⟩ := hadj
+  have hcnt_other : ∀ (q : Fin p) (d : Nat), q ≠ u x → countLtOnPeg_s96 u q d ≤ countLtOnPeg_s96 v q d := by
+    intro q d hq
+    dsimp only [countLtOnPeg_s96]
+    apply filter_length_le_of_imp_s96
+    intro i _ hp
+    simp only [decide_eq_true_eq] at hp ⊢
+    have hix : i ≠ x := fun e => hq (e ▸ hp.2).symm
+    exact ⟨hp.1, (hx_eq i hix).symm.trans hp.2⟩
+  have hcnt_src : ∀ (d : Nat), countLtOnPeg_s96 u (u x) d ≤ countLtOnPeg_s96 v (u x) d + 1 := by
+    intro d
+    dsimp only [countLtOnPeg_s96]
+    apply filter_length_point_diff_le_one_s96 (List.finRange n) x _ _ (List.nodup_finRange n)
+    intro i _ hix hp
+    simp only [decide_eq_true_eq] at hp ⊢
+    exact ⟨hp.1, (hx_eq i hix).symm.trans hp.2⟩
+  have hge_other : ∀ (q : Fin p) (d : Nat), q ≠ u x → countGeOnPeg_s96 u q d ≤ countGeOnPeg_s96 v q d := by
+    intro q d hq
+    dsimp only [countGeOnPeg_s96]
+    apply filter_length_le_of_imp_s96
+    intro i _ hp
+    simp only [decide_eq_true_eq] at hp ⊢
+    have hix : i ≠ x := fun e => hq (e ▸ hp.2).symm
+    exact ⟨hp.1, (hx_eq i hix).symm.trans hp.2⟩
+  have hge_gt : ∀ (d : Nat), x.val < d → countGeOnPeg_s96 u (u x) d ≤ countGeOnPeg_s96 v (u x) d := by
+    intro d hxd
+    dsimp only [countGeOnPeg_s96]
+    apply filter_length_le_of_imp_s96
+    intro i _ hp
+    simp only [decide_eq_true_eq] at hp ⊢
+    have hix : i ≠ x := fun e => by rw [e] at hp; omega
+    exact ⟨hp.1, (hx_eq i hix).symm.trans hp.2⟩
+  have hpsi1_diff : ∀ (a_in b_in : Bool), S (u x) = a_in → S (v x) = b_in →
+      (a_in = true ∧ b_in = true → psi1_s96 S u = psi1_s96 S v) ∧
+      (a_in = false ∧ b_in = false → psi1_s96 S u = psi1_s96 S v) ∧
+      (a_in = false ∧ b_in = true → psi1_s96 S u + 1 ≤ psi1_s96 S v) ∧
+      (a_in = true ∧ b_in = false → psi1_s96 S u ≤ psi1_s96 S v + 1) := by
+    intro a_in b_in ha hb
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rintro ⟨rfl, rfl⟩
+      dsimp only [psi1_s96]
+      apply filter_length_congr_s96; intro i _
+      by_cases hix : i = x
+      · subst hix; rw [ha, hb]
+      · rw [hx_eq i hix]
+    · rintro ⟨rfl, rfl⟩
+      dsimp only [psi1_s96]
+      apply filter_length_congr_s96; intro i _
+      by_cases hix : i = x
+      · subst hix; rw [ha, hb]
+      · rw [hx_eq i hix]
+    · rintro ⟨rfl, rfl⟩
+      dsimp only [psi1_s96]
+      exact filter_length_point_strict_lt_s96 (List.finRange n) x
+        (fun i => S (u i)) (fun i => S (v i)) (List.mem_finRange x) ha hb
+        (fun i _ hp => by
+          by_cases hix : i = x
+          · subst hix; rw [ha] at hp; cases hp
+          · rw [← hx_eq i hix]; exact hp)
+    · rintro ⟨rfl, rfl⟩
+      exact psi1_avoid_oneLip_s96 S u v ⟨x, hx_ne, hx_eq, hx_top⟩
+  dsimp only [psi2Depth_s96]
+  cases hSu : S (u x) <;> cases hSv : S (v x)
+  · -- Case 1: S (u x) = false, S (v x) = false (auxiliary -> auxiliary)
+    have h1 := (hpsi1_diff false false hSu hSv).2.1 ⟨rfl, rfl⟩
+    have h2 : (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S u d)) 0 ≤
+        (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S v d)) 0 + 1 := by
+      apply foldl_max_le_s96 _ _ 0 _ (Nat.zero_le _)
+      intro d _
+      by_cases hSd : S (u d) = true
+      · have hdx : d ≠ x := fun e => by rw [e, hSu] at hSd; cases hSd
+        have hvd : v d = u d := (hx_eq d hdx).symm
+        have hq_ne : u d ≠ u x := fun e => by rw [e, hSu] at hSd; cases hSd
+        have hge := hge_other (u d) d.val hq_ne
+        have hstep := aux_block_one_step_s96 S u v d.val (countGeOnPeg_s96 u (u d) d.val) hT (u x)
+          (fun r _ hne => hcnt_other r d.val hne) (hcnt_src d.val)
+        have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d + 1 := by
+          dsimp only [psi2DepthTerm_s96]; rw [hvd]; simp only [hSd, ite_true]; omega
+        have hmem := le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d)
+        omega
+      · dsimp only [psi2DepthTerm_s96]; simp [hSd]
+    omega
+  · -- Case 2: S (u x) = false, S (v x) = true (auxiliary -> forbidden)
+    have h1 := (hpsi1_diff false true hSu hSv).2.2.1 ⟨rfl, rfl⟩
+    have h2 : (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S u d)) 0 ≤
+        (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S v d)) 0 + 1 := by
+      apply foldl_max_le_s96 _ _ 0 _ (Nat.zero_le _)
+      intro d _
+      by_cases hSd : S (u d) = true
+      · have hdx : d ≠ x := fun e => by rw [e, hSu] at hSd; cases hSd
+        have hvd : v d = u d := (hx_eq d hdx).symm
+        have hq_ne : u d ≠ u x := fun e => by rw [e, hSu] at hSd; cases hSd
+        have hge := hge_other (u d) d.val hq_ne
+        have hstep := aux_block_one_step_s96 S u v d.val (countGeOnPeg_s96 u (u d) d.val) hT (u x)
+          (fun r _ hne => hcnt_other r d.val hne) (hcnt_src d.val)
+        have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d + 1 := by
+          dsimp only [psi2DepthTerm_s96]; rw [hvd]; simp only [hSd, ite_true]; omega
+        have hmem := le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d)
+        omega
+      · dsimp only [psi2DepthTerm_s96]; simp [hSd]
+    omega
+  · -- Case 3: S (u x) = true, S (v x) = false (forbidden -> auxiliary): THE KEY CANCELLATION!
+    have h1 := (hpsi1_diff true false hSu hSv).2.2.2 ⟨rfl, rfl⟩
+    have h2 : (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S u d)) 0 ≤
+        (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S v d)) 0 := by
+      apply foldl_max_le_s96 _ _ 0 _ (Nat.zero_le _)
+      intro d _
+      by_cases hSd : S (u d) = true
+      · by_cases hdx : d = x
+        · subst x
+          have hcv0 : countLtOnPeg_s96 u (v d) d.val = 0 := by
+            dsimp only [countLtOnPeg_s96]
+            have hnil : (List.finRange n).filter (fun i => decide (i.val < d.val ∧ u i = v d)) = [] :=
+              List.filter_eq_nil_iff.mpr (fun i _ => by
+                by_cases hilt : i.val < d.val
+                · simp [hilt, (hx_top i hilt).2]
+                · simp [hilt])
+            rw [hnil]; rfl
+          have hUu_pos : 1 ≤ unblockedAux_s96 S u d.val :=
+            (filter_length_pos_iff_exists_s96 _ _).mpr ⟨v d, List.mem_finRange (v d), by simp [hSv, hcv0]⟩
+          have hMu0 : minAuxDepth_s96 S u d.val = 0 :=
+            (minAuxDepth_zero_iff_unblocked_pos_s96 S u d.val hT).mpr hUu_pos
+          let higher := (List.finRange n).filter (fun i => decide (d.val < i.val ∧ u i = u d))
+          cases hh : higher with
+          | nil =>
+              have hc1 : countGeOnPeg_s96 u (u d) d.val ≤ 1 := by
+                dsimp only [countGeOnPeg_s96]
+                have hsub : ((List.finRange n).filter (fun i => decide (d.val ≤ i.val ∧ u i = u d))).length ≤
+                    ((List.finRange n).filter (fun i => decide (i = d))).length := by
+                  apply filter_length_le_of_imp_s96
+                  intro i _ hp
+                  simp only [decide_eq_true_eq] at hp ⊢
+                  by_cases heq : i.val = d.val
+                  · exact Fin.ext heq
+                  · exfalso
+                    have hmem : i ∈ higher := List.mem_filter.mpr ⟨List.mem_finRange i, by simp [show d.val < i.val by omega, hp.2]⟩
+                    rw [hh] at hmem; cases hmem
+                have hd1 : ((List.finRange n).filter (fun i => decide (i = d))).length ≤ 1 := by
+                  have hle := filter_length_point_diff_le_one_s96 (List.finRange n) d
+                    (fun i => decide (i = d)) (fun _ => false) (List.nodup_finRange n)
+                    (fun _ _ hne hp => by simp [hne] at hp)
+                  have hnil : (List.finRange n).filter (fun _ => false) = [] :=
+                    List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+                  rw [hnil] at hle; exact hle
+                omega
+              dsimp only [psi2DepthTerm_s96]; rw [hMu0]; simp only [hSd, ite_true]; omega
+          | cons d' rest =>
+              have hd'_mem : d' ∈ higher := by rw [hh]; exact List.mem_cons_self ..
+              have hd'_prop : d.val < d'.val ∧ u d' = u d :=
+                of_decide_eq_true (List.mem_filter.mp hd'_mem).2
+              have hd'_ne : d' ≠ d := fun e => by rw [e] at hd'_prop; omega
+              have hvd' : v d' = u d := (hx_eq d' hd'_ne).symm.trans hd'_prop.2
+              have hd'_min : ∀ i : Fin n, d.val < i.val → u i = u d → d'.val ≤ i.val := by
+                intro i hilt hui
+                have himem : i ∈ higher := List.mem_filter.mpr ⟨List.mem_finRange i, by simp [hilt, hui]⟩
+                rw [hh] at himem
+                cases List.mem_cons.mp himem with
+                | inl heq => rw [heq]; exact Nat.le_refl _
+                | inr hrest =>
+                    obtain ⟨j, hj, hjeq⟩ := List.mem_iff_getElem.mp hrest
+                    have hord : ∀ (a' b' : Nat) (ha' : a' < higher.length) (hb' : b' < higher.length),
+                        a' < b' → (higher[a']'ha').val < (higher[b']'hb').val :=
+                      sorted_filter_fin_s83 (fun y : Fin n => decide (d.val < y.val ∧ u y = u d))
+                        (List.finRange n) (fun a b _ _ hab => by simp [hab])
+                    have hlt' := hord 0 (j + 1) (by rw [hh]; simp) (by rw [hh]; simp; omega) (Nat.zero_lt_succ j)
+                    have hget0 : (higher[0]'(by rw [hh]; simp)) = d' := by simp [hh]
+                    have hgetj : (higher[j + 1]'(by rw [hh]; simp; omega)) = i := by simp [hh, hjeq]
+                    rw [hget0, hgetj] at hlt'
+                    omega
+              have hge_shift : countGeOnPeg_s96 u (u d) d.val ≤ countGeOnPeg_s96 v (v d') d'.val + 1 := by
+                rw [hvd']
+                dsimp only [countGeOnPeg_s96]
+                apply filter_length_point_diff_le_one_s96 (List.finRange n) d _ _ (List.nodup_finRange n)
+                intro i _ hid hp
+                simp only [decide_eq_true_eq] at hp ⊢
+                have hgt : d.val < i.val := by
+                  have hne : i.val ≠ d.val := fun e => hid (Fin.ext e)
+                  omega
+                exact ⟨hd'_min i hgt hp.2, (hx_eq i hid).symm.trans hp.2⟩
+              have hU_shift : unblockedAux_s96 S v d'.val + 1 ≤ unblockedAux_s96 S u d.val := by
+                dsimp only [unblockedAux_s96]
+                have hvd_blk : countLtOnPeg_s96 v (v d) d'.val ≠ 0 := by
+                  have hpos : 1 ≤ countLtOnPeg_s96 v (v d) d'.val :=
+                    (filter_length_pos_iff_exists_s96 _ _).mpr ⟨d, List.mem_finRange d, by simp [hd'_prop.1]⟩
+                  omega
+                apply filter_length_point_strict_lt_s96 (List.finRange p) (v d) _ _ (List.mem_finRange (v d))
+                  (by simp [hvd_blk]) (by simp [hSv, hcv0])
+                intro r _ hp
+                simp only [decide_eq_true_eq] at hp ⊢
+                refine ⟨hp.1, ?_⟩
+                have hru : r ≠ u d := fun e => by rw [e, hSu] at hp; cases hp.1
+                have h1 : countLtOnPeg_s96 u r d.val ≤ countLtOnPeg_s96 v r d.val := hcnt_other r d.val hru
+                have h2 : countLtOnPeg_s96 v r d.val ≤ countLtOnPeg_s96 v r d'.val := by
+                  dsimp only [countLtOnPeg_s96]
+                  apply filter_length_le_of_imp_s96
+                  intro i _ hi
+                  simp only [decide_eq_true_eq] at hi ⊢
+                  exact ⟨Nat.lt_trans hi.1 hd'_prop.1, hi.2⟩
+                omega
+              have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d' := by
+                dsimp only [psi2DepthTerm_s96]
+                rw [hMu0, hvd']
+                simp only [hSd, ite_true]
+                rw [hvd'] at hge_shift
+                omega
+              exact Nat.le_trans hterm
+                (le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d'))
+        · have hvd : v d = u d := (hx_eq d hdx).symm
+          have hmono := aux_block_mono_s96 S u v d.val (countGeOnPeg_s96 u (u d) d.val) hT
+            (fun r hr => hcnt_other r d.val (fun e => by rw [e, hSu] at hr; cases hr))
+          have hge : countGeOnPeg_s96 u (u d) d.val ≤ countGeOnPeg_s96 v (u d) d.val := by
+            by_cases hq : u d = u x
+            · rw [hq]
+              have hxd : x.val < d.val := by
+                apply Classical.byContradiction; intro hle
+                have hdx_lt : d.val < x.val := by
+                  have hne : d.val ≠ x.val := fun e => hdx (Fin.ext e)
+                  omega
+                exact (hx_top d hdx_lt).1 hq
+              exact hge_gt d.val hxd
+            · exact hge_other (u d) d.val hq
+          have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d := by
+            dsimp only [psi2DepthTerm_s96]; rw [hvd]; simp only [hSd, ite_true]; omega
+          exact Nat.le_trans hterm
+            (le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d))
+      · dsimp only [psi2DepthTerm_s96]; simp [hSd]
+    omega
+  · -- Case 4: S (u x) = true, S (v x) = true (forbidden -> forbidden)
+    have h1 := (hpsi1_diff true true hSu hSv).1 ⟨rfl, rfl⟩
+    have h2 : (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S u d)) 0 ≤
+        (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S v d)) 0 + 1 := by
+      apply foldl_max_le_s96 _ _ 0 _ (Nat.zero_le _)
+      intro d _
+      by_cases hSd : S (u d) = true
+      · by_cases hdx : d = x
+        · subst x
+          have haux_eq : ∀ (r : Fin p) (t : Nat), S r = false → countLtOnPeg_s96 u r t = countLtOnPeg_s96 v r t := by
+            intro r t hr
+            dsimp only [countLtOnPeg_s96]
+            apply filter_length_congr_s96; intro i _
+            by_cases hid : i = d
+            · rw [hid]
+              have h1 : u d ≠ r := fun e => by rw [e, hr] at hSu; cases hSu
+              have h2 : v d ≠ r := fun e => by rw [e, hr] at hSv; cases hSv
+              simp [h1, h2]
+            · simp [hx_eq i hid]
+          let higher := (List.finRange n).filter (fun i => decide (d.val < i.val ∧ u i = u d))
+          cases hh : higher with
+          | nil =>
+              have hc1 : countGeOnPeg_s96 u (u d) d.val ≤ 1 := by
+                dsimp only [countGeOnPeg_s96]
+                have hsub : ((List.finRange n).filter (fun i => decide (d.val ≤ i.val ∧ u i = u d))).length ≤
+                    ((List.finRange n).filter (fun i => decide (i = d))).length := by
+                  apply filter_length_le_of_imp_s96
+                  intro i _ hp
+                  simp only [decide_eq_true_eq] at hp ⊢
+                  by_cases heq : i.val = d.val
+                  · exact Fin.ext heq
+                  · exfalso
+                    have hmem : i ∈ higher := List.mem_filter.mpr ⟨List.mem_finRange i, by simp [show d.val < i.val by omega, hp.2]⟩
+                    rw [hh] at hmem; cases hmem
+                have hd1 : ((List.finRange n).filter (fun i => decide (i = d))).length ≤ 1 := by
+                  have hle := filter_length_point_diff_le_one_s96 (List.finRange n) d
+                    (fun i => decide (i = d)) (fun _ => false) (List.nodup_finRange n)
+                    (fun _ _ hne hp => by simp [hne] at hp)
+                  have hnil : (List.finRange n).filter (fun _ => false) = [] :=
+                    List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+                  rw [hnil] at hle; exact hle
+                omega
+              have hcv_ge1 : 1 ≤ countGeOnPeg_s96 v (v d) d.val :=
+                (filter_length_pos_iff_exists_s96 _ _).mpr ⟨d, List.mem_finRange d, by simp⟩
+              have hU_eq : unblockedAux_s96 S u d.val = unblockedAux_s96 S v d.val := by
+                dsimp only [unblockedAux_s96]
+                apply filter_length_congr_s96; intro r _
+                by_cases hr : S r = false
+                · simp [hr, haux_eq r d.val hr]
+                · simp [hr]
+              have hM_eq : minAuxDepth_s96 S u d.val = minAuxDepth_s96 S v d.val := by
+                have h1' := le_minAuxDepth_s96 S v d.val (minAuxDepth_s96 S u d.val) hT
+                  (by obtain ⟨r1, hr1⟩ := hT; exact Nat.le_trans (minAuxDepth_le_of_aux_s96 S u d.val r1 hr1) (countLtOnPeg_le_n_s96 u r1 d.val))
+                  (fun r hr => by rw [← haux_eq r d.val hr]; exact minAuxDepth_le_of_aux_s96 S u d.val r hr)
+                have h2' := le_minAuxDepth_s96 S u d.val (minAuxDepth_s96 S v d.val) hT
+                  (by obtain ⟨r1, hr1⟩ := hT; exact Nat.le_trans (minAuxDepth_le_of_aux_s96 S v d.val r1 hr1) (countLtOnPeg_le_n_s96 v r1 d.val))
+                  (fun r hr => by rw [haux_eq r d.val hr]; exact minAuxDepth_le_of_aux_s96 S v d.val r hr)
+                omega
+              have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d := by
+                dsimp only [psi2DepthTerm_s96]; rw [hU_eq, hM_eq]; simp only [hSd, hSv, ite_true]; omega
+              exact Nat.le_trans hterm
+                (Nat.le_trans (le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d)) (Nat.le_succ _))
+          | cons d' rest =>
+              have hd'_mem : d' ∈ higher := by rw [hh]; exact List.mem_cons_self ..
+              have hd'_prop : d.val < d'.val ∧ u d' = u d :=
+                of_decide_eq_true (List.mem_filter.mp hd'_mem).2
+              have hd'_ne : d' ≠ d := fun e => by rw [e] at hd'_prop; omega
+              have hvd' : v d' = u d := (hx_eq d' hd'_ne).symm.trans hd'_prop.2
+              have hd'_min : ∀ i : Fin n, d.val < i.val → u i = u d → d'.val ≤ i.val := by
+                intro i hilt hui
+                have himem : i ∈ higher := List.mem_filter.mpr ⟨List.mem_finRange i, by simp [hilt, hui]⟩
+                rw [hh] at himem
+                cases List.mem_cons.mp himem with
+                | inl heq => rw [heq]; exact Nat.le_refl _
+                | inr hrest =>
+                    obtain ⟨j, hj, hjeq⟩ := List.mem_iff_getElem.mp hrest
+                    have hord : ∀ (a' b' : Nat) (ha' : a' < higher.length) (hb' : b' < higher.length),
+                        a' < b' → (higher[a']'ha').val < (higher[b']'hb').val :=
+                      sorted_filter_fin_s83 (fun y : Fin n => decide (d.val < y.val ∧ u y = u d))
+                        (List.finRange n) (fun a b _ _ hab => by simp [hab])
+                    have hlt' := hord 0 (j + 1) (by rw [hh]; simp) (by rw [hh]; simp; omega) (Nat.zero_lt_succ j)
+                    have hget0 : (higher[0]'(by rw [hh]; simp)) = d' := by simp [hh]
+                    have hgetj : (higher[j + 1]'(by rw [hh]; simp; omega)) = i := by simp [hh, hjeq]
+                    rw [hget0, hgetj] at hlt'; omega
+              have hge_shift : countGeOnPeg_s96 u (u d) d.val ≤ countGeOnPeg_s96 v (v d') d'.val + 1 := by
+                rw [hvd']
+                dsimp only [countGeOnPeg_s96]
+                apply filter_length_point_diff_le_one_s96 (List.finRange n) d _ _ (List.nodup_finRange n)
+                intro i _ hid hp
+                simp only [decide_eq_true_eq] at hp ⊢
+                have hgt : d.val < i.val := by
+                  have hne : i.val ≠ d.val := fun e => hid (Fin.ext e)
+                  omega
+                exact ⟨hd'_min i hgt hp.2, (hx_eq i hid).symm.trans hp.2⟩
+              have hmono_d' : ∀ r : Fin p, S r = false → countLtOnPeg_s96 u r d.val ≤ countLtOnPeg_s96 v r d'.val := by
+                intro r hr
+                rw [haux_eq r d.val hr]
+                dsimp only [countLtOnPeg_s96]
+                apply filter_length_le_of_imp_s96
+                intro i _ hi
+                simp only [decide_eq_true_eq] at hi ⊢
+                exact ⟨Nat.lt_trans hi.1 hd'_prop.1, hi.2⟩
+              have hUv_le : unblockedAux_s96 S v d'.val ≤ unblockedAux_s96 S u d.val := by
+                dsimp only [unblockedAux_s96]
+                apply filter_length_le_of_imp_s96
+                intro r _ hp; simp only [decide_eq_true_eq] at hp ⊢
+                have := hmono_d' r hp.1; exact ⟨hp.1, by omega⟩
+              have hMv_ge : minAuxDepth_s96 S u d.val ≤ minAuxDepth_s96 S v d'.val := by
+                apply le_minAuxDepth_s96 S v d'.val _ hT
+                · obtain ⟨r1, hr1⟩ := hT
+                  exact Nat.le_trans (minAuxDepth_le_of_aux_s96 S u d.val r1 hr1) (countLtOnPeg_le_n_s96 u r1 d.val)
+                · intro r hr
+                  exact Nat.le_trans (minAuxDepth_le_of_aux_s96 S u d.val r hr) (hmono_d' r hr)
+              have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d' + 1 := by
+                dsimp only [psi2DepthTerm_s96]; rw [hvd']; simp only [hSd, ite_true]
+                rw [hvd'] at hge_shift; omega
+              have hmem := le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d')
+              omega
+        · have hvd : v d = u d := (hx_eq d hdx).symm
+          have hmono := aux_block_mono_s96 S u v d.val (countGeOnPeg_s96 u (u d) d.val) hT
+            (fun r hr => hcnt_other r d.val (fun e => by rw [e, hSu] at hr; cases hr))
+          have hge : countGeOnPeg_s96 u (u d) d.val ≤ countGeOnPeg_s96 v (u d) d.val := by
+            by_cases hq : u d = u x
+            · rw [hq]
+              have hxd : x.val < d.val := by
+                apply Classical.byContradiction; intro hle
+                have hdx_lt : d.val < x.val := by
+                  have hne : d.val ≠ x.val := fun e => hdx (Fin.ext e)
+                  omega
+                exact (hx_top d hdx_lt).1 hq
+              exact hge_gt d.val hxd
+            · exact hge_other (u d) d.val hq
+          have hterm : psi2DepthTerm_s96 S u d ≤ psi2DepthTerm_s96 S v d := by
+            dsimp only [psi2DepthTerm_s96]; rw [hvd]; simp only [hSd, ite_true]; omega
+          exact Nat.le_trans hterm
+            (Nat.le_trans (le_foldl_max_of_mem_s96 (List.finRange n) (psi2DepthTerm_s96 S v) 0 (List.mem_finRange d)) (Nat.le_succ _))
+      · dsimp only [psi2DepthTerm_s96]; simp [hSd]
+    omega
+
+/-- **Headline 6 (`v54.0.0`)**: Universal closed-form pointwise lower bound on `d_{H_p^n}(s, T_S^n)` from
+    EVERY state `s ∈ H_p^n` via `Ψ₂^depth(s; S)`. -/
+theorem hanoi_dist_to_avoid_ge_psi2Depth_s96 {p n L : Nat} (S : Fin p → Bool)
+    (hT : ∃ r : Fin p, S r = false) (s v : State p n)
+    (hv : ∀ i : Fin n, S (v i) = false)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) s v L) :
+    psi2Depth_s96 S s ≤ L := by
+  have h := walk_len_ge_of_oneLip_s96 (psi2Depth_s96 S) (psi2Depth_oneLip_s96 S hT) hw
+  rw [psi2Depth_target_zero_s96 S v hv, Nat.zero_add] at h
+  exact h
+
+theorem psi2Depth_ext_eq_s96 {p n : Nat} (S : Fin p → Bool) (a : Fin p)
+    (ha : S a = true) (hT : ∃ r : Fin p, S r = false) :
+    psi2Depth_s96 (n := n) S (extState a) =
+      n + (n - ((List.finRange p).filter (fun r => !S r)).length) := by
+  dsimp only [psi2Depth_s96]
+  rw [psi1_avoid_ext_eq_s96 S a ha]
+  let t := ((List.finRange p).filter (fun r => !S r)).length
+  have hu_eq : ∀ d : Nat, unblockedAux_s96 S (extState (n := n) a) d = t := fun d => by
+    dsimp only [unblockedAux_s96, t]
+    apply filter_length_congr_s96; intro r _
+    by_cases hr : S r = false
+    · have har : a ≠ r := fun e => by rw [e, hr] at ha; cases ha
+      have h0 : countLtOnPeg_s96 (extState (n := n) a) r d = 0 := by
+        dsimp only [countLtOnPeg_s96]
+        have hnil : (List.finRange n).filter (fun i => decide (i.val < d ∧ extState a i = r)) = [] :=
+          List.filter_eq_nil_iff.mpr (fun _ _ => by dsimp only [extState]; simp [har])
+        rw [hnil]; rfl
+      simp [hr, h0]
+    · cases hSr : S r with | false => exact absurd hSr hr | true => simp
+  have hm_eq : ∀ d : Nat, minAuxDepth_s96 S (extState (n := n) a) d = 0 := fun d => by
+    have ⟨r0, hr0⟩ := hT
+    have htpos : 1 ≤ t := (filter_length_pos_iff_exists_s96 _ _).mpr ⟨r0, List.mem_finRange r0, by simp [hr0]⟩
+    exact (minAuxDepth_zero_iff_unblocked_pos_s96 S (extState a) d hT).mpr (by rw [hu_eq d]; exact htpos)
+  have hle : (List.finRange n).foldl (fun acc d => max acc (psi2DepthTerm_s96 S (extState a) d)) 0 ≤ n - t := by
+    apply foldl_max_le_s96 _ _ 0 (n - t) (Nat.zero_le _)
+    intro d _
+    dsimp only [psi2DepthTerm_s96]
+    rw [hu_eq d.val, hm_eq d.val]
+    dsimp only [extState]
+    simp only [ha, ite_true]
+    have hcle : countGeOnPeg_s96 (extState (n := n) a) a d.val ≤ n := by
+      dsimp only [countGeOnPeg_s96]
+      have h := List.length_filter_le (fun i : Fin n => decide (d.val ≤ i.val ∧ extState a i = a)) (List.finRange n)
+      rw [List.length_finRange] at h; exact h
+    omega
+  cases n with
+  | zero =>
+      simp only [List.finRange_zero, List.foldl_nil]; omega
+  | succ n' =>
+      let d0 : Fin (n' + 1) := ⟨0, Nat.zero_lt_succ n'⟩
+      have hge : (n' + 1) - t ≤ (List.finRange (n' + 1)).foldl (fun acc d => max acc (psi2DepthTerm_s96 S (extState a) d)) 0 := by
+        have hmem := le_foldl_max_of_mem_s96 (List.finRange (n' + 1)) (psi2DepthTerm_s96 S (extState a)) 0 (List.mem_finRange d0)
+        have hval : psi2DepthTerm_s96 S (extState a) d0 = (n' + 1) - t := by
+          dsimp only [psi2DepthTerm_s96, d0]
+          rw [hu_eq 0, hm_eq 0]
+          dsimp only [extState]
+          simp only [ha, ite_true]
+          have hc : countGeOnPeg_s96 (extState (n := n' + 1) a) a 0 = n' + 1 := by
+            dsimp only [countGeOnPeg_s96]
+            have hall : (List.finRange (n' + 1)).filter (fun i => decide (0 ≤ i.val ∧ extState a i = a)) = List.finRange (n' + 1) :=
+              List.filter_eq_self.mpr (fun _ _ => by dsimp only [extState]; simp)
+            rw [hall, List.length_finRange]
+          rw [hc]
+        omega
+      omega
+
+/-- **Headline 7 (`v54.0.0`)**: Exact extreme `S`-clearing bound `2n - |T_S| ≤ L` for ALL `p ≥ 3, n ≥ 0`,
+    and ANY forbidden peg subset `S ⊂neq [p]`, proved via 1-step `Ψ₂^depth` duality. -/
+theorem hanoi_ext_avoid_ge_quad_s96 {p n L : Nat} (S : Fin p → Bool) (a : Fin p)
+    (ha : S a = true) (hT : ∃ r : Fin p, S r = false) (v : State p n)
+    (hv : ∀ i : Fin n, S (v i) = false)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) v L) :
+    2 * n ≤ L + ((List.finRange p).filter (fun r => !S r)).length := by
+  have h := hanoi_dist_to_avoid_ge_psi2Depth_s96 S hT (extState a) v hv hw
+  rw [psi2Depth_ext_eq_s96 S a ha hT] at h
+  omega
+
+/-- Public two-half splitting helper for extreme walks on `H_p^n`. -/
+theorem ext_walk_ge_two_half_s96 {p n k B : Nat} (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k)
+    (hHalf : ∀ (x y : Fin p) (v : State p (n - 1)) (L : Nat), x ≠ y →
+      (∀ i : Fin (n - 1), v i ≠ x ∧ v i ≠ y) →
+      Walk (HanoiAdj (p := p) (n := n - 1)) (extState x) v L → B ≤ L) :
+    2 * B + 1 ≤ k := by
+  obtain ⟨W⟩ := hw.toNonempty
+  let N : Fin n := ⟨n - 1, by omega⟩
+  have hmove : ∃ t : Nat, t ≤ k ∧
+      (if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false) = true := by
+    apply Classical.byContradiction; intro hno
+    have hconst : ∀ t : Nat, (ht : t ≤ k) → W.stateAt t ht N = a := by
+      intro t
+      induction t with
+      | zero => intro _; rw [W.stateAt_zero]; rfl
+      | succ t' ih =>
+          intro ht
+          have heq : W.stateAt t' (Nat.le_of_succ_le ht) N = W.stateAt (t' + 1) ht N :=
+            Classical.byContradiction fun hne => hno ⟨t', by omega, by rw [dite_eq_left ht]; exact decide_eq_true hne⟩
+          rw [← heq]; exact ih (Nat.le_of_succ_le ht)
+    have hend := hconst k (Nat.le_refl k)
+    rw [W.stateAt_len] at hend
+    exact hab hend.symm
+  obtain ⟨t1, _, ht1_prop, ht1_min⟩ := exists_first_nat
+    (fun t => if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false) k hmove
+  have ht1_lt : t1 + 1 ≤ k := by
+    by_cases h : t1 + 1 ≤ k; exact h; rw [dite_eq_right h] at ht1_prop; cases ht1_prop
+  rw [dite_eq_left ht1_lt] at ht1_prop
+  have ht1_ne : W.stateAt t1 (Nat.le_of_succ_le ht1_lt) N ≠ W.stateAt (t1 + 1) ht1_lt N := of_decide_eq_true ht1_prop
+  obtain ⟨t2, _, ht2_prop, ht2_max⟩ := exists_last_nat
+    (fun t => if h : t + 1 ≤ k then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false) k hmove
+  have ht2_lt : t2 + 1 ≤ k := by
+    by_cases h : t2 + 1 ≤ k; exact h; rw [dite_eq_right h] at ht2_prop; cases ht2_prop
+  rw [dite_eq_left ht2_lt] at ht2_prop
+  have ht2_ne : W.stateAt t2 (Nat.le_of_succ_le ht2_lt) N ≠ W.stateAt (t2 + 1) ht2_lt N := of_decide_eq_true ht2_prop
+  have ht1_le_t2 : t1 ≤ t2 := by
+    apply Classical.byContradiction; intro hlt
+    have h := ht1_min t2 (by omega)
+    rw [dite_eq_left ht2_lt] at h; rw [decide_eq_true ht2_ne] at h; cases h
+  have hN_pre : W.stateAt t1 (Nat.le_of_succ_le ht1_lt) N = a := by
+    have hstay : ∀ t : Nat, (ht : t ≤ t1) → W.stateAt t (Nat.le_trans ht (Nat.le_of_succ_le ht1_lt)) N = a := by
+      intro t
+      induction t with
+      | zero => intro _; rw [W.stateAt_zero]; rfl
+      | succ t' ih =>
+          intro ht'
+          have hno := ht1_min t' (by omega)
+          have hlt' : t' + 1 ≤ k := by omega
+          rw [dite_eq_left hlt'] at hno
+          have heq : W.stateAt t' (by omega) N = W.stateAt (t' + 1) hlt' N :=
+            Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hno; cases hno
+          have hidx : W.stateAt (t' + 1) (Nat.le_trans ht' (Nat.le_of_succ_le ht1_lt)) N = W.stateAt (t' + 1) hlt' N :=
+            congrFun (stateAt_congr_idx W _ _ rfl) N
+          have hidx2 : W.stateAt t' (by omega) N = W.stateAt t' (Nat.le_trans (Nat.le_of_succ_le ht') (Nat.le_of_succ_le ht1_lt)) N :=
+            congrFun (stateAt_congr_idx W _ _ rfl) N
+          rw [hidx, ← heq, hidx2]; exact ih (Nat.le_of_succ_le ht')
+    exact hstay t1 (Nat.le_refl t1)
+  have hN_post : W.stateAt (t2 + 1) ht2_lt N = b := by
+    have hstay : ∀ d : Nat, (hd : t2 + 1 + d ≤ k) → W.stateAt (t2 + 1 + d) hd N = W.stateAt (t2 + 1) ht2_lt N := by
+      intro d
+      induction d with
+      | zero => intro _; rfl
+      | succ d' ih =>
+          intro hd
+          have hprev := ih (by omega)
+          have hlt' : (t2 + 1 + d') + 1 ≤ k := by omega
+          have hno := ht2_max (t2 + 1 + d') (by omega) (by omega)
+          rw [dite_eq_left hlt'] at hno
+          have heq : W.stateAt (t2 + 1 + d') (by omega) N = W.stateAt ((t2 + 1 + d') + 1) hlt' N :=
+            Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hno; cases hno
+          have hidx : W.stateAt (t2 + 1 + (d' + 1)) hd N = W.stateAt ((t2 + 1 + d') + 1) hlt' N :=
+            congrFun (stateAt_congr_idx W hd hlt' (by omega)) N
+          rw [hidx, ← heq]; exact hprev
+    have h := hstay (k - (t2 + 1)) (by omega)
+    have hidx : W.stateAt (t2 + 1 + (k - (t2 + 1))) (by omega) N = W.stateAt k (Nat.le_refl k) N :=
+      congrFun (stateAt_congr_idx W (by omega) (Nat.le_refl k) (by omega)) N
+    rw [hidx, W.stateAt_len] at h
+    exact h.symm
+  have hm_le : n - 1 ≤ n := Nat.sub_le n 1
+  let Wpre := W.subwalk 0 t1 (Nat.zero_le t1) (by omega)
+  let Wpre_c := (walkData_cut (n - 1) hm_le Wpre).2.1
+  have hpre_start : cutState (n - 1) hm_le (W.stateAt 0 (Nat.zero_le k)) = extState a := funext fun _ => by
+    dsimp only [cutState]; rw [W.stateAt_zero]; rfl
+  have hadj1 := W.stateAt_step t1 ht1_lt
+  have ha_ne_c1 : a ≠ W.stateAt (t1 + 1) ht1_lt N := fun h => ht1_ne (hN_pre.trans h)
+  have hpre_end : ∀ i : Fin (n - 1),
+      cutState (n - 1) hm_le (W.stateAt t1 (by omega)) i ≠ a ∧
+      cutState (n - 1) hm_le (W.stateAt t1 (by omega)) i ≠ W.stateAt (t1 + 1) ht1_lt N := fun i => by
+    have htop := (hanoiAdj_unique_disc hadj1 ht1_ne).2 ⟨i.val, Nat.lt_of_lt_of_le i.isLt hm_le⟩ i.isLt
+    rw [hN_pre] at htop; exact htop
+  have hB1 : B ≤ (walkData_cut (n - 1) hm_le Wpre).1 :=
+    hHalf a (W.stateAt (t1 + 1) ht1_lt N) _ _ ha_ne_c1 hpre_end (walkData_toWalk_s96 (hpre_start ▸ Wpre_c))
+  have hlen1 : (walkData_cut (n - 1) hm_le Wpre).1 ≤ t1 := by
+    have := (walkData_cut_len_eq (n - 1) hm_le Wpre).2; omega
+  let Wpost := W.subwalk (t2 + 1) k ht2_lt (Nat.le_refl k)
+  let Wpost_rev := WalkData.symm hanoiAdj_symm Wpost
+  let Wpost_c := (walkData_cut (n - 1) hm_le Wpost_rev).2.1
+  have hpost_start : cutState (n - 1) hm_le (W.stateAt k (Nat.le_refl k)) = extState b := funext fun _ => by
+    dsimp only [cutState]; rw [W.stateAt_len]; rfl
+  have hadj2 := W.stateAt_step t2 ht2_lt
+  have hb_ne_c2 : b ≠ W.stateAt t2 (by omega) N := fun h => ht2_ne (h.symm.trans hN_post.symm)
+  have hpost_end : ∀ i : Fin (n - 1),
+      cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt) i ≠ b ∧
+      cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt) i ≠ W.stateAt t2 (by omega) N := fun i => by
+    have hi_lt : i.val < n := Nat.lt_of_lt_of_le i.isLt hm_le
+    have hi_ne_N : (⟨i.val, hi_lt⟩ : Fin n) ≠ N := fun e => Nat.ne_of_lt i.isLt (congrArg Fin.val e)
+    have hsame := (hanoiAdj_unique_disc hadj2 ht2_ne).1 ⟨i.val, hi_lt⟩ hi_ne_N
+    have htop := (hanoiAdj_unique_disc hadj2 ht2_ne).2 ⟨i.val, hi_lt⟩ i.isLt
+    rw [hN_post] at htop
+    have hi_eq : cutState (n - 1) hm_le (W.stateAt (t2 + 1) ht2_lt) i = W.stateAt t2 (by omega) ⟨i.val, hi_lt⟩ := hsame.symm
+    rw [hi_eq]; exact ⟨htop.2, htop.1⟩
+  have hB2 : B ≤ (walkData_cut (n - 1) hm_le Wpost_rev).1 :=
+    hHalf b (W.stateAt t2 (by omega) N) _ _ hb_ne_c2 hpost_end (walkData_toWalk_s96 (hpost_start ▸ Wpost_c))
+  have hlen2 : (walkData_cut (n - 1) hm_le Wpost_rev).1 ≤ k - (t2 + 1) := by
+    have := (walkData_cut_len_eq (n - 1) hm_le Wpost_rev).2; omega
+  omega
+
+/-- **Headline 8 (`v54.0.0`)**: Pure 1-step Bellman dual proof of the ENTIRE quadratic Frame–Stewart bound
+    `4n - 2p + 1 ≤ d(H_p^n)` for ALL `p ≥ 3, n ≥ 1`, using ONLY `Ψ₂^depth`. -/
+theorem hanoi_ext_dist_ge_4n_sub_2p_plus_1_via_psi2Depth_s96 {p n k : Nat}
+    (hp : 3 ≤ p) (hn : 1 ≤ n) (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    4 * n + 1 ≤ k + 2 * p := by
+  have h2 := ext_walk_ge_two_half_s96 (B := 2 * (n - 1) - (p - 2)) hn a b hab hw (fun x y v L hxy hv hw' => by
+    let S : Fin p → Bool := fun r => decide (r = x ∨ r = y)
+    have hxS : S x = true := by dsimp only [S]; simp
+    have hT : ∃ r : Fin p, S r = false := by
+      have h3 : ∃ r : Fin p, r ≠ x ∧ r ≠ y := by
+        by_cases h0 : (⟨0, by omega⟩ : Fin p) ≠ x ∧ (⟨0, by omega⟩ : Fin p) ≠ y
+        · exact ⟨⟨0, by omega⟩, h0⟩
+        · by_cases h1 : (⟨1, by omega⟩ : Fin p) ≠ x ∧ (⟨1, by omega⟩ : Fin p) ≠ y
+          · exact ⟨⟨1, by omega⟩, h1⟩
+          · refine ⟨⟨2, by omega⟩, ?_, ?_⟩ <;> intro e <;>
+              (have := congrArg Fin.val e; dsimp only at this
+               have h0' : x.val = 0 ∨ y.val = 0 := Classical.byContradiction fun h =>
+                 h0 ⟨fun ex => h (Or.inl (congrArg Fin.val ex).symm), fun ey => h (Or.inr (congrArg Fin.val ey).symm)⟩
+               have h1' : x.val = 1 ∨ y.val = 1 := Classical.byContradiction fun h =>
+                 h1 ⟨fun ex => h (Or.inl (congrArg Fin.val ex).symm), fun ey => h (Or.inr (congrArg Fin.val ey).symm)⟩
+               omega)
+      obtain ⟨r, hrx, hry⟩ := h3
+      exact ⟨r, by dsimp only [S]; simp [hrx, hry]⟩
+    have hvS : ∀ i : Fin (n - 1), S (v i) = false := fun i => by
+      dsimp only [S]; simp [(hv i).1, (hv i).2]
+    have hq := hanoi_ext_avoid_ge_quad_s96 S x hxS hT v hvS hw'
+    have ht_eq : ((List.finRange p).filter (fun r => !S r)).length = p - 2 := by
+      have hsum : ∀ (l : List (Fin p)),
+          (l.filter (fun r => S r)).length + (l.filter (fun r => !S r)).length = l.length := by
+        intro l
+        induction l with
+        | nil => rfl
+        | cons z zs ihz => cases hSz : S z <;> simp [hSz] <;> omega
+      have hS2 : ((List.finRange p).filter S).length = 2 := by
+        have h1 : ((List.finRange p).filter (fun r => decide (r = x))).length = 1 := by
+          have hle := filter_length_point_diff_le_one_s96 (List.finRange p) x (fun r => decide (r = x)) (fun _ => false)
+            (List.nodup_finRange p) (fun _ _ hne hp => by simp [hne] at hp)
+          have hge := (filter_length_pos_iff_exists_s96 (List.finRange p) (fun r => decide (r = x))).mpr ⟨x, List.mem_finRange x, by simp⟩
+          have hnil : (List.finRange p).filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+          rw [hnil] at hle; simp at hle; omega
+        have h2 : ((List.finRange p).filter S).length =
+            ((List.finRange p).filter (fun r => decide (r = x))).length + 1 := by
+          have hle := filter_length_point_diff_le_one_s96 (List.finRange p) y S (fun r => decide (r = x))
+            (List.nodup_finRange p) (fun r _ hry hp => by dsimp only [S] at hp; simp [hry] at hp; simp [hp])
+          have hge := filter_length_point_strict_lt_s96 (List.finRange p) y (fun r => decide (r = x)) S
+            (List.mem_finRange y) (by simp [hxy.symm]) (by dsimp only [S]; simp)
+            (fun r _ hp => by dsimp only [S]; simp at hp ⊢; exact Or.inl hp)
+          omega
+        omega
+      have htot := hsum (List.finRange p)
+      rw [List.length_finRange, hS2] at htot
+      omega
+    rw [ht_eq] at hq
+    omega)
+  by_cases hbig : p - 2 ≤ 2 * (n - 1)
+  · omega
+  · omega
+
+/-- **Headline 9 (`v54.0.0`) — Strict Dominance of `Ψ₂^depth` over `Ψ₂` by Arbitrarily Large `+(k - 1)`**:
+    For ALL `p ≥ 3, k ≥ 2` and `n = k * (p - 2) + 1`, the explicit deep-blocked configuration
+    putting the largest disc on peg `0` and `k` smaller discs on each of the `p - 2` auxiliary pegs
+    satisfies `Ψ₂ = 2` while `Ψ₂^depth = k + 1` (strict gap `+(k - 1)`). -/
+theorem psi2Depth_strictly_beats_psi2_s96 {p k : Nat} (hp : 3 ≤ p) (hk : 2 ≤ k) :
+    let n := k * (p - 2) + 1
+    let S : Fin p → Bool := fun r => decide (r.val < 2)
+    let s : State p n := fun i =>
+      if h : i.val < k * (p - 2) then ⟨2 + i.val / k, by
+        have hdiv : i.val / k < p - 2 := Nat.div_lt_of_lt_mul h
+        omega⟩
+      else ⟨0, by omega⟩
+    psi2_s96 S s = 2 ∧ psi2Depth_s96 S s = k + 1 := by
+  intro n S s
+  let dmax : Fin n := ⟨k * (p - 2), by dsimp only [n]; omega⟩
+  have hsdmax : s dmax = ⟨0, by omega⟩ := by dsimp only [s, dmax]; simp
+  have hS0 : S ⟨0, by omega⟩ = true := by dsimp only [S]; simp
+  have hs_small : ∀ i : Fin n, i.val < k * (p - 2) → S (s i) = false := by
+    intro i hi
+    dsimp only [s, S]; simp [hi]
+  have hpsi1 : psi1_s96 S s = 1 := by
+    dsimp only [psi1_s96]
+    have hle := filter_length_point_diff_le_one_s96 (List.finRange n) dmax (fun i => S (s i)) (fun _ => false)
+      (List.nodup_finRange n) (fun i _ hne hp => by
+        have hilt : i.val < k * (p - 2) := by
+          have := i.isLt; have hne' : i.val ≠ k * (p - 2) := fun e => hne (Fin.ext e); dsimp only [n] at this; omega
+        rw [hs_small i hilt] at hp; cases hp)
+    have hge := (filter_length_pos_iff_exists_s96 (List.finRange n) (fun i => S (s i))).mpr
+      ⟨dmax, List.mem_finRange dmax, by rw [hsdmax]; exact hS0⟩
+    have hnil : (List.finRange n).filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+    rw [hnil] at hle; simp at hle; omega
+  have hcnt_aux : ∀ r : Fin p, S r = false → countLtOnPeg_s96 s r dmax.val = k := by
+    intro r hr
+    have hr2 : 2 ≤ r.val := by dsimp only [S] at hr; simp at hr; omega
+    let j := r.val - 2
+    have hj : j < p - 2 := by have := r.isLt; omega
+    dsimp only [countLtOnPeg_s96, dmax]
+    have hcongr : ((List.finRange n).filter (fun i => decide (i.val < k * (p - 2) ∧ s i = r))).length =
+        ((List.finRange n).filter (fun i => decide (j * k ≤ i.val ∧ i.val < (j + 1) * k))).length := by
+      apply filter_length_congr_s96; intro i _
+      by_cases hi : i.val < k * (p - 2)
+      · have hdiv_iff : 2 + i.val / k = r.val ↔ j * k ≤ i.val ∧ i.val < (j + 1) * k := by
+          constructor
+          · intro h
+            have hq : i.val / k = j := by omega
+            have hdm := Nat.div_add_mod i.val k
+            have hmod := Nat.mod_lt i.val (by omega : 0 < k)
+            rw [hq] at hdm
+            have : j * k = k * j := Nat.mul_comm j k
+            have : (j + 1) * k = k * j + k := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm]
+            omega
+          · rintro ⟨h1, h2⟩
+            have hge : j ≤ i.val / k := (Nat.le_div_iff_mul_le (by omega : 0 < k)).mpr h1
+            have hlt : i.val / k < j + 1 := (Nat.div_lt_iff_lt_mul (by omega : 0 < k)).mpr h2
+            omega
+        have hse : (s i = r) ↔ (2 + i.val / k = r.val) := by
+          dsimp only [s]; simp only [hi, dite_true]
+          exact ⟨fun e => congrArg Fin.val e, fun e => Fin.ext e⟩
+        by_cases hcond : j * k ≤ i.val ∧ i.val < (j + 1) * k
+        · have hsir : s i = r := hse.mpr (hdiv_iff.mpr hcond)
+          simp [hi, hsir, hcond]
+        · have hsir : s i ≠ r := fun e => hcond (hdiv_iff.mp (hse.mp e))
+          simp [hi, hsir, hcond]
+      · have hnot : ¬ (j * k ≤ i.val ∧ i.val < (j + 1) * k) := by
+          intro ⟨_, h2⟩
+          have hle : (j + 1) * k ≤ (p - 2) * k := Nat.mul_le_mul_right k (by omega)
+          have hcomm : (p - 2) * k = k * (p - 2) := Nat.mul_comm _ _
+          omega
+        simp [hi, hnot]
+    rw [hcongr]
+    have hlo : j * k ≤ n := by
+      have h1 : j * k ≤ (p - 2) * k := Nat.mul_le_mul_right k (by omega)
+      have hcomm : (p - 2) * k = k * (p - 2) := Nat.mul_comm _ _
+      dsimp only [n]; omega
+    have hhi : (j + 1) * k ≤ n := by
+      have h1 : (j + 1) * k ≤ (p - 2) * k := Nat.mul_le_mul_right k (by omega)
+      have hcomm : (p - 2) * k = k * (p - 2) := Nat.mul_comm _ _
+      dsimp only [n]; omega
+    have hsplit : ∀ (l : List (Fin n)),
+        (l.filter (fun i => decide (i.val < j * k))).length +
+        (l.filter (fun i => decide (j * k ≤ i.val ∧ i.val < (j + 1) * k))).length =
+        (l.filter (fun i => decide (i.val < (j + 1) * k))).length := by
+      intro l
+      induction l with
+      | nil => rfl
+      | cons x xs ihx =>
+          by_cases h1 : x.val < j * k
+          · have h2 : x.val < (j + 1) * k := by
+              have : j * k ≤ (j + 1) * k := Nat.mul_le_mul_right k (by omega); omega
+            have h3 : ¬ (j * k ≤ x.val ∧ x.val < (j + 1) * k) := by omega
+            rw [List.filter_cons, List.filter_cons, List.filter_cons,
+                ite_eq_left (decide_eq_true h1), ite_eq_right (by simp [h3]), ite_eq_left (decide_eq_true h2)]
+            simp only [List.length_cons]; omega
+          · by_cases h2 : x.val < (j + 1) * k
+            · have h3 : j * k ≤ x.val ∧ x.val < (j + 1) * k := by omega
+              rw [List.filter_cons, List.filter_cons, List.filter_cons,
+                  ite_eq_right (by simp [h1]), ite_eq_left (decide_eq_true h3), ite_eq_left (decide_eq_true h2)]
+              simp only [List.length_cons]; omega
+            · have h3 : ¬ (j * k ≤ x.val ∧ x.val < (j + 1) * k) := by omega
+              rw [List.filter_cons, List.filter_cons, List.filter_cons,
+                  ite_eq_right (by simp [h1]), ite_eq_right (by simp [h3]), ite_eq_right (by simp [h2])]
+              omega
+    have hs := hsplit (List.finRange n)
+    rw [length_finRange_filter_lt_s96 n (j * k) hlo, length_finRange_filter_lt_s96 n ((j + 1) * k) hhi] at hs
+    have hdiff : (j + 1) * k = j * k + k := by rw [Nat.add_mul, Nat.one_mul]
+    omega
+  have hU0 : unblockedAux_s96 S s dmax.val = 0 := by
+    dsimp only [unblockedAux_s96]
+    have hnil : (List.finRange p).filter (fun r => decide (S r = false ∧ countLtOnPeg_s96 s r dmax.val = 0)) = [] :=
+      List.filter_eq_nil_iff.mpr (fun r _ => by
+        by_cases hr : S r = false
+        · rw [hcnt_aux r hr]; simp [show k ≠ 0 by omega]
+        · simp [hr])
+    rw [hnil]; rfl
+  have hT : ∃ r : Fin p, S r = false := ⟨⟨2, by omega⟩, by dsimp only [S]; simp⟩
+  have hMk : minAuxDepth_s96 S s dmax.val = k := by
+    have hle := minAuxDepth_le_of_aux_s96 S s dmax.val ⟨2, by omega⟩ (by dsimp only [S]; simp)
+    rw [hcnt_aux ⟨2, by omega⟩ (by dsimp only [S]; simp)] at hle
+    have hge := le_minAuxDepth_s96 S s dmax.val k hT (by
+      have hp1 : 1 ≤ p - 2 := by omega
+      have hk1 : k * 1 ≤ k * (p - 2) := Nat.mul_le_mul_left k hp1
+      rw [Nat.mul_one] at hk1
+      dsimp only [n]; omega) (fun r hr => by rw [hcnt_aux r hr]; exact Nat.le_refl k)
+    omega
+  have hge1 : countGeOnPeg_s96 s (s dmax) dmax.val = 1 := by
+    change ((List.finRange n).filter (fun i => decide (k * (p - 2) ≤ i.val ∧ s i = s dmax))).length = 1
+    have hle := filter_length_point_diff_le_one_s96 (List.finRange n) dmax
+      (fun i => decide (k * (p - 2) ≤ i.val ∧ s i = s dmax)) (fun _ => false) (List.nodup_finRange n)
+      (fun i _ hne hp => by
+        simp only [decide_eq_true_eq] at hp
+        have := i.isLt; have hne' : i.val ≠ k * (p - 2) := fun e => hne (Fin.ext e)
+        dsimp only [n] at this; omega)
+    have hge := (filter_length_pos_iff_exists_s96 (List.finRange n)
+      (fun i => decide (k * (p - 2) ≤ i.val ∧ s i = s dmax))).mpr
+      ⟨dmax, List.mem_finRange dmax, by dsimp only [dmax]; simp⟩
+    have hnil : (List.finRange n).filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+    rw [hnil] at hle; simp only [List.length_nil] at hle; omega
+  have hfold_only : ∀ (f : Fin n → Nat), (∀ d : Fin n, d ≠ dmax → f d = 0) →
+      (List.finRange n).foldl (fun acc d => max acc (f d)) 0 = f dmax := by
+    intro f hf
+    have h1 := foldl_max_le_s96 (List.finRange n) f 0 (f dmax) (Nat.zero_le _) (fun d _ => by
+      by_cases h : d = dmax
+      · rw [h]; exact Nat.le_refl _
+      · rw [hf d h]; exact Nat.zero_le _)
+    have h2 := le_foldl_max_of_mem_s96 (List.finRange n) f 0 (List.mem_finRange dmax)
+    omega
+  have hterm2_zero : ∀ d : Fin n, d ≠ dmax → psi2Term_s96 S s d = 0 := fun d hne => by
+    have hilt : d.val < k * (p - 2) := by
+      have := d.isLt; have hne' : d.val ≠ k * (p - 2) := fun e => hne (Fin.ext e); dsimp only [n] at this; omega
+    dsimp only [psi2Term_s96]; simp [hs_small d hilt]
+  have htermD_zero : ∀ d : Fin n, d ≠ dmax → psi2DepthTerm_s96 S s d = 0 := fun d hne => by
+    have hilt : d.val < k * (p - 2) := by
+      have := d.isLt; have hne' : d.val ≠ k * (p - 2) := fun e => hne (Fin.ext e); dsimp only [n] at this; omega
+    dsimp only [psi2DepthTerm_s96]; simp [hs_small d hilt]
+  constructor
+  · dsimp only [psi2_s96]
+    rw [hpsi1, hfold_only _ hterm2_zero]
+    dsimp only [psi2Term_s96]
+    have hSdmax : S (s dmax) = true := by rw [hsdmax]; exact hS0
+    rw [ite_eq_left hSdmax, hge1, hU0]
+  · dsimp only [psi2Depth_s96]
+    rw [hpsi1, hfold_only _ htermD_zero]
+    dsimp only [psi2DepthTerm_s96]
+    have hSdmax : S (s dmax) = true := by rw [hsdmax]; exact hS0
+    rw [ite_eq_left hSdmax, hge1, hMk, hU0]; omega
+
+/-! ### Part 4: Self-Contained Disjoint-Disc Multi-Peg Partition Dual & ALL Slopes `2^r n` (ALL `p ≥ 3`) -/
+
+/-- Minimum sum of `f` over `t` nonnegative parts summing to `m` (for `t ≥ 1`). -/
+def minSumParts_s96 (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, _ => 0
+  | 1, m => f m
+  | t + 2, m =>
+      (List.range (m + 1)).foldl
+        (fun acc b => min acc (f b + minSumParts_s96 f (t + 1) (m - b)))
+        (f 0 + minSumParts_s96 f (t + 1) m)
+
+private theorem minSumParts_le_sum_s96 {α : Type} (f : Nat → Nat) (sz : α → Nat) :
+    ∀ (l : List α), 1 ≤ l.length →
+      minSumParts_s96 f l.length (l.map sz).sum ≤ (l.map (fun x => f (sz x))).sum
+  | [], h => by simp at h
+  | [x], _ => by simp [minSumParts_s96]
+  | x :: y :: rest, _ => by
+      have ih := minSumParts_le_sum_s96 f sz (y :: rest) (by simp)
+      have hlen : (x :: y :: rest).length = rest.length + 2 := by simp
+      rw [hlen]
+      dsimp only [minSumParts_s96]
+      have hmem : sz x ∈ List.range (((x :: y :: rest).map sz).sum + 1) := by
+        apply List.mem_range.mpr
+        simp only [List.map_cons, List.sum_cons]; omega
+      have hfold := foldl_min_le_of_mem_s96 (List.range (((x :: y :: rest).map sz).sum + 1))
+        (fun b => f b + minSumParts_s96 f (rest.length + 1) (((x :: y :: rest).map sz).sum - b))
+        (f 0 + minSumParts_s96 f (rest.length + 1) ((x :: y :: rest).map sz).sum) hmem
+      have hsub : ((x :: y :: rest).map sz).sum - sz x = ((y :: rest).map sz).sum := by
+        simp only [List.map_cons, List.sum_cons]; omega
+      rw [hsub] at hfold
+      have hlen2 : (y :: rest).length = rest.length + 1 := by simp
+      rw [hlen2] at ih
+      simp only [List.map_cons, List.sum_cons] at hfold ih ⊢
+      omega
+
+private theorem minSumParts_linear_lb_s96 (f : Nat → Nat) (α C : Nat)
+    (hf : ∀ k : Nat, α * k ≤ f k + C) :
+    ∀ (t m : Nat), 1 ≤ t → α * m ≤ minSumParts_s96 f t m + t * C
+  | 0, _, ht => by omega
+  | 1, m, _ => by simpa [minSumParts_s96] using hf m
+  | t + 2, m, _ => by
+      dsimp only [minSumParts_s96]
+      have h1 : ∀ b : Nat, b ≤ m → α * m ≤ (f b + minSumParts_s96 f (t + 1) (m - b)) + (t + 2) * C := by
+        intro b hb
+        have hfb := hf b
+        have ih := minSumParts_linear_lb_s96 f α C hf (t + 1) (m - b) (by omega)
+        have hmul : α * m = α * b + α * (m - b) := by rw [← Nat.mul_add, Nat.add_sub_of_le hb]
+        have htc : (t + 2) * C = C + (t + 1) * C := by
+          have : t + 2 = (t + 1) + 1 := by omega
+          rw [this, Nat.add_mul, Nat.one_mul]; omega
+        omega
+      have hfold := le_foldl_min_s96 (List.range (m + 1))
+        (fun b => f b + minSumParts_s96 f (t + 1) (m - b))
+        (f 0 + minSumParts_s96 f (t + 1) m) (α * m - (t + 2) * C)
+        (by have := h1 0 (Nat.zero_le m); simp only [Nat.sub_zero] at this; omega)
+        (fun b hb => by have := h1 b (Nat.lt_succ_iff.mp (List.mem_range.mp hb)); omega)
+      omega
+
+def disjointFullOf_s96 (h : Nat → Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => 2 * h k + 1
+
+/-- Structural recursion building the table `[D_p^half(0), ..., D_p^half(n)]` with zero `termination_by`. -/
+def disjointHalfTable_s96 (p : Nat) : Nat → List Nat
+  | 0 => [0]
+  | n + 1 =>
+      let prev := disjointHalfTable_s96 p n
+      let h : Nat → Nat := fun k => prev.getD k 0
+      let df : Nat → Nat := disjointFullOf_s96 h
+      let val : Nat :=
+        if p ≤ 3 then 1 + df n + h n
+        else 1 + (List.range (n + 1)).foldl
+          (fun acc a => min acc (df a + h a + minSumParts_s96 df (p - 3) (n - a)))
+          (df 0 + h 0 + minSumParts_s96 df (p - 3) n)
+      prev ++ [val]
+
+/-- **Self-Contained Disjoint-Disc Multi-Peg Partition Dual (`v54.0.0`, ALL `p ≥ 3, n ≥ 0`)**. -/
+def disjointHalf_s96 (p n : Nat) : Nat :=
+  (disjointHalfTable_s96 p n).getD n 0
+
+def disjointFull_s96 (p : Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => 2 * disjointHalf_s96 p k + 1
+
+private theorem disjointHalfTable_len_s96 (p n : Nat) :
+    (disjointHalfTable_s96 p n).length = n + 1 := by
+  induction n with
+  | zero => rfl
+  | succ n' ih => simp [disjointHalfTable_s96, ih]
+
+private theorem disjointHalfTable_prefix_s96 (p : Nat) :
+    ∀ (m k : Nat), k ≤ m → (disjointHalfTable_s96 p m).getD k 0 = disjointHalf_s96 p k := by
+  intro m
+  induction m with
+  | zero => intro k hk; have hk0 : k = 0 := (by omega); rw [hk0]; rfl
+  | succ m' ih =>
+      intro k hk
+      by_cases hkm : k ≤ m'
+      · dsimp only [disjointHalfTable_s96]
+        have hlen := disjointHalfTable_len_s96 p m'
+        have hget : ∀ (l : List Nat) (x idx : Nat), idx < l.length → (l ++ [x]).getD idx 0 = l.getD idx 0 := by
+          intro l x idx hidx
+          simp only [List.getD, List.getElem?_append_left hidx]
+        rw [hget _ _ k (by omega)]
+        exact ih k hkm
+      · have : k = m' + 1 := by omega
+        subst this; rfl
+
+private theorem disjointHalf_succ_s96 (p n : Nat) :
+    disjointHalf_s96 p (n + 1) =
+      if p ≤ 3 then 1 + disjointFull_s96 p n + disjointHalf_s96 p n
+      else 1 + (List.range (n + 1)).foldl
+        (fun acc a => min acc (disjointFull_s96 p a + disjointHalf_s96 p a +
+          minSumParts_s96 (disjointFull_s96 p) (p - 3) (n - a)))
+        (disjointFull_s96 p 0 + disjointHalf_s96 p 0 +
+          minSumParts_s96 (disjointFull_s96 p) (p - 3) n) := by
+  dsimp only [disjointHalf_s96, disjointHalfTable_s96]
+  have hlen := disjointHalfTable_len_s96 p n
+  have hget : ∀ (l : List Nat) (x : Nat), (l ++ [x]).getD l.length 0 = x := by
+    intro l x
+    simp [List.getD]
+  have h1 : ((disjointHalfTable_s96 p n) ++ [if p ≤ 3 then
+      1 + disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0) n +
+        (disjointHalfTable_s96 p n).getD n 0
+      else 1 + (List.range (n + 1)).foldl
+        (fun acc a => min acc (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0) a +
+          (disjointHalfTable_s96 p n).getD a 0 +
+          minSumParts_s96 (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0)) (p - 3) (n - a)))
+        (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0) 0 +
+          (disjointHalfTable_s96 p n).getD 0 0 +
+          minSumParts_s96 (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0)) (p - 3) n)]).getD (n + 1) 0 =
+      (if p ≤ 3 then
+      1 + disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0) n +
+        (disjointHalfTable_s96 p n).getD n 0
+      else 1 + (List.range (n + 1)).foldl
+        (fun acc a => min acc (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0) a +
+          (disjointHalfTable_s96 p n).getD a 0 +
+          minSumParts_s96 (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0)) (p - 3) (n - a)))
+        (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0) 0 +
+          (disjointHalfTable_s96 p n).getD 0 0 +
+          minSumParts_s96 (disjointFullOf_s96 (fun k => (disjointHalfTable_s96 p n).getD k 0)) (p - 3) n)) := by
+    rw [← hlen]; exact hget _ _
+  rw [h1]
+  have hdf_eq : ∀ k : Nat, k ≤ n →
+      disjointFullOf_s96 (fun j => (disjointHalfTable_s96 p n).getD j 0) k = disjointFull_s96 p k := by
+    intro k hk
+    cases k with
+    | zero => rfl
+    | succ k' =>
+        dsimp only [disjointFullOf_s96, disjointFull_s96]
+        rw [disjointHalfTable_prefix_s96 p n k' (by omega)]
+  have hmsp_eq : ∀ (t m : Nat), m ≤ n →
+      minSumParts_s96 (disjointFullOf_s96 (fun j => (disjointHalfTable_s96 p n).getD j 0)) t m =
+      minSumParts_s96 (disjointFull_s96 p) t m := by
+    intro t
+    induction t with
+    | zero => intro _ _; rfl
+    | succ t' iht =>
+        cases t' with
+        | zero => intro m hm; exact hdf_eq m hm
+        | succ t'' =>
+            intro m hm
+            dsimp only [minSumParts_s96]
+            rw [hdf_eq 0 (Nat.zero_le n), iht m hm]
+            have hfc : ∀ (l : List Nat) (acc : Nat), (∀ b ∈ l, b ≤ m) →
+                l.foldl (fun a b => min a (disjointFullOf_s96 (fun j => (disjointHalfTable_s96 p n).getD j 0) b +
+                  minSumParts_s96 (disjointFullOf_s96 (fun j => (disjointHalfTable_s96 p n).getD j 0)) (t'' + 1) (m - b))) acc =
+                l.foldl (fun a b => min a (disjointFull_s96 p b +
+                  minSumParts_s96 (disjointFull_s96 p) (t'' + 1) (m - b))) acc := by
+              intro l
+              induction l with
+              | nil => intro _ _; rfl
+              | cons b bs ihb =>
+                  intro acc hbm
+                  simp only [List.foldl_cons]
+                  have hb : b ≤ m := hbm b (List.mem_cons_self ..)
+                  rw [hdf_eq b (by omega), iht (m - b) (by omega)]
+                  exact ihb _ (fun x hx => hbm x (List.mem_cons_of_mem b hx))
+            exact hfc (List.range (m + 1)) _ (fun b hb => Nat.lt_succ_iff.mp (List.mem_range.mp hb))
+  by_cases hp3 : p ≤ 3
+  · simp only [hp3, ite_true]
+    rw [hdf_eq n (Nat.le_refl n), disjointHalfTable_prefix_s96 p n n (Nat.le_refl n)]
+  · simp only [hp3, ite_false]
+    rw [hdf_eq 0 (Nat.zero_le n), disjointHalfTable_prefix_s96 p n 0 (Nat.zero_le n), hmsp_eq (p - 3) n (Nat.le_refl n)]
+    have hfc : ∀ (l : List Nat) (acc : Nat), (∀ a ∈ l, a ≤ n) →
+        l.foldl (fun acc' a => min acc' (disjointFullOf_s96 (fun j => (disjointHalfTable_s96 p n).getD j 0) a +
+          (disjointHalfTable_s96 p n).getD a 0 +
+          minSumParts_s96 (disjointFullOf_s96 (fun j => (disjointHalfTable_s96 p n).getD j 0)) (p - 3) (n - a))) acc =
+        l.foldl (fun acc' a => min acc' (disjointFull_s96 p a + disjointHalf_s96 p a +
+          minSumParts_s96 (disjointFull_s96 p) (p - 3) (n - a))) acc := by
+      intro l
+      induction l with
+      | nil => intro _ _; rfl
+      | cons a as iha =>
+          intro acc han
+          simp only [List.foldl_cons]
+          have ha : a ≤ n := han a (List.mem_cons_self ..)
+          rw [hdf_eq a ha, disjointHalfTable_prefix_s96 p n a ha, hmsp_eq (p - 3) (n - a) (by omega)]
+          exact iha _ (fun x hx => han x (List.mem_cons_of_mem a hx))
+    rw [hfc (List.range (n + 1)) _ (fun a ha => Nat.lt_succ_iff.mp (List.mem_range.mp ha))]
+    rfl
+
+/-- Partitioning a list of discs by their peg in state `s` splits any disc-weight sum cleanly. -/
+private theorem sum_by_peg_partition_s96 {p n : Nat} (s : State p n) (f : Fin n → Nat)
+    (pegs : List (Fin p)) (hnd : pegs.Nodup) (ds : List (Fin n)) :
+    (pegs.map (fun r => ((ds.filter (fun i => decide (s i = r))).map f).sum)).sum ≤ (ds.map f).sum := by
+  induction ds with
+  | nil =>
+      have hz : ∀ (l : List (Fin p)), (l.map (fun _ => 0)).sum = 0 := by
+        intro l; induction l with | nil => rfl | cons _ t ih => simp [ih]
+      simp [hz]
+  | cons d rest ih =>
+      simp only [List.map_cons, List.sum_cons]
+      have hstep : ∀ (l : List (Fin p)), l.Nodup →
+          (l.map (fun r => (((d :: rest).filter (fun i => decide (s i = r))).map f).sum)).sum ≤
+          f d + (l.map (fun r => ((rest.filter (fun i => decide (s i = r))).map f).sum)).sum := by
+        intro l
+        induction l with
+        | nil => intro _; simp
+        | cons r rs ihr =>
+            intro hnd_l
+            have hcons := List.nodup_cons.mp hnd_l
+            by_cases hsd : s d = r
+            · have hrest_eq : (rs.map (fun r' => (((d :: rest).filter (fun i => decide (s i = r'))).map f).sum)).sum =
+                  (rs.map (fun r' => ((rest.filter (fun i => decide (s i = r'))).map f).sum)).sum := by
+                congr 1
+                apply List.map_congr_left
+                intro r' hr'
+                have hne : s d ≠ r' := fun e => hcons.1 (hsd.symm.trans e ▸ hr')
+                simp [hne]
+              simp only [List.map_cons, List.sum_cons]
+              rw [hrest_eq, List.filter_cons, ite_eq_left (decide_eq_true hsd), List.map_cons, List.sum_cons]
+              omega
+            · have h1 := ihr hcons.2
+              simp only [List.map_cons, List.sum_cons]
+              rw [List.filter_cons, ite_eq_right (by simp [hsd])]
+              omega
+      have hs := hstep pegs hnd
+      omega
+
+private theorem length_by_peg_partition_eq_s96 {p n : Nat} (s : State p n)
+    (pegs : List (Fin p)) (hnd : pegs.Nodup) (ds : List (Fin n))
+    (hcov : ∀ d ∈ ds, s d ∈ pegs) :
+    (pegs.map (fun r => (ds.filter (fun i => decide (s i = r))).length)).sum = ds.length := by
+  induction ds with
+  | nil =>
+      have hz : ∀ (l : List (Fin p)), (l.map (fun _ => 0)).sum = 0 := by
+        intro l; induction l with | nil => rfl | cons _ t ih => simp [ih]
+      simp [hz]
+  | cons d rest ih =>
+      have hrest := ih (fun x hx => hcov x (List.mem_cons_of_mem d hx))
+      have hd_mem := hcov d (List.mem_cons_self ..)
+      have hstep : ∀ (l : List (Fin p)), l.Nodup → s d ∈ l →
+          (l.map (fun r => ((d :: rest).filter (fun i => decide (s i = r))).length)).sum =
+          1 + (l.map (fun r => (rest.filter (fun i => decide (s i = r))).length)).sum := by
+        intro l
+        induction l with
+        | nil => intro _ hm; cases hm
+        | cons r rs ihr =>
+            intro hnd_l hm
+            have hcons := List.nodup_cons.mp hnd_l
+            by_cases hsd : s d = r
+            · have hrest_eq : (rs.map (fun r' => ((d :: rest).filter (fun i => decide (s i = r'))).length)).sum =
+                  (rs.map (fun r' => (rest.filter (fun i => decide (s i = r'))).length)).sum := by
+                congr 1
+                apply List.map_congr_left
+                intro r' hr'
+                have hne : s d ≠ r' := fun e => hcons.1 (hsd.symm.trans e ▸ hr')
+                simp [hne]
+              simp only [List.map_cons, List.sum_cons]
+              rw [hrest_eq, List.filter_cons, ite_eq_left (decide_eq_true hsd), List.length_cons]
+              omega
+            · have hmem' : s d ∈ rs := by
+                cases List.mem_cons.mp hm with
+                | inl h => exact absurd h hsd
+                | inr h => exact h
+              have h1 := ihr hcons.2 hmem'
+              simp only [List.map_cons, List.sum_cons]
+              rw [List.filter_cons, ite_eq_right (by simp [hsd])]
+              omega
+      have hs := hstep pegs hnd hd_mem
+      simp only [List.length_cons]
+      omega
+
+/-- **Headline 10 (`v54.0.0`) — Self-Contained Disjoint-Disc Multi-Peg Partition Dual (ALL `p ≥ 3, n ≥ 0`)**:
+    Proves `disjointHalf_s96 p n ≤ L` for every half-walk `extState a → T_{a,b}^n` and
+    `disjointFull_s96 p n ≤ L` for every full walk `extState a → extState b`, by pure disjoint-disc
+    splitting with ZERO 4-peg Bousch and ZERO finite enumeration. -/
+theorem hanoi_p_half_and_full_ge_disjointDual_s96 {p : Nat} (hp : 3 ≤ p) :
+    ∀ n : Nat,
+      (∀ (a b : Fin p) (v : State p n) (L : Nat), a ≠ b →
+        (∀ i : Fin n, v i ≠ a ∧ v i ≠ b) →
+        WalkData (HanoiAdj (p := p) (n := n)) (extState a) v L →
+        disjointHalf_s96 p n ≤ L) ∧
+      (∀ (a b : Fin p) (L : Nat), a ≠ b →
+        WalkData (HanoiAdj (p := p) (n := n)) (extState a) (extState b) L →
+        disjointFull_s96 p n ≤ L) := by
+  have hstrong : ∀ B n : Nat, n ≤ B →
+      (∀ (a b : Fin p) (v : State p n) (L : Nat), a ≠ b →
+        (∀ i : Fin n, v i ≠ a ∧ v i ≠ b) →
+        WalkData (HanoiAdj (p := p) (n := n)) (extState a) v L →
+        disjointHalf_s96 p n ≤ L) ∧
+      (∀ (a b : Fin p) (L : Nat), a ≠ b →
+        WalkData (HanoiAdj (p := p) (n := n)) (extState a) (extState b) L →
+        disjointFull_s96 p n ≤ L) := by
+    intro B
+    induction B with
+    | zero =>
+        intro n hn
+        have : n = 0 := by omega
+        subst this
+        exact ⟨fun _ _ _ _ _ _ _ => Nat.zero_le _, fun _ _ _ _ _ => Nat.zero_le _⟩
+    | succ B' ih =>
+        intro n hn
+        cases n with
+        | zero => exact ⟨fun _ _ _ _ _ _ _ => Nat.zero_le _, fun _ _ _ _ _ => Nat.zero_le _⟩
+        | succ m =>
+            have hhalf_m : ∀ (a b : Fin p) (v : State p (m + 1)) (L : Nat), a ≠ b →
+                (∀ i : Fin (m + 1), v i ≠ a ∧ v i ≠ b) →
+                WalkData (HanoiAdj (p := p) (n := m + 1)) (extState a) v L →
+                disjointHalf_s96 p (m + 1) ≤ L := by
+              intro a b v L hab hv W
+              let N : Fin (m + 1) := ⟨m, Nat.lt_succ_self m⟩
+              have hmove : ∃ t : Nat, t ≤ L ∧
+                  (if h : t + 1 ≤ L then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false) = true := by
+                apply Classical.byContradiction; intro hno
+                have hconst : ∀ t : Nat, (ht : t ≤ L) → W.stateAt t ht N = a := by
+                  intro t
+                  induction t with
+                  | zero => intro _; rw [W.stateAt_zero]; rfl
+                  | succ t' iht =>
+                      intro ht
+                      have heq : W.stateAt t' (Nat.le_of_succ_le ht) N = W.stateAt (t' + 1) ht N :=
+                        Classical.byContradiction fun hne => hno ⟨t', by omega, by rw [dite_eq_left ht]; exact decide_eq_true hne⟩
+                      rw [← heq]; exact iht (Nat.le_of_succ_le ht)
+                have hend := hconst L (Nat.le_refl L)
+                rw [W.stateAt_len] at hend
+                exact (hv N).1 hend
+              obtain ⟨t0, _, ht0_prop, ht0_min⟩ := exists_first_nat
+                (fun t => if h : t + 1 ≤ L then decide (W.stateAt t (by omega) N ≠ W.stateAt (t + 1) h N) else false) L hmove
+              have ht0_lt : t0 + 1 ≤ L := by
+                by_cases h : t0 + 1 ≤ L; exact h; rw [dite_eq_right h] at ht0_prop; cases ht0_prop
+              rw [dite_eq_left ht0_lt] at ht0_prop
+              have ht0_ne : W.stateAt t0 (Nat.le_of_succ_le ht0_lt) N ≠ W.stateAt (t0 + 1) ht0_lt N := of_decide_eq_true ht0_prop
+              have hN_pre : W.stateAt t0 (Nat.le_of_succ_le ht0_lt) N = a := by
+                have hstay : ∀ t : Nat, (ht : t ≤ t0) → W.stateAt t (Nat.le_trans ht (Nat.le_of_succ_le ht0_lt)) N = a := by
+                  intro t
+                  induction t with
+                  | zero => intro _; rw [W.stateAt_zero]; rfl
+                  | succ t' iht =>
+                      intro ht'
+                      have hno := ht0_min t' (by omega)
+                      have hlt' : t' + 1 ≤ L := by omega
+                      rw [dite_eq_left hlt'] at hno
+                      have heq : W.stateAt t' (by omega) N = W.stateAt (t' + 1) hlt' N :=
+                        Classical.byContradiction fun hne => by rw [decide_eq_true hne] at hno; cases hno
+                      have hidx : W.stateAt (t' + 1) (Nat.le_trans ht' (Nat.le_of_succ_le ht0_lt)) N = W.stateAt (t' + 1) hlt' N :=
+                        congrFun (stateAt_congr_idx W _ _ rfl) N
+                      have hidx2 : W.stateAt t' (by omega) N = W.stateAt t' (Nat.le_trans (Nat.le_of_succ_le ht') (Nat.le_of_succ_le ht0_lt)) N :=
+                        congrFun (stateAt_congr_idx W _ _ rfl) N
+                      rw [hidx, ← heq, hidx2]; exact iht (Nat.le_of_succ_le ht')
+                exact hstay t0 (Nat.le_refl t0)
+              let r0 : Fin p := W.stateAt (t0 + 1) ht0_lt N
+              have har0 : a ≠ r0 := fun h => ht0_ne (hN_pre.trans h)
+              have hadj0 := W.stateAt_step t0 ht0_lt
+              let s0 : State p (m + 1) := W.stateAt t0 (Nat.le_of_lt ht0_lt)
+              have hs0_avoid : ∀ i : Fin (m + 1), i.val < m → s0 i ≠ a ∧ s0 i ≠ r0 := fun i hi => by
+                have htop := (hanoiAdj_unique_disc hadj0 ht0_ne).2 i hi
+                rw [hN_pre] at htop; exact htop
+              let Wpre := W.subwalk 0 t0 (Nat.zero_le t0) (Nat.le_of_lt ht0_lt)
+              let Wpost := W.subwalk (t0 + 1) L ht0_lt (Nat.le_refl L)
+              let smallDiscs : List (Fin (m + 1)) := (List.finRange (m + 1)).filter (fun i => decide (i.val < m))
+              have hsmall_len : smallDiscs.length = m := length_finRange_filter_lt_s96 (m + 1) m (Nat.le_succ m)
+              have hpre_full : ∀ r : Fin p, r ≠ a →
+                  disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length ≤
+                  ((smallDiscs.filter (fun i => decide (s0 i = r))).map (countDiscMoves Wpre)).sum := by
+                intro r hra
+                let Sr := smallDiscs.filter (fun i => decide (s0 i = r))
+                have hord : ∀ (i j : Nat) (hi : i < Sr.length) (hj : j < Sr.length), i < j → (Sr[i]'hi).val < (Sr[j]'hj).val := by
+                  apply sorted_filter_fin_s83
+                  apply sorted_filter_fin_s83
+                  intro i j _ _ hij; simp [hij]
+                let res := restrictWalk_s83 Sr hord Wpre
+                have hlen_eq : res.1 = (Sr.map (countDiscMoves Wpre)).sum := restrictWalk_len_eq_sum_s83 Sr hord Wpre
+                have hst : restrictState_s83 Sr (W.stateAt 0 (Nat.zero_le L)) = extState a := funext fun i => by
+                  dsimp only [restrictState_s83, extState]; rw [W.stateAt_zero]; rfl
+                have hend : restrictState_s83 Sr s0 = extState r := funext fun i => by
+                  dsimp only [restrictState_s83, extState]
+                  have hm : Sr[i.val]'i.isLt ∈ Sr := List.getElem_mem i.isLt
+                  exact of_decide_eq_true (List.mem_filter.mp hm).2
+                have hW : WalkData (HanoiAdj (p := p) (n := Sr.length)) (extState a) (extState r) res.1 :=
+                  (res.2.1.castStart hst).castEnd hend
+                have hle_m : Sr.length ≤ B' := by
+                  have h1 : Sr.length ≤ smallDiscs.length := List.length_filter_le _ _
+                  omega
+                have hbd := (ih Sr.length hle_m).2 a r res.1 hra.symm hW
+                dsimp only [Sr] at hbd hlen_eq; omega
+              have hpost_half : ∀ (x y : Fin p) (t_end : Nat) (ht_ge : t0 + 1 ≤ t_end) (ht_le : t_end ≤ L)
+                  (hxy : x ≠ y),
+                  let Sx := smallDiscs.filter (fun i => decide (s0 i = x))
+                  (∀ i ∈ Sx, W.stateAt t_end ht_le i ≠ x ∧ W.stateAt t_end ht_le i ≠ y) →
+                  disjointHalf_s96 p Sx.length ≤
+                  (Sx.map (countDiscMoves (W.subwalk (t0 + 1) t_end ht_ge ht_le))).sum := by
+                intro x y t_end ht_ge ht_le hxy Sx hend_av
+                have hord : ∀ (i j : Nat) (hi : i < Sx.length) (hj : j < Sx.length), i < j → (Sx[i]'hi).val < (Sx[j]'hj).val := by
+                  apply sorted_filter_fin_s83
+                  apply sorted_filter_fin_s83
+                  intro i j _ _ hij; simp [hij]
+                let Wsub := W.subwalk (t0 + 1) t_end ht_ge ht_le
+                let res := restrictWalk_s83 Sx hord Wsub
+                have hlen_eq : res.1 = (Sx.map (countDiscMoves Wsub)).sum := restrictWalk_len_eq_sum_s83 Sx hord Wsub
+                have hst : restrictState_s83 Sx (W.stateAt (t0 + 1) (Nat.le_trans ht_ge ht_le)) = extState x := funext fun i => by
+                  dsimp only [restrictState_s83, extState]
+                  have hm : Sx[i.val]'i.isLt ∈ Sx := List.getElem_mem i.isLt
+                  have hx0 : s0 (Sx[i.val]'i.isLt) = x := of_decide_eq_true (List.mem_filter.mp hm).2
+                  have hltm : (Sx[i.val]'i.isLt).val < m := of_decide_eq_true (List.mem_filter.mp (List.mem_filter.mp hm).1).2
+                  have hneN : Sx[i.val]'i.isLt ≠ N := fun e => by have := congrArg Fin.val e; dsimp only [N] at this; omega
+                  have hsame := (hanoiAdj_unique_disc hadj0 ht0_ne).1 (Sx[i.val]'i.isLt) hneN
+                  have hidx : W.stateAt (t0 + 1) (Nat.le_trans ht_ge ht_le) (Sx[i.val]'i.isLt) =
+                      W.stateAt (t0 + 1) ht0_lt (Sx[i.val]'i.isLt) :=
+                    congrFun (stateAt_congr_idx W _ _ rfl) _
+                  rw [hidx, ← hsame]; exact hx0
+                have hW : WalkData (HanoiAdj (p := p) (n := Sx.length)) (extState x)
+                    (restrictState_s83 Sx (W.stateAt t_end ht_le)) res.1 :=
+                  res.2.1.castStart hst
+                have hle_m : Sx.length ≤ B' := by
+                  have h1 : Sx.length ≤ smallDiscs.length := List.length_filter_le _ _
+                  omega
+                have hbd := (ih Sx.length hle_m).1 x y _ res.1 hxy
+                  (fun i => hend_av (Sx[i.val]'i.isLt) (List.getElem_mem i.isLt)) hW
+                exact Nat.le_trans hbd (Nat.le_of_eq hlen_eq)
+              have hsum_le_len : ∀ {u1 v1 : State p (m + 1)} {k1 : Nat}
+                  (W1 : WalkData (HanoiAdj (p := p) (n := m + 1)) u1 v1 k1),
+                  (smallDiscs.map (countDiscMoves W1)).sum ≤ k1 := by
+                intro u1 v1 k1 W1
+                have h1 := sum_map_subset_fin_le (countDiscMoves W1) smallDiscs (List.finRange (m + 1))
+                  (nodup_filter_fin _ _ (List.nodup_finRange _)) (fun x _ => List.mem_finRange x)
+                rw [countDiscMoves_sum_eq_len W1] at h1
+                exact h1
+              rw [disjointHalf_succ_s96 p m]
+              by_cases hr0b : r0 = b
+              · -- CASE 2: r0 = b -> find crossing t1 > t0 from {a, b} into T
+                have hex_t1 : ∃ t1 : Nat, ∃ ht1 : t1 < L, t0 < t1 ∧
+                    (W.stateAt t1 (Nat.le_of_lt ht1) N = a ∨ W.stateAt t1 (Nat.le_of_lt ht1) N = b) ∧
+                    W.stateAt (t1 + 1) ht1 N ≠ a ∧ W.stateAt (t1 + 1) ht1 N ≠ b := by
+                  apply Classical.byContradiction; intro hno
+                  have hstay : ∀ d : Nat, (hd : t0 + 1 + d ≤ L) →
+                      W.stateAt (t0 + 1 + d) hd N = a ∨ W.stateAt (t0 + 1 + d) hd N = b := by
+                    intro d
+                    induction d with
+                    | zero => intro _; exact Or.inr hr0b
+                    | succ d' ihd =>
+                        intro hd
+                        have hprev := ihd (by omega)
+                        apply Classical.byContradiction; intro hnot
+                        have hna : W.stateAt (t0 + 1 + (d' + 1)) hd N ≠ a := fun h => hnot (Or.inl h)
+                        have hnb : W.stateAt (t0 + 1 + (d' + 1)) hd N ≠ b := fun h => hnot (Or.inr h)
+                        have hlt' : t0 + 1 + d' < L := by omega
+                        have hidx : W.stateAt (t0 + 1 + d' + 1) hlt' N = W.stateAt (t0 + 1 + (d' + 1)) hd N :=
+                          congrFun (stateAt_congr_idx W hlt' hd (by omega)) N
+                        exact hno ⟨t0 + 1 + d', hlt', by omega, hprev, by rw [hidx]; exact hna, by rw [hidx]; exact hnb⟩
+                  have hend := hstay (L - (t0 + 1)) (by omega)
+                  have hidx : W.stateAt (t0 + 1 + (L - (t0 + 1))) (by omega) N = W.stateAt L (Nat.le_refl L) N :=
+                    congrFun (stateAt_congr_idx W _ _ (by omega)) N
+                  rw [hidx, W.stateAt_len] at hend
+                  cases hend with
+                  | inl ha' => exact (hv N).1 ha'
+                  | inr hb' => exact (hv N).2 hb'
+                obtain ⟨t1, ht1_lt, ht0_lt_t1, hq_ab, hr1_na, hr1_nb⟩ := hex_t1
+                let q1 := W.stateAt t1 (Nat.le_of_lt ht1_lt) N
+                let r1 := W.stateAt (t1 + 1) ht1_lt N
+                have hq1_ne_r1 : q1 ≠ r1 := by
+                  dsimp only [q1, r1]
+                  cases hq_ab with
+                  | inl h => rw [h]; exact hr1_na.symm
+                  | inr h => rw [h]; exact hr1_nb.symm
+                have hadj1 := W.stateAt_step t1 ht1_lt
+                have hmid_end : ∀ i ∈ smallDiscs.filter (fun i => decide (s0 i = r1)),
+                    W.stateAt t1 (Nat.le_of_lt ht1_lt) i ≠ r1 ∧ W.stateAt t1 (Nat.le_of_lt ht1_lt) i ≠ q1 := by
+                  intro i hi
+                  have hltm : i.val < m := of_decide_eq_true (List.mem_filter.mp (List.mem_filter.mp hi).1).2
+                  have htop := (hanoiAdj_unique_disc hadj1 hq1_ne_r1).2 i hltm
+                  exact ⟨htop.2, htop.1⟩
+                have hB_r1_half := hpost_half r1 q1 t1 (by omega) (Nat.le_of_lt ht1_lt) hq1_ne_r1.symm hmid_end
+                have hmid_le : ((smallDiscs.filter (fun i => decide (s0 i = r1))).map
+                    (countDiscMoves (W.subwalk (t0 + 1) t1 (by omega) (Nat.le_of_lt ht1_lt)))).sum ≤ t1 - (t0 + 1) := by
+                  have h1 := sum_map_subset_fin_le (countDiscMoves (W.subwalk (t0 + 1) t1 (by omega) (Nat.le_of_lt ht1_lt)))
+                    (smallDiscs.filter (fun i => decide (s0 i = r1))) smallDiscs
+                    (nodup_filter_fin _ _ (nodup_filter_fin _ _ (List.nodup_finRange _)))
+                    (fun x hx => (List.mem_filter.mp hx).1)
+                  have h2 := hsum_le_len (W.subwalk (t0 + 1) t1 (by omega) (Nat.le_of_lt ht1_lt))
+                  omega
+                let Tpegs := (List.finRange p).filter (fun r => decide (r ≠ a ∧ r ≠ b))
+                have hT_nd : Tpegs.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+                have hr1_in_T : r1 ∈ Tpegs := List.mem_filter.mpr ⟨List.mem_finRange r1, decide_eq_true ⟨hr1_na, hr1_nb⟩⟩
+                let Trest := Tpegs.filter (fun r => decide (r ≠ r1))
+                have hT_cov : ∀ d ∈ smallDiscs, s0 d ∈ Tpegs := fun d hd => by
+                  have hltm : d.val < m := of_decide_eq_true (List.mem_filter.mp hd).2
+                  have hav := hs0_avoid d hltm
+                  rw [hr0b] at hav
+                  exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp [hav.1, hav.2]⟩
+                have hpre_part := sum_by_peg_partition_s96 s0 (countDiscMoves Wpre) Tpegs hT_nd smallDiscs
+                have hpre_len := hsum_le_len Wpre
+                have hfull_sum : (Tpegs.map (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum ≤ t0 := by
+                  have hmap_le : ∀ (l : List (Fin p)), (∀ r ∈ l, r ≠ a) →
+                      (l.map (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum ≤
+                      (l.map (fun r => ((smallDiscs.filter (fun i => decide (s0 i = r))).map (countDiscMoves Wpre)).sum)).sum := by
+                    intro l
+                    induction l with
+                    | nil => intro _; simp
+                    | cons r rs ihr =>
+                        intro ha_l
+                        simp only [List.map_cons, List.sum_cons]
+                        have h1 := hpre_full r (ha_l r (List.mem_cons_self ..))
+                        have h2 := ihr (fun x hx => ha_l x (List.mem_cons_of_mem r hx))
+                        omega
+                  have h1 := hmap_le Tpegs (fun r hr => (of_decide_eq_true (List.mem_filter.mp hr).2).1)
+                  omega
+                have hsz_sum := length_by_peg_partition_eq_s96 s0 Tpegs hT_nd smallDiscs hT_cov
+                rw [hsmall_len] at hsz_sum
+                have hsplit_T : ∀ (g : Fin p → Nat),
+                    (Tpegs.map g).sum = g r1 + (Trest.map g).sum := by
+                  intro g
+                  have h1 : ∀ (l : List (Fin p)), l.Nodup → r1 ∈ l →
+                      (l.map g).sum = g r1 + ((l.filter (fun r => decide (r ≠ r1))).map g).sum := by
+                    intro l
+                    induction l with
+                    | nil => intro _ hm; cases hm
+                    | cons x xs ihx =>
+                        intro hnd_l hm
+                        have hcons := List.nodup_cons.mp hnd_l
+                        by_cases hxr : x = r1
+                        · rw [hxr]
+                          have hfilt : xs.filter (fun r => decide (r ≠ r1)) = xs :=
+                            List.filter_eq_self.mpr (fun y hy => decide_eq_true (fun e => hcons.1 (hxr ▸ e ▸ hy)))
+                          simp only [List.map_cons, List.sum_cons]
+                          rw [List.filter_cons, ite_eq_right (by simp), hfilt]
+                        · have hm' : r1 ∈ xs := by cases List.mem_cons.mp hm with | inl h => exact absurd h.symm hxr | inr h => exact h
+                          have hrec := ihx hcons.2 hm'
+                          simp only [List.map_cons, List.sum_cons]
+                          rw [List.filter_cons, ite_eq_left (decide_eq_true hxr), List.map_cons, List.sum_cons]
+                          omega
+                  exact h1 Tpegs hT_nd hr1_in_T
+                have hsz_split := hsplit_T (fun r => (smallDiscs.filter (fun i => decide (s0 i = r))).length)
+                have hfull_split := hsplit_T (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)
+                let a_sz := (smallDiscs.filter (fun i => decide (s0 i = r1))).length
+                have hT_len : Tpegs.length = p - 2 := by
+                  have h1 : ((List.finRange p).filter (fun r => decide (r = a ∨ r = b))).length = 2 := by
+                    have h1a : ((List.finRange p).filter (fun r => decide (r = a))).length = 1 := by
+                      have hle := filter_length_point_diff_le_one_s96 (List.finRange p) a (fun r => decide (r = a)) (fun _ => false)
+                        (List.nodup_finRange p) (fun _ _ hne h => by simp [hne] at h)
+                      have hge := (filter_length_pos_iff_exists_s96 (List.finRange p) (fun r => decide (r = a))).mpr ⟨a, List.mem_finRange a, by simp⟩
+                      have hnil : (List.finRange p).filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+                      rw [hnil] at hle; simp only [List.length_nil] at hle; omega
+                    have hle := filter_length_point_diff_le_one_s96 (List.finRange p) b (fun r => decide (r = a ∨ r = b)) (fun r => decide (r = a))
+                      (List.nodup_finRange p) (fun r _ hrb h => by simp [hrb] at h ⊢; exact h)
+                    have hge := filter_length_point_strict_lt_s96 (List.finRange p) b (fun r => decide (r = a)) (fun r => decide (r = a ∨ r = b))
+                      (List.mem_finRange b) (by simp [hab.symm]) (by simp) (fun r _ h => by simp at h ⊢; exact Or.inl h)
+                    omega
+                  have hsum : ∀ (l : List (Fin p)),
+                      (l.filter (fun r => decide (r = a ∨ r = b))).length +
+                      (l.filter (fun r => decide (r ≠ a ∧ r ≠ b))).length = l.length := by
+                    intro l; induction l with
+                    | nil => rfl
+                    | cons x xs ihx =>
+                        by_cases hx : x = a ∨ x = b
+                        · have hnot : ¬ (x ≠ a ∧ x ≠ b) := by cases hx with | inl h => simp [h] | inr h => simp [h]
+                          rw [List.filter_cons, List.filter_cons, ite_eq_left (decide_eq_true hx), ite_eq_right (by simp [hnot])]
+                          simp only [List.length_cons]; omega
+                        · have hne : x ≠ a ∧ x ≠ b := ⟨fun h => hx (Or.inl h), fun h => hx (Or.inr h)⟩
+                          rw [List.filter_cons, List.filter_cons, ite_eq_right (by simp [hx]), ite_eq_left (decide_eq_true hne)]
+                          simp only [List.length_cons]; omega
+                  have ht := hsum (List.finRange p)
+                  rw [List.length_finRange, h1] at ht; dsimp only [Tpegs]; omega
+                have hTrest_len : Trest.length = p - 3 := by
+                  have hle := filter_length_point_diff_le_one_s96 Tpegs r1 (fun _ => true) (fun r => decide (r ≠ r1)) hT_nd
+                    (fun r _ hne _ => by simp [hne])
+                  have hge := filter_length_point_strict_lt_s96 Tpegs r1 (fun r => decide (r ≠ r1)) (fun _ => true) hr1_in_T
+                    (by simp) rfl (fun _ _ _ => rfl)
+                  have htrue : Tpegs.filter (fun _ => true) = Tpegs := List.filter_eq_self.mpr (fun _ _ => rfl)
+                  rw [htrue] at hle hge; dsimp only [Trest]; omega
+                by_cases hp3 : p ≤ 3
+                · simp only [hp3, ite_true]
+                  have hTrest_nil : Trest = [] := by
+                    cases htr : Trest with | nil => rfl | cons _ _ => rw [htr] at hTrest_len; simp at hTrest_len; omega
+                  have ha_eq_m : a_sz = m := by rw [hTrest_nil] at hsz_split; simp at hsz_split; dsimp only [a_sz]; omega
+                  have hB_r1_half' : disjointHalf_s96 p a_sz ≤ t1 - (t0 + 1) := by dsimp only [a_sz]; omega
+                  rw [ha_eq_m] at hB_r1_half'
+                  rw [hTrest_nil] at hfull_split; simp at hfull_split
+                  have ha_full : disjointFull_s96 p m ≤ t0 := by
+                    have h1 : disjointFull_s96 p a_sz ≤ t0 := by dsimp only [a_sz]; omega
+                    rwa [ha_eq_m] at h1
+                  omega
+                · simp only [hp3, ite_false]
+                  have hmsp := minSumParts_le_sum_s96 (disjointFull_s96 p)
+                    (fun r => (smallDiscs.filter (fun i => decide (s0 i = r))).length) Trest (by omega)
+                  rw [hTrest_len] at hmsp
+                  have hrest_sum : (Trest.map (fun r => (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum = m - a_sz := by dsimp only [a_sz]; omega
+                  rw [hrest_sum] at hmsp
+                  have hfold := foldl_min_le_of_mem_s96 (List.range (m + 1))
+                    (fun a' => disjointFull_s96 p a' + disjointHalf_s96 p a' + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a'))
+                    (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m)
+                    (List.mem_range.mpr (by dsimp only [a_sz]; omega : a_sz < m + 1))
+                  have hB_r1_half' : disjointHalf_s96 p a_sz ≤ t1 - (t0 + 1) := by dsimp only [a_sz]; omega
+                  have hfull_split' : disjointFull_s96 p a_sz + (Trest.map (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum ≤ t0 := by dsimp only [a_sz]; omega
+                  omega
+              · -- CASE 1: r0 ≠ b
+                have B_end := hpost_half b a L ht0_lt (Nat.le_refl L) hab.symm (fun i _ => by
+                  have h := hv i; rw [W.stateAt_len]; exact ⟨h.2, h.1⟩)
+                have hpost_le : ((smallDiscs.filter (fun i => decide (s0 i = b))).map (countDiscMoves Wpost)).sum ≤ L - (t0 + 1) := by
+                  have h1 := sum_map_subset_fin_le (countDiscMoves Wpost)
+                    (smallDiscs.filter (fun i => decide (s0 i = b))) smallDiscs
+                    (nodup_filter_fin _ _ (nodup_filter_fin _ _ (List.nodup_finRange _)))
+                    (fun x hx => (List.mem_filter.mp hx).1)
+                  have h2 := hsum_le_len Wpost
+                  omega
+                let Ppegs := (List.finRange p).filter (fun r => decide (r ≠ a ∧ r ≠ r0))
+                have hP_nd : Ppegs.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+                have hb_in_P : b ∈ Ppegs := List.mem_filter.mpr ⟨List.mem_finRange b, decide_eq_true ⟨hab.symm, Ne.symm hr0b⟩⟩
+                let Prest := Ppegs.filter (fun r => decide (r ≠ b))
+                have hP_cov : ∀ d ∈ smallDiscs, s0 d ∈ Ppegs := fun d hd => by
+                  have hltm : d.val < m := of_decide_eq_true (List.mem_filter.mp hd).2
+                  have hav := hs0_avoid d hltm
+                  exact List.mem_filter.mpr ⟨List.mem_finRange _, by simp [hav.1, hav.2]⟩
+                have hpre_part := sum_by_peg_partition_s96 s0 (countDiscMoves Wpre) Ppegs hP_nd smallDiscs
+                have hpre_len := hsum_le_len Wpre
+                have hfull_sum : (Ppegs.map (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum ≤ t0 := by
+                  have hmap_le : ∀ (l : List (Fin p)), (∀ r ∈ l, r ≠ a) →
+                      (l.map (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum ≤
+                      (l.map (fun r => ((smallDiscs.filter (fun i => decide (s0 i = r))).map (countDiscMoves Wpre)).sum)).sum := by
+                    intro l
+                    induction l with
+                    | nil => intro _; simp
+                    | cons r rs ihr =>
+                        intro ha_l
+                        simp only [List.map_cons, List.sum_cons]
+                        have h1 := hpre_full r (ha_l r (List.mem_cons_self ..))
+                        have h2 := ihr (fun x hx => ha_l x (List.mem_cons_of_mem r hx))
+                        omega
+                  have h1 := hmap_le Ppegs (fun r hr => (of_decide_eq_true (List.mem_filter.mp hr).2).1)
+                  omega
+                have hsz_sum := length_by_peg_partition_eq_s96 s0 Ppegs hP_nd smallDiscs hP_cov
+                rw [hsmall_len] at hsz_sum
+                have hsplit_P : ∀ (g : Fin p → Nat),
+                    (Ppegs.map g).sum = g b + (Prest.map g).sum := by
+                  intro g
+                  have h1 : ∀ (l : List (Fin p)), l.Nodup → b ∈ l →
+                      (l.map g).sum = g b + ((l.filter (fun r => decide (r ≠ b))).map g).sum := by
+                    intro l
+                    induction l with
+                    | nil => intro _ hm; cases hm
+                    | cons x xs ihx =>
+                        intro hnd_l hm
+                        have hcons := List.nodup_cons.mp hnd_l
+                        by_cases hxb : x = b
+                        · rw [hxb]
+                          have hfilt : xs.filter (fun r => decide (r ≠ b)) = xs :=
+                            List.filter_eq_self.mpr (fun y hy => decide_eq_true (fun e => hcons.1 (hxb ▸ e ▸ hy)))
+                          simp only [List.map_cons, List.sum_cons]
+                          rw [List.filter_cons, ite_eq_right (by simp), hfilt]
+                        · have hm' : b ∈ xs := by cases List.mem_cons.mp hm with | inl h => exact absurd h.symm hxb | inr h => exact h
+                          have hrec := ihx hcons.2 hm'
+                          simp only [List.map_cons, List.sum_cons]
+                          rw [List.filter_cons, ite_eq_left (decide_eq_true hxb), List.map_cons, List.sum_cons]
+                          omega
+                  exact h1 Ppegs hP_nd hb_in_P
+                have hsz_split := hsplit_P (fun r => (smallDiscs.filter (fun i => decide (s0 i = r))).length)
+                have hfull_split := hsplit_P (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)
+                let a_sz := (smallDiscs.filter (fun i => decide (s0 i = b))).length
+                have hP_len : Ppegs.length = p - 2 := by
+                  have h1 : ((List.finRange p).filter (fun r => decide (r = a ∨ r = r0))).length = 2 := by
+                    have h1a : ((List.finRange p).filter (fun r => decide (r = a))).length = 1 := by
+                      have hle := filter_length_point_diff_le_one_s96 (List.finRange p) a (fun r => decide (r = a)) (fun _ => false)
+                        (List.nodup_finRange p) (fun _ _ hne h => by simp [hne] at h)
+                      have hge := (filter_length_pos_iff_exists_s96 (List.finRange p) (fun r => decide (r = a))).mpr ⟨a, List.mem_finRange a, by simp⟩
+                      have hnil : (List.finRange p).filter (fun _ => false) = [] := List.filter_eq_nil_iff.mpr (fun _ _ => by simp)
+                      rw [hnil] at hle; simp only [List.length_nil] at hle; omega
+                    have hle := filter_length_point_diff_le_one_s96 (List.finRange p) r0 (fun r => decide (r = a ∨ r = r0)) (fun r => decide (r = a))
+                      (List.nodup_finRange p) (fun r _ hrr h => by simp [hrr] at h ⊢; exact h)
+                    have hge := filter_length_point_strict_lt_s96 (List.finRange p) r0 (fun r => decide (r = a)) (fun r => decide (r = a ∨ r = r0))
+                      (List.mem_finRange r0) (by simp [har0.symm]) (by simp) (fun r _ h => by simp at h ⊢; exact Or.inl h)
+                    omega
+                  have hsum : ∀ (l : List (Fin p)),
+                      (l.filter (fun r => decide (r = a ∨ r = r0))).length +
+                      (l.filter (fun r => decide (r ≠ a ∧ r ≠ r0))).length = l.length := by
+                    intro l; induction l with
+                    | nil => rfl
+                    | cons x xs ihx =>
+                        by_cases hx : x = a ∨ x = r0
+                        · have hnot : ¬ (x ≠ a ∧ x ≠ r0) := by cases hx with | inl h => simp [h] | inr h => simp [h]
+                          rw [List.filter_cons, List.filter_cons, ite_eq_left (decide_eq_true hx), ite_eq_right (by simp [hnot])]
+                          simp only [List.length_cons]; omega
+                        · have hne : x ≠ a ∧ x ≠ r0 := ⟨fun h => hx (Or.inl h), fun h => hx (Or.inr h)⟩
+                          rw [List.filter_cons, List.filter_cons, ite_eq_right (by simp [hx]), ite_eq_left (decide_eq_true hne)]
+                          simp only [List.length_cons]; omega
+                  have ht := hsum (List.finRange p)
+                  rw [List.length_finRange, h1] at ht; dsimp only [Ppegs]; omega
+                have hPrest_len : Prest.length = p - 3 := by
+                  have hle := filter_length_point_diff_le_one_s96 Ppegs b (fun _ => true) (fun r => decide (r ≠ b)) hP_nd
+                    (fun r _ hne _ => by simp [hne])
+                  have hge := filter_length_point_strict_lt_s96 Ppegs b (fun r => decide (r ≠ b)) (fun _ => true) hb_in_P
+                    (by simp) rfl (fun _ _ _ => rfl)
+                  have htrue : Ppegs.filter (fun _ => true) = Ppegs := List.filter_eq_self.mpr (fun _ _ => rfl)
+                  rw [htrue] at hle hge; dsimp only [Prest]; omega
+                by_cases hp3 : p ≤ 3
+                · simp only [hp3, ite_true]
+                  have hPrest_nil : Prest = [] := by
+                    cases hpr : Prest with | nil => rfl | cons _ _ => rw [hpr] at hPrest_len; simp at hPrest_len; omega
+                  have ha_eq_m : a_sz = m := by rw [hPrest_nil] at hsz_split; simp at hsz_split; dsimp only [a_sz]; omega
+                  have B_end' : disjointHalf_s96 p a_sz ≤ L - (t0 + 1) := by dsimp only [a_sz, Wpost] at B_end hpost_le ⊢; omega
+                  rw [ha_eq_m] at B_end'
+                  rw [hPrest_nil] at hfull_split; simp at hfull_split
+                  have ha_full : disjointFull_s96 p m ≤ t0 := by
+                    have h1 : disjointFull_s96 p a_sz ≤ t0 := by dsimp only [a_sz]; omega
+                    rwa [ha_eq_m] at h1
+                  omega
+                · simp only [hp3, ite_false]
+                  have hmsp := minSumParts_le_sum_s96 (disjointFull_s96 p)
+                    (fun r => (smallDiscs.filter (fun i => decide (s0 i = r))).length) Prest (by omega)
+                  rw [hPrest_len] at hmsp
+                  have hrest_sum : (Prest.map (fun r => (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum = m - a_sz := by dsimp only [a_sz]; omega
+                  rw [hrest_sum] at hmsp
+                  have hfold := foldl_min_le_of_mem_s96 (List.range (m + 1))
+                    (fun a' => disjointFull_s96 p a' + disjointHalf_s96 p a' + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a'))
+                    (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m)
+                    (List.mem_range.mpr (by dsimp only [a_sz]; omega : a_sz < m + 1))
+                  have B_end' : disjointHalf_s96 p a_sz ≤ L - (t0 + 1) := by dsimp only [a_sz, Wpost] at B_end hpost_le ⊢; omega
+                  have hfull_split' : disjointFull_s96 p a_sz + (Prest.map (fun r => disjointFull_s96 p (smallDiscs.filter (fun i => decide (s0 i = r))).length)).sum ≤ t0 := by dsimp only [a_sz]; omega
+                  omega
+            refine ⟨hhalf_m, ?_⟩
+            intro a b L hab W
+            dsimp only [disjointFull_s96]
+            exact ext_walk_ge_two_half_s96 (Nat.zero_lt_succ m) a b hab (walkData_toWalk_s96 W) (fun x y v' L' hxy hv' hw' =>
+              (ih m (by omega)).1 x y v' L' hxy hv' (Classical.choice hw'.toNonempty))
+  intro n
+  exact hstrong n n (Nat.le_refl n)
+
+theorem hanoi_p_half_ge_disjointDual_s96 {p n L : Nat} (hp : 3 ≤ p)
+    (a b : Fin p) (hab : a ≠ b) (v : State p n)
+    (hv : ∀ i : Fin n, v i ≠ a ∧ v i ≠ b)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) v L) :
+    disjointHalf_s96 p n ≤ L :=
+  (hanoi_p_half_and_full_ge_disjointDual_s96 hp n).1 a b v L hab hv W
+
+theorem hanoi_p_full_ge_disjointDual_s96 {p n L : Nat} (hp : 3 ≤ p)
+    (a b : Fin p) (hab : a ≠ b)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) (extState a) (extState b) L) :
+    disjointFull_s96 p n ≤ L :=
+  (hanoi_p_half_and_full_ge_disjointDual_s96 hp n).2 a b L hab W
+
+/-- **Headline 11 (`v54.0.0`)**: Multivariate disjoint-disc lower bound from EVERY state `s ∈ H_p^n`
+    to `T_{a,b}^n`: `D_p^half(|E_a(s)|) + D_p^half(|E_b(s)|) ≤ L`. -/
+theorem hanoi_dist_to_avoid_ge_sum_disjointDual_s96 {p n L : Nat} (hp : 3 ≤ p)
+    (a b : Fin p) (hab : a ≠ b) (s v : State p n)
+    (hv : ∀ i : Fin n, v i ≠ a ∧ v i ≠ b)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) s v L) :
+    disjointHalf_s96 p (pegCard_s96 s a) + disjointHalf_s96 p (pegCard_s96 s b) ≤ L := by
+  let Sa := (List.finRange n).filter (fun i => decide (s i = a))
+  let Sb := (List.finRange n).filter (fun i => decide (s i = b))
+  have hordA : ∀ (i j : Nat) (hi : i < Sa.length) (hj : j < Sa.length), i < j → (Sa[i]'hi).val < (Sa[j]'hj).val :=
+    sorted_filter_fin_s83 _ (List.finRange n) (fun _ _ _ _ h => by simp [h])
+  have hordB : ∀ (i j : Nat) (hi : i < Sb.length) (hj : j < Sb.length), i < j → (Sb[i]'hi).val < (Sb[j]'hj).val :=
+    sorted_filter_fin_s83 _ (List.finRange n) (fun _ _ _ _ h => by simp [h])
+  let resA := restrictWalk_s83 Sa hordA W
+  let resB := restrictWalk_s83 Sb hordB W
+  have hstA : restrictState_s83 Sa s = extState a := funext fun i => by
+    dsimp only [restrictState_s83, extState]
+    exact of_decide_eq_true (List.mem_filter.mp (List.getElem_mem i.isLt)).2
+  have hstB : restrictState_s83 Sb s = extState b := funext fun i => by
+    dsimp only [restrictState_s83, extState]
+    exact of_decide_eq_true (List.mem_filter.mp (List.getElem_mem i.isLt)).2
+  have hA := hanoi_p_half_ge_disjointDual_s96 hp a b hab _
+    (fun i => hv (Sa[i.val]'i.isLt)) (resA.2.1.castStart hstA)
+  have hB := hanoi_p_half_ge_disjointDual_s96 hp b a hab.symm _
+    (fun i => ⟨(hv (Sb[i.val]'i.isLt)).2, (hv (Sb[i.val]'i.isLt)).1⟩) (resB.2.1.castStart hstB)
+  have hlenA : resA.1 = (Sa.map (countDiscMoves W)).sum := restrictWalk_len_eq_sum_s83 Sa hordA W
+  have hlenB : resB.1 = (Sb.map (countDiscMoves W)).sum := restrictWalk_len_eq_sum_s83 Sb hordB W
+  have hdisj : (Sa.map (countDiscMoves W)).sum + (Sb.map (countDiscMoves W)).sum ≤ L := by
+    have hnd : ([a, b] : List (Fin p)).Nodup := by simp [hab]
+    have hpart := sum_by_peg_partition_s96 s (countDiscMoves W) [a, b] hnd (List.finRange n)
+    rw [countDiscMoves_sum_eq_len W] at hpart
+    simpa [Sa, Sb] using hpart
+  change disjointHalf_s96 p Sa.length + disjointHalf_s96 p Sb.length ≤ L
+  omega
+
+/-- Explicit closed-form slope constant `C_{p, r}` for ALL exponential slopes `2^r n` (`v54.0.0`). -/
+def disjointSlopeConst_s96 (p : Nat) : Nat → Nat
+  | 0 => 0
+  | r + 1 => (p - 2) * (2 * disjointSlopeConst_s96 p r + 2 * 2 ^ r) + 2 * 2 ^ r
+
+/-- **Headline 12 (`v54.0.0`) — Self-Contained ALL-Slope `2^r n` Theorem (ALL `p ≥ 3, r ∈ Nat, n ∈ Nat`)**:
+    Proves `2^r * n ≤ disjointHalf_s96 p n + disjointSlopeConst_s96 p r` for EVERY `p ≥ 3, r, n`
+    by a single closed-form induction on `r`, with ZERO 4-peg Bousch and ZERO finite tables! -/
+theorem disjointHalf_all_pow2_slopes_s96 {p : Nat} (hp : 3 ≤ p) :
+    ∀ (r n : Nat), 2 ^ r * n ≤ disjointHalf_s96 p n + disjointSlopeConst_s96 p r := by
+  intro r
+  induction r with
+  | zero =>
+      intro n
+      dsimp only [disjointSlopeConst_s96]
+      rw [Nat.pow_zero, Nat.one_mul, Nat.add_zero]
+      have h1 : ∀ B m : Nat, m ≤ B → m ≤ disjointHalf_s96 p m := by
+        intro B
+        induction B with
+        | zero => intro m hm; omega
+        | succ B' ihB =>
+            intro m hm
+            cases m with
+            | zero => omega
+            | succ m' =>
+                rw [disjointHalf_succ_s96 p m']
+                have hdf : ∀ k : Nat, k ≤ m' → k ≤ disjointFull_s96 p k := by
+                  intro k hk
+                  cases k with
+                  | zero => omega
+                  | succ k' =>
+                      dsimp only [disjointFull_s96]
+                      have := ihB k' (by omega)
+                      omega
+                by_cases hp3 : p ≤ 3
+                · simp only [hp3, ite_true]
+                  have := hdf m' (Nat.le_refl m'); omega
+                · simp only [hp3, ite_false]
+                  have hmsp : ∀ (t s : Nat), 1 ≤ t → s ≤ m' → s ≤ minSumParts_s96 (disjointFull_s96 p) t s := by
+                    intro t
+                    induction t with
+                    | zero => intro _ h0; omega
+                    | succ t' iht =>
+                        cases t' with
+                        | zero => intro s _ hs; simpa [minSumParts_s96] using hdf s hs
+                        | succ t'' =>
+                            intro s _ hs
+                            dsimp only [minSumParts_s96]
+                            exact le_foldl_min_s96 (List.range (s + 1)) _ _ s
+                              (by have := iht s (by omega) hs; omega)
+                              (fun b hb => by
+                                have hbm : b ≤ s := Nat.lt_succ_iff.mp (List.mem_range.mp hb)
+                                have h1' := hdf b (by omega)
+                                have h2' := iht (s - b) (by omega) (by omega)
+                                omega)
+                  have hfold := le_foldl_min_s96 (List.range (m' + 1))
+                    (fun a => disjointFull_s96 p a + disjointHalf_s96 p a + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m' - a))
+                    (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m') m'
+                    (by have := hmsp (p - 3) m' (by omega) (Nat.le_refl m'); omega)
+                    (fun a ha => by
+                      have ham : a ≤ m' := Nat.lt_succ_iff.mp (List.mem_range.mp ha)
+                      have h1' := hdf a ham
+                      have h2' := hmsp (p - 3) (m' - a) (by omega) (by omega)
+                      omega)
+                  omega
+      exact h1 n n (Nat.le_refl n)
+  | succ r' ihr =>
+      intro n
+      let α := 2 ^ r'
+      let C := disjointSlopeConst_s96 p r'
+      have hdf : ∀ k : Nat, (2 * α) * k ≤ disjointFull_s96 p k + (2 * C + 2 * α) := by
+        intro k
+        cases k with
+        | zero => dsimp only [disjointFull_s96]; omega
+        | succ k' =>
+            dsimp only [disjointFull_s96]
+            have h : α * k' ≤ disjointHalf_s96 p k' + C := ihr k'
+            have hmul : (2 * α) * (k' + 1) = 2 * (α * k') + 2 * α := by
+              rw [Nat.mul_add, Nat.mul_one, Nat.mul_assoc]
+            omega
+      have hpow : 2 ^ (r' + 1) = 2 * α := by
+        dsimp only [α]; rw [Nat.pow_succ, Nat.mul_comm]
+      cases n with
+      | zero => simp
+      | succ m =>
+          rw [disjointHalf_succ_s96 p m, hpow]
+          dsimp only [disjointSlopeConst_s96]
+          change (2 * α) * (m + 1) ≤ _ + ((p - 2) * (2 * C + 2 * α) + 2 * α)
+          have hmul : (2 * α) * (m + 1) = (2 * α) * m + 2 * α := by rw [Nat.mul_add, Nat.mul_one]
+          by_cases hp3 : p ≤ 3
+          · simp only [hp3, ite_true]
+            have h1 := hdf m
+            have hp2 : p - 2 = 1 := by omega
+            rw [hp2, Nat.one_mul]; omega
+          · simp only [hp3, ite_false]
+            have hmsp := minSumParts_linear_lb_s96 (disjointFull_s96 p) (2 * α) (2 * C + 2 * α) hdf (p - 3)
+            have hstep : ∀ a : Nat, a ≤ m →
+                (2 * α) * m ≤ (disjointFull_s96 p a + disjointHalf_s96 p a +
+                  minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a)) + (p - 2) * (2 * C + 2 * α) := by
+              intro a ha
+              have hfa := hdf a
+              have hms := hmsp (m - a) (by omega)
+              have hma : (2 * α) * m = (2 * α) * a + (2 * α) * (m - a) := by
+                rw [← Nat.mul_add, Nat.add_sub_of_le ha]
+              have hp2 : (p - 2) * (2 * C + 2 * α) = (2 * C + 2 * α) + (p - 3) * (2 * C + 2 * α) := by
+                have : p - 2 = 1 + (p - 3) := by omega
+                rw [this, Nat.add_mul, Nat.one_mul]
+              omega
+            have hfold := le_foldl_min_s96 (List.range (m + 1))
+              (fun a => disjointFull_s96 p a + disjointHalf_s96 p a + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a))
+              (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m)
+              ((2 * α) * m - (p - 2) * (2 * C + 2 * α))
+              (by have := hstep 0 (Nat.zero_le m); simp only [Nat.sub_zero] at this; omega)
+              (fun a ha => by have := hstep a (Nat.lt_succ_iff.mp (List.mem_range.mp ha)); omega)
+            omega
+
+theorem hanoi_p_ext_dist_all_pow2_slopes_self_contained_s96 {p r n k : Nat}
+    (hp : 3 ≤ p) (hn : 1 ≤ n) (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 ^ (r + 1) * n ≤ k + 2 * disjointSlopeConst_s96 p r + 2 ^ (r + 1) := by
+  have hf := hanoi_p_full_ge_disjointDual_s96 hp a b hab (Classical.choice hw.toNonempty)
+  have h1 : disjointFull_s96 p n = 2 * disjointHalf_s96 p (n - 1) + 1 := by
+    cases n with | zero => omega | succ m => rfl
+  have h2 := disjointHalf_all_pow2_slopes_s96 hp r (n - 1)
+  have hpow : 2 ^ (r + 1) = 2 * 2 ^ r := by rw [Nat.pow_succ, Nat.mul_comm]
+  have hmul : 2 ^ (r + 1) * n = 2 * (2 ^ r * (n - 1)) + 2 ^ (r + 1) := by
+    have hn1 : n = (n - 1) + 1 := by omega
+    calc 2 ^ (r + 1) * n
+        = 2 ^ (r + 1) * ((n - 1) + 1) := by rw [← hn1]
+      _ = 2 ^ (r + 1) * (n - 1) + 2 ^ (r + 1) := by rw [Nat.mul_add, Nat.mul_one]
+      _ = 2 * (2 ^ r * (n - 1)) + 2 ^ (r + 1) := by rw [hpow, Nat.mul_assoc]
+  omega
+
+/-! ### Part 5: Universal Auxiliary-Peg Traffic-Conservation Dual `ℳ_p` Controlling ALL `p - 2` Auxiliary Pegs -/
+
+/-- Decidable predicate: disc `d` does NOT start on peg `r`, and visits peg `r` at some step `t ≤ L` of `W`. -/
+def visitedPeg_s96 {p n L : Nat} {u v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L) (r : Fin p) (d : Fin n) : Bool :=
+  decide (u d ≠ r) && (List.range (L + 1)).any (fun t =>
+    if h : t ≤ L then decide (W.stateAt t h d = r) else false)
+
+/-- Number of discs initially off peg `r` that enter peg `r` during `W` (`|W_r(W)|`). -/
+def auxTrafficCount_s96 {p n L : Nat} {u v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L) (r : Fin p) : Nat :=
+  ((List.finRange n).filter (fun d => visitedPeg_s96 W r d)).length
+
+/-- **Headline 13 (`v54.0.0`) — Exact Auxiliary-Peg Traffic Conservation Law (ALL `p ≥ 3, n ≥ 0`)**:
+    For EVERY walk `W` of length `L` on `H_p^n` and EVERY subset of pegs (in particular all `p - 2`
+    auxiliary pegs `T = [p] \ {a, b}`), `∑_{r ∈ T} |W_r(W)| ≤ L`. -/
+theorem aux_peg_traffic_sum_le_len_s96 {p n L : Nat} {u v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v L) (a b : Fin p) :
+    (((List.finRange p).filter (fun r => decide (r ≠ a ∧ r ≠ b))).map (auxTrafficCount_s96 W)).sum ≤ L := by
+  have hex_entry : ∀ (r : Fin p) (d : Fin n), visitedPeg_s96 W r d = true →
+      ∃ t : Fin L, W.stateAt t.val (Nat.le_of_lt t.isLt) d ≠ r ∧ W.stateAt (t.val + 1) t.isLt d = r := by
+    intro r d hv
+    dsimp only [visitedPeg_s96] at hv
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hv
+    obtain ⟨hud_ne, t0, ht0_mem, ht0_eq⟩ := hv
+    have ht0_le : t0 ≤ L := Nat.lt_succ_iff.mp (List.mem_range.mp ht0_mem)
+    simp only [ht0_le, dite_true, decide_eq_true_eq] at ht0_eq
+    have hind : ∀ t : Nat, (ht : t ≤ L) → W.stateAt t ht d = r →
+        ∃ s : Fin L, W.stateAt s.val (Nat.le_of_lt s.isLt) d ≠ r ∧ W.stateAt (s.val + 1) s.isLt d = r := by
+      intro t
+      induction t with
+      | zero => intro _ h0; rw [W.stateAt_zero] at h0; exact absurd h0 hud_ne
+      | succ t' iht =>
+          intro ht hsucc
+          by_cases hprev : W.stateAt t' (Nat.le_of_succ_le ht) d = r
+          · exact iht (Nat.le_of_succ_le ht) hprev
+          · exact ⟨⟨t', ht⟩, hprev, hsucc⟩
+    exact hind t0 ht0_le ht0_eq
+  let Tpegs := (List.finRange p).filter (fun r => decide (r ≠ a ∧ r ≠ b))
+  let pairs : List (Fin p × Fin n) :=
+    Tpegs.flatMap (fun r => ((List.finRange n).filter (fun d => visitedPeg_s96 W r d)).map (fun d => (r, d)))
+  have hpairs_len : pairs.length = (Tpegs.map (auxTrafficCount_s96 W)).sum := by
+    dsimp only [pairs, auxTrafficCount_s96]
+    have hfm : ∀ (l : List (Fin p)),
+        (l.flatMap (fun r => ((List.finRange n).filter (fun d => visitedPeg_s96 W r d)).map (fun d => (r, d)))).length =
+        (l.map (fun r => ((List.finRange n).filter (fun d => visitedPeg_s96 W r d)).length)).sum := by
+      intro l
+      induction l with
+      | nil => rfl
+      | cons r rs ihr => simp [List.flatMap_cons, List.length_append, ihr]
+    exact hfm Tpegs
+  have hpairs_nd : pairs.Nodup := by
+    dsimp only [pairs]
+    have hT_nd : Tpegs.Nodup := nodup_filter_fin _ _ (List.nodup_finRange p)
+    have hfm_nd : ∀ (l : List (Fin p)), l.Nodup →
+        (l.flatMap (fun r => ((List.finRange n).filter (fun d => visitedPeg_s96 W r d)).map (fun d => (r, d)))).Nodup := by
+      intro l
+      induction l with
+      | nil => intro _; exact List.nodup_nil
+      | cons r rs ihr =>
+          intro hnd_l
+          have hcons := List.nodup_cons.mp hnd_l
+          simp only [List.flatMap_cons]
+          apply List.nodup_append.mpr
+          refine ⟨?_, ihr hcons.2, ?_⟩
+          · have hsub_nd := nodup_filter_fin (fun d => visitedPeg_s96 W r d) (List.finRange n) (List.nodup_finRange n)
+            have hinj : ∀ (ds : List (Fin n)), ds.Nodup → (ds.map (fun d => (r, d))).Nodup := by
+              intro ds
+              induction ds with
+              | nil => intro _; exact List.nodup_nil
+              | cons d rest ihd =>
+                  intro hnd_d
+                  have hc := List.nodup_cons.mp hnd_d
+                  refine List.nodup_cons.mpr ⟨?_, ihd hc.2⟩
+                  intro hm
+                  obtain ⟨d', hd', heq⟩ := List.mem_map.mp hm
+                  exact hc.1 ((Prod.mk.inj heq).2 ▸ hd')
+            exact hinj _ hsub_nd
+          · intro x hx1 y hy2 heq
+            subst heq
+            obtain ⟨d1, _, h1⟩ := List.mem_map.mp hx1
+            obtain ⟨r2, hr2, h2⟩ := List.mem_flatMap.mp hy2
+            obtain ⟨d2, _, h2'⟩ := List.mem_map.mp h2
+            have hr_eq : r = r2 := (Prod.mk.inj (h1.trans h2'.symm)).1
+            exact hcons.1 (hr_eq ▸ hr2)
+    exact hfm_nd Tpegs hT_nd
+  have hpairs_vis : ∀ x ∈ pairs, visitedPeg_s96 W x.1 x.2 = true := by
+    intro x hx
+    obtain ⟨r, _, h1⟩ := List.mem_flatMap.mp hx
+    obtain ⟨d, hd, h2⟩ := List.mem_map.mp h1
+    rw [← h2]
+    exact (List.mem_filter.mp hd).2
+  by_cases hL0 : L = 0
+  · have h0 : pairs = [] := by
+      cases hp : pairs with
+      | nil => rfl
+      | cons x _ =>
+          have hv := hpairs_vis x (by rw [hp]; exact List.mem_cons_self ..)
+          obtain ⟨t, _⟩ := hex_entry x.1 x.2 hv
+          have := t.isLt; omega
+    rw [← hpairs_len, h0]; simp
+  · have hLpos : 0 < L := by omega
+    let f : Fin p × Fin n → Fin L := fun x =>
+      if h : visitedPeg_s96 W x.1 x.2 = true then Classical.choose (hex_entry x.1 x.2 h)
+      else ⟨0, hLpos⟩
+    have hf_inj : ∀ x ∈ pairs, ∀ y ∈ pairs, f x = f y → x = y := by
+        intro x hx y hy heq
+        have hvx := hpairs_vis x hx
+        have hvy := hpairs_vis y hy
+        dsimp only [f] at heq
+        simp only [hvx, hvy, dite_true] at heq
+        have hpx := Classical.choose_spec (hex_entry x.1 x.2 hvx)
+        have hpy := Classical.choose_spec (hex_entry y.1 y.2 hvy)
+        let t := Classical.choose (hex_entry x.1 x.2 hvx)
+        rw [← heq] at hpy
+        have hadj := W.stateAt_step t.val t.isLt
+        have hx_ne : W.stateAt t.val (Nat.le_of_lt t.isLt) x.2 ≠ W.stateAt (t.val + 1) t.isLt x.2 := by
+          rw [hpx.2]; exact hpx.1
+        have hy_ne : W.stateAt t.val (Nat.le_of_lt t.isLt) y.2 ≠ W.stateAt (t.val + 1) t.isLt y.2 := by
+          rw [hpy.2]; exact hpy.1
+        have hd_eq : x.2 = y.2 := Classical.byContradiction fun hne =>
+          hy_ne ((hanoiAdj_unique_disc hadj hx_ne).1 y.2 (Ne.symm hne))
+        have hr_eq : x.1 = y.1 := hpx.2.symm.trans ((congrArg (W.stateAt (t.val + 1) t.isLt) hd_eq).trans hpy.2)
+        exact Prod.ext hr_eq hd_eq
+    have hmap_nd : (pairs.map f).Nodup := by
+        have hgen : ∀ (l : List (Fin p × Fin n)), l.Nodup →
+            (∀ x ∈ l, ∀ y ∈ l, f x = f y → x = y) → (l.map f).Nodup := by
+          intro l
+          induction l with
+          | nil => intro _ _; exact List.nodup_nil
+          | cons x xs ihx =>
+              intro hnd_l hinj
+              have hcons := List.nodup_cons.mp hnd_l
+              refine List.nodup_cons.mpr ⟨?_, ihx hcons.2 (fun a ha b hb => hinj a (List.mem_cons_of_mem x ha) b (List.mem_cons_of_mem x hb))⟩
+              intro hm
+              obtain ⟨y, hy, hfy⟩ := List.mem_map.mp hm
+              have hxy := hinj x (List.mem_cons_self ..) y (List.mem_cons_of_mem x hy) hfy.symm
+              exact hcons.1 (hxy ▸ hy)
+        exact hgen pairs hpairs_nd hf_inj
+    have hle := nodup_length_le_of_subset (pairs.map f) (List.finRange L) hmap_nd
+        (fun _ _ => List.mem_finRange _)
+    rw [List.length_map, List.length_finRange, hpairs_len] at hle
+    exact hle
+
+/-- **Headline 14 (`v54.0.0`) — Universal `(p - 1)`-Peg Multivariate Traffic-Projection Dual (ALL `p ≥ 4, n ≥ 0`)**:
+    Given ANY monotone `(p - 1)`-peg half-walk lower bound `fPrev` and ANY walk `W` on `H_p^n` from an
+    ARBITRARY state `s = (E_0, ..., E_{p-1})` to `T_{a,b}^n`, the auxiliary-peg traffic vector
+    `k r = |W_r(W)|` simultaneously satisfies `∑_{r ∈ T} k r ≤ L` AND for EVERY `r ∈ T`:
+    `k r + fPrev (|E_a(s)| - k r) + fPrev (|E_b(s)| - k r) ≤ L`. -/
+theorem hanoi_multipeg_traffic_dual_all_p_s96 {p n L : Nat} (hp : 4 ≤ p)
+    (fPrev : Nat → Nat) (hf_mono : ∀ x y : Nat, x ≤ y → fPrev x ≤ fPrev y)
+    (hf_lb : ∀ (m L' : Nat) (a' b' : Fin (p - 1)) (v' : State (p - 1) m), a' ≠ b' →
+      (∀ i : Fin m, v' i ≠ a' ∧ v' i ≠ b') →
+      WalkData (HanoiAdj (p := p - 1) (n := m)) (extState a') v' L' →
+      fPrev m ≤ L')
+    (a b : Fin p) (hab : a ≠ b) (s v : State p n)
+    (hv : ∀ i : Fin n, v i ≠ a ∧ v i ≠ b)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) s v L) :
+    ∃ k : Fin p → Nat,
+      (((List.finRange p).filter (fun r => decide (r ≠ a ∧ r ≠ b))).map k).sum ≤ L ∧
+      ∀ r : Fin p, r ≠ a → r ≠ b →
+        k r + fPrev (pegCard_s96 s a - k r) + fPrev (pegCard_s96 s b - k r) ≤ L := by
+  refine ⟨auxTrafficCount_s96 W, aux_peg_traffic_sum_le_len_s96 W a b, ?_⟩
+  intro r hra hrb
+  let Wr := (List.finRange n).filter (fun d => visitedPeg_s96 W r d)
+  let Ea_av := (List.finRange n).filter (fun d => decide (s d = a) && !visitedPeg_s96 W r d)
+  let Eb_av := (List.finRange n).filter (fun d => decide (s d = b) && !visitedPeg_s96 W r d)
+  have hWr_moves : Wr.length ≤ (Wr.map (countDiscMoves W)).sum := by
+    have h1 : ∀ d ∈ Wr, 1 ≤ countDiscMoves W d := by
+      intro d hd
+      have hvis := (List.mem_filter.mp hd).2
+      dsimp only [visitedPeg_s96] at hvis
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hvis
+      obtain ⟨hsd_ne, t0, ht0_mem, ht0_eq⟩ := hvis
+      have ht0_le : t0 ≤ L := Nat.lt_succ_iff.mp (List.mem_range.mp ht0_mem)
+      simp only [ht0_le, dite_true, decide_eq_true_eq] at ht0_eq
+      apply Classical.byContradiction; intro h0
+      have hcnt0 : countDiscMoves W d = 0 := by omega
+      have hstay : ∀ {u1 v1 : State p n} {k1 : Nat} (W1 : WalkData (HanoiAdj (p := p) (n := n)) u1 v1 k1),
+          countDiscMoves W1 d = 0 → ∀ (t : Nat) (ht : t ≤ k1), W1.stateAt t ht d = u1 d := by
+        intro u1 v1 k1 W1
+        induction W1 with
+        | nil u1 => intro _ t ht; have ht0 : t = 0 := (by omega); subst ht0; rfl
+        | @cons u2 w2 v2 k2 hadj rest ihr =>
+            intro hcm t ht
+            have hcm' : stepMoves u2 w2 d + countDiscMoves rest d = 0 := hcm
+            have hstep0 : stepMoves u2 w2 d = 0 := by omega
+            have hrest0 : countDiscMoves rest d = 0 := by omega
+            have hsame : u2 d = w2 d := by
+              dsimp only [stepMoves] at hstep0
+              by_cases h : u2 d = w2 d
+              · exact h
+              · simp [h] at hstep0
+            cases t with
+            | zero => rfl
+            | succ t' =>
+                have hr := ihr hrest0 t' (Nat.le_of_succ_le_succ ht)
+                exact hr.trans hsame.symm
+      have heq := hstay W hcnt0 t0 ht0_le
+      rw [heq] at ht0_eq
+      exact hsd_ne ht0_eq
+    have hsum_ge : ∀ (l : List (Fin n)), (∀ x ∈ l, 1 ≤ countDiscMoves W x) → l.length ≤ (l.map (countDiscMoves W)).sum := by
+      intro l
+      induction l with
+      | nil => intro _; simp
+      | cons x xs ihx =>
+          intro h
+          have h1' := h x (List.mem_cons_self ..)
+          have h2' := ihx (fun y hy => h y (List.mem_cons_of_mem x hy))
+          simp only [List.length_cons, List.map_cons, List.sum_cons]; omega
+    exact hsum_ge Wr h1
+  have hEa_lb : fPrev Ea_av.length ≤ (Ea_av.map (countDiscMoves W)).sum := by
+    have hord : ∀ (i j : Nat) (hi : i < Ea_av.length) (hj : j < Ea_av.length), i < j → (Ea_av[i]'hi).val < (Ea_av[j]'hj).val :=
+      sorted_filter_fin_s83 _ (List.finRange n) (fun _ _ _ _ h => by simp [h])
+    let res := restrictWalk_s83 Ea_av hord W
+    have hav : WalkAvoidsPeg_s83 r res.2.1 := by
+      apply res.2.2.2 r
+      intro t ht d hd heq
+      have hprop := (List.mem_filter.mp hd).2
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hprop
+      have hvis : visitedPeg_s96 W r d = true := by
+        dsimp only [visitedPeg_s96]
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true]
+        exact ⟨by rw [hprop.1]; exact hra.symm, t, List.mem_range.mpr (Nat.lt_succ_of_le ht), by simp [ht, heq]⟩
+      rw [hvis] at hprop; cases hprop.2
+    let Wp := projAvoidPegWalk_s83 (by omega : 2 ≤ p) r res.2.1 hav
+    let a' := dropPeg_s83 (by omega : 2 ≤ p) r a
+    let b' := dropPeg_s83 (by omega : 2 ≤ p) r b
+    have hab' : a' ≠ b' := fun e => hab (dropPeg_inj_s83 (by omega) r a b hra.symm hrb.symm e)
+    have hst : projState_s83 (by omega : 2 ≤ p) r (restrictState_s83 Ea_av s) = extState a' := funext fun i => by
+      dsimp only [projState_s83, restrictState_s83, extState, a']
+      have hprop := (List.mem_filter.mp (List.getElem_mem i.isLt)).2
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hprop
+      rw [hprop.1]
+    have hend : ∀ i : Fin Ea_av.length,
+        projState_s83 (by omega : 2 ≤ p) r (restrictState_s83 Ea_av v) i ≠ a' ∧
+        projState_s83 (by omega : 2 ≤ p) r (restrictState_s83 Ea_av v) i ≠ b' := fun i => by
+      dsimp only [projState_s83, restrictState_s83, a', b']
+      have hvr : v (Ea_av[i.val]'i.isLt) ≠ r := by
+        have hprop := (List.mem_filter.mp (List.getElem_mem i.isLt)).2
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hprop
+        intro heq
+        have hvis : visitedPeg_s96 W r (Ea_av[i.val]'i.isLt) = true := by
+          dsimp only [visitedPeg_s96]
+          simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true]
+          exact ⟨by rw [hprop.1]; exact hra.symm, L, List.mem_range.mpr (Nat.lt_succ_self L), by simp [W.stateAt_len, heq]⟩
+        rw [hvis] at hprop; cases hprop.2
+      exact ⟨fun e => (hv _).1 (dropPeg_inj_s83 (by omega) r _ a hvr hra.symm e),
+             fun e => (hv _).2 (dropPeg_inj_s83 (by omega) r _ b hvr hrb.symm e)⟩
+    have hbd := hf_lb Ea_av.length res.1 a' b' _ hab' hend (Wp.castStart hst)
+    have hlen : res.1 = (Ea_av.map (countDiscMoves W)).sum := restrictWalk_len_eq_sum_s83 Ea_av hord W
+    omega
+  have hEb_lb : fPrev Eb_av.length ≤ (Eb_av.map (countDiscMoves W)).sum := by
+    have hord : ∀ (i j : Nat) (hi : i < Eb_av.length) (hj : j < Eb_av.length), i < j → (Eb_av[i]'hi).val < (Eb_av[j]'hj).val :=
+      sorted_filter_fin_s83 _ (List.finRange n) (fun _ _ _ _ h => by simp [h])
+    let res := restrictWalk_s83 Eb_av hord W
+    have hav : WalkAvoidsPeg_s83 r res.2.1 := by
+      apply res.2.2.2 r
+      intro t ht d hd heq
+      have hprop := (List.mem_filter.mp hd).2
+      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hprop
+      have hvis : visitedPeg_s96 W r d = true := by
+        dsimp only [visitedPeg_s96]
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true]
+        exact ⟨by rw [hprop.1]; exact hrb.symm, t, List.mem_range.mpr (Nat.lt_succ_of_le ht), by simp [ht, heq]⟩
+      rw [hvis] at hprop; cases hprop.2
+    let Wp := projAvoidPegWalk_s83 (by omega : 2 ≤ p) r res.2.1 hav
+    let a' := dropPeg_s83 (by omega : 2 ≤ p) r a
+    let b' := dropPeg_s83 (by omega : 2 ≤ p) r b
+    have hba' : b' ≠ a' := fun e => hab.symm (dropPeg_inj_s83 (by omega) r b a hrb.symm hra.symm e)
+    have hst : projState_s83 (by omega : 2 ≤ p) r (restrictState_s83 Eb_av s) = extState b' := funext fun i => by
+      dsimp only [projState_s83, restrictState_s83, extState, b']
+      have hprop := (List.mem_filter.mp (List.getElem_mem i.isLt)).2
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hprop
+      rw [hprop.1]
+    have hend : ∀ i : Fin Eb_av.length,
+        projState_s83 (by omega : 2 ≤ p) r (restrictState_s83 Eb_av v) i ≠ b' ∧
+        projState_s83 (by omega : 2 ≤ p) r (restrictState_s83 Eb_av v) i ≠ a' := fun i => by
+      dsimp only [projState_s83, restrictState_s83, a', b']
+      have hvr : v (Eb_av[i.val]'i.isLt) ≠ r := by
+        have hprop := (List.mem_filter.mp (List.getElem_mem i.isLt)).2
+        simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hprop
+        intro heq
+        have hvis : visitedPeg_s96 W r (Eb_av[i.val]'i.isLt) = true := by
+          dsimp only [visitedPeg_s96]
+          simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true]
+          exact ⟨by rw [hprop.1]; exact hrb.symm, L, List.mem_range.mpr (Nat.lt_succ_self L), by simp [W.stateAt_len, heq]⟩
+        rw [hvis] at hprop; cases hprop.2
+      exact ⟨fun e => (hv _).2 (dropPeg_inj_s83 (by omega) r _ b hvr hrb.symm e),
+             fun e => (hv _).1 (dropPeg_inj_s83 (by omega) r _ a hvr hra.symm e)⟩
+    have hbd := hf_lb Eb_av.length res.1 b' a' _ hba' hend (Wp.castStart hst)
+    have hlen : res.1 = (Eb_av.map (countDiscMoves W)).sum := restrictWalk_len_eq_sum_s83 Eb_av hord W
+    omega
+  have hsz_split : ∀ (q : Fin p),
+      pegCard_s96 s q ≤ ((List.finRange n).filter (fun d => decide (s d = q) && !visitedPeg_s96 W r d)).length + Wr.length := by
+    intro q
+    dsimp only [pegCard_s96, Wr]
+    have h1 : ∀ (l : List (Fin n)),
+        (l.filter (fun d => decide (s d = q))).length ≤
+        (l.filter (fun d => decide (s d = q) && !visitedPeg_s96 W r d)).length +
+        (l.filter (fun d => visitedPeg_s96 W r d)).length := by
+      intro l
+      induction l with
+      | nil => simp
+      | cons x xs ihx =>
+          cases hvx : visitedPeg_s96 W r x <;> by_cases hsq : s x = q <;>
+            simp [hvx, hsq] <;> omega
+    exact h1 (List.finRange n)
+  have hfa_mono : fPrev (pegCard_s96 s a - Wr.length) ≤ fPrev Ea_av.length :=
+    hf_mono _ _ (by have := hsz_split a; dsimp only [Ea_av]; omega)
+  have hfb_mono : fPrev (pegCard_s96 s b - Wr.length) ≤ fPrev Eb_av.length :=
+    hf_mono _ _ (by have := hsz_split b; dsimp only [Eb_av]; omega)
+  have hdisj_sum : (Wr.map (countDiscMoves W)).sum + (Ea_av.map (countDiscMoves W)).sum +
+      (Eb_av.map (countDiscMoves W)).sum ≤ L := by
+    have h1 : ∀ (l : List (Fin n)),
+        ((l.filter (fun d => visitedPeg_s96 W r d)).map (countDiscMoves W)).sum +
+        ((l.filter (fun d => decide (s d = a) && !visitedPeg_s96 W r d)).map (countDiscMoves W)).sum +
+        ((l.filter (fun d => decide (s d = b) && !visitedPeg_s96 W r d)).map (countDiscMoves W)).sum ≤
+        (l.map (countDiscMoves W)).sum := by
+      intro l
+      induction l with
+      | nil => simp
+      | cons x xs ihx =>
+          cases hvx : visitedPeg_s96 W r x
+          · by_cases hsa : s x = a
+            · rw [List.filter_cons, List.filter_cons, List.filter_cons]
+              simp only [hvx, hsa, hab, decide_true, decide_false, Bool.not_false, Bool.and_true,
+                Bool.false_eq_true, ite_true, ite_false, List.map_cons, List.sum_cons]
+              omega
+            · by_cases hsb : s x = b
+              · rw [List.filter_cons, List.filter_cons, List.filter_cons]
+                simp only [hvx, hsb, hab.symm, decide_true, decide_false, Bool.not_false, Bool.and_true,
+                  Bool.false_eq_true, ite_true, ite_false, List.map_cons, List.sum_cons]
+                omega
+              · simp only [List.filter_cons, hvx, hsa, hsb, decide_false, Bool.not_false,
+                  Bool.false_and, Bool.false_eq_true, ite_false, List.map_cons, List.sum_cons]
+                omega
+          · simp only [List.filter_cons, hvx, Bool.not_true, Bool.and_false, Bool.false_eq_true,
+              ite_true, ite_false, List.map_cons, List.sum_cons]
+            omega
+    have hs := h1 (List.finRange n)
+    rw [countDiscMoves_sum_eq_len W] at hs
+    exact hs
+  change Wr.length + fPrev (pegCard_s96 s a - Wr.length) + fPrev (pegCard_s96 s b - Wr.length) ≤ L
+  omega
+
+/-- Monotonicity of `disjointHalf_s96 p` in `n`. -/
+theorem disjointHalf_mono_s96 {p : Nat} (_hp : 3 ≤ p) :
+    ∀ x y : Nat, x ≤ y → disjointHalf_s96 p x ≤ disjointHalf_s96 p y := by
+  have hstep : ∀ B n : Nat, n ≤ B → disjointHalf_s96 p n ≤ disjointHalf_s96 p (n + 1) := by
+    intro B
+    induction B with
+    | zero => intro n hn; have hn0 : n = 0 := (by omega); subst hn0; exact Nat.zero_le _
+    | succ B' ihB =>
+        intro n hn
+        cases n with
+        | zero => exact Nat.zero_le _
+        | succ m =>
+            have hmono_le : ∀ x y : Nat, x ≤ y → y ≤ m + 1 → disjointHalf_s96 p x ≤ disjointHalf_s96 p y := by
+              intro x y hxy hy
+              induction y with
+              | zero => have hx0 : x = 0 := (by omega); subst hx0; exact Nat.le_refl _
+              | succ y' ihy =>
+                  by_cases hxe : x = y' + 1
+                  · subst hxe; exact Nat.le_refl _
+                  · exact Nat.le_trans (ihy (by omega) (by omega)) (ihB y' (by omega))
+            have hfull_mono : ∀ x y : Nat, x ≤ y → y ≤ m + 1 → disjointFull_s96 p x ≤ disjointFull_s96 p y := by
+              intro x y hxy hy
+              cases x with
+              | zero => exact Nat.zero_le _
+              | succ x' =>
+                  cases y with
+                  | zero => omega
+                  | succ y' =>
+                      dsimp only [disjointFull_s96]
+                      have := hmono_le x' y' (by omega) (by omega)
+                      omega
+            have hmsp_mono : ∀ (t x y : Nat), x ≤ y → y ≤ m + 1 →
+                minSumParts_s96 (disjointFull_s96 p) t x ≤ minSumParts_s96 (disjointFull_s96 p) t y := by
+              intro t
+              induction t with
+              | zero => intro _ _ _ _; exact Nat.le_refl 0
+              | succ t' iht =>
+                  cases t' with
+                  | zero => intro x y hxy hy; exact hfull_mono x y hxy hy
+                  | succ t'' =>
+                      intro x y hxy hy
+                      dsimp only [minSumParts_s96]
+                      apply le_foldl_min_s96 (List.range (y + 1)) _ _ _
+                      · have h0 := foldl_min_le_acc_s96 (List.range (x + 1))
+                          (fun b => disjointFull_s96 p b + minSumParts_s96 (disjointFull_s96 p) (t'' + 1) (x - b))
+                          (disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (t'' + 1) x)
+                        have h1 := iht x y hxy hy
+                        omega
+                      · intro b hb
+                        have hby : b ≤ y := Nat.lt_succ_iff.mp (List.mem_range.mp hb)
+                        by_cases hbx : b ≤ x
+                        · have hmem := foldl_min_le_of_mem_s96 (List.range (x + 1))
+                            (fun b' => disjointFull_s96 p b' + minSumParts_s96 (disjointFull_s96 p) (t'' + 1) (x - b'))
+                            (disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (t'' + 1) x)
+                            (List.mem_range.mpr (by omega : b < x + 1))
+                          have h1 := iht (x - b) (y - b) (by omega) (by omega)
+                          omega
+                        · have hmem := foldl_min_le_of_mem_s96 (List.range (x + 1))
+                            (fun b' => disjointFull_s96 p b' + minSumParts_s96 (disjointFull_s96 p) (t'' + 1) (x - b'))
+                            (disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (t'' + 1) x)
+                            (List.mem_range.mpr (Nat.lt_succ_self x))
+                          have h1 := hfull_mono x b (by omega) (by omega)
+                          have h2 : minSumParts_s96 (disjointFull_s96 p) (t'' + 1) (x - x) = 0 := by
+                            rw [Nat.sub_self]
+                            have hz : ∀ u : Nat, minSumParts_s96 (disjointFull_s96 p) u 0 = 0 := by
+                              intro u; induction u with
+                              | zero => rfl
+                              | succ u' ihu =>
+                                  cases u' with
+                                  | zero => rfl
+                                  | succ u'' =>
+                                      have hle : minSumParts_s96 (disjointFull_s96 p) (u'' + 2) 0 ≤
+                                          disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (u'' + 1) 0 :=
+                                        foldl_min_le_acc_s96 (List.range 1)
+                                          (fun b' => disjointFull_s96 p b' + minSumParts_s96 (disjointFull_s96 p) (u'' + 1) (0 - b'))
+                                          (disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (u'' + 1) 0)
+                                      rw [ihu] at hle; dsimp only [disjointFull_s96] at hle; simp only [Nat.add_zero] at hle; exact Nat.eq_zero_of_le_zero hle
+                            exact hz (t'' + 1)
+                          omega
+            rw [disjointHalf_succ_s96 p m, disjointHalf_succ_s96 p (m + 1)]
+            by_cases hp3 : p ≤ 3
+            · simp only [hp3, ite_true]
+              have h1 := hfull_mono m (m + 1) (Nat.le_succ m) (Nat.le_refl _)
+              have h2 := hmono_le m (m + 1) (Nat.le_succ m) (Nat.le_refl _)
+              omega
+            · simp only [hp3, ite_false]
+              have hfold : (List.range (m + 1)).foldl
+                  (fun acc a => min acc (disjointFull_s96 p a + disjointHalf_s96 p a +
+                    minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a)))
+                  (disjointFull_s96 p 0 + disjointHalf_s96 p 0 +
+                    minSumParts_s96 (disjointFull_s96 p) (p - 3) m) ≤
+                  (List.range (m + 2)).foldl
+                  (fun acc a => min acc (disjointFull_s96 p a + disjointHalf_s96 p a +
+                    minSumParts_s96 (disjointFull_s96 p) (p - 3) (m + 1 - a)))
+                  (disjointFull_s96 p 0 + disjointHalf_s96 p 0 +
+                    minSumParts_s96 (disjointFull_s96 p) (p - 3) (m + 1)) := by
+                apply le_foldl_min_s96 (List.range (m + 2)) _ _ _
+                · have h0 := foldl_min_le_acc_s96 (List.range (m + 1))
+                    (fun a => disjointFull_s96 p a + disjointHalf_s96 p a + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a))
+                    (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m)
+                  have h1 := hmsp_mono (p - 3) m (m + 1) (Nat.le_succ m) (Nat.le_refl _)
+                  omega
+                · intro a ha
+                  have ham1 : a ≤ m + 1 := Nat.lt_succ_iff.mp (List.mem_range.mp ha)
+                  by_cases ham : a ≤ m
+                  · have hmem := foldl_min_le_of_mem_s96 (List.range (m + 1))
+                      (fun a' => disjointFull_s96 p a' + disjointHalf_s96 p a' + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a'))
+                      (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m)
+                      (List.mem_range.mpr (by omega : a < m + 1))
+                    have h1 := hmsp_mono (p - 3) (m - a) (m + 1 - a) (by omega) (by omega)
+                    omega
+                  · have haeq : a = m + 1 := by omega
+                    subst haeq
+                    have hmem := foldl_min_le_of_mem_s96 (List.range (m + 1))
+                      (fun a' => disjointFull_s96 p a' + disjointHalf_s96 p a' + minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - a'))
+                      (disjointFull_s96 p 0 + disjointHalf_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (p - 3) m)
+                      (List.mem_range.mpr (Nat.lt_succ_self m))
+                    have h1 := hfull_mono m (m + 1) (Nat.le_succ m) (Nat.le_refl _)
+                    have h2 := hmono_le m (m + 1) (Nat.le_succ m) (Nat.le_refl _)
+                    have hz : minSumParts_s96 (disjointFull_s96 p) (p - 3) (m - m) = 0 := by
+                      rw [Nat.sub_self]
+                      have hz0 : ∀ u : Nat, minSumParts_s96 (disjointFull_s96 p) u 0 = 0 := by
+                        intro u; induction u with
+                        | zero => rfl
+                        | succ u' ihu =>
+                            cases u' with
+                            | zero => rfl
+                            | succ u'' =>
+                                have hle : minSumParts_s96 (disjointFull_s96 p) (u'' + 2) 0 ≤
+                                    disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (u'' + 1) 0 :=
+                                  foldl_min_le_acc_s96 (List.range 1)
+                                    (fun b' => disjointFull_s96 p b' + minSumParts_s96 (disjointFull_s96 p) (u'' + 1) (0 - b'))
+                                    (disjointFull_s96 p 0 + minSumParts_s96 (disjointFull_s96 p) (u'' + 1) 0)
+                                rw [ihu] at hle; dsimp only [disjointFull_s96] at hle; simp only [Nat.add_zero] at hle; exact Nat.eq_zero_of_le_zero hle
+                      exact hz0 (p - 3)
+                    omega
+              exact Nat.add_le_add_left hfold 1
+  intro x y hxy
+  induction y with
+  | zero => have hx0 : x = 0 := (by omega); subst hx0; exact Nat.le_refl _
+  | succ y' ihy =>
+      by_cases hxe : x = y' + 1
+      · subst hxe; exact Nat.le_refl _
+      · exact Nat.le_trans (ihy (by omega)) (hstep y' y' (Nat.le_refl y'))
+
+/-- **Headline 15 (`v54.0.0`) — Unified Closed-Form Multivariate Dual Theorem on ALL `p` Pegs (ALL `p ≥ 4, n ≥ 0`)**:
+    For EVERY `p ≥ 4`, EVERY `n ≥ 0`, EVERY state `s = (E_0, ..., E_{p-1}) ∈ H_p^n`, and EVERY walk
+    `W : s → v ∈ T_{a,b}^n` of length `L`, simultaneously certifies ALL THREE closed-form multivariate bounds:
+    1. Depth-coupled 1-Lipschitz multi-peg bound `Ψ₂^depth(s; {a, b}) ≤ L`,
+    2. Disjoint-disc multi-peg partition bound `D_p^half(|E_a(s)|) + D_p^half(|E_b(s)|) ≤ L`,
+    3. Auxiliary-peg traffic-conservation dual `∃ k : Fin p → Nat, ∑_{r ∈ T} k r ≤ L ∧ ∀ r ∈ T, k r + D_{p-1}^half(|E_a| - k r) + D_{p-1}^half(|E_b| - k r) ≤ L`. -/
+theorem hanoi_multipeg_unified_dual_all_p_s96 {p n L : Nat} (hp : 4 ≤ p)
+    (a b : Fin p) (hab : a ≠ b) (s v : State p n)
+    (hv : ∀ i : Fin n, v i ≠ a ∧ v i ≠ b)
+    (W : WalkData (HanoiAdj (p := p) (n := n)) s v L) :
+    psi2Depth_s96 (fun r => decide (r = a ∨ r = b)) s ≤ L ∧
+    disjointHalf_s96 p (pegCard_s96 s a) + disjointHalf_s96 p (pegCard_s96 s b) ≤ L ∧
+    ∃ k : Fin p → Nat,
+      (((List.finRange p).filter (fun r => decide (r ≠ a ∧ r ≠ b))).map k).sum ≤ L ∧
+      ∀ r : Fin p, r ≠ a → r ≠ b →
+        k r + disjointHalf_s96 (p - 1) (pegCard_s96 s a - k r) +
+          disjointHalf_s96 (p - 1) (pegCard_s96 s b - k r) ≤ L := by
+  have hT : ∃ r : Fin p, decide (r = a ∨ r = b) = false := by
+    have h3 : ∃ r : Fin p, r ≠ a ∧ r ≠ b := by
+      by_cases h0 : (⟨0, by omega⟩ : Fin p) ≠ a ∧ (⟨0, by omega⟩ : Fin p) ≠ b
+      · exact ⟨⟨0, by omega⟩, h0⟩
+      · by_cases h1 : (⟨1, by omega⟩ : Fin p) ≠ a ∧ (⟨1, by omega⟩ : Fin p) ≠ b
+        · exact ⟨⟨1, by omega⟩, h1⟩
+        · refine ⟨⟨2, by omega⟩, ?_, ?_⟩ <;> intro e <;>
+            (have := congrArg Fin.val e; dsimp only at this
+             have h0' : a.val = 0 ∨ b.val = 0 := Classical.byContradiction fun h =>
+               h0 ⟨fun ex => h (Or.inl (congrArg Fin.val ex).symm), fun ey => h (Or.inr (congrArg Fin.val ey).symm)⟩
+             have h1' : a.val = 1 ∨ b.val = 1 := Classical.byContradiction fun h =>
+               h1 ⟨fun ex => h (Or.inl (congrArg Fin.val ex).symm), fun ey => h (Or.inr (congrArg Fin.val ey).symm)⟩
+             omega)
+    obtain ⟨r, hra, hrb⟩ := h3
+    exact ⟨r, by simp [hra, hrb]⟩
+  refine ⟨?_, ?_, ?_⟩
+  · exact hanoi_dist_to_avoid_ge_psi2Depth_s96 (fun r => decide (r = a ∨ r = b)) hT s v
+      (fun i => by simp [(hv i).1, (hv i).2]) (walkData_toWalk_s96 W)
+  · exact hanoi_dist_to_avoid_ge_sum_disjointDual_s96 (by omega) a b hab s v hv W
+  · exact hanoi_multipeg_traffic_dual_all_p_s96 hp (disjointHalf_s96 (p - 1))
+      (disjointHalf_mono_s96 (by omega))
+      (fun m L' a' b' v' hab' hv' W' => hanoi_p_half_ge_disjointDual_s96 (by omega) a' b' hab' v' hv' W')
+      a b hab s v hv W
+
 end HanoiSierpinski

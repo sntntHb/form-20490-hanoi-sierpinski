@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact Quartic Frame-Stewart d(H_5^21)=127, All-p Slope-64n FS Engine, Exact rad(H_5^7)=13 & rad(H_4^8)=24, & 8n^2 Exact chi_d (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Multivariate Multi-Peg Dual Potentials, Exact Quartic d(H_5^21)=127, All-p Slope-64n FS Engine, Complete 4-Peg FS, & 8n^2 Exact chi_d (FORM-20490)"
 type: software
 authors:
   - family-names: "Takeyama"
     given-names: "Keito"
-version: "53.0.0"
+version: "54.0.0"
 date-released: "2026-12-23"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25550806"
@@ -17,6 +17,9 @@ keywords:
   - "domination number"
   - "chromatic number"
   - "graph theory"
+  - "metric dimension"
+  - "dominator chromatic number"
+  - "Frame-Stewart"
   - "Lean 4"
   - "formal verification"
   - "FORM-20490"

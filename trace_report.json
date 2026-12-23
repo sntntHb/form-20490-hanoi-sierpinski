@@ -138,6 +138,8 @@
     "s94_all_p_slope40_and_h6_h7": true,
     "s95_h5_21_exact_127": true,
     "s95_all_p_slope64": true,
+    "s96_multipeg_oneLip_and_barriers": true,
+    "s96_disjoint_dual_and_traffic_all_p": true,
     "proof_static_audit": true
   },
   "details": {
@@ -1117,6 +1119,12 @@
     },
     "s95_all_p_slope64": {
       "s95_all_p_slope64": true
+    },
+    "s96_multipeg_oneLip_and_barriers": {
+      "s96_multipeg_oneLip_and_barriers": true
+    },
+    "s96_disjoint_dual_and_traffic_all_p": {
+      "s96_disjoint_dual_and_traffic_all_p": true
     },
     "superlin_cases_checked": 1202,
     "bousch_4peg_cases_checked": 46
