@@ -1,10 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this Lean 4 formalization or adversarial trace verifier, please cite it using these metadata."
-title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Visit-q0 Cap-2 Theorem, H_5^21 >= 125 (98.43%), All-p Slope-40n FS Engine, Exact rad(H_5^7)=13 & rad(H_4^8)=24, & 8n^2 Exact chi_d (FORM-20490)"
+title: "Formal Lean 4.36.0 Proofs for Hanoi and Sierpinski Graphs: Exact Quartic Frame-Stewart d(H_5^21)=127, All-p Slope-64n FS Engine, Exact rad(H_5^7)=13 & rad(H_4^8)=24, & 8n^2 Exact chi_d (FORM-20490)"
 type: software
 authors:
-  - alias: "sntntHb"
-version: "52.0.0"
+  - family-names: "Takeyama"
+    given-names: "Keito"
+version: "53.0.0"
 date-released: "2026-12-23"
 repository-code: "https://github.com/sntntHb/form-20490-hanoi-sierpinski"
 doi: "10.5281/zenodo.25543831"

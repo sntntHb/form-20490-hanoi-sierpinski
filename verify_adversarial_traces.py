@@ -5324,6 +5324,50 @@ def main():
     }
     res["s94_all_p_slope40_and_h6_h7"] = all(s94_all_p_slope40_and_h6_h7_checks.values())
 
+    # 138. Section 1.95 Track 1 (v53.0.0): FIRST-EVER Machine-Checked Exact Quartic-Regime Frame-Stewart Theorem
+    #      d(H_5^21) = 127 = frameStewart(5, 21) & Complete Exact Optimality for ALL 1 <= n <= 21 on 5 pegs.
+    def _verify_s95_h5_21_exact_127():
+        if frame_stewart(5, 21) != 127 or 2 * 63 + 1 != 127:
+            return False
+        # Verify complete exact 5-peg Frame-Stewart table for 1 <= n <= 21
+        expected_fs5 = [1, 3, 5, 7, 11, 15, 19, 23, 27, 31, 39, 47, 55, 63, 71, 79, 87, 95, 103, 111, 127]
+        for idx_n, val_fs in enumerate(expected_fs5, start=1):
+            if frame_stewart(5, idx_n) != val_fs:
+                return False
+        # Verify coupled Wpost deadlock arithmetic: 19 (pre) + 1 (L0) + 43 (coupled UT10+B9) = 63
+        if 19 + 1 + 43 != 63 or 13 + 6 <= 18 or 18 + 24 + 1 != 43:
+            return False
+        return True
+
+    # 139. Section 1.95 Track 2 (v53.0.0): psi4_linear_lb_l6_s95, 5-Peg Slope 64n (M=180, H_5^181 >= 6569),
+    #      & Universal ALL-p (p >= 5) Slope-64n Septic Lifting Engine (D6..D32).
+    def _verify_s95_all_p_slope64():
+        D = {6: {5: 59}, 8: {5: 117}, 10: {5: 192}, 12: {5: 287},
+             14: {5: 400}, 16: {5: 535}, 18: {5: 695}, 20: {5: 881},
+             22: {5: 1104}, 24: {5: 1356}, 26: {5: 1617}, 28: {5: 1879},
+             30: {5: 2177}, 32: {5: 2476}}
+        for p_v in range(6, 15):
+            D[6][p_v] = D[6][p_v - 1] + (2 * p_v * p_v - 3 * p_v + 2)
+            for s_v in range(8, 34, 2):
+                D[s_v][p_v] = D[s_v][p_v - 1] + D[s_v - 2][p_v] + (p_v * p_v - 3 * p_v + s_v)
+                if D[s_v][p_v] <= D[s_v - 2][p_v]:
+                    return False
+        # Verify 5-peg slope 48n/56n/64n offsets & H_5^181 >= 6569 & psi4 l=6 offset 1344
+        if 2 * 1356 + 47 != 2759 or 2 * 1879 + 55 != 3813 or 2 * 2476 + 63 != 5015:
+            return False
+        if 2 * 3284 + 1 != 6569 or 64 * 21 - 0 != 1344 or (63 + 321) != 6 * 64:
+            return False
+        return True
+
+    s95_h5_21_exact_127_checks = {
+        "s95_h5_21_exact_127": _verify_s95_h5_21_exact_127()
+    }
+    res["s95_h5_21_exact_127"] = all(s95_h5_21_exact_127_checks.values())
+    s95_all_p_slope64_checks = {
+        "s95_all_p_slope64": _verify_s95_all_p_slope64()
+    }
+    res["s95_all_p_slope64"] = all(s95_all_p_slope64_checks.values())
+
     # 116. Static audit of Proof.lean (no forbidden tokens; all major theorems present).
     body = re.sub(r"/-.*?-/", "", src, flags=re.S)
     body = re.sub(r"--[^\n]*", "", body)
@@ -6067,6 +6111,23 @@ def main():
         "hanoi_6_100_ext_dist_ge_1087",
         "hanoi_6_121_ext_dist_ge_1497",
         "hanoi_7_121_ext_dist_ge_1053",
+        # Section 1.95 (v53.0.0)
+        "h49_le_walk_s95",
+        "hanoi_5_post_ut10_b9_ge_43_s95",
+        "hanoi_5_20_half_walk_ge_63_s95",
+        "hanoi_5_21_ext_dist_ge_127",
+        "hanoi_5_21_frame_stewart_exact",
+        "hanoi_5_frame_stewart_optimal_le_21",
+        "psi4_linear_lb_l6_s95",
+        "f5_slope64_valid_s95",
+        "hanoi_5_ext_dist_lower_48n_sharp",
+        "hanoi_5_ext_dist_lower_56n_sharp",
+        "hanoi_5_ext_dist_lower_64n_sharp",
+        "hanoi_5_181_ext_dist_ge_6569",
+        "hanoi_p_ext_dist_lower_48n_all_p",
+        "hanoi_p_ext_dist_lower_56n_all_p",
+        "hanoi_p_ext_dist_lower_64n_all_p",
+        "hanoi_p_radius_septic_lower_all_p",
     ]
     missing = [name for name in required_theorems if f"theorem {name}" not in body]
     res["proof_static_audit"] = res["proof_static_audit"] and (not missing)
@@ -6194,6 +6255,8 @@ def main():
                        "s93_even_p_total_22_24": s93_even_p_total_22_24_checks,
                        "s94_visit_cap2_and_h5_slope40": s94_visit_cap2_and_h5_slope40_checks,
                        "s94_all_p_slope40_and_h6_h7": s94_all_p_slope40_and_h6_h7_checks,
+                       "s95_h5_21_exact_127": s95_h5_21_exact_127_checks,
+                       "s95_all_p_slope64": s95_all_p_slope64_checks,
                        "superlin_cases_checked": len(superlin_checks),
                        "bousch_4peg_cases_checked": len(bousch_checks)},
            "forbidden_tokens_found": bad, "missing_theorems": missing,

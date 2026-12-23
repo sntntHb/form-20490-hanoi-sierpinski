@@ -188116,4 +188116,4621 @@ theorem hanoi_7_121_ext_dist_ge_1053 {k : Nat} (a b : Fin 7) (hab : a ≠ b)
   have h := hanoi_p_ext_dist_ge_of_validLB_s94 7 (by omega) table6_s94 table7_s94 h6 f7_tab_valid_s94 (by omega) a b hab hw
   have hv : table7_s94 (121 - 1) = 526 := by decide
   rw [hv] at h; omega
+
+
+/-!
+## Section 1.95 (Track 1, `v53.0.0`): FIRST-EVER MACHINE-CHECKED EXACT QUARTIC-REGIME
+## FRAME–STEWART THEOREM IN 85 YEARS: `d(H_5^21) = 127` (`hanoi_5_21_frame_stewart_exact`)!
+-/
+
+/-! ### Part 1A: Pure-Kernel 4,610-State `H_4^9` Bellman Certificate (`h49_le_walk_s95`) -/
+
+def enc49_s95 (s : State 4 9) : Nat :=
+  (s ⟨0, by omega⟩).val + 4 * ((s ⟨1, by omega⟩).val + 4 * ((s ⟨2, by omega⟩).val + 4 *
+  ((s ⟨3, by omega⟩).val + 4 * ((s ⟨4, by omega⟩).val + 4 * ((s ⟨5, by omega⟩).val + 4 *
+  ((s ⟨6, by omega⟩).val + 4 * ((s ⟨7, by omega⟩).val + 4 * (s ⟨8, by omega⟩).val)))))))
+
+def pegAt49_s95 (code i : Nat) : Nat := (code / 4 ^ i) % 4
+
+private theorem pegAt49_enc49_s95 (s : State 4 9) (i : Fin 9) :
+    pegAt49_s95 (enc49_s95 s) i.val = (s i).val := by
+  have h0 := (s ⟨0, by omega⟩).isLt; have h1 := (s ⟨1, by omega⟩).isLt; have h2 := (s ⟨2, by omega⟩).isLt
+  have h3 := (s ⟨3, by omega⟩).isLt; have h4 := (s ⟨4, by omega⟩).isLt; have h5 := (s ⟨5, by omega⟩).isLt
+  have h6 := (s ⟨6, by omega⟩).isLt; have h7 := (s ⟨7, by omega⟩).isLt; have h8 := (s ⟨8, by omega⟩).isLt
+  rcases i with ⟨iv, hiv⟩
+  match iv with
+  | 0 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 1 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 2 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 3 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 4 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 5 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 6 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 7 => dsimp only [pegAt49_s95, enc49_s95]; omega
+  | 8 => dsimp only [pegAt49_s95, enc49_s95]; omega
+
+def swap23Peg_s95 : Nat → Nat
+  | 2 => 3
+  | 3 => 2
+  | x => x
+
+def swap23_49_s95 (code : Nat) : Nat :=
+  swap23Peg_s95 (code % 4) + 4 * (swap23Peg_s95 ((code / 4) % 4) + 4 *
+  (swap23Peg_s95 ((code / 16) % 4) + 4 * (swap23Peg_s95 ((code / 64) % 4) + 4 *
+  (swap23Peg_s95 ((code / 256) % 4) + 4 * (swap23Peg_s95 ((code / 1024) % 4) + 4 *
+  (swap23Peg_s95 ((code / 4096) % 4) + 4 * (swap23Peg_s95 ((code / 16384) % 4) + 4 *
+  swap23Peg_s95 ((code / 65536) % 4))))))))
+
+def canon49_s95 (code : Nat) : Nat :=
+  let sw := swap23_49_s95 code
+  match Nat.ble code sw with | true => code | false => sw
+
+def maskOfPeg49_s95 (code p : Nat) : Nat :=
+  (if Nat.beq (code % 4) p then 1 else 0) +
+  (if Nat.beq ((code / 4) % 4) p then 2 else 0) +
+  (if Nat.beq ((code / 16) % 4) p then 4 else 0) +
+  (if Nat.beq ((code / 64) % 4) p then 8 else 0) +
+  (if Nat.beq ((code / 256) % 4) p then 16 else 0) +
+  (if Nat.beq ((code / 1024) % 4) p then 32 else 0) +
+  (if Nat.beq ((code / 4096) % 4) p then 64 else 0) +
+  (if Nat.beq ((code / 16384) % 4) p then 128 else 0) +
+  (if Nat.beq ((code / 65536) % 4) p then 256 else 0)
+
+def psi4_9_mask_s95_tree : TreeNat_s83 :=
+  (TreeNat_s83.node 256 (TreeNat_s83.node 128 (TreeNat_s83.node 64 (TreeNat_s83.node 32 (TreeNat_s83.node 16 (TreeNat_s83.node 8 (TreeNat_s83.node 4 (TreeNat_s83.node 2 (TreeNat_s83.node 1 (TreeNat_s83.leaf 0) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 3 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2))) (TreeNat_s83.node 6 (TreeNat_s83.node 5 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 7 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)))) (TreeNat_s83.node 12 (TreeNat_s83.node 10 (TreeNat_s83.node 9 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 11 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4))) (TreeNat_s83.node 14 (TreeNat_s83.node 13 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 15 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))))) (TreeNat_s83.node 24 (TreeNat_s83.node 20 (TreeNat_s83.node 18 (TreeNat_s83.node 17 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 19 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4))) (TreeNat_s83.node 22 (TreeNat_s83.node 21 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 23 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)))) (TreeNat_s83.node 28 (TreeNat_s83.node 26 (TreeNat_s83.node 25 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 27 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 30 (TreeNat_s83.node 29 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 31 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))))) (TreeNat_s83.node 48 (TreeNat_s83.node 40 (TreeNat_s83.node 36 (TreeNat_s83.node 34 (TreeNat_s83.node 33 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 35 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4))) (TreeNat_s83.node 38 (TreeNat_s83.node 37 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 39 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)))) (TreeNat_s83.node 44 (TreeNat_s83.node 42 (TreeNat_s83.node 41 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 43 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 46 (TreeNat_s83.node 45 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 47 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8))))) (TreeNat_s83.node 56 (TreeNat_s83.node 52 (TreeNat_s83.node 50 (TreeNat_s83.node 49 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 51 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 54 (TreeNat_s83.node 53 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 55 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 60 (TreeNat_s83.node 58 (TreeNat_s83.node 57 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 59 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 62 (TreeNat_s83.node 61 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 63 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))))) (TreeNat_s83.node 96 (TreeNat_s83.node 80 (TreeNat_s83.node 72 (TreeNat_s83.node 68 (TreeNat_s83.node 66 (TreeNat_s83.node 65 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 67 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4))) (TreeNat_s83.node 70 (TreeNat_s83.node 69 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 71 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)))) (TreeNat_s83.node 76 (TreeNat_s83.node 74 (TreeNat_s83.node 73 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 75 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 78 (TreeNat_s83.node 77 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 79 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8))))) (TreeNat_s83.node 88 (TreeNat_s83.node 84 (TreeNat_s83.node 82 (TreeNat_s83.node 81 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 83 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 86 (TreeNat_s83.node 85 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 87 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 92 (TreeNat_s83.node 90 (TreeNat_s83.node 89 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 91 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 94 (TreeNat_s83.node 93 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 95 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))))) (TreeNat_s83.node 112 (TreeNat_s83.node 104 (TreeNat_s83.node 100 (TreeNat_s83.node 98 (TreeNat_s83.node 97 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 99 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 102 (TreeNat_s83.node 101 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 103 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 108 (TreeNat_s83.node 106 (TreeNat_s83.node 105 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 107 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 110 (TreeNat_s83.node 109 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 111 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))) (TreeNat_s83.node 120 (TreeNat_s83.node 116 (TreeNat_s83.node 114 (TreeNat_s83.node 113 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 115 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 118 (TreeNat_s83.node 117 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 119 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 124 (TreeNat_s83.node 122 (TreeNat_s83.node 121 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 123 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 126 (TreeNat_s83.node 125 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 127 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))))))) (TreeNat_s83.node 192 (TreeNat_s83.node 160 (TreeNat_s83.node 144 (TreeNat_s83.node 136 (TreeNat_s83.node 132 (TreeNat_s83.node 130 (TreeNat_s83.node 129 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 131 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4))) (TreeNat_s83.node 134 (TreeNat_s83.node 133 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 135 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)))) (TreeNat_s83.node 140 (TreeNat_s83.node 138 (TreeNat_s83.node 137 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 139 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 142 (TreeNat_s83.node 141 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 143 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8))))) (TreeNat_s83.node 152 (TreeNat_s83.node 148 (TreeNat_s83.node 146 (TreeNat_s83.node 145 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 147 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 150 (TreeNat_s83.node 149 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 151 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 156 (TreeNat_s83.node 154 (TreeNat_s83.node 153 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 155 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 158 (TreeNat_s83.node 157 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 159 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))))) (TreeNat_s83.node 176 (TreeNat_s83.node 168 (TreeNat_s83.node 164 (TreeNat_s83.node 162 (TreeNat_s83.node 161 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 163 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 166 (TreeNat_s83.node 165 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 167 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 172 (TreeNat_s83.node 170 (TreeNat_s83.node 169 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 171 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 174 (TreeNat_s83.node 173 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 175 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))) (TreeNat_s83.node 184 (TreeNat_s83.node 180 (TreeNat_s83.node 178 (TreeNat_s83.node 177 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 179 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 182 (TreeNat_s83.node 181 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 183 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 188 (TreeNat_s83.node 186 (TreeNat_s83.node 185 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 187 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 190 (TreeNat_s83.node 189 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 191 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16))))))) (TreeNat_s83.node 224 (TreeNat_s83.node 208 (TreeNat_s83.node 200 (TreeNat_s83.node 196 (TreeNat_s83.node 194 (TreeNat_s83.node 193 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 195 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 198 (TreeNat_s83.node 197 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 199 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 204 (TreeNat_s83.node 202 (TreeNat_s83.node 201 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 203 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 206 (TreeNat_s83.node 205 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 207 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))) (TreeNat_s83.node 216 (TreeNat_s83.node 212 (TreeNat_s83.node 210 (TreeNat_s83.node 209 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 211 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 214 (TreeNat_s83.node 213 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 215 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 220 (TreeNat_s83.node 218 (TreeNat_s83.node 217 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 219 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 222 (TreeNat_s83.node 221 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 223 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))))) (TreeNat_s83.node 240 (TreeNat_s83.node 232 (TreeNat_s83.node 228 (TreeNat_s83.node 226 (TreeNat_s83.node 225 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 227 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 230 (TreeNat_s83.node 229 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 231 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 236 (TreeNat_s83.node 234 (TreeNat_s83.node 233 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 235 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 238 (TreeNat_s83.node 237 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 239 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16))))) (TreeNat_s83.node 248 (TreeNat_s83.node 244 (TreeNat_s83.node 242 (TreeNat_s83.node 241 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 243 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 246 (TreeNat_s83.node 245 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 247 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))) (TreeNat_s83.node 252 (TreeNat_s83.node 250 (TreeNat_s83.node 249 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)) (TreeNat_s83.node 251 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18))) (TreeNat_s83.node 254 (TreeNat_s83.node 253 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18)) (TreeNat_s83.node 255 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20))))))))) (TreeNat_s83.node 384 (TreeNat_s83.node 320 (TreeNat_s83.node 288 (TreeNat_s83.node 272 (TreeNat_s83.node 264 (TreeNat_s83.node 260 (TreeNat_s83.node 258 (TreeNat_s83.node 257 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 2)) (TreeNat_s83.node 259 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4))) (TreeNat_s83.node 262 (TreeNat_s83.node 261 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 263 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)))) (TreeNat_s83.node 268 (TreeNat_s83.node 266 (TreeNat_s83.node 265 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 267 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 270 (TreeNat_s83.node 269 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 271 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8))))) (TreeNat_s83.node 280 (TreeNat_s83.node 276 (TreeNat_s83.node 274 (TreeNat_s83.node 273 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 275 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 278 (TreeNat_s83.node 277 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 279 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 284 (TreeNat_s83.node 282 (TreeNat_s83.node 281 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 283 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 286 (TreeNat_s83.node 285 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 287 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))))) (TreeNat_s83.node 304 (TreeNat_s83.node 296 (TreeNat_s83.node 292 (TreeNat_s83.node 290 (TreeNat_s83.node 289 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 291 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 294 (TreeNat_s83.node 293 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 295 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 300 (TreeNat_s83.node 298 (TreeNat_s83.node 297 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 299 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 302 (TreeNat_s83.node 301 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 303 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))) (TreeNat_s83.node 312 (TreeNat_s83.node 308 (TreeNat_s83.node 306 (TreeNat_s83.node 305 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 307 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 310 (TreeNat_s83.node 309 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 311 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 316 (TreeNat_s83.node 314 (TreeNat_s83.node 313 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 315 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 318 (TreeNat_s83.node 317 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 319 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16))))))) (TreeNat_s83.node 352 (TreeNat_s83.node 336 (TreeNat_s83.node 328 (TreeNat_s83.node 324 (TreeNat_s83.node 322 (TreeNat_s83.node 321 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 323 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 326 (TreeNat_s83.node 325 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 327 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 332 (TreeNat_s83.node 330 (TreeNat_s83.node 329 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 331 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 334 (TreeNat_s83.node 333 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 335 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))) (TreeNat_s83.node 344 (TreeNat_s83.node 340 (TreeNat_s83.node 338 (TreeNat_s83.node 337 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 339 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 342 (TreeNat_s83.node 341 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 343 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 348 (TreeNat_s83.node 346 (TreeNat_s83.node 345 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 347 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 350 (TreeNat_s83.node 349 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 351 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))))) (TreeNat_s83.node 368 (TreeNat_s83.node 360 (TreeNat_s83.node 356 (TreeNat_s83.node 354 (TreeNat_s83.node 353 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 355 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 358 (TreeNat_s83.node 357 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 359 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 364 (TreeNat_s83.node 362 (TreeNat_s83.node 361 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 363 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 366 (TreeNat_s83.node 365 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 367 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16))))) (TreeNat_s83.node 376 (TreeNat_s83.node 372 (TreeNat_s83.node 370 (TreeNat_s83.node 369 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 371 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 374 (TreeNat_s83.node 373 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 375 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))) (TreeNat_s83.node 380 (TreeNat_s83.node 378 (TreeNat_s83.node 377 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)) (TreeNat_s83.node 379 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18))) (TreeNat_s83.node 382 (TreeNat_s83.node 381 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18)) (TreeNat_s83.node 383 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20)))))))) (TreeNat_s83.node 448 (TreeNat_s83.node 416 (TreeNat_s83.node 400 (TreeNat_s83.node 392 (TreeNat_s83.node 388 (TreeNat_s83.node 386 (TreeNat_s83.node 385 (TreeNat_s83.leaf 3) (TreeNat_s83.leaf 4)) (TreeNat_s83.node 387 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6))) (TreeNat_s83.node 390 (TreeNat_s83.node 389 (TreeNat_s83.leaf 5) (TreeNat_s83.leaf 6)) (TreeNat_s83.node 391 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)))) (TreeNat_s83.node 396 (TreeNat_s83.node 394 (TreeNat_s83.node 393 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 395 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 398 (TreeNat_s83.node 397 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 399 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12))))) (TreeNat_s83.node 408 (TreeNat_s83.node 404 (TreeNat_s83.node 402 (TreeNat_s83.node 401 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 403 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 406 (TreeNat_s83.node 405 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 407 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 412 (TreeNat_s83.node 410 (TreeNat_s83.node 409 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 411 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 414 (TreeNat_s83.node 413 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 415 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))))) (TreeNat_s83.node 432 (TreeNat_s83.node 424 (TreeNat_s83.node 420 (TreeNat_s83.node 418 (TreeNat_s83.node 417 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 419 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 422 (TreeNat_s83.node 421 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 423 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 428 (TreeNat_s83.node 426 (TreeNat_s83.node 425 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 427 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 430 (TreeNat_s83.node 429 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 431 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16))))) (TreeNat_s83.node 440 (TreeNat_s83.node 436 (TreeNat_s83.node 434 (TreeNat_s83.node 433 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 435 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 438 (TreeNat_s83.node 437 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 439 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))) (TreeNat_s83.node 444 (TreeNat_s83.node 442 (TreeNat_s83.node 441 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)) (TreeNat_s83.node 443 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18))) (TreeNat_s83.node 446 (TreeNat_s83.node 445 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18)) (TreeNat_s83.node 447 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20))))))) (TreeNat_s83.node 480 (TreeNat_s83.node 464 (TreeNat_s83.node 456 (TreeNat_s83.node 452 (TreeNat_s83.node 450 (TreeNat_s83.node 449 (TreeNat_s83.leaf 7) (TreeNat_s83.leaf 8)) (TreeNat_s83.node 451 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10))) (TreeNat_s83.node 454 (TreeNat_s83.node 453 (TreeNat_s83.leaf 9) (TreeNat_s83.leaf 10)) (TreeNat_s83.node 455 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)))) (TreeNat_s83.node 460 (TreeNat_s83.node 458 (TreeNat_s83.node 457 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 459 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 462 (TreeNat_s83.node 461 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 463 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16))))) (TreeNat_s83.node 472 (TreeNat_s83.node 468 (TreeNat_s83.node 466 (TreeNat_s83.node 465 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 467 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 470 (TreeNat_s83.node 469 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 471 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))) (TreeNat_s83.node 476 (TreeNat_s83.node 474 (TreeNat_s83.node 473 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)) (TreeNat_s83.node 475 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18))) (TreeNat_s83.node 478 (TreeNat_s83.node 477 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18)) (TreeNat_s83.node 479 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20)))))) (TreeNat_s83.node 496 (TreeNat_s83.node 488 (TreeNat_s83.node 484 (TreeNat_s83.node 482 (TreeNat_s83.node 481 (TreeNat_s83.leaf 11) (TreeNat_s83.leaf 12)) (TreeNat_s83.node 483 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14))) (TreeNat_s83.node 486 (TreeNat_s83.node 485 (TreeNat_s83.leaf 13) (TreeNat_s83.leaf 14)) (TreeNat_s83.node 487 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)))) (TreeNat_s83.node 492 (TreeNat_s83.node 490 (TreeNat_s83.node 489 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)) (TreeNat_s83.node 491 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18))) (TreeNat_s83.node 494 (TreeNat_s83.node 493 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18)) (TreeNat_s83.node 495 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20))))) (TreeNat_s83.node 504 (TreeNat_s83.node 500 (TreeNat_s83.node 498 (TreeNat_s83.node 497 (TreeNat_s83.leaf 15) (TreeNat_s83.leaf 16)) (TreeNat_s83.node 499 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18))) (TreeNat_s83.node 502 (TreeNat_s83.node 501 (TreeNat_s83.leaf 17) (TreeNat_s83.leaf 18)) (TreeNat_s83.node 503 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20)))) (TreeNat_s83.node 508 (TreeNat_s83.node 506 (TreeNat_s83.node 505 (TreeNat_s83.leaf 19) (TreeNat_s83.leaf 20)) (TreeNat_s83.node 507 (TreeNat_s83.leaf 21) (TreeNat_s83.leaf 22))) (TreeNat_s83.node 510 (TreeNat_s83.node 509 (TreeNat_s83.leaf 21) (TreeNat_s83.leaf 22)) (TreeNat_s83.node 511 (TreeNat_s83.leaf 23) (TreeNat_s83.leaf 24))))))))))
+def psi4_9_mask_s95 (m : Nat) : Nat :=
+  match Nat.blt m 512 with | true => psi4_9_mask_s95_tree.get m | false => 0
+
+def psiLB49_s95 (code : Nat) : Nat :=
+  maxFast_s83 (psi4_9_mask_s95 (maskOfPeg49_s95 code 0)) (psi4_9_mask_s95 (maskOfPeg49_s95 code 1))
+
+private def maskToList9_s95 (m : Nat) : List Nat :=
+  (List.range 9).filter (fun i => Nat.beq ((m / 2 ^ i) % 2) 1)
+
+private def checkPsiMask9_s95 (m : Nat) : Bool :=
+  let L := maskToList9_s95 m
+  let v := psi4_9_mask_s95 m
+  Nat.ble v (psiAuxNat 0 L) || Nat.ble v (psiAuxNat 1 L) ||
+  Nat.ble v (psiAuxNat 2 L) || Nat.ble v (psiAuxNat 3 L) || Nat.ble v (psiAuxNat 4 L)
+
+private theorem psi4_9_mask_ok_0_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 m) 64 = true := by decide
+private theorem psi4_9_mask_ok_1_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 64)) 64 = true := by decide
+private theorem psi4_9_mask_ok_2_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 128)) 64 = true := by decide
+private theorem psi4_9_mask_ok_3_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 192)) 64 = true := by decide
+private theorem psi4_9_mask_ok_4_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 256)) 64 = true := by decide
+private theorem psi4_9_mask_ok_5_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 320)) 64 = true := by decide
+private theorem psi4_9_mask_ok_6_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 384)) 64 = true := by decide
+private theorem psi4_9_mask_ok_7_s95 : checkAllNat_s83 (fun m => checkPsiMask9_s95 (m + 448)) 64 = true := by decide
+
+private theorem psi4_9_mask_ok_all_s95 (m : Nat) (hm : m < 512) : checkPsiMask9_s95 m = true := by
+  by_cases h0 : m < 64
+  · exact checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_0_s95 m h0
+  · by_cases h1 : m < 128
+    · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_1_s95 (m - 64) (by omega); simpa [show m - 64 + 64 = m by omega] using h
+    · by_cases h2 : m < 192
+      · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_2_s95 (m - 128) (by omega); simpa [show m - 128 + 128 = m by omega] using h
+      · by_cases h3 : m < 256
+        · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_3_s95 (m - 192) (by omega); simpa [show m - 192 + 192 = m by omega] using h
+        · by_cases h4 : m < 320
+          · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_4_s95 (m - 256) (by omega); simpa [show m - 256 + 256 = m by omega] using h
+          · by_cases h5 : m < 384
+            · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_5_s95 (m - 320) (by omega); simpa [show m - 320 + 320 = m by omega] using h
+            · by_cases h6 : m < 448
+              · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_6_s95 (m - 384) (by omega); simpa [show m - 384 + 384 = m by omega] using h
+              · have h := checkAllNat_sound_s94 _ 64 psi4_9_mask_ok_7_s95 (m - 448) (by omega); simpa [show m - 448 + 448 = m by omega] using h
+
+private theorem maskOfPeg49_lt512_s95 (code p : Nat) : maskOfPeg49_s95 code p < 512 := by
+  dsimp only [maskOfPeg49_s95]
+  have h0 : (if Nat.beq (code % 4) p then 1 else 0) ≤ 1 := by split <;> omega
+  have h1 : (if Nat.beq ((code / 4) % 4) p then 2 else 0) ≤ 2 := by split <;> omega
+  have h2 : (if Nat.beq ((code / 16) % 4) p then 4 else 0) ≤ 4 := by split <;> omega
+  have h3 : (if Nat.beq ((code / 64) % 4) p then 8 else 0) ≤ 8 := by split <;> omega
+  have h4 : (if Nat.beq ((code / 256) % 4) p then 16 else 0) ≤ 16 := by split <;> omega
+  have h5 : (if Nat.beq ((code / 1024) % 4) p then 32 else 0) ≤ 32 := by split <;> omega
+  have h6 : (if Nat.beq ((code / 4096) % 4) p then 64 else 0) ≤ 64 := by split <;> omega
+  have h7 : (if Nat.beq ((code / 16384) % 4) p then 128 else 0) ≤ 128 := by split <;> omega
+  have h8 : (if Nat.beq ((code / 65536) % 4) p then 256 else 0) ≤ 256 := by split <;> omega
+  omega
+
+private theorem nodup_filter_any_s95 {α : Type} (f : α → Bool) :
+    ∀ (L : List α), L.Nodup → (L.filter f).Nodup
+  | [], _ => List.nodup_nil
+  | x :: xs, h => by
+      have hp := List.nodup_cons.mp h
+      simp only [List.filter_cons]
+      cases f x
+      · exact nodup_filter_any_s95 f xs hp.2
+      · exact List.nodup_cons.mpr ⟨fun hm => hp.1 (List.mem_filter.mp hm).1, nodup_filter_any_s95 f xs hp.2⟩
+
+private theorem psi4_9_mask_le_psi_s95 (s : State 4 9) (p : Fin 4) :
+    psi4_9_mask_s95 (maskOfPeg49_s95 (enc49_s95 s) p.val) ≤ psi (pegEqVals s p) := by
+  have hm := maskOfPeg49_lt512_s95 (enc49_s95 s) p.val
+  have hchk := psi4_9_mask_ok_all_s95 (maskOfPeg49_s95 (enc49_s95 s) p.val) hm
+  dsimp only [checkPsiMask9_s95] at hchk
+  have hle_L : psi4_9_mask_s95 (maskOfPeg49_s95 (enc49_s95 s) p.val) ≤
+      psi (maskToList9_s95 (maskOfPeg49_s95 (enc49_s95 s) p.val)) := by
+    rcases Bool.or_eq_true_iff.mp hchk with h0123 | h4
+    · rcases Bool.or_eq_true_iff.mp h0123 with h012 | h3
+      · rcases Bool.or_eq_true_iff.mp h012 with h01 | h2
+        · rcases Bool.or_eq_true_iff.mp h01 with h0 | h1
+          · exact Nat.le_trans (Nat.le_of_ble_eq_true h0) (psiAuxNat_le_psi 0 _)
+          · exact Nat.le_trans (Nat.le_of_ble_eq_true h1) (psiAuxNat_le_psi 1 _)
+        · exact Nat.le_trans (Nat.le_of_ble_eq_true h2) (psiAuxNat_le_psi 2 _)
+      · exact Nat.le_trans (Nat.le_of_ble_eq_true h3) (psiAuxNat_le_psi 3 _)
+    · exact Nat.le_trans (Nat.le_of_ble_eq_true h4) (psiAuxNat_le_psi 4 _)
+  have hnd : (maskToList9_s95 (maskOfPeg49_s95 (enc49_s95 s) p.val)).Nodup :=
+    nodup_filter_any_s95 _ _ List.nodup_range
+  have hsub : ∀ x ∈ maskToList9_s95 (maskOfPeg49_s95 (enc49_s95 s) p.val), x ∈ pegEqVals s p := by
+    intro x hx
+    have hxf := List.mem_filter.mp hx
+    have hx9 : x < 9 := List.mem_range.mp hxf.1
+    have hbit : ((maskOfPeg49_s95 (enc49_s95 s) p.val) / 2 ^ x) % 2 = 1 := Nat.eq_of_beq_eq_true hxf.2
+    refine (mem_pegEqVals_iff s p x).mpr ⟨hx9, ?_⟩
+    have hp_eq := pegAt49_enc49_s95 s ⟨x, hx9⟩
+    have hbit_eq : pegAt49_s95 (enc49_s95 s) x = p.val := by
+      let b0 := if Nat.beq (enc49_s95 s % 4) p.val then 1 else 0
+      let b1 := if Nat.beq ((enc49_s95 s / 4) % 4) p.val then 1 else 0
+      let b2 := if Nat.beq ((enc49_s95 s / 16) % 4) p.val then 1 else 0
+      let b3 := if Nat.beq ((enc49_s95 s / 64) % 4) p.val then 1 else 0
+      let b4 := if Nat.beq ((enc49_s95 s / 256) % 4) p.val then 1 else 0
+      let b5 := if Nat.beq ((enc49_s95 s / 1024) % 4) p.val then 1 else 0
+      let b6 := if Nat.beq ((enc49_s95 s / 4096) % 4) p.val then 1 else 0
+      let b7 := if Nat.beq ((enc49_s95 s / 16384) % 4) p.val then 1 else 0
+      let b8 := if Nat.beq ((enc49_s95 s / 65536) % 4) p.val then 1 else 0
+      have hb0 : b0 ≤ 1 := by dsimp only [b0]; split <;> omega
+      have hb1 : b1 ≤ 1 := by dsimp only [b1]; split <;> omega
+      have hb2 : b2 ≤ 1 := by dsimp only [b2]; split <;> omega
+      have hb3 : b3 ≤ 1 := by dsimp only [b3]; split <;> omega
+      have hb4 : b4 ≤ 1 := by dsimp only [b4]; split <;> omega
+      have hb5 : b5 ≤ 1 := by dsimp only [b5]; split <;> omega
+      have hb6 : b6 ≤ 1 := by dsimp only [b6]; split <;> omega
+      have hb7 : b7 ≤ 1 := by dsimp only [b7]; split <;> omega
+      have hb8 : b8 ≤ 1 := by dsimp only [b8]; split <;> omega
+      have hm_eq : maskOfPeg49_s95 (enc49_s95 s) p.val =
+          b0 + 2 * b1 + 4 * b2 + 8 * b3 + 16 * b4 + 32 * b5 + 64 * b6 + 128 * b7 + 256 * b8 := by
+        dsimp only [maskOfPeg49_s95, b0, b1, b2, b3, b4, b5, b6, b7, b8]
+        have s1 : (if Nat.beq ((enc49_s95 s / 4) % 4) p.val = true then 2 else 0) = 2 * (if Nat.beq ((enc49_s95 s / 4) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s2 : (if Nat.beq ((enc49_s95 s / 16) % 4) p.val = true then 4 else 0) = 4 * (if Nat.beq ((enc49_s95 s / 16) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s3 : (if Nat.beq ((enc49_s95 s / 64) % 4) p.val = true then 8 else 0) = 8 * (if Nat.beq ((enc49_s95 s / 64) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s4 : (if Nat.beq ((enc49_s95 s / 256) % 4) p.val = true then 16 else 0) = 16 * (if Nat.beq ((enc49_s95 s / 256) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s5 : (if Nat.beq ((enc49_s95 s / 1024) % 4) p.val = true then 32 else 0) = 32 * (if Nat.beq ((enc49_s95 s / 1024) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s6 : (if Nat.beq ((enc49_s95 s / 4096) % 4) p.val = true then 64 else 0) = 64 * (if Nat.beq ((enc49_s95 s / 4096) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s7 : (if Nat.beq ((enc49_s95 s / 16384) % 4) p.val = true then 128 else 0) = 128 * (if Nat.beq ((enc49_s95 s / 16384) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        have s8 : (if Nat.beq ((enc49_s95 s / 65536) % 4) p.val = true then 256 else 0) = 256 * (if Nat.beq ((enc49_s95 s / 65536) % 4) p.val = true then 1 else 0) := by split <;> rfl
+        omega
+      rw [hm_eq] at hbit
+      dsimp only [pegAt49_s95]
+      have hfrom1 : ∀ (a : Nat), (if Nat.beq a p.val = true then 1 else 0) = 1 → a = p.val := fun a h => by
+        by_cases hc : Nat.beq a p.val = true
+        · exact Nat.eq_of_beq_eq_true hc
+        · rw [ite_eq_right hc] at h; cases h
+      match x, hx9 with
+      | 0, _ => have h1 : b0 = 1 := by omega
+                have h2 := hfrom1 _ h1; simp only [Nat.pow_zero, Nat.div_one]; exact h2
+      | 1, _ => have h1 : b1 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 2, _ => have h1 : b2 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 3, _ => have h1 : b3 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 4, _ => have h1 : b4 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 5, _ => have h1 : b5 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 6, _ => have h1 : b6 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 7, _ => have h1 : b7 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+      | 8, _ => have h1 : b8 = 1 := by omega
+                have h2 := hfrom1 _ h1; exact h2
+    exact Fin.ext (hp_eq.symm.trans hbit_eq)
+  exact Nat.le_trans hle_L (psi_sub hnd hsub)
+
+private theorem psiLB49_le_walk_s95 {s t : State 4 9} {k : Nat}
+    (W : WalkData (HanoiAdj (p := 4) (n := 9)) s t k)
+    (ht : ∀ i : Fin 9, t i = ⟨2, by omega⟩ ∨ t i = ⟨3, by omega⟩) :
+    psiLB49_s95 (enc49_s95 s) ≤ k := by
+  dsimp only [psiLB49_s95]
+  rw [maxFast_eq_max_s94]
+  apply Nat.max_le.mpr
+  constructor
+  · have h0 := hanoi4_walk_ge_psi ⟨0, by omega⟩ ⟨2, by omega⟩ ⟨3, by omega⟩ (by decide) (by decide) (by decide) ht W
+    exact Nat.le_trans (psi4_9_mask_le_psi_s95 s ⟨0, by omega⟩) h0
+  · have h1 := hanoi4_walk_ge_psi ⟨1, by omega⟩ ⟨2, by omega⟩ ⟨3, by omega⟩ (by decide) (by decide) (by decide) ht W
+    exact Nat.le_trans (psi4_9_mask_le_psi_s95 s ⟨1, by omega⟩) h1
+
+inductive Tree49_s95
+  | empty
+  | leaf (key val : Nat)
+  | node (mid : Nat) (l r : Tree49_s95)
+
+def Tree49_s95.lookup : Tree49_s95 → Nat → Option Nat
+  | .empty, _ => none
+  | .leaf k v, q => match Nat.beq k q with | true => some v | false => none
+  | .node mid l r, q => match Nat.blt q mid with | true => l.lookup q | false => r.lookup q
+
+def tree49_0_s95 : Tree49_s95 :=
+  (Tree49_s95.node 157 (Tree49_s95.node 91 (Tree49_s95.node 41 (Tree49_s95.node 22 (Tree49_s95.node 6 (Tree49_s95.node 2 (Tree49_s95.node 1 (Tree49_s95.leaf 0 24) (Tree49_s95.leaf 1 23)) (Tree49_s95.node 5 (Tree49_s95.leaf 2 23) (Tree49_s95.leaf 5 22))) (Tree49_s95.node 10 (Tree49_s95.node 9 (Tree49_s95.leaf 6 22) (Tree49_s95.leaf 9 22)) (Tree49_s95.node 11 (Tree49_s95.leaf 10 22) (Tree49_s95.node 21 (Tree49_s95.leaf 11 22) (Tree49_s95.leaf 21 19))))) (Tree49_s95.node 27 (Tree49_s95.node 25 (Tree49_s95.node 24 (Tree49_s95.leaf 22 20) (Tree49_s95.leaf 24 21)) (Tree49_s95.node 26 (Tree49_s95.leaf 25 21) (Tree49_s95.leaf 26 21))) (Tree49_s95.node 37 (Tree49_s95.node 36 (Tree49_s95.leaf 27 21) (Tree49_s95.leaf 36 21)) (Tree49_s95.node 38 (Tree49_s95.leaf 37 21) (Tree49_s95.node 39 (Tree49_s95.leaf 38 21) (Tree49_s95.leaf 39 21)))))) (Tree49_s95.node 74 (Tree49_s95.node 45 (Tree49_s95.node 43 (Tree49_s95.node 42 (Tree49_s95.leaf 41 20) (Tree49_s95.leaf 42 19)) (Tree49_s95.node 44 (Tree49_s95.leaf 43 20) (Tree49_s95.leaf 44 21))) (Tree49_s95.node 47 (Tree49_s95.node 46 (Tree49_s95.leaf 45 21) (Tree49_s95.leaf 46 21)) (Tree49_s95.node 70 (Tree49_s95.leaf 47 21) (Tree49_s95.node 73 (Tree49_s95.leaf 70 18) (Tree49_s95.leaf 73 18))))) (Tree49_s95.node 85 (Tree49_s95.node 82 (Tree49_s95.node 75 (Tree49_s95.leaf 74 19) (Tree49_s95.leaf 75 18)) (Tree49_s95.node 84 (Tree49_s95.leaf 82 18) (Tree49_s95.leaf 84 17))) (Tree49_s95.node 88 (Tree49_s95.node 86 (Tree49_s95.leaf 85 16) (Tree49_s95.leaf 86 17)) (Tree49_s95.node 89 (Tree49_s95.leaf 88 18) (Tree49_s95.node 90 (Tree49_s95.leaf 89 18) (Tree49_s95.leaf 90 19))))))) (Tree49_s95.node 135 (Tree49_s95.node 105 (Tree49_s95.node 100 (Tree49_s95.node 98 (Tree49_s95.node 97 (Tree49_s95.leaf 91 18) (Tree49_s95.leaf 97 18)) (Tree49_s95.node 99 (Tree49_s95.leaf 98 19) (Tree49_s95.leaf 99 19))) (Tree49_s95.node 102 (Tree49_s95.node 101 (Tree49_s95.leaf 100 18) (Tree49_s95.leaf 101 18)) (Tree49_s95.node 103 (Tree49_s95.leaf 102 19) (Tree49_s95.node 104 (Tree49_s95.leaf 103 19) (Tree49_s95.leaf 104 19))))) (Tree49_s95.node 109 (Tree49_s95.node 107 (Tree49_s95.node 106 (Tree49_s95.leaf 105 19) (Tree49_s95.leaf 106 19)) (Tree49_s95.node 108 (Tree49_s95.leaf 107 20) (Tree49_s95.leaf 108 19))) (Tree49_s95.node 111 (Tree49_s95.node 110 (Tree49_s95.leaf 109 19) (Tree49_s95.leaf 110 20)) (Tree49_s95.node 133 (Tree49_s95.leaf 111 20) (Tree49_s95.node 134 (Tree49_s95.leaf 133 19) (Tree49_s95.leaf 134 18)))))) (Tree49_s95.node 148 (Tree49_s95.node 142 (Tree49_s95.node 139 (Tree49_s95.node 137 (Tree49_s95.leaf 135 18) (Tree49_s95.leaf 137 18)) (Tree49_s95.node 141 (Tree49_s95.leaf 139 18) (Tree49_s95.leaf 141 18))) (Tree49_s95.node 145 (Tree49_s95.node 143 (Tree49_s95.leaf 142 18) (Tree49_s95.leaf 143 19)) (Tree49_s95.node 146 (Tree49_s95.leaf 145 19) (Tree49_s95.node 147 (Tree49_s95.leaf 146 18) (Tree49_s95.leaf 147 19))))) (Tree49_s95.node 152 (Tree49_s95.node 150 (Tree49_s95.node 149 (Tree49_s95.leaf 148 19) (Tree49_s95.leaf 149 18)) (Tree49_s95.node 151 (Tree49_s95.leaf 150 19) (Tree49_s95.leaf 151 19))) (Tree49_s95.node 154 (Tree49_s95.node 153 (Tree49_s95.leaf 152 18) (Tree49_s95.leaf 153 19)) (Tree49_s95.node 155 (Tree49_s95.leaf 154 18) (Tree49_s95.node 156 (Tree49_s95.leaf 155 19) (Tree49_s95.leaf 156 19)))))))) (Tree49_s95.node 299 (Tree49_s95.node 178 (Tree49_s95.node 168 (Tree49_s95.node 163 (Tree49_s95.node 159 (Tree49_s95.node 158 (Tree49_s95.leaf 157 20) (Tree49_s95.leaf 158 19)) (Tree49_s95.node 161 (Tree49_s95.leaf 159 20) (Tree49_s95.leaf 161 18))) (Tree49_s95.node 165 (Tree49_s95.node 164 (Tree49_s95.leaf 163 18) (Tree49_s95.leaf 164 18)) (Tree49_s95.node 166 (Tree49_s95.leaf 165 19) (Tree49_s95.node 167 (Tree49_s95.leaf 166 18) (Tree49_s95.leaf 167 18))))) (Tree49_s95.node 172 (Tree49_s95.node 170 (Tree49_s95.node 169 (Tree49_s95.leaf 168 17) (Tree49_s95.leaf 169 17)) (Tree49_s95.node 171 (Tree49_s95.leaf 170 16) (Tree49_s95.leaf 171 17))) (Tree49_s95.node 174 (Tree49_s95.node 173 (Tree49_s95.leaf 172 18) (Tree49_s95.leaf 173 18)) (Tree49_s95.node 175 (Tree49_s95.leaf 174 18) (Tree49_s95.node 177 (Tree49_s95.leaf 175 19) (Tree49_s95.leaf 177 19)))))) (Tree49_s95.node 187 (Tree49_s95.node 182 (Tree49_s95.node 180 (Tree49_s95.node 179 (Tree49_s95.leaf 178 18) (Tree49_s95.leaf 179 19)) (Tree49_s95.node 181 (Tree49_s95.leaf 180 19) (Tree49_s95.leaf 181 20))) (Tree49_s95.node 184 (Tree49_s95.node 183 (Tree49_s95.leaf 182 19) (Tree49_s95.leaf 183 20)) (Tree49_s95.node 185 (Tree49_s95.leaf 184 18) (Tree49_s95.node 186 (Tree49_s95.leaf 185 19) (Tree49_s95.leaf 186 18))))) (Tree49_s95.node 191 (Tree49_s95.node 189 (Tree49_s95.node 188 (Tree49_s95.leaf 187 19) (Tree49_s95.leaf 188 19)) (Tree49_s95.node 190 (Tree49_s95.leaf 189 19) (Tree49_s95.leaf 190 19))) (Tree49_s95.node 294 (Tree49_s95.node 282 (Tree49_s95.leaf 191 18) (Tree49_s95.leaf 282 16)) (Tree49_s95.node 297 (Tree49_s95.leaf 294 16) (Tree49_s95.node 298 (Tree49_s95.leaf 297 16) (Tree49_s95.leaf 298 17))))))) (Tree49_s95.node 356 (Tree49_s95.node 342 (Tree49_s95.node 330 (Tree49_s95.node 328 (Tree49_s95.node 326 (Tree49_s95.leaf 299 16) (Tree49_s95.leaf 326 14)) (Tree49_s95.node 329 (Tree49_s95.leaf 328 15) (Tree49_s95.leaf 329 15))) (Tree49_s95.node 338 (Tree49_s95.node 331 (Tree49_s95.leaf 330 16) (Tree49_s95.leaf 331 15)) (Tree49_s95.node 340 (Tree49_s95.leaf 338 14) (Tree49_s95.node 341 (Tree49_s95.leaf 340 13) (Tree49_s95.leaf 341 12))))) (Tree49_s95.node 347 (Tree49_s95.node 345 (Tree49_s95.node 344 (Tree49_s95.leaf 342 13) (Tree49_s95.leaf 344 14)) (Tree49_s95.node 346 (Tree49_s95.leaf 345 14) (Tree49_s95.leaf 346 15))) (Tree49_s95.node 353 (Tree49_s95.node 352 (Tree49_s95.leaf 347 14) (Tree49_s95.leaf 352 15)) (Tree49_s95.node 354 (Tree49_s95.leaf 353 15) (Tree49_s95.node 355 (Tree49_s95.leaf 354 16) (Tree49_s95.leaf 355 15)))))) (Tree49_s95.node 365 (Tree49_s95.node 360 (Tree49_s95.node 358 (Tree49_s95.node 357 (Tree49_s95.leaf 356 15) (Tree49_s95.leaf 357 14)) (Tree49_s95.node 359 (Tree49_s95.leaf 358 15) (Tree49_s95.leaf 359 15))) (Tree49_s95.node 362 (Tree49_s95.node 361 (Tree49_s95.leaf 360 16) (Tree49_s95.leaf 361 16)) (Tree49_s95.node 363 (Tree49_s95.leaf 362 16) (Tree49_s95.node 364 (Tree49_s95.leaf 363 16) (Tree49_s95.leaf 364 15))))) (Tree49_s95.node 390 (Tree49_s95.node 367 (Tree49_s95.node 366 (Tree49_s95.leaf 365 15) (Tree49_s95.leaf 366 15)) (Tree49_s95.node 388 (Tree49_s95.leaf 367 15) (Tree49_s95.node 389 (Tree49_s95.leaf 388 15) (Tree49_s95.leaf 389 15)))) (Tree49_s95.node 392 (Tree49_s95.node 391 (Tree49_s95.leaf 390 16) (Tree49_s95.leaf 391 15)) (Tree49_s95.node 393 (Tree49_s95.leaf 392 15) (Tree49_s95.node 394 (Tree49_s95.leaf 393 16) (Tree49_s95.leaf 394 16)))))))))
+def tree49_1_s95 : Tree49_s95 :=
+  (Tree49_s95.node 589 (Tree49_s95.node 431 (Tree49_s95.node 413 (Tree49_s95.node 404 (Tree49_s95.node 399 (Tree49_s95.node 397 (Tree49_s95.node 396 (Tree49_s95.leaf 395 15) (Tree49_s95.leaf 396 16)) (Tree49_s95.node 398 (Tree49_s95.leaf 397 16) (Tree49_s95.leaf 398 16))) (Tree49_s95.node 401 (Tree49_s95.node 400 (Tree49_s95.leaf 399 17) (Tree49_s95.leaf 400 15)) (Tree49_s95.node 402 (Tree49_s95.leaf 401 15) (Tree49_s95.node 403 (Tree49_s95.leaf 402 16) (Tree49_s95.leaf 403 15))))) (Tree49_s95.node 408 (Tree49_s95.node 406 (Tree49_s95.node 405 (Tree49_s95.leaf 404 15) (Tree49_s95.leaf 405 14)) (Tree49_s95.node 407 (Tree49_s95.leaf 406 15) (Tree49_s95.leaf 407 14))) (Tree49_s95.node 410 (Tree49_s95.node 409 (Tree49_s95.leaf 408 16) (Tree49_s95.leaf 409 15)) (Tree49_s95.node 411 (Tree49_s95.leaf 410 16) (Tree49_s95.node 412 (Tree49_s95.leaf 411 15) (Tree49_s95.leaf 412 16)))))) (Tree49_s95.node 422 (Tree49_s95.node 417 (Tree49_s95.node 415 (Tree49_s95.node 414 (Tree49_s95.leaf 413 16) (Tree49_s95.leaf 414 16)) (Tree49_s95.node 416 (Tree49_s95.leaf 415 17) (Tree49_s95.leaf 416 15))) (Tree49_s95.node 419 (Tree49_s95.node 418 (Tree49_s95.leaf 417 16) (Tree49_s95.leaf 418 16)) (Tree49_s95.node 420 (Tree49_s95.leaf 419 15) (Tree49_s95.node 421 (Tree49_s95.leaf 420 16) (Tree49_s95.leaf 421 15))))) (Tree49_s95.node 426 (Tree49_s95.node 424 (Tree49_s95.node 423 (Tree49_s95.leaf 422 16) (Tree49_s95.leaf 423 15)) (Tree49_s95.node 425 (Tree49_s95.leaf 424 16) (Tree49_s95.leaf 425 16))) (Tree49_s95.node 428 (Tree49_s95.node 427 (Tree49_s95.leaf 426 15) (Tree49_s95.leaf 427 16)) (Tree49_s95.node 429 (Tree49_s95.leaf 428 17) (Tree49_s95.node 430 (Tree49_s95.leaf 429 17) (Tree49_s95.leaf 430 17))))))) (Tree49_s95.node 534 (Tree49_s95.node 440 (Tree49_s95.node 435 (Tree49_s95.node 433 (Tree49_s95.node 432 (Tree49_s95.leaf 431 18) (Tree49_s95.leaf 432 16)) (Tree49_s95.node 434 (Tree49_s95.leaf 433 16) (Tree49_s95.leaf 434 17))) (Tree49_s95.node 437 (Tree49_s95.node 436 (Tree49_s95.leaf 435 17) (Tree49_s95.leaf 436 16)) (Tree49_s95.node 438 (Tree49_s95.leaf 437 16) (Tree49_s95.node 439 (Tree49_s95.leaf 438 17) (Tree49_s95.leaf 439 17))))) (Tree49_s95.node 444 (Tree49_s95.node 442 (Tree49_s95.node 441 (Tree49_s95.leaf 440 17) (Tree49_s95.leaf 441 17)) (Tree49_s95.node 443 (Tree49_s95.leaf 442 17) (Tree49_s95.leaf 443 18))) (Tree49_s95.node 446 (Tree49_s95.node 445 (Tree49_s95.leaf 444 17) (Tree49_s95.leaf 445 17)) (Tree49_s95.node 447 (Tree49_s95.leaf 446 18) (Tree49_s95.node 533 (Tree49_s95.leaf 447 17) (Tree49_s95.leaf 533 17)))))) (Tree49_s95.node 580 (Tree49_s95.node 559 (Tree49_s95.node 537 (Tree49_s95.node 535 (Tree49_s95.leaf 534 16) (Tree49_s95.leaf 535 16)) (Tree49_s95.node 549 (Tree49_s95.leaf 537 16) (Tree49_s95.leaf 549 16))) (Tree49_s95.node 573 (Tree49_s95.node 571 (Tree49_s95.leaf 559 16) (Tree49_s95.leaf 571 16)) (Tree49_s95.node 574 (Tree49_s95.leaf 573 16) (Tree49_s95.node 575 (Tree49_s95.leaf 574 16) (Tree49_s95.leaf 575 17))))) (Tree49_s95.node 584 (Tree49_s95.node 582 (Tree49_s95.node 581 (Tree49_s95.leaf 580 15) (Tree49_s95.leaf 581 16)) (Tree49_s95.node 583 (Tree49_s95.leaf 582 16) (Tree49_s95.leaf 583 15))) (Tree49_s95.node 586 (Tree49_s95.node 585 (Tree49_s95.leaf 584 15) (Tree49_s95.leaf 585 16)) (Tree49_s95.node 587 (Tree49_s95.leaf 586 15) (Tree49_s95.node 588 (Tree49_s95.leaf 587 15) (Tree49_s95.leaf 588 16)))))))) (Tree49_s95.node 625 (Tree49_s95.node 607 (Tree49_s95.node 598 (Tree49_s95.node 593 (Tree49_s95.node 591 (Tree49_s95.node 590 (Tree49_s95.leaf 589 16) (Tree49_s95.leaf 590 16)) (Tree49_s95.node 592 (Tree49_s95.leaf 591 17) (Tree49_s95.leaf 592 15))) (Tree49_s95.node 595 (Tree49_s95.node 594 (Tree49_s95.leaf 593 16) (Tree49_s95.leaf 594 16)) (Tree49_s95.node 596 (Tree49_s95.leaf 595 15) (Tree49_s95.node 597 (Tree49_s95.leaf 596 16) (Tree49_s95.leaf 597 15))))) (Tree49_s95.node 602 (Tree49_s95.node 600 (Tree49_s95.node 599 (Tree49_s95.leaf 598 16) (Tree49_s95.leaf 599 16)) (Tree49_s95.node 601 (Tree49_s95.leaf 600 16) (Tree49_s95.leaf 601 16))) (Tree49_s95.node 604 (Tree49_s95.node 603 (Tree49_s95.leaf 602 15) (Tree49_s95.leaf 603 15)) (Tree49_s95.node 605 (Tree49_s95.leaf 604 17) (Tree49_s95.node 606 (Tree49_s95.leaf 605 17) (Tree49_s95.leaf 606 17)))))) (Tree49_s95.node 616 (Tree49_s95.node 611 (Tree49_s95.node 609 (Tree49_s95.node 608 (Tree49_s95.leaf 607 18) (Tree49_s95.leaf 608 15)) (Tree49_s95.node 610 (Tree49_s95.leaf 609 16) (Tree49_s95.leaf 610 15))) (Tree49_s95.node 613 (Tree49_s95.node 612 (Tree49_s95.leaf 611 15) (Tree49_s95.leaf 612 16)) (Tree49_s95.node 614 (Tree49_s95.leaf 613 16) (Tree49_s95.node 615 (Tree49_s95.leaf 614 15) (Tree49_s95.leaf 615 15))))) (Tree49_s95.node 620 (Tree49_s95.node 618 (Tree49_s95.node 617 (Tree49_s95.leaf 616 15) (Tree49_s95.leaf 617 15)) (Tree49_s95.node 619 (Tree49_s95.leaf 618 14) (Tree49_s95.leaf 619 14))) (Tree49_s95.node 622 (Tree49_s95.node 621 (Tree49_s95.leaf 620 16) (Tree49_s95.leaf 621 16)) (Tree49_s95.node 623 (Tree49_s95.leaf 622 16) (Tree49_s95.node 624 (Tree49_s95.leaf 623 17) (Tree49_s95.leaf 624 16))))))) (Tree49_s95.node 647 (Tree49_s95.node 634 (Tree49_s95.node 629 (Tree49_s95.node 627 (Tree49_s95.node 626 (Tree49_s95.leaf 625 17) (Tree49_s95.leaf 626 16)) (Tree49_s95.node 628 (Tree49_s95.leaf 627 17) (Tree49_s95.leaf 628 17))) (Tree49_s95.node 631 (Tree49_s95.node 630 (Tree49_s95.leaf 629 17) (Tree49_s95.leaf 630 17)) (Tree49_s95.node 632 (Tree49_s95.leaf 631 18) (Tree49_s95.node 633 (Tree49_s95.leaf 632 16) (Tree49_s95.leaf 633 17))))) (Tree49_s95.node 638 (Tree49_s95.node 636 (Tree49_s95.node 635 (Tree49_s95.leaf 634 16) (Tree49_s95.leaf 635 17)) (Tree49_s95.node 637 (Tree49_s95.leaf 636 17) (Tree49_s95.leaf 637 18))) (Tree49_s95.node 644 (Tree49_s95.node 639 (Tree49_s95.leaf 638 17) (Tree49_s95.leaf 639 18)) (Tree49_s95.node 645 (Tree49_s95.leaf 644 15) (Tree49_s95.node 646 (Tree49_s95.leaf 645 16) (Tree49_s95.leaf 646 15)))))) (Tree49_s95.node 658 (Tree49_s95.node 653 (Tree49_s95.node 651 (Tree49_s95.node 649 (Tree49_s95.leaf 647 15) (Tree49_s95.leaf 649 14)) (Tree49_s95.node 652 (Tree49_s95.leaf 651 14) (Tree49_s95.leaf 652 15))) (Tree49_s95.node 655 (Tree49_s95.node 654 (Tree49_s95.leaf 653 15) (Tree49_s95.leaf 654 15)) (Tree49_s95.node 656 (Tree49_s95.leaf 655 16) (Tree49_s95.node 657 (Tree49_s95.leaf 656 15) (Tree49_s95.leaf 657 16))))) (Tree49_s95.node 663 (Tree49_s95.node 660 (Tree49_s95.node 659 (Tree49_s95.leaf 658 15) (Tree49_s95.leaf 659 15)) (Tree49_s95.node 661 (Tree49_s95.leaf 660 16) (Tree49_s95.node 662 (Tree49_s95.leaf 661 16) (Tree49_s95.leaf 662 16)))) (Tree49_s95.node 665 (Tree49_s95.node 664 (Tree49_s95.leaf 663 16) (Tree49_s95.leaf 664 15)) (Tree49_s95.node 666 (Tree49_s95.leaf 665 15) (Tree49_s95.node 667 (Tree49_s95.leaf 666 14) (Tree49_s95.leaf 667 15)))))))))
+def tree49_2_s95 : Tree49_s95 :=
+  (Tree49_s95.node 746 (Tree49_s95.node 710 (Tree49_s95.node 688 (Tree49_s95.node 679 (Tree49_s95.node 673 (Tree49_s95.node 670 (Tree49_s95.node 669 (Tree49_s95.leaf 668 15) (Tree49_s95.leaf 669 15)) (Tree49_s95.node 671 (Tree49_s95.leaf 670 15) (Tree49_s95.leaf 671 15))) (Tree49_s95.node 676 (Tree49_s95.node 675 (Tree49_s95.leaf 673 14) (Tree49_s95.leaf 675 14)) (Tree49_s95.node 677 (Tree49_s95.leaf 676 14) (Tree49_s95.node 678 (Tree49_s95.leaf 677 15) (Tree49_s95.leaf 678 14))))) (Tree49_s95.node 683 (Tree49_s95.node 681 (Tree49_s95.node 680 (Tree49_s95.leaf 679 14) (Tree49_s95.leaf 680 13)) (Tree49_s95.node 682 (Tree49_s95.leaf 681 13) (Tree49_s95.leaf 682 12))) (Tree49_s95.node 685 (Tree49_s95.node 684 (Tree49_s95.leaf 683 13) (Tree49_s95.leaf 684 14)) (Tree49_s95.node 686 (Tree49_s95.leaf 685 14) (Tree49_s95.node 687 (Tree49_s95.leaf 686 14) (Tree49_s95.leaf 687 15)))))) (Tree49_s95.node 697 (Tree49_s95.node 692 (Tree49_s95.node 690 (Tree49_s95.node 689 (Tree49_s95.leaf 688 15) (Tree49_s95.leaf 689 15)) (Tree49_s95.node 691 (Tree49_s95.leaf 690 15) (Tree49_s95.leaf 691 16))) (Tree49_s95.node 694 (Tree49_s95.node 693 (Tree49_s95.leaf 692 15) (Tree49_s95.leaf 693 15)) (Tree49_s95.node 695 (Tree49_s95.leaf 694 15) (Tree49_s95.node 696 (Tree49_s95.leaf 695 15) (Tree49_s95.leaf 696 15))))) (Tree49_s95.node 701 (Tree49_s95.node 699 (Tree49_s95.node 698 (Tree49_s95.leaf 697 15) (Tree49_s95.leaf 698 14)) (Tree49_s95.node 700 (Tree49_s95.leaf 699 15) (Tree49_s95.leaf 700 16))) (Tree49_s95.node 703 (Tree49_s95.node 702 (Tree49_s95.leaf 701 16) (Tree49_s95.leaf 702 16)) (Tree49_s95.node 708 (Tree49_s95.leaf 703 17) (Tree49_s95.node 709 (Tree49_s95.leaf 708 16) (Tree49_s95.leaf 709 17))))))) (Tree49_s95.node 728 (Tree49_s95.node 719 (Tree49_s95.node 714 (Tree49_s95.node 712 (Tree49_s95.node 711 (Tree49_s95.leaf 710 16) (Tree49_s95.leaf 711 16)) (Tree49_s95.node 713 (Tree49_s95.leaf 712 15) (Tree49_s95.leaf 713 15))) (Tree49_s95.node 716 (Tree49_s95.node 715 (Tree49_s95.leaf 714 15) (Tree49_s95.leaf 715 16)) (Tree49_s95.node 717 (Tree49_s95.leaf 716 15) (Tree49_s95.node 718 (Tree49_s95.leaf 717 15) (Tree49_s95.leaf 718 16))))) (Tree49_s95.node 723 (Tree49_s95.node 721 (Tree49_s95.node 720 (Tree49_s95.leaf 719 16) (Tree49_s95.leaf 720 16)) (Tree49_s95.node 722 (Tree49_s95.leaf 721 17) (Tree49_s95.leaf 722 16))) (Tree49_s95.node 725 (Tree49_s95.node 724 (Tree49_s95.leaf 723 17) (Tree49_s95.leaf 724 17)) (Tree49_s95.node 726 (Tree49_s95.leaf 725 17) (Tree49_s95.node 727 (Tree49_s95.leaf 726 17) (Tree49_s95.leaf 727 18)))))) (Tree49_s95.node 737 (Tree49_s95.node 732 (Tree49_s95.node 730 (Tree49_s95.node 729 (Tree49_s95.leaf 728 16) (Tree49_s95.leaf 729 17)) (Tree49_s95.node 731 (Tree49_s95.leaf 730 16) (Tree49_s95.leaf 731 17))) (Tree49_s95.node 734 (Tree49_s95.node 733 (Tree49_s95.leaf 732 17) (Tree49_s95.leaf 733 18)) (Tree49_s95.node 735 (Tree49_s95.leaf 734 17) (Tree49_s95.node 736 (Tree49_s95.leaf 735 17) (Tree49_s95.leaf 736 15))))) (Tree49_s95.node 741 (Tree49_s95.node 739 (Tree49_s95.node 738 (Tree49_s95.leaf 737 15) (Tree49_s95.leaf 738 15)) (Tree49_s95.node 740 (Tree49_s95.leaf 739 16) (Tree49_s95.leaf 740 16))) (Tree49_s95.node 743 (Tree49_s95.node 742 (Tree49_s95.leaf 741 17) (Tree49_s95.leaf 742 16)) (Tree49_s95.node 744 (Tree49_s95.leaf 743 16) (Tree49_s95.node 745 (Tree49_s95.leaf 744 15) (Tree49_s95.leaf 745 14)))))))) (Tree49_s95.node 1195 (Tree49_s95.node 764 (Tree49_s95.node 755 (Tree49_s95.node 750 (Tree49_s95.node 748 (Tree49_s95.node 747 (Tree49_s95.leaf 746 14) (Tree49_s95.leaf 747 15)) (Tree49_s95.node 749 (Tree49_s95.leaf 748 16) (Tree49_s95.leaf 749 15))) (Tree49_s95.node 752 (Tree49_s95.node 751 (Tree49_s95.leaf 750 15) (Tree49_s95.leaf 751 16)) (Tree49_s95.node 753 (Tree49_s95.leaf 752 15) (Tree49_s95.node 754 (Tree49_s95.leaf 753 15) (Tree49_s95.leaf 754 16))))) (Tree49_s95.node 759 (Tree49_s95.node 757 (Tree49_s95.node 756 (Tree49_s95.leaf 755 16) (Tree49_s95.leaf 756 17)) (Tree49_s95.node 758 (Tree49_s95.leaf 757 18) (Tree49_s95.leaf 758 17))) (Tree49_s95.node 761 (Tree49_s95.node 760 (Tree49_s95.leaf 759 17) (Tree49_s95.leaf 760 16)) (Tree49_s95.node 762 (Tree49_s95.leaf 761 15) (Tree49_s95.node 763 (Tree49_s95.leaf 762 15) (Tree49_s95.leaf 763 16)))))) (Tree49_s95.node 1133 (Tree49_s95.node 1127 (Tree49_s95.node 766 (Tree49_s95.node 765 (Tree49_s95.leaf 764 16) (Tree49_s95.leaf 765 16)) (Tree49_s95.node 767 (Tree49_s95.leaf 766 16) (Tree49_s95.leaf 767 15))) (Tree49_s95.node 1129 (Tree49_s95.node 1128 (Tree49_s95.leaf 1127 12) (Tree49_s95.leaf 1128 13)) (Tree49_s95.node 1130 (Tree49_s95.leaf 1129 13) (Tree49_s95.node 1131 (Tree49_s95.leaf 1130 14) (Tree49_s95.leaf 1131 13))))) (Tree49_s95.node 1189 (Tree49_s95.node 1178 (Tree49_s95.node 1177 (Tree49_s95.leaf 1133 12) (Tree49_s95.leaf 1177 12)) (Tree49_s95.node 1179 (Tree49_s95.leaf 1178 13) (Tree49_s95.leaf 1179 12))) (Tree49_s95.node 1191 (Tree49_s95.node 1190 (Tree49_s95.leaf 1189 12) (Tree49_s95.leaf 1190 13)) (Tree49_s95.node 1193 (Tree49_s95.leaf 1191 12) (Tree49_s95.node 1194 (Tree49_s95.leaf 1193 13) (Tree49_s95.leaf 1194 13))))))) (Tree49_s95.node 1378 (Tree49_s95.node 1321 (Tree49_s95.node 1213 (Tree49_s95.node 1198 (Tree49_s95.node 1197 (Tree49_s95.leaf 1195 12) (Tree49_s95.leaf 1197 12)) (Tree49_s95.node 1210 (Tree49_s95.leaf 1198 12) (Tree49_s95.leaf 1210 12))) (Tree49_s95.node 1215 (Tree49_s95.node 1214 (Tree49_s95.leaf 1213 12) (Tree49_s95.leaf 1214 12)) (Tree49_s95.node 1319 (Tree49_s95.leaf 1215 13) (Tree49_s95.node 1320 (Tree49_s95.leaf 1319 12) (Tree49_s95.leaf 1320 13))))) (Tree49_s95.node 1350 (Tree49_s95.node 1323 (Tree49_s95.node 1322 (Tree49_s95.leaf 1321 13) (Tree49_s95.leaf 1322 14)) (Tree49_s95.node 1325 (Tree49_s95.leaf 1323 13) (Tree49_s95.leaf 1325 12))) (Tree49_s95.node 1362 (Tree49_s95.node 1353 (Tree49_s95.leaf 1350 10) (Tree49_s95.leaf 1353 10)) (Tree49_s95.node 1368 (Tree49_s95.leaf 1362 10) (Tree49_s95.node 1377 (Tree49_s95.leaf 1368 10) (Tree49_s95.leaf 1377 11)))))) (Tree49_s95.node 1388 (Tree49_s95.node 1383 (Tree49_s95.node 1380 (Tree49_s95.node 1379 (Tree49_s95.leaf 1378 10) (Tree49_s95.leaf 1379 11)) (Tree49_s95.node 1382 (Tree49_s95.leaf 1380 11) (Tree49_s95.leaf 1382 10))) (Tree49_s95.node 1385 (Tree49_s95.node 1384 (Tree49_s95.leaf 1383 11) (Tree49_s95.leaf 1384 12)) (Tree49_s95.node 1386 (Tree49_s95.leaf 1385 12) (Tree49_s95.node 1387 (Tree49_s95.leaf 1386 13) (Tree49_s95.leaf 1387 12))))) (Tree49_s95.node 1413 (Tree49_s95.node 1390 (Tree49_s95.node 1389 (Tree49_s95.leaf 1388 11) (Tree49_s95.leaf 1389 11)) (Tree49_s95.node 1391 (Tree49_s95.leaf 1390 10) (Tree49_s95.node 1412 (Tree49_s95.leaf 1391 10) (Tree49_s95.leaf 1412 11)))) (Tree49_s95.node 1415 (Tree49_s95.node 1414 (Tree49_s95.leaf 1413 10) (Tree49_s95.leaf 1414 10)) (Tree49_s95.node 1416 (Tree49_s95.leaf 1415 11) (Tree49_s95.node 1417 (Tree49_s95.leaf 1416 12) (Tree49_s95.leaf 1417 12)))))))))
+def tree49_3_s95 : Tree49_s95 :=
+  (Tree49_s95.node 1605 (Tree49_s95.node 1454 (Tree49_s95.node 1436 (Tree49_s95.node 1427 (Tree49_s95.node 1422 (Tree49_s95.node 1420 (Tree49_s95.node 1419 (Tree49_s95.leaf 1418 13) (Tree49_s95.leaf 1419 12)) (Tree49_s95.node 1421 (Tree49_s95.leaf 1420 11) (Tree49_s95.leaf 1421 11))) (Tree49_s95.node 1424 (Tree49_s95.node 1423 (Tree49_s95.leaf 1422 10) (Tree49_s95.leaf 1423 10)) (Tree49_s95.node 1425 (Tree49_s95.leaf 1424 11) (Tree49_s95.node 1426 (Tree49_s95.leaf 1425 10) (Tree49_s95.leaf 1426 10))))) (Tree49_s95.node 1431 (Tree49_s95.node 1429 (Tree49_s95.node 1428 (Tree49_s95.leaf 1427 11) (Tree49_s95.leaf 1428 10)) (Tree49_s95.node 1430 (Tree49_s95.leaf 1429 9) (Tree49_s95.leaf 1430 9))) (Tree49_s95.node 1433 (Tree49_s95.node 1432 (Tree49_s95.leaf 1431 10) (Tree49_s95.leaf 1432 11)) (Tree49_s95.node 1434 (Tree49_s95.leaf 1433 11) (Tree49_s95.node 1435 (Tree49_s95.leaf 1434 12) (Tree49_s95.leaf 1435 11)))))) (Tree49_s95.node 1445 (Tree49_s95.node 1440 (Tree49_s95.node 1438 (Tree49_s95.node 1437 (Tree49_s95.leaf 1436 11) (Tree49_s95.leaf 1437 10)) (Tree49_s95.node 1439 (Tree49_s95.leaf 1438 10) (Tree49_s95.leaf 1439 10))) (Tree49_s95.node 1442 (Tree49_s95.node 1441 (Tree49_s95.leaf 1440 12) (Tree49_s95.leaf 1441 12)) (Tree49_s95.node 1443 (Tree49_s95.leaf 1442 13) (Tree49_s95.node 1444 (Tree49_s95.leaf 1443 12) (Tree49_s95.leaf 1444 12))))) (Tree49_s95.node 1449 (Tree49_s95.node 1447 (Tree49_s95.node 1446 (Tree49_s95.leaf 1445 11) (Tree49_s95.leaf 1446 12)) (Tree49_s95.node 1448 (Tree49_s95.leaf 1447 11) (Tree49_s95.leaf 1448 13))) (Tree49_s95.node 1451 (Tree49_s95.node 1450 (Tree49_s95.leaf 1449 12) (Tree49_s95.leaf 1450 13)) (Tree49_s95.node 1452 (Tree49_s95.leaf 1451 12) (Tree49_s95.node 1453 (Tree49_s95.leaf 1452 12) (Tree49_s95.leaf 1453 11))))))) (Tree49_s95.node 1562 (Tree49_s95.node 1463 (Tree49_s95.node 1458 (Tree49_s95.node 1456 (Tree49_s95.node 1455 (Tree49_s95.leaf 1454 12) (Tree49_s95.leaf 1455 11)) (Tree49_s95.node 1457 (Tree49_s95.leaf 1456 11) (Tree49_s95.leaf 1457 11))) (Tree49_s95.node 1460 (Tree49_s95.node 1459 (Tree49_s95.leaf 1458 11) (Tree49_s95.leaf 1459 10)) (Tree49_s95.node 1461 (Tree49_s95.leaf 1460 11) (Tree49_s95.node 1462 (Tree49_s95.leaf 1461 10) (Tree49_s95.leaf 1462 11))))) (Tree49_s95.node 1467 (Tree49_s95.node 1465 (Tree49_s95.node 1464 (Tree49_s95.leaf 1463 10) (Tree49_s95.leaf 1464 11)) (Tree49_s95.node 1466 (Tree49_s95.leaf 1465 11) (Tree49_s95.leaf 1466 12))) (Tree49_s95.node 1469 (Tree49_s95.node 1468 (Tree49_s95.leaf 1467 11) (Tree49_s95.leaf 1468 12)) (Tree49_s95.node 1470 (Tree49_s95.leaf 1469 12) (Tree49_s95.node 1471 (Tree49_s95.leaf 1470 12) (Tree49_s95.leaf 1471 13)))))) (Tree49_s95.node 1592 (Tree49_s95.node 1578 (Tree49_s95.node 1574 (Tree49_s95.node 1567 (Tree49_s95.leaf 1562 12) (Tree49_s95.leaf 1567 12)) (Tree49_s95.node 1577 (Tree49_s95.leaf 1574 12) (Tree49_s95.leaf 1577 12))) (Tree49_s95.node 1589 (Tree49_s95.node 1588 (Tree49_s95.leaf 1578 12) (Tree49_s95.leaf 1588 13)) (Tree49_s95.node 1590 (Tree49_s95.leaf 1589 12) (Tree49_s95.node 1591 (Tree49_s95.leaf 1590 13) (Tree49_s95.leaf 1591 12))))) (Tree49_s95.node 1596 (Tree49_s95.node 1594 (Tree49_s95.node 1593 (Tree49_s95.leaf 1592 13) (Tree49_s95.leaf 1593 13)) (Tree49_s95.node 1595 (Tree49_s95.leaf 1594 12) (Tree49_s95.leaf 1595 12))) (Tree49_s95.node 1598 (Tree49_s95.node 1597 (Tree49_s95.leaf 1596 14) (Tree49_s95.leaf 1597 14)) (Tree49_s95.node 1599 (Tree49_s95.leaf 1598 14) (Tree49_s95.node 1604 (Tree49_s95.leaf 1599 15) (Tree49_s95.leaf 1604 11)))))))) (Tree49_s95.node 1641 (Tree49_s95.node 1623 (Tree49_s95.node 1614 (Tree49_s95.node 1609 (Tree49_s95.node 1607 (Tree49_s95.node 1606 (Tree49_s95.leaf 1605 11) (Tree49_s95.leaf 1606 12)) (Tree49_s95.node 1608 (Tree49_s95.leaf 1607 11) (Tree49_s95.leaf 1608 11))) (Tree49_s95.node 1611 (Tree49_s95.node 1610 (Tree49_s95.leaf 1609 12) (Tree49_s95.leaf 1610 12)) (Tree49_s95.node 1612 (Tree49_s95.leaf 1611 11) (Tree49_s95.node 1613 (Tree49_s95.leaf 1612 11) (Tree49_s95.leaf 1613 11))))) (Tree49_s95.node 1618 (Tree49_s95.node 1616 (Tree49_s95.node 1615 (Tree49_s95.leaf 1614 11) (Tree49_s95.leaf 1615 12)) (Tree49_s95.node 1617 (Tree49_s95.leaf 1616 11) (Tree49_s95.leaf 1617 11))) (Tree49_s95.node 1620 (Tree49_s95.node 1619 (Tree49_s95.leaf 1618 12) (Tree49_s95.leaf 1619 11)) (Tree49_s95.node 1621 (Tree49_s95.leaf 1620 11) (Tree49_s95.node 1622 (Tree49_s95.leaf 1621 10) (Tree49_s95.leaf 1622 11)))))) (Tree49_s95.node 1632 (Tree49_s95.node 1627 (Tree49_s95.node 1625 (Tree49_s95.node 1624 (Tree49_s95.leaf 1623 10) (Tree49_s95.leaf 1624 12)) (Tree49_s95.node 1626 (Tree49_s95.leaf 1625 11) (Tree49_s95.leaf 1626 11))) (Tree49_s95.node 1629 (Tree49_s95.node 1628 (Tree49_s95.leaf 1627 11) (Tree49_s95.leaf 1628 11)) (Tree49_s95.node 1630 (Tree49_s95.leaf 1629 10) (Tree49_s95.node 1631 (Tree49_s95.leaf 1630 11) (Tree49_s95.leaf 1631 11))))) (Tree49_s95.node 1636 (Tree49_s95.node 1634 (Tree49_s95.node 1633 (Tree49_s95.leaf 1632 11) (Tree49_s95.leaf 1633 12)) (Tree49_s95.node 1635 (Tree49_s95.leaf 1634 12) (Tree49_s95.leaf 1635 11))) (Tree49_s95.node 1638 (Tree49_s95.node 1637 (Tree49_s95.leaf 1636 12) (Tree49_s95.leaf 1637 11)) (Tree49_s95.node 1639 (Tree49_s95.leaf 1638 11) (Tree49_s95.node 1640 (Tree49_s95.leaf 1639 11) (Tree49_s95.leaf 1640 12))))))) (Tree49_s95.node 1659 (Tree49_s95.node 1650 (Tree49_s95.node 1645 (Tree49_s95.node 1643 (Tree49_s95.node 1642 (Tree49_s95.leaf 1641 11) (Tree49_s95.leaf 1642 12)) (Tree49_s95.node 1644 (Tree49_s95.leaf 1643 11) (Tree49_s95.leaf 1644 11))) (Tree49_s95.node 1647 (Tree49_s95.node 1646 (Tree49_s95.leaf 1645 11) (Tree49_s95.leaf 1646 11)) (Tree49_s95.node 1648 (Tree49_s95.leaf 1647 11) (Tree49_s95.node 1649 (Tree49_s95.leaf 1648 12) (Tree49_s95.leaf 1649 13))))) (Tree49_s95.node 1654 (Tree49_s95.node 1652 (Tree49_s95.node 1651 (Tree49_s95.leaf 1650 13) (Tree49_s95.leaf 1651 12)) (Tree49_s95.node 1653 (Tree49_s95.leaf 1652 13) (Tree49_s95.leaf 1653 12))) (Tree49_s95.node 1656 (Tree49_s95.node 1655 (Tree49_s95.leaf 1654 13) (Tree49_s95.leaf 1655 12)) (Tree49_s95.node 1657 (Tree49_s95.leaf 1656 13) (Tree49_s95.node 1658 (Tree49_s95.leaf 1657 13) (Tree49_s95.leaf 1658 12)))))) (Tree49_s95.node 1670 (Tree49_s95.node 1663 (Tree49_s95.node 1661 (Tree49_s95.node 1660 (Tree49_s95.leaf 1659 12) (Tree49_s95.leaf 1660 14)) (Tree49_s95.node 1662 (Tree49_s95.leaf 1661 14) (Tree49_s95.leaf 1662 14))) (Tree49_s95.node 1666 (Tree49_s95.node 1665 (Tree49_s95.leaf 1663 15) (Tree49_s95.leaf 1665 12)) (Tree49_s95.node 1668 (Tree49_s95.leaf 1666 12) (Tree49_s95.node 1669 (Tree49_s95.leaf 1668 12) (Tree49_s95.leaf 1669 12))))) (Tree49_s95.node 1675 (Tree49_s95.node 1672 (Tree49_s95.node 1671 (Tree49_s95.leaf 1670 13) (Tree49_s95.leaf 1671 12)) (Tree49_s95.node 1673 (Tree49_s95.leaf 1672 12) (Tree49_s95.node 1674 (Tree49_s95.leaf 1673 13) (Tree49_s95.leaf 1674 12)))) (Tree49_s95.node 1677 (Tree49_s95.node 1676 (Tree49_s95.leaf 1675 12) (Tree49_s95.leaf 1676 12)) (Tree49_s95.node 1678 (Tree49_s95.leaf 1677 12) (Tree49_s95.node 1679 (Tree49_s95.leaf 1678 12) (Tree49_s95.leaf 1679 13)))))))))
+def tree49_4_s95 : Tree49_s95 :=
+  (Tree49_s95.node 1754 (Tree49_s95.node 1716 (Tree49_s95.node 1698 (Tree49_s95.node 1689 (Tree49_s95.node 1684 (Tree49_s95.node 1682 (Tree49_s95.node 1681 (Tree49_s95.leaf 1680 12) (Tree49_s95.leaf 1681 12)) (Tree49_s95.node 1683 (Tree49_s95.leaf 1682 13) (Tree49_s95.leaf 1683 12))) (Tree49_s95.node 1686 (Tree49_s95.node 1685 (Tree49_s95.leaf 1684 12) (Tree49_s95.leaf 1685 11)) (Tree49_s95.node 1687 (Tree49_s95.leaf 1686 12) (Tree49_s95.node 1688 (Tree49_s95.leaf 1687 11) (Tree49_s95.leaf 1688 13))))) (Tree49_s95.node 1693 (Tree49_s95.node 1691 (Tree49_s95.node 1690 (Tree49_s95.leaf 1689 12) (Tree49_s95.leaf 1690 12)) (Tree49_s95.node 1692 (Tree49_s95.leaf 1691 12) (Tree49_s95.leaf 1692 12))) (Tree49_s95.node 1695 (Tree49_s95.node 1694 (Tree49_s95.leaf 1693 12) (Tree49_s95.leaf 1694 12)) (Tree49_s95.node 1696 (Tree49_s95.leaf 1695 13) (Tree49_s95.node 1697 (Tree49_s95.leaf 1696 12) (Tree49_s95.leaf 1697 13)))))) (Tree49_s95.node 1707 (Tree49_s95.node 1702 (Tree49_s95.node 1700 (Tree49_s95.node 1699 (Tree49_s95.leaf 1698 12) (Tree49_s95.leaf 1699 12)) (Tree49_s95.node 1701 (Tree49_s95.leaf 1700 13) (Tree49_s95.leaf 1701 12))) (Tree49_s95.node 1704 (Tree49_s95.node 1703 (Tree49_s95.leaf 1702 12) (Tree49_s95.leaf 1703 12)) (Tree49_s95.node 1705 (Tree49_s95.leaf 1704 12) (Tree49_s95.node 1706 (Tree49_s95.leaf 1705 12) (Tree49_s95.leaf 1706 11))))) (Tree49_s95.node 1711 (Tree49_s95.node 1709 (Tree49_s95.node 1708 (Tree49_s95.leaf 1707 12) (Tree49_s95.leaf 1708 13)) (Tree49_s95.node 1710 (Tree49_s95.leaf 1709 13) (Tree49_s95.leaf 1710 13))) (Tree49_s95.node 1713 (Tree49_s95.node 1712 (Tree49_s95.leaf 1711 14) (Tree49_s95.leaf 1712 13)) (Tree49_s95.node 1714 (Tree49_s95.leaf 1713 14) (Tree49_s95.node 1715 (Tree49_s95.leaf 1714 14) (Tree49_s95.leaf 1715 13))))))) (Tree49_s95.node 1736 (Tree49_s95.node 1725 (Tree49_s95.node 1720 (Tree49_s95.node 1718 (Tree49_s95.node 1717 (Tree49_s95.leaf 1716 14) (Tree49_s95.leaf 1717 13)) (Tree49_s95.node 1719 (Tree49_s95.leaf 1718 14) (Tree49_s95.leaf 1719 13))) (Tree49_s95.node 1722 (Tree49_s95.node 1721 (Tree49_s95.leaf 1720 14) (Tree49_s95.leaf 1721 14)) (Tree49_s95.node 1723 (Tree49_s95.leaf 1722 13) (Tree49_s95.node 1724 (Tree49_s95.leaf 1723 14) (Tree49_s95.leaf 1724 15))))) (Tree49_s95.node 1730 (Tree49_s95.node 1727 (Tree49_s95.node 1726 (Tree49_s95.leaf 1725 15) (Tree49_s95.leaf 1726 15)) (Tree49_s95.node 1729 (Tree49_s95.leaf 1727 16) (Tree49_s95.leaf 1729 12))) (Tree49_s95.node 1733 (Tree49_s95.node 1732 (Tree49_s95.leaf 1730 12) (Tree49_s95.leaf 1732 12)) (Tree49_s95.node 1734 (Tree49_s95.leaf 1733 12) (Tree49_s95.node 1735 (Tree49_s95.leaf 1734 13) (Tree49_s95.leaf 1735 12)))))) (Tree49_s95.node 1745 (Tree49_s95.node 1740 (Tree49_s95.node 1738 (Tree49_s95.node 1737 (Tree49_s95.leaf 1736 12) (Tree49_s95.leaf 1737 13)) (Tree49_s95.node 1739 (Tree49_s95.leaf 1738 13) (Tree49_s95.leaf 1739 12))) (Tree49_s95.node 1742 (Tree49_s95.node 1741 (Tree49_s95.leaf 1740 13) (Tree49_s95.leaf 1741 13)) (Tree49_s95.node 1743 (Tree49_s95.leaf 1742 13) (Tree49_s95.node 1744 (Tree49_s95.leaf 1743 14) (Tree49_s95.leaf 1744 12))))) (Tree49_s95.node 1749 (Tree49_s95.node 1747 (Tree49_s95.node 1746 (Tree49_s95.leaf 1745 12) (Tree49_s95.leaf 1746 13)) (Tree49_s95.node 1748 (Tree49_s95.leaf 1747 12) (Tree49_s95.leaf 1748 12))) (Tree49_s95.node 1751 (Tree49_s95.node 1750 (Tree49_s95.leaf 1749 11) (Tree49_s95.leaf 1750 12)) (Tree49_s95.node 1752 (Tree49_s95.leaf 1751 11) (Tree49_s95.node 1753 (Tree49_s95.leaf 1752 13) (Tree49_s95.leaf 1753 12)))))))) (Tree49_s95.node 1790 (Tree49_s95.node 1772 (Tree49_s95.node 1763 (Tree49_s95.node 1758 (Tree49_s95.node 1756 (Tree49_s95.node 1755 (Tree49_s95.leaf 1754 13) (Tree49_s95.leaf 1755 12)) (Tree49_s95.node 1757 (Tree49_s95.leaf 1756 13) (Tree49_s95.leaf 1757 13))) (Tree49_s95.node 1760 (Tree49_s95.node 1759 (Tree49_s95.leaf 1758 13) (Tree49_s95.leaf 1759 14)) (Tree49_s95.node 1761 (Tree49_s95.leaf 1760 12) (Tree49_s95.node 1762 (Tree49_s95.leaf 1761 13) (Tree49_s95.leaf 1762 13))))) (Tree49_s95.node 1767 (Tree49_s95.node 1765 (Tree49_s95.node 1764 (Tree49_s95.leaf 1763 13) (Tree49_s95.leaf 1764 13)) (Tree49_s95.node 1766 (Tree49_s95.leaf 1765 12) (Tree49_s95.leaf 1766 13))) (Tree49_s95.node 1769 (Tree49_s95.node 1768 (Tree49_s95.leaf 1767 13) (Tree49_s95.leaf 1768 13)) (Tree49_s95.node 1770 (Tree49_s95.leaf 1769 13) (Tree49_s95.node 1771 (Tree49_s95.leaf 1770 13) (Tree49_s95.leaf 1771 14)))))) (Tree49_s95.node 1781 (Tree49_s95.node 1776 (Tree49_s95.node 1774 (Tree49_s95.node 1773 (Tree49_s95.leaf 1772 14) (Tree49_s95.leaf 1773 14)) (Tree49_s95.node 1775 (Tree49_s95.leaf 1774 14) (Tree49_s95.leaf 1775 15))) (Tree49_s95.node 1778 (Tree49_s95.node 1777 (Tree49_s95.leaf 1776 13) (Tree49_s95.leaf 1777 13)) (Tree49_s95.node 1779 (Tree49_s95.leaf 1778 14) (Tree49_s95.node 1780 (Tree49_s95.leaf 1779 14) (Tree49_s95.leaf 1780 13))))) (Tree49_s95.node 1785 (Tree49_s95.node 1783 (Tree49_s95.node 1782 (Tree49_s95.leaf 1781 13) (Tree49_s95.leaf 1782 14)) (Tree49_s95.node 1784 (Tree49_s95.leaf 1783 14) (Tree49_s95.leaf 1784 14))) (Tree49_s95.node 1787 (Tree49_s95.node 1786 (Tree49_s95.leaf 1785 14) (Tree49_s95.leaf 1786 14)) (Tree49_s95.node 1788 (Tree49_s95.leaf 1787 15) (Tree49_s95.node 1789 (Tree49_s95.leaf 1788 14) (Tree49_s95.leaf 1789 14))))))) (Tree49_s95.node 2197 (Tree49_s95.node 2142 (Tree49_s95.node 2135 (Tree49_s95.node 2133 (Tree49_s95.node 1791 (Tree49_s95.leaf 1790 15) (Tree49_s95.leaf 1791 14)) (Tree49_s95.node 2134 (Tree49_s95.leaf 2133 13) (Tree49_s95.leaf 2134 13))) (Tree49_s95.node 2138 (Tree49_s95.node 2137 (Tree49_s95.leaf 2135 12) (Tree49_s95.leaf 2137 13)) (Tree49_s95.node 2139 (Tree49_s95.leaf 2138 12) (Tree49_s95.node 2141 (Tree49_s95.leaf 2139 12) (Tree49_s95.leaf 2141 12))))) (Tree49_s95.node 2165 (Tree49_s95.node 2150 (Tree49_s95.node 2149 (Tree49_s95.leaf 2142 12) (Tree49_s95.leaf 2149 13)) (Tree49_s95.node 2151 (Tree49_s95.leaf 2150 12) (Tree49_s95.leaf 2151 12))) (Tree49_s95.node 2174 (Tree49_s95.node 2173 (Tree49_s95.leaf 2165 12) (Tree49_s95.leaf 2173 12)) (Tree49_s95.node 2175 (Tree49_s95.leaf 2174 12) (Tree49_s95.node 2196 (Tree49_s95.leaf 2175 13) (Tree49_s95.leaf 2196 13)))))) (Tree49_s95.node 2238 (Tree49_s95.node 2206 (Tree49_s95.node 2199 (Tree49_s95.node 2198 (Tree49_s95.leaf 2197 14) (Tree49_s95.leaf 2198 13)) (Tree49_s95.node 2203 (Tree49_s95.leaf 2199 13) (Tree49_s95.leaf 2203 12))) (Tree49_s95.node 2233 (Tree49_s95.node 2230 (Tree49_s95.leaf 2206 12) (Tree49_s95.leaf 2230 12)) (Tree49_s95.node 2236 (Tree49_s95.leaf 2233 12) (Tree49_s95.node 2237 (Tree49_s95.leaf 2236 13) (Tree49_s95.leaf 2237 13))))) (Tree49_s95.node 2271 (Tree49_s95.node 2261 (Tree49_s95.node 2239 (Tree49_s95.leaf 2238 13) (Tree49_s95.leaf 2239 14)) (Tree49_s95.node 2262 (Tree49_s95.leaf 2261 13) (Tree49_s95.node 2263 (Tree49_s95.leaf 2262 12) (Tree49_s95.leaf 2263 12)))) (Tree49_s95.node 2286 (Tree49_s95.node 2285 (Tree49_s95.leaf 2271 12) (Tree49_s95.leaf 2285 12)) (Tree49_s95.node 2287 (Tree49_s95.leaf 2286 12) (Tree49_s95.node 2294 (Tree49_s95.leaf 2287 13) (Tree49_s95.leaf 2294 12)))))))))
+def tree49_5_s95 : Tree49_s95 :=
+  (Tree49_s95.node 2418 (Tree49_s95.node 2382 (Tree49_s95.node 2362 (Tree49_s95.node 2329 (Tree49_s95.node 2301 (Tree49_s95.node 2298 (Tree49_s95.node 2297 (Tree49_s95.leaf 2295 12) (Tree49_s95.leaf 2297 12)) (Tree49_s95.node 2299 (Tree49_s95.leaf 2298 12) (Tree49_s95.leaf 2299 13))) (Tree49_s95.node 2303 (Tree49_s95.node 2302 (Tree49_s95.leaf 2301 12) (Tree49_s95.leaf 2302 13)) (Tree49_s95.node 2325 (Tree49_s95.leaf 2303 13) (Tree49_s95.node 2326 (Tree49_s95.leaf 2325 12) (Tree49_s95.leaf 2326 12))))) (Tree49_s95.node 2357 (Tree49_s95.node 2351 (Tree49_s95.node 2341 (Tree49_s95.leaf 2329 12) (Tree49_s95.leaf 2341 12)) (Tree49_s95.node 2356 (Tree49_s95.leaf 2351 12) (Tree49_s95.leaf 2356 13))) (Tree49_s95.node 2359 (Tree49_s95.node 2358 (Tree49_s95.leaf 2357 12) (Tree49_s95.leaf 2358 13)) (Tree49_s95.node 2360 (Tree49_s95.leaf 2359 12) (Tree49_s95.node 2361 (Tree49_s95.leaf 2360 13) (Tree49_s95.leaf 2361 13)))))) (Tree49_s95.node 2373 (Tree49_s95.node 2366 (Tree49_s95.node 2364 (Tree49_s95.node 2363 (Tree49_s95.leaf 2362 12) (Tree49_s95.leaf 2363 12)) (Tree49_s95.node 2365 (Tree49_s95.leaf 2364 14) (Tree49_s95.leaf 2365 14))) (Tree49_s95.node 2369 (Tree49_s95.node 2367 (Tree49_s95.leaf 2366 14) (Tree49_s95.leaf 2367 14)) (Tree49_s95.node 2370 (Tree49_s95.leaf 2369 12) (Tree49_s95.node 2372 (Tree49_s95.leaf 2370 12) (Tree49_s95.leaf 2372 12))))) (Tree49_s95.node 2377 (Tree49_s95.node 2375 (Tree49_s95.node 2374 (Tree49_s95.leaf 2373 12) (Tree49_s95.leaf 2374 13)) (Tree49_s95.node 2376 (Tree49_s95.leaf 2375 12) (Tree49_s95.leaf 2376 12))) (Tree49_s95.node 2379 (Tree49_s95.node 2378 (Tree49_s95.leaf 2377 13) (Tree49_s95.leaf 2378 12)) (Tree49_s95.node 2380 (Tree49_s95.leaf 2379 12) (Tree49_s95.node 2381 (Tree49_s95.leaf 2380 12) (Tree49_s95.leaf 2381 12))))))) (Tree49_s95.node 2400 (Tree49_s95.node 2391 (Tree49_s95.node 2386 (Tree49_s95.node 2384 (Tree49_s95.node 2383 (Tree49_s95.leaf 2382 12) (Tree49_s95.leaf 2383 13)) (Tree49_s95.node 2385 (Tree49_s95.leaf 2384 12) (Tree49_s95.leaf 2385 12))) (Tree49_s95.node 2388 (Tree49_s95.node 2387 (Tree49_s95.leaf 2386 13) (Tree49_s95.leaf 2387 12)) (Tree49_s95.node 2389 (Tree49_s95.leaf 2388 12) (Tree49_s95.node 2390 (Tree49_s95.leaf 2389 11) (Tree49_s95.leaf 2390 12))))) (Tree49_s95.node 2395 (Tree49_s95.node 2393 (Tree49_s95.node 2392 (Tree49_s95.leaf 2391 12) (Tree49_s95.leaf 2392 13)) (Tree49_s95.node 2394 (Tree49_s95.leaf 2393 12) (Tree49_s95.leaf 2394 12))) (Tree49_s95.node 2397 (Tree49_s95.node 2396 (Tree49_s95.leaf 2395 12) (Tree49_s95.leaf 2396 13)) (Tree49_s95.node 2398 (Tree49_s95.leaf 2397 13) (Tree49_s95.node 2399 (Tree49_s95.leaf 2398 13) (Tree49_s95.leaf 2399 14)))))) (Tree49_s95.node 2409 (Tree49_s95.node 2404 (Tree49_s95.node 2402 (Tree49_s95.node 2401 (Tree49_s95.leaf 2400 12) (Tree49_s95.leaf 2401 13)) (Tree49_s95.node 2403 (Tree49_s95.leaf 2402 12) (Tree49_s95.leaf 2403 12))) (Tree49_s95.node 2406 (Tree49_s95.node 2405 (Tree49_s95.leaf 2404 13) (Tree49_s95.leaf 2405 12)) (Tree49_s95.node 2407 (Tree49_s95.leaf 2406 12) (Tree49_s95.node 2408 (Tree49_s95.leaf 2407 12) (Tree49_s95.leaf 2408 12))))) (Tree49_s95.node 2413 (Tree49_s95.node 2411 (Tree49_s95.node 2410 (Tree49_s95.leaf 2409 12) (Tree49_s95.leaf 2410 11)) (Tree49_s95.node 2412 (Tree49_s95.leaf 2411 11) (Tree49_s95.leaf 2412 12))) (Tree49_s95.node 2415 (Tree49_s95.node 2414 (Tree49_s95.leaf 2413 12) (Tree49_s95.leaf 2414 12)) (Tree49_s95.node 2416 (Tree49_s95.leaf 2415 13) (Tree49_s95.node 2417 (Tree49_s95.leaf 2416 13) (Tree49_s95.leaf 2417 14)))))))) (Tree49_s95.node 2458 (Tree49_s95.node 2440 (Tree49_s95.node 2427 (Tree49_s95.node 2422 (Tree49_s95.node 2420 (Tree49_s95.node 2419 (Tree49_s95.leaf 2418 14) (Tree49_s95.leaf 2419 13)) (Tree49_s95.node 2421 (Tree49_s95.leaf 2420 14) (Tree49_s95.leaf 2421 13))) (Tree49_s95.node 2424 (Tree49_s95.node 2423 (Tree49_s95.leaf 2422 14) (Tree49_s95.leaf 2423 14)) (Tree49_s95.node 2425 (Tree49_s95.leaf 2424 14) (Tree49_s95.node 2426 (Tree49_s95.leaf 2425 14) (Tree49_s95.leaf 2426 13))))) (Tree49_s95.node 2431 (Tree49_s95.node 2429 (Tree49_s95.node 2428 (Tree49_s95.leaf 2427 13) (Tree49_s95.leaf 2428 15)) (Tree49_s95.node 2430 (Tree49_s95.leaf 2429 15) (Tree49_s95.leaf 2430 15))) (Tree49_s95.node 2437 (Tree49_s95.node 2436 (Tree49_s95.leaf 2431 15) (Tree49_s95.leaf 2436 11)) (Tree49_s95.node 2438 (Tree49_s95.leaf 2437 12) (Tree49_s95.node 2439 (Tree49_s95.leaf 2438 12) (Tree49_s95.leaf 2439 11)))))) (Tree49_s95.node 2449 (Tree49_s95.node 2444 (Tree49_s95.node 2442 (Tree49_s95.node 2441 (Tree49_s95.leaf 2440 11) (Tree49_s95.leaf 2441 12)) (Tree49_s95.node 2443 (Tree49_s95.leaf 2442 11) (Tree49_s95.leaf 2443 11))) (Tree49_s95.node 2446 (Tree49_s95.node 2445 (Tree49_s95.leaf 2444 11) (Tree49_s95.leaf 2445 11)) (Tree49_s95.node 2447 (Tree49_s95.leaf 2446 11) (Tree49_s95.node 2448 (Tree49_s95.leaf 2447 12) (Tree49_s95.leaf 2448 11))))) (Tree49_s95.node 2453 (Tree49_s95.node 2451 (Tree49_s95.node 2450 (Tree49_s95.leaf 2449 12) (Tree49_s95.leaf 2450 12)) (Tree49_s95.node 2452 (Tree49_s95.leaf 2451 11) (Tree49_s95.leaf 2452 12))) (Tree49_s95.node 2455 (Tree49_s95.node 2454 (Tree49_s95.leaf 2453 12) (Tree49_s95.leaf 2454 11)) (Tree49_s95.node 2456 (Tree49_s95.leaf 2455 11) (Tree49_s95.node 2457 (Tree49_s95.leaf 2456 12) (Tree49_s95.leaf 2457 11))))))) (Tree49_s95.node 2476 (Tree49_s95.node 2467 (Tree49_s95.node 2462 (Tree49_s95.node 2460 (Tree49_s95.node 2459 (Tree49_s95.leaf 2458 11) (Tree49_s95.leaf 2459 11)) (Tree49_s95.node 2461 (Tree49_s95.leaf 2460 11) (Tree49_s95.leaf 2461 11))) (Tree49_s95.node 2464 (Tree49_s95.node 2463 (Tree49_s95.leaf 2462 11) (Tree49_s95.leaf 2463 11)) (Tree49_s95.node 2465 (Tree49_s95.leaf 2464 11) (Tree49_s95.node 2466 (Tree49_s95.leaf 2465 12) (Tree49_s95.leaf 2466 11))))) (Tree49_s95.node 2471 (Tree49_s95.node 2469 (Tree49_s95.node 2468 (Tree49_s95.leaf 2467 11) (Tree49_s95.leaf 2468 12)) (Tree49_s95.node 2470 (Tree49_s95.leaf 2469 11) (Tree49_s95.leaf 2470 11))) (Tree49_s95.node 2473 (Tree49_s95.node 2472 (Tree49_s95.leaf 2471 11) (Tree49_s95.leaf 2472 11)) (Tree49_s95.node 2474 (Tree49_s95.leaf 2473 11) (Tree49_s95.node 2475 (Tree49_s95.leaf 2474 10) (Tree49_s95.leaf 2475 10)))))) (Tree49_s95.node 2485 (Tree49_s95.node 2480 (Tree49_s95.node 2478 (Tree49_s95.node 2477 (Tree49_s95.leaf 2476 11) (Tree49_s95.leaf 2477 11)) (Tree49_s95.node 2479 (Tree49_s95.leaf 2478 10) (Tree49_s95.leaf 2479 11))) (Tree49_s95.node 2482 (Tree49_s95.node 2481 (Tree49_s95.leaf 2480 12) (Tree49_s95.leaf 2481 13)) (Tree49_s95.node 2483 (Tree49_s95.leaf 2482 13) (Tree49_s95.node 2484 (Tree49_s95.leaf 2483 12) (Tree49_s95.leaf 2484 13))))) (Tree49_s95.node 2490 (Tree49_s95.node 2487 (Tree49_s95.node 2486 (Tree49_s95.leaf 2485 12) (Tree49_s95.leaf 2486 13)) (Tree49_s95.node 2488 (Tree49_s95.leaf 2487 12) (Tree49_s95.node 2489 (Tree49_s95.leaf 2488 13) (Tree49_s95.leaf 2489 13)))) (Tree49_s95.node 2492 (Tree49_s95.node 2491 (Tree49_s95.leaf 2490 12) (Tree49_s95.leaf 2491 12)) (Tree49_s95.node 2493 (Tree49_s95.leaf 2492 14) (Tree49_s95.node 2494 (Tree49_s95.leaf 2493 14) (Tree49_s95.leaf 2494 14)))))))))
+def tree49_6_s95 : Tree49_s95 :=
+  (Tree49_s95.node 2621 (Tree49_s95.node 2533 (Tree49_s95.node 2515 (Tree49_s95.node 2506 (Tree49_s95.node 2501 (Tree49_s95.node 2498 (Tree49_s95.node 2497 (Tree49_s95.leaf 2495 15) (Tree49_s95.leaf 2497 12)) (Tree49_s95.node 2500 (Tree49_s95.leaf 2498 12) (Tree49_s95.leaf 2500 12))) (Tree49_s95.node 2503 (Tree49_s95.node 2502 (Tree49_s95.leaf 2501 13) (Tree49_s95.leaf 2502 13)) (Tree49_s95.node 2504 (Tree49_s95.leaf 2503 12) (Tree49_s95.node 2505 (Tree49_s95.leaf 2504 12) (Tree49_s95.leaf 2505 13))))) (Tree49_s95.node 2510 (Tree49_s95.node 2508 (Tree49_s95.node 2507 (Tree49_s95.leaf 2506 12) (Tree49_s95.leaf 2507 12)) (Tree49_s95.node 2509 (Tree49_s95.leaf 2508 13) (Tree49_s95.leaf 2509 13))) (Tree49_s95.node 2512 (Tree49_s95.node 2511 (Tree49_s95.leaf 2510 13) (Tree49_s95.leaf 2511 14)) (Tree49_s95.node 2513 (Tree49_s95.leaf 2512 12) (Tree49_s95.node 2514 (Tree49_s95.leaf 2513 13) (Tree49_s95.leaf 2514 13)))))) (Tree49_s95.node 2524 (Tree49_s95.node 2519 (Tree49_s95.node 2517 (Tree49_s95.node 2516 (Tree49_s95.leaf 2515 13) (Tree49_s95.leaf 2516 13)) (Tree49_s95.node 2518 (Tree49_s95.leaf 2517 13) (Tree49_s95.leaf 2518 13))) (Tree49_s95.node 2521 (Tree49_s95.node 2520 (Tree49_s95.leaf 2519 14) (Tree49_s95.leaf 2520 13)) (Tree49_s95.node 2522 (Tree49_s95.leaf 2521 13) (Tree49_s95.node 2523 (Tree49_s95.leaf 2522 12) (Tree49_s95.leaf 2523 13))))) (Tree49_s95.node 2528 (Tree49_s95.node 2526 (Tree49_s95.node 2525 (Tree49_s95.leaf 2524 14) (Tree49_s95.leaf 2525 14)) (Tree49_s95.node 2527 (Tree49_s95.leaf 2526 14) (Tree49_s95.leaf 2527 15))) (Tree49_s95.node 2530 (Tree49_s95.node 2529 (Tree49_s95.leaf 2528 12) (Tree49_s95.leaf 2529 13)) (Tree49_s95.node 2531 (Tree49_s95.leaf 2530 12) (Tree49_s95.node 2532 (Tree49_s95.leaf 2531 12) (Tree49_s95.leaf 2532 13))))))) (Tree49_s95.node 2551 (Tree49_s95.node 2542 (Tree49_s95.node 2537 (Tree49_s95.node 2535 (Tree49_s95.node 2534 (Tree49_s95.leaf 2533 13) (Tree49_s95.leaf 2534 12)) (Tree49_s95.node 2536 (Tree49_s95.leaf 2535 12) (Tree49_s95.leaf 2536 12))) (Tree49_s95.node 2539 (Tree49_s95.node 2538 (Tree49_s95.leaf 2537 12) (Tree49_s95.leaf 2538 11)) (Tree49_s95.node 2540 (Tree49_s95.leaf 2539 11) (Tree49_s95.node 2541 (Tree49_s95.leaf 2540 13) (Tree49_s95.leaf 2541 13))))) (Tree49_s95.node 2546 (Tree49_s95.node 2544 (Tree49_s95.node 2543 (Tree49_s95.leaf 2542 13) (Tree49_s95.leaf 2543 14)) (Tree49_s95.node 2545 (Tree49_s95.leaf 2544 13) (Tree49_s95.leaf 2545 14))) (Tree49_s95.node 2548 (Tree49_s95.node 2547 (Tree49_s95.leaf 2546 13) (Tree49_s95.leaf 2547 14)) (Tree49_s95.node 2549 (Tree49_s95.leaf 2548 14) (Tree49_s95.node 2550 (Tree49_s95.leaf 2549 14) (Tree49_s95.leaf 2550 14)))))) (Tree49_s95.node 2580 (Tree49_s95.node 2555 (Tree49_s95.node 2553 (Tree49_s95.node 2552 (Tree49_s95.leaf 2551 15) (Tree49_s95.leaf 2552 13)) (Tree49_s95.node 2554 (Tree49_s95.leaf 2553 14) (Tree49_s95.leaf 2554 13))) (Tree49_s95.node 2557 (Tree49_s95.node 2556 (Tree49_s95.leaf 2555 14) (Tree49_s95.leaf 2556 14)) (Tree49_s95.node 2558 (Tree49_s95.leaf 2557 15) (Tree49_s95.node 2559 (Tree49_s95.leaf 2558 14) (Tree49_s95.leaf 2559 14))))) (Tree49_s95.node 2587 (Tree49_s95.node 2582 (Tree49_s95.node 2581 (Tree49_s95.leaf 2580 13) (Tree49_s95.leaf 2581 13)) (Tree49_s95.node 2583 (Tree49_s95.leaf 2582 13) (Tree49_s95.leaf 2583 12))) (Tree49_s95.node 2614 (Tree49_s95.node 2590 (Tree49_s95.leaf 2587 12) (Tree49_s95.leaf 2590 12)) (Tree49_s95.node 2617 (Tree49_s95.leaf 2614 12) (Tree49_s95.node 2620 (Tree49_s95.leaf 2617 12) (Tree49_s95.leaf 2620 13)))))))) (Tree49_s95.node 2661 (Tree49_s95.node 2643 (Tree49_s95.node 2634 (Tree49_s95.node 2629 (Tree49_s95.node 2623 (Tree49_s95.node 2622 (Tree49_s95.leaf 2621 12) (Tree49_s95.leaf 2622 13)) (Tree49_s95.node 2628 (Tree49_s95.leaf 2623 13) (Tree49_s95.leaf 2628 12))) (Tree49_s95.node 2631 (Tree49_s95.node 2630 (Tree49_s95.leaf 2629 13) (Tree49_s95.leaf 2630 12)) (Tree49_s95.node 2632 (Tree49_s95.leaf 2631 12) (Tree49_s95.node 2633 (Tree49_s95.leaf 2632 11) (Tree49_s95.leaf 2633 10))))) (Tree49_s95.node 2638 (Tree49_s95.node 2636 (Tree49_s95.node 2635 (Tree49_s95.leaf 2634 10) (Tree49_s95.leaf 2635 11)) (Tree49_s95.node 2637 (Tree49_s95.leaf 2636 11) (Tree49_s95.leaf 2637 10))) (Tree49_s95.node 2640 (Tree49_s95.node 2639 (Tree49_s95.leaf 2638 11) (Tree49_s95.leaf 2639 10)) (Tree49_s95.node 2641 (Tree49_s95.leaf 2640 12) (Tree49_s95.node 2642 (Tree49_s95.leaf 2641 13) (Tree49_s95.leaf 2642 12)))))) (Tree49_s95.node 2652 (Tree49_s95.node 2647 (Tree49_s95.node 2645 (Tree49_s95.node 2644 (Tree49_s95.leaf 2643 12) (Tree49_s95.leaf 2644 13)) (Tree49_s95.node 2646 (Tree49_s95.leaf 2645 13) (Tree49_s95.leaf 2646 12))) (Tree49_s95.node 2649 (Tree49_s95.node 2648 (Tree49_s95.leaf 2647 12) (Tree49_s95.leaf 2648 12)) (Tree49_s95.node 2650 (Tree49_s95.leaf 2649 12) (Tree49_s95.node 2651 (Tree49_s95.leaf 2650 11) (Tree49_s95.leaf 2651 11))))) (Tree49_s95.node 2656 (Tree49_s95.node 2654 (Tree49_s95.node 2653 (Tree49_s95.leaf 2652 12) (Tree49_s95.leaf 2653 12)) (Tree49_s95.node 2655 (Tree49_s95.leaf 2654 11) (Tree49_s95.leaf 2655 11))) (Tree49_s95.node 2658 (Tree49_s95.node 2657 (Tree49_s95.leaf 2656 11) (Tree49_s95.leaf 2657 10)) (Tree49_s95.node 2659 (Tree49_s95.leaf 2658 10) (Tree49_s95.node 2660 (Tree49_s95.leaf 2659 11) (Tree49_s95.leaf 2660 11))))))) (Tree49_s95.node 2679 (Tree49_s95.node 2670 (Tree49_s95.node 2665 (Tree49_s95.node 2663 (Tree49_s95.node 2662 (Tree49_s95.leaf 2661 12) (Tree49_s95.leaf 2662 11)) (Tree49_s95.node 2664 (Tree49_s95.leaf 2663 11) (Tree49_s95.leaf 2664 10))) (Tree49_s95.node 2667 (Tree49_s95.node 2666 (Tree49_s95.leaf 2665 9) (Tree49_s95.leaf 2666 9)) (Tree49_s95.node 2668 (Tree49_s95.leaf 2667 10) (Tree49_s95.node 2669 (Tree49_s95.leaf 2668 11) (Tree49_s95.leaf 2669 10))))) (Tree49_s95.node 2674 (Tree49_s95.node 2672 (Tree49_s95.node 2671 (Tree49_s95.leaf 2670 10) (Tree49_s95.leaf 2671 10)) (Tree49_s95.node 2673 (Tree49_s95.leaf 2672 11) (Tree49_s95.leaf 2673 11))) (Tree49_s95.node 2676 (Tree49_s95.node 2675 (Tree49_s95.leaf 2674 11) (Tree49_s95.leaf 2675 10)) (Tree49_s95.node 2677 (Tree49_s95.leaf 2676 11) (Tree49_s95.node 2678 (Tree49_s95.leaf 2677 12) (Tree49_s95.leaf 2678 11)))))) (Tree49_s95.node 2694 (Tree49_s95.node 2683 (Tree49_s95.node 2681 (Tree49_s95.node 2680 (Tree49_s95.leaf 2679 11) (Tree49_s95.leaf 2680 11)) (Tree49_s95.node 2682 (Tree49_s95.leaf 2681 11) (Tree49_s95.leaf 2682 10))) (Tree49_s95.node 2685 (Tree49_s95.node 2684 (Tree49_s95.leaf 2683 10) (Tree49_s95.leaf 2684 12)) (Tree49_s95.node 2686 (Tree49_s95.leaf 2685 12) (Tree49_s95.node 2687 (Tree49_s95.leaf 2686 12) (Tree49_s95.leaf 2687 13))))) (Tree49_s95.node 2706 (Tree49_s95.node 2699 (Tree49_s95.node 2697 (Tree49_s95.leaf 2694 10) (Tree49_s95.leaf 2697 10)) (Tree49_s95.node 2702 (Tree49_s95.leaf 2699 10) (Tree49_s95.node 2705 (Tree49_s95.leaf 2702 10) (Tree49_s95.leaf 2705 10)))) (Tree49_s95.node 2708 (Tree49_s95.node 2707 (Tree49_s95.leaf 2706 11) (Tree49_s95.leaf 2707 10)) (Tree49_s95.node 2709 (Tree49_s95.leaf 2708 11) (Tree49_s95.node 2710 (Tree49_s95.leaf 2709 12) (Tree49_s95.leaf 2710 12)))))))))
+def tree49_7_s95 : Tree49_s95 :=
+  (Tree49_s95.node 2790 (Tree49_s95.node 2750 (Tree49_s95.node 2731 (Tree49_s95.node 2721 (Tree49_s95.node 2715 (Tree49_s95.node 2713 (Tree49_s95.node 2712 (Tree49_s95.leaf 2711 11) (Tree49_s95.leaf 2712 11)) (Tree49_s95.node 2714 (Tree49_s95.leaf 2713 10) (Tree49_s95.leaf 2714 10))) (Tree49_s95.node 2717 (Tree49_s95.node 2716 (Tree49_s95.leaf 2715 11) (Tree49_s95.leaf 2716 10)) (Tree49_s95.node 2718 (Tree49_s95.leaf 2717 10) (Tree49_s95.node 2719 (Tree49_s95.leaf 2718 11) (Tree49_s95.leaf 2719 10))))) (Tree49_s95.node 2726 (Tree49_s95.node 2724 (Tree49_s95.node 2723 (Tree49_s95.leaf 2721 9) (Tree49_s95.leaf 2723 9)) (Tree49_s95.node 2725 (Tree49_s95.leaf 2724 9) (Tree49_s95.leaf 2725 9))) (Tree49_s95.node 2728 (Tree49_s95.node 2727 (Tree49_s95.leaf 2726 9) (Tree49_s95.leaf 2727 9)) (Tree49_s95.node 2729 (Tree49_s95.leaf 2728 8) (Tree49_s95.node 2730 (Tree49_s95.leaf 2729 8) (Tree49_s95.leaf 2730 7)))))) (Tree49_s95.node 2741 (Tree49_s95.node 2735 (Tree49_s95.node 2733 (Tree49_s95.node 2732 (Tree49_s95.leaf 2731 8) (Tree49_s95.leaf 2732 9)) (Tree49_s95.node 2734 (Tree49_s95.leaf 2733 9) (Tree49_s95.leaf 2734 9))) (Tree49_s95.node 2738 (Tree49_s95.node 2737 (Tree49_s95.leaf 2735 9) (Tree49_s95.leaf 2737 10)) (Tree49_s95.node 2739 (Tree49_s95.leaf 2738 11) (Tree49_s95.node 2740 (Tree49_s95.leaf 2739 10) (Tree49_s95.leaf 2740 10))))) (Tree49_s95.node 2745 (Tree49_s95.node 2743 (Tree49_s95.node 2742 (Tree49_s95.leaf 2741 10) (Tree49_s95.leaf 2742 11)) (Tree49_s95.node 2744 (Tree49_s95.leaf 2743 10) (Tree49_s95.leaf 2744 11))) (Tree49_s95.node 2747 (Tree49_s95.node 2746 (Tree49_s95.leaf 2745 11) (Tree49_s95.leaf 2746 10)) (Tree49_s95.node 2748 (Tree49_s95.leaf 2747 10) (Tree49_s95.node 2749 (Tree49_s95.leaf 2748 11) (Tree49_s95.leaf 2749 11))))))) (Tree49_s95.node 2772 (Tree49_s95.node 2763 (Tree49_s95.node 2758 (Tree49_s95.node 2756 (Tree49_s95.node 2751 (Tree49_s95.leaf 2750 12) (Tree49_s95.leaf 2751 12)) (Tree49_s95.node 2757 (Tree49_s95.leaf 2756 11) (Tree49_s95.leaf 2757 10))) (Tree49_s95.node 2760 (Tree49_s95.node 2759 (Tree49_s95.leaf 2758 11) (Tree49_s95.leaf 2759 10)) (Tree49_s95.node 2761 (Tree49_s95.leaf 2760 11) (Tree49_s95.node 2762 (Tree49_s95.leaf 2761 11) (Tree49_s95.leaf 2762 10))))) (Tree49_s95.node 2767 (Tree49_s95.node 2765 (Tree49_s95.node 2764 (Tree49_s95.leaf 2763 10) (Tree49_s95.leaf 2764 12)) (Tree49_s95.node 2766 (Tree49_s95.leaf 2765 12) (Tree49_s95.leaf 2766 12))) (Tree49_s95.node 2769 (Tree49_s95.node 2768 (Tree49_s95.leaf 2767 13) (Tree49_s95.leaf 2768 11)) (Tree49_s95.node 2770 (Tree49_s95.leaf 2769 10) (Tree49_s95.node 2771 (Tree49_s95.leaf 2770 11) (Tree49_s95.leaf 2771 11)))))) (Tree49_s95.node 2781 (Tree49_s95.node 2776 (Tree49_s95.node 2774 (Tree49_s95.node 2773 (Tree49_s95.leaf 2772 12) (Tree49_s95.leaf 2773 13)) (Tree49_s95.node 2775 (Tree49_s95.leaf 2774 12) (Tree49_s95.leaf 2775 12))) (Tree49_s95.node 2778 (Tree49_s95.node 2777 (Tree49_s95.leaf 2776 11) (Tree49_s95.leaf 2777 10)) (Tree49_s95.node 2779 (Tree49_s95.leaf 2778 10) (Tree49_s95.node 2780 (Tree49_s95.leaf 2779 11) (Tree49_s95.leaf 2780 11))))) (Tree49_s95.node 2785 (Tree49_s95.node 2783 (Tree49_s95.node 2782 (Tree49_s95.leaf 2781 11) (Tree49_s95.leaf 2782 11)) (Tree49_s95.node 2784 (Tree49_s95.leaf 2783 12) (Tree49_s95.leaf 2784 11))) (Tree49_s95.node 2787 (Tree49_s95.node 2786 (Tree49_s95.leaf 2785 11) (Tree49_s95.leaf 2786 10)) (Tree49_s95.node 2788 (Tree49_s95.leaf 2787 10) (Tree49_s95.node 2789 (Tree49_s95.leaf 2788 11) (Tree49_s95.leaf 2789 10)))))))) (Tree49_s95.node 2846 (Tree49_s95.node 2808 (Tree49_s95.node 2799 (Tree49_s95.node 2794 (Tree49_s95.node 2792 (Tree49_s95.node 2791 (Tree49_s95.leaf 2790 10) (Tree49_s95.leaf 2791 10)) (Tree49_s95.node 2793 (Tree49_s95.leaf 2792 10) (Tree49_s95.leaf 2793 10))) (Tree49_s95.node 2796 (Tree49_s95.node 2795 (Tree49_s95.leaf 2794 9) (Tree49_s95.leaf 2795 9)) (Tree49_s95.node 2797 (Tree49_s95.leaf 2796 11) (Tree49_s95.node 2798 (Tree49_s95.leaf 2797 11) (Tree49_s95.leaf 2798 11))))) (Tree49_s95.node 2803 (Tree49_s95.node 2801 (Tree49_s95.node 2800 (Tree49_s95.leaf 2799 12) (Tree49_s95.leaf 2800 12)) (Tree49_s95.node 2802 (Tree49_s95.leaf 2801 12) (Tree49_s95.leaf 2802 12))) (Tree49_s95.node 2805 (Tree49_s95.node 2804 (Tree49_s95.leaf 2803 13) (Tree49_s95.leaf 2804 12)) (Tree49_s95.node 2806 (Tree49_s95.leaf 2805 11) (Tree49_s95.node 2807 (Tree49_s95.leaf 2806 11) (Tree49_s95.leaf 2807 12)))))) (Tree49_s95.node 2837 (Tree49_s95.node 2812 (Tree49_s95.node 2810 (Tree49_s95.node 2809 (Tree49_s95.leaf 2808 12) (Tree49_s95.leaf 2809 11)) (Tree49_s95.node 2811 (Tree49_s95.leaf 2810 11) (Tree49_s95.leaf 2811 12))) (Tree49_s95.node 2814 (Tree49_s95.node 2813 (Tree49_s95.leaf 2812 13) (Tree49_s95.leaf 2813 12)) (Tree49_s95.node 2815 (Tree49_s95.leaf 2814 12) (Tree49_s95.node 2836 (Tree49_s95.leaf 2815 13) (Tree49_s95.leaf 2836 14))))) (Tree49_s95.node 2841 (Tree49_s95.node 2839 (Tree49_s95.node 2838 (Tree49_s95.leaf 2837 14) (Tree49_s95.leaf 2838 14)) (Tree49_s95.node 2840 (Tree49_s95.leaf 2839 14) (Tree49_s95.leaf 2840 13))) (Tree49_s95.node 2843 (Tree49_s95.node 2842 (Tree49_s95.leaf 2841 12) (Tree49_s95.leaf 2842 12)) (Tree49_s95.node 2844 (Tree49_s95.leaf 2843 13) (Tree49_s95.node 2845 (Tree49_s95.leaf 2844 13) (Tree49_s95.leaf 2845 12))))))) (Tree49_s95.node 2893 (Tree49_s95.node 2884 (Tree49_s95.node 2875 (Tree49_s95.node 2853 (Tree49_s95.node 2847 (Tree49_s95.leaf 2846 13) (Tree49_s95.leaf 2847 12)) (Tree49_s95.node 2863 (Tree49_s95.leaf 2853 12) (Tree49_s95.leaf 2863 12))) (Tree49_s95.node 2879 (Tree49_s95.node 2878 (Tree49_s95.leaf 2875 12) (Tree49_s95.leaf 2878 12)) (Tree49_s95.node 2882 (Tree49_s95.leaf 2879 12) (Tree49_s95.node 2883 (Tree49_s95.leaf 2882 12) (Tree49_s95.leaf 2883 12))))) (Tree49_s95.node 2888 (Tree49_s95.node 2886 (Tree49_s95.node 2885 (Tree49_s95.leaf 2884 13) (Tree49_s95.leaf 2885 14)) (Tree49_s95.node 2887 (Tree49_s95.leaf 2886 13) (Tree49_s95.leaf 2887 13))) (Tree49_s95.node 2890 (Tree49_s95.node 2889 (Tree49_s95.leaf 2888 12) (Tree49_s95.leaf 2889 12)) (Tree49_s95.node 2891 (Tree49_s95.leaf 2890 12) (Tree49_s95.node 2892 (Tree49_s95.leaf 2891 13) (Tree49_s95.leaf 2892 12)))))) (Tree49_s95.node 2902 (Tree49_s95.node 2897 (Tree49_s95.node 2895 (Tree49_s95.node 2894 (Tree49_s95.leaf 2893 12) (Tree49_s95.leaf 2894 13)) (Tree49_s95.node 2896 (Tree49_s95.leaf 2895 13) (Tree49_s95.leaf 2896 13))) (Tree49_s95.node 2899 (Tree49_s95.node 2898 (Tree49_s95.leaf 2897 14) (Tree49_s95.leaf 2898 13)) (Tree49_s95.node 2900 (Tree49_s95.leaf 2899 14) (Tree49_s95.node 2901 (Tree49_s95.leaf 2900 14) (Tree49_s95.leaf 2901 14))))) (Tree49_s95.node 2907 (Tree49_s95.node 2904 (Tree49_s95.node 2903 (Tree49_s95.leaf 2902 14) (Tree49_s95.leaf 2903 15)) (Tree49_s95.node 2905 (Tree49_s95.leaf 2904 13) (Tree49_s95.node 2906 (Tree49_s95.leaf 2905 14) (Tree49_s95.leaf 2906 13)))) (Tree49_s95.node 2909 (Tree49_s95.node 2908 (Tree49_s95.leaf 2907 14) (Tree49_s95.leaf 2908 14)) (Tree49_s95.node 2910 (Tree49_s95.leaf 2909 15) (Tree49_s95.node 2911 (Tree49_s95.leaf 2910 14) (Tree49_s95.leaf 2911 14)))))))))
+def tree49_8_s95 : Tree49_s95 :=
+  (Tree49_s95.node 2988 (Tree49_s95.node 2952 (Tree49_s95.node 2930 (Tree49_s95.node 2921 (Tree49_s95.node 2916 (Tree49_s95.node 2914 (Tree49_s95.node 2913 (Tree49_s95.leaf 2912 12) (Tree49_s95.leaf 2913 12)) (Tree49_s95.node 2915 (Tree49_s95.leaf 2914 12) (Tree49_s95.leaf 2915 13))) (Tree49_s95.node 2918 (Tree49_s95.node 2917 (Tree49_s95.leaf 2916 13) (Tree49_s95.leaf 2917 14)) (Tree49_s95.node 2919 (Tree49_s95.leaf 2918 13) (Tree49_s95.node 2920 (Tree49_s95.leaf 2919 13) (Tree49_s95.leaf 2920 12))))) (Tree49_s95.node 2925 (Tree49_s95.node 2923 (Tree49_s95.node 2922 (Tree49_s95.leaf 2921 11) (Tree49_s95.leaf 2922 11)) (Tree49_s95.node 2924 (Tree49_s95.leaf 2923 12) (Tree49_s95.leaf 2924 13))) (Tree49_s95.node 2927 (Tree49_s95.node 2926 (Tree49_s95.leaf 2925 12) (Tree49_s95.leaf 2926 12)) (Tree49_s95.node 2928 (Tree49_s95.leaf 2927 13) (Tree49_s95.node 2929 (Tree49_s95.leaf 2928 12) (Tree49_s95.leaf 2929 13)))))) (Tree49_s95.node 2939 (Tree49_s95.node 2934 (Tree49_s95.node 2932 (Tree49_s95.node 2931 (Tree49_s95.leaf 2930 13) (Tree49_s95.leaf 2931 13)) (Tree49_s95.node 2933 (Tree49_s95.leaf 2932 14) (Tree49_s95.leaf 2933 15))) (Tree49_s95.node 2936 (Tree49_s95.node 2935 (Tree49_s95.leaf 2934 14) (Tree49_s95.leaf 2935 14)) (Tree49_s95.node 2937 (Tree49_s95.leaf 2936 13) (Tree49_s95.node 2938 (Tree49_s95.leaf 2937 13) (Tree49_s95.leaf 2938 12))))) (Tree49_s95.node 2943 (Tree49_s95.node 2941 (Tree49_s95.node 2940 (Tree49_s95.leaf 2939 13) (Tree49_s95.leaf 2940 13)) (Tree49_s95.node 2942 (Tree49_s95.leaf 2941 14) (Tree49_s95.leaf 2942 13))) (Tree49_s95.node 2949 (Tree49_s95.node 2948 (Tree49_s95.leaf 2943 13) (Tree49_s95.leaf 2948 11)) (Tree49_s95.node 2950 (Tree49_s95.leaf 2949 12) (Tree49_s95.node 2951 (Tree49_s95.leaf 2950 11) (Tree49_s95.leaf 2951 11))))))) (Tree49_s95.node 2970 (Tree49_s95.node 2961 (Tree49_s95.node 2956 (Tree49_s95.node 2954 (Tree49_s95.node 2953 (Tree49_s95.leaf 2952 11) (Tree49_s95.leaf 2953 11)) (Tree49_s95.node 2955 (Tree49_s95.leaf 2954 11) (Tree49_s95.leaf 2955 12))) (Tree49_s95.node 2958 (Tree49_s95.node 2957 (Tree49_s95.leaf 2956 11) (Tree49_s95.leaf 2957 11)) (Tree49_s95.node 2959 (Tree49_s95.leaf 2958 12) (Tree49_s95.node 2960 (Tree49_s95.leaf 2959 12) (Tree49_s95.leaf 2960 12))))) (Tree49_s95.node 2965 (Tree49_s95.node 2963 (Tree49_s95.node 2962 (Tree49_s95.leaf 2961 12) (Tree49_s95.leaf 2962 13)) (Tree49_s95.node 2964 (Tree49_s95.leaf 2963 13) (Tree49_s95.leaf 2964 14))) (Tree49_s95.node 2967 (Tree49_s95.node 2966 (Tree49_s95.leaf 2965 15) (Tree49_s95.leaf 2966 14)) (Tree49_s95.node 2968 (Tree49_s95.leaf 2967 14) (Tree49_s95.node 2969 (Tree49_s95.leaf 2968 13) (Tree49_s95.leaf 2969 12)))))) (Tree49_s95.node 2979 (Tree49_s95.node 2974 (Tree49_s95.node 2972 (Tree49_s95.node 2971 (Tree49_s95.leaf 2970 12) (Tree49_s95.leaf 2971 13)) (Tree49_s95.node 2973 (Tree49_s95.leaf 2972 13) (Tree49_s95.leaf 2973 12))) (Tree49_s95.node 2976 (Tree49_s95.node 2975 (Tree49_s95.leaf 2974 13) (Tree49_s95.leaf 2975 12)) (Tree49_s95.node 2977 (Tree49_s95.leaf 2976 11) (Tree49_s95.node 2978 (Tree49_s95.leaf 2977 11) (Tree49_s95.leaf 2978 11))))) (Tree49_s95.node 2983 (Tree49_s95.node 2981 (Tree49_s95.node 2980 (Tree49_s95.leaf 2979 12) (Tree49_s95.leaf 2980 11)) (Tree49_s95.node 2982 (Tree49_s95.leaf 2981 11) (Tree49_s95.leaf 2982 10))) (Tree49_s95.node 2985 (Tree49_s95.node 2984 (Tree49_s95.leaf 2983 11) (Tree49_s95.leaf 2984 11)) (Tree49_s95.node 2986 (Tree49_s95.leaf 2985 10) (Tree49_s95.node 2987 (Tree49_s95.leaf 2986 10) (Tree49_s95.leaf 2987 11)))))))) (Tree49_s95.node 3026 (Tree49_s95.node 3006 (Tree49_s95.node 2997 (Tree49_s95.node 2992 (Tree49_s95.node 2990 (Tree49_s95.node 2989 (Tree49_s95.leaf 2988 12) (Tree49_s95.leaf 2989 11)) (Tree49_s95.node 2991 (Tree49_s95.leaf 2990 11) (Tree49_s95.leaf 2991 11))) (Tree49_s95.node 2994 (Tree49_s95.node 2993 (Tree49_s95.leaf 2992 11) (Tree49_s95.leaf 2993 11)) (Tree49_s95.node 2995 (Tree49_s95.leaf 2994 12) (Tree49_s95.node 2996 (Tree49_s95.leaf 2995 12) (Tree49_s95.leaf 2996 11))))) (Tree49_s95.node 3001 (Tree49_s95.node 2999 (Tree49_s95.node 2998 (Tree49_s95.leaf 2997 11) (Tree49_s95.leaf 2998 11)) (Tree49_s95.node 3000 (Tree49_s95.leaf 2999 11) (Tree49_s95.leaf 3000 12))) (Tree49_s95.node 3003 (Tree49_s95.node 3002 (Tree49_s95.leaf 3001 11) (Tree49_s95.leaf 3002 11)) (Tree49_s95.node 3004 (Tree49_s95.leaf 3003 11) (Tree49_s95.node 3005 (Tree49_s95.leaf 3004 12) (Tree49_s95.leaf 3005 11)))))) (Tree49_s95.node 3017 (Tree49_s95.node 3012 (Tree49_s95.node 3010 (Tree49_s95.node 3007 (Tree49_s95.leaf 3006 11) (Tree49_s95.leaf 3007 12)) (Tree49_s95.node 3011 (Tree49_s95.leaf 3010 12) (Tree49_s95.leaf 3011 12))) (Tree49_s95.node 3014 (Tree49_s95.node 3013 (Tree49_s95.leaf 3012 12) (Tree49_s95.leaf 3013 13)) (Tree49_s95.node 3015 (Tree49_s95.leaf 3014 12) (Tree49_s95.node 3016 (Tree49_s95.leaf 3015 12) (Tree49_s95.leaf 3016 12))))) (Tree49_s95.node 3021 (Tree49_s95.node 3019 (Tree49_s95.node 3018 (Tree49_s95.leaf 3017 12) (Tree49_s95.leaf 3018 12)) (Tree49_s95.node 3020 (Tree49_s95.leaf 3019 13) (Tree49_s95.leaf 3020 12))) (Tree49_s95.node 3023 (Tree49_s95.node 3022 (Tree49_s95.leaf 3021 12) (Tree49_s95.leaf 3022 13)) (Tree49_s95.node 3024 (Tree49_s95.leaf 3023 12) (Tree49_s95.node 3025 (Tree49_s95.leaf 3024 13) (Tree49_s95.leaf 3025 13))))))) (Tree49_s95.node 3044 (Tree49_s95.node 3035 (Tree49_s95.node 3030 (Tree49_s95.node 3028 (Tree49_s95.node 3027 (Tree49_s95.leaf 3026 14) (Tree49_s95.leaf 3027 14)) (Tree49_s95.node 3029 (Tree49_s95.leaf 3028 15) (Tree49_s95.leaf 3029 15))) (Tree49_s95.node 3032 (Tree49_s95.node 3031 (Tree49_s95.leaf 3030 15) (Tree49_s95.leaf 3031 15)) (Tree49_s95.node 3033 (Tree49_s95.leaf 3032 14) (Tree49_s95.node 3034 (Tree49_s95.leaf 3033 13) (Tree49_s95.leaf 3034 13))))) (Tree49_s95.node 3039 (Tree49_s95.node 3037 (Tree49_s95.node 3036 (Tree49_s95.leaf 3035 14) (Tree49_s95.leaf 3036 14)) (Tree49_s95.node 3038 (Tree49_s95.leaf 3037 14) (Tree49_s95.leaf 3038 14))) (Tree49_s95.node 3041 (Tree49_s95.node 3040 (Tree49_s95.leaf 3039 13) (Tree49_s95.leaf 3040 12)) (Tree49_s95.node 3042 (Tree49_s95.leaf 3041 12) (Tree49_s95.node 3043 (Tree49_s95.leaf 3042 12) (Tree49_s95.leaf 3043 13)))))) (Tree49_s95.node 3053 (Tree49_s95.node 3048 (Tree49_s95.node 3046 (Tree49_s95.node 3045 (Tree49_s95.leaf 3044 12) (Tree49_s95.leaf 3045 13)) (Tree49_s95.node 3047 (Tree49_s95.leaf 3046 12) (Tree49_s95.leaf 3047 12))) (Tree49_s95.node 3050 (Tree49_s95.node 3049 (Tree49_s95.leaf 3048 12) (Tree49_s95.leaf 3049 11)) (Tree49_s95.node 3051 (Tree49_s95.leaf 3050 11) (Tree49_s95.node 3052 (Tree49_s95.leaf 3051 12) (Tree49_s95.leaf 3052 13))))) (Tree49_s95.node 3058 (Tree49_s95.node 3055 (Tree49_s95.node 3054 (Tree49_s95.leaf 3053 12) (Tree49_s95.leaf 3054 12)) (Tree49_s95.node 3056 (Tree49_s95.leaf 3055 12) (Tree49_s95.node 3057 (Tree49_s95.leaf 3056 12) (Tree49_s95.leaf 3057 12)))) (Tree49_s95.node 3060 (Tree49_s95.node 3059 (Tree49_s95.leaf 3058 13) (Tree49_s95.leaf 3059 12)) (Tree49_s95.node 3061 (Tree49_s95.leaf 3060 13) (Tree49_s95.node 3062 (Tree49_s95.leaf 3061 14) (Tree49_s95.leaf 3062 13)))))))))
+def tree49_9_s95 : Tree49_s95 :=
+  (Tree49_s95.node 5795 (Tree49_s95.node 5288 (Tree49_s95.node 4715 (Tree49_s95.node 4458 (Tree49_s95.node 3067 (Tree49_s95.node 3065 (Tree49_s95.node 3064 (Tree49_s95.leaf 3063 13) (Tree49_s95.leaf 3064 13)) (Tree49_s95.node 3066 (Tree49_s95.leaf 3065 12) (Tree49_s95.leaf 3066 12))) (Tree49_s95.node 3069 (Tree49_s95.node 3068 (Tree49_s95.leaf 3067 12) (Tree49_s95.leaf 3068 12)) (Tree49_s95.node 3070 (Tree49_s95.leaf 3069 12) (Tree49_s95.node 3071 (Tree49_s95.leaf 3070 12) (Tree49_s95.leaf 3071 11))))) (Tree49_s95.node 4522 (Tree49_s95.node 4520 (Tree49_s95.node 4519 (Tree49_s95.leaf 4458 8) (Tree49_s95.leaf 4519 8)) (Tree49_s95.node 4521 (Tree49_s95.leaf 4520 9) (Tree49_s95.leaf 4521 9))) (Tree49_s95.node 4525 (Tree49_s95.node 4523 (Tree49_s95.leaf 4522 10) (Tree49_s95.leaf 4523 9)) (Tree49_s95.node 4713 (Tree49_s95.leaf 4525 8) (Tree49_s95.node 4714 (Tree49_s95.leaf 4713 8) (Tree49_s95.leaf 4714 9)))))) (Tree49_s95.node 4779 (Tree49_s95.node 4773 (Tree49_s95.node 4762 (Tree49_s95.node 4761 (Tree49_s95.leaf 4715 8) (Tree49_s95.leaf 4761 8)) (Tree49_s95.node 4763 (Tree49_s95.leaf 4762 9) (Tree49_s95.leaf 4763 8))) (Tree49_s95.node 4775 (Tree49_s95.node 4774 (Tree49_s95.leaf 4773 8) (Tree49_s95.leaf 4774 9)) (Tree49_s95.node 4777 (Tree49_s95.leaf 4775 8) (Tree49_s95.node 4778 (Tree49_s95.leaf 4777 9) (Tree49_s95.leaf 4778 9))))) (Tree49_s95.node 4842 (Tree49_s95.node 4782 (Tree49_s95.node 4781 (Tree49_s95.leaf 4779 8) (Tree49_s95.leaf 4781 8)) (Tree49_s95.node 4794 (Tree49_s95.leaf 4782 8) (Tree49_s95.leaf 4794 8))) (Tree49_s95.node 4862 (Tree49_s95.node 4861 (Tree49_s95.leaf 4842 8) (Tree49_s95.leaf 4861 8)) (Tree49_s95.node 4863 (Tree49_s95.leaf 4862 8) (Tree49_s95.node 5287 (Tree49_s95.leaf 4863 9) (Tree49_s95.leaf 5287 8))))))) (Tree49_s95.node 5771 (Tree49_s95.node 5674 (Tree49_s95.node 5293 (Tree49_s95.node 5290 (Tree49_s95.node 5289 (Tree49_s95.leaf 5288 9) (Tree49_s95.leaf 5289 9)) (Tree49_s95.node 5291 (Tree49_s95.leaf 5290 10) (Tree49_s95.leaf 5291 9))) (Tree49_s95.node 5546 (Tree49_s95.node 5544 (Tree49_s95.leaf 5293 8) (Tree49_s95.leaf 5544 8)) (Tree49_s95.node 5547 (Tree49_s95.leaf 5546 9) (Tree49_s95.node 5673 (Tree49_s95.leaf 5547 8) (Tree49_s95.leaf 5673 8))))) (Tree49_s95.node 5766 (Tree49_s95.node 5738 (Tree49_s95.node 5675 (Tree49_s95.leaf 5674 9) (Tree49_s95.leaf 5675 8)) (Tree49_s95.node 5764 (Tree49_s95.leaf 5738 8) (Tree49_s95.leaf 5764 7))) (Tree49_s95.node 5768 (Tree49_s95.node 5767 (Tree49_s95.leaf 5766 6) (Tree49_s95.leaf 5767 7)) (Tree49_s95.node 5769 (Tree49_s95.leaf 5768 8) (Tree49_s95.node 5770 (Tree49_s95.leaf 5769 8) (Tree49_s95.leaf 5770 9)))))) (Tree49_s95.node 5785 (Tree49_s95.node 5775 (Tree49_s95.node 5773 (Tree49_s95.node 5772 (Tree49_s95.leaf 5771 8) (Tree49_s95.leaf 5772 7)) (Tree49_s95.node 5774 (Tree49_s95.leaf 5773 7) (Tree49_s95.leaf 5774 6))) (Tree49_s95.node 5778 (Tree49_s95.node 5776 (Tree49_s95.leaf 5775 6) (Tree49_s95.leaf 5776 7)) (Tree49_s95.node 5779 (Tree49_s95.leaf 5778 6) (Tree49_s95.node 5784 (Tree49_s95.leaf 5779 7) (Tree49_s95.leaf 5784 7))))) (Tree49_s95.node 5790 (Tree49_s95.node 5787 (Tree49_s95.node 5786 (Tree49_s95.leaf 5785 7) (Tree49_s95.leaf 5786 8)) (Tree49_s95.node 5788 (Tree49_s95.leaf 5787 7) (Tree49_s95.leaf 5788 7))) (Tree49_s95.node 5792 (Tree49_s95.node 5791 (Tree49_s95.leaf 5790 6) (Tree49_s95.leaf 5791 6)) (Tree49_s95.node 5793 (Tree49_s95.leaf 5792 8) (Tree49_s95.node 5794 (Tree49_s95.leaf 5793 8) (Tree49_s95.leaf 5794 9)))))))) (Tree49_s95.node 5864 (Tree49_s95.node 5814 (Tree49_s95.node 5804 (Tree49_s95.node 5799 (Tree49_s95.node 5797 (Tree49_s95.node 5796 (Tree49_s95.leaf 5795 8) (Tree49_s95.leaf 5796 8)) (Tree49_s95.node 5798 (Tree49_s95.leaf 5797 7) (Tree49_s95.leaf 5798 8))) (Tree49_s95.node 5801 (Tree49_s95.node 5800 (Tree49_s95.leaf 5799 7) (Tree49_s95.leaf 5800 9)) (Tree49_s95.node 5802 (Tree49_s95.leaf 5801 8) (Tree49_s95.node 5803 (Tree49_s95.leaf 5802 9) (Tree49_s95.leaf 5803 8))))) (Tree49_s95.node 5808 (Tree49_s95.node 5806 (Tree49_s95.node 5805 (Tree49_s95.leaf 5804 8) (Tree49_s95.leaf 5805 7)) (Tree49_s95.node 5807 (Tree49_s95.leaf 5806 8) (Tree49_s95.leaf 5807 7))) (Tree49_s95.node 5810 (Tree49_s95.node 5809 (Tree49_s95.leaf 5808 7) (Tree49_s95.leaf 5809 7)) (Tree49_s95.node 5811 (Tree49_s95.leaf 5810 6) (Tree49_s95.node 5812 (Tree49_s95.leaf 5811 6) (Tree49_s95.leaf 5812 7)))))) (Tree49_s95.node 5823 (Tree49_s95.node 5818 (Tree49_s95.node 5816 (Tree49_s95.node 5815 (Tree49_s95.leaf 5814 6) (Tree49_s95.leaf 5815 6)) (Tree49_s95.node 5817 (Tree49_s95.leaf 5816 7) (Tree49_s95.leaf 5817 7))) (Tree49_s95.node 5820 (Tree49_s95.node 5819 (Tree49_s95.leaf 5818 8) (Tree49_s95.leaf 5819 7)) (Tree49_s95.node 5821 (Tree49_s95.leaf 5820 6) (Tree49_s95.node 5822 (Tree49_s95.leaf 5821 6) (Tree49_s95.leaf 5822 5))))) (Tree49_s95.node 5848 (Tree49_s95.node 5833 (Tree49_s95.node 5830 (Tree49_s95.leaf 5823 5) (Tree49_s95.leaf 5830 6)) (Tree49_s95.node 5842 (Tree49_s95.leaf 5833 6) (Tree49_s95.leaf 5842 6))) (Tree49_s95.node 5859 (Tree49_s95.node 5857 (Tree49_s95.leaf 5848 6) (Tree49_s95.leaf 5857 6)) (Tree49_s95.node 5860 (Tree49_s95.leaf 5859 6) (Tree49_s95.node 5863 (Tree49_s95.leaf 5860 6) (Tree49_s95.leaf 5863 6))))))) (Tree49_s95.node 5884 (Tree49_s95.node 5874 (Tree49_s95.node 5868 (Tree49_s95.node 5866 (Tree49_s95.node 5865 (Tree49_s95.leaf 5864 7) (Tree49_s95.leaf 5865 7)) (Tree49_s95.node 5867 (Tree49_s95.leaf 5866 8) (Tree49_s95.leaf 5867 7))) (Tree49_s95.node 5870 (Tree49_s95.node 5869 (Tree49_s95.leaf 5868 6) (Tree49_s95.leaf 5869 6)) (Tree49_s95.node 5871 (Tree49_s95.leaf 5870 5) (Tree49_s95.node 5873 (Tree49_s95.leaf 5871 5) (Tree49_s95.leaf 5873 7))))) (Tree49_s95.node 5879 (Tree49_s95.node 5876 (Tree49_s95.node 5875 (Tree49_s95.leaf 5874 7) (Tree49_s95.leaf 5875 6)) (Tree49_s95.node 5878 (Tree49_s95.leaf 5876 7) (Tree49_s95.leaf 5878 7))) (Tree49_s95.node 5881 (Tree49_s95.node 5880 (Tree49_s95.leaf 5879 6) (Tree49_s95.leaf 5880 7)) (Tree49_s95.node 5882 (Tree49_s95.leaf 5881 7) (Tree49_s95.node 5883 (Tree49_s95.leaf 5882 6) (Tree49_s95.leaf 5883 6)))))) (Tree49_s95.node 6270 (Tree49_s95.node 6250 (Tree49_s95.node 5886 (Tree49_s95.node 5885 (Tree49_s95.leaf 5884 8) (Tree49_s95.leaf 5885 8)) (Tree49_s95.node 5887 (Tree49_s95.leaf 5886 8) (Tree49_s95.leaf 5887 9))) (Tree49_s95.node 6265 (Tree49_s95.node 6262 (Tree49_s95.leaf 6250 8) (Tree49_s95.leaf 6262 8)) (Tree49_s95.node 6268 (Tree49_s95.leaf 6265 8) (Tree49_s95.node 6269 (Tree49_s95.leaf 6268 9) (Tree49_s95.leaf 6269 9))))) (Tree49_s95.node 6314 (Tree49_s95.node 6298 (Tree49_s95.node 6271 (Tree49_s95.leaf 6270 9) (Tree49_s95.leaf 6271 10)) (Tree49_s95.node 6310 (Tree49_s95.leaf 6298 8) (Tree49_s95.node 6313 (Tree49_s95.leaf 6310 8) (Tree49_s95.leaf 6313 8)))) (Tree49_s95.node 6334 (Tree49_s95.node 6333 (Tree49_s95.leaf 6314 8) (Tree49_s95.leaf 6333 8)) (Tree49_s95.node 6335 (Tree49_s95.leaf 6334 8) (Tree49_s95.node 6365 (Tree49_s95.leaf 6335 9) (Tree49_s95.leaf 6365 8)))))))))
+def tree49_10_s95 : Tree49_s95 :=
+  (Tree49_s95.node 6601 (Tree49_s95.node 6555 (Tree49_s95.node 6460 (Tree49_s95.node 6394 (Tree49_s95.node 6389 (Tree49_s95.node 6383 (Tree49_s95.node 6367 (Tree49_s95.leaf 6366 8) (Tree49_s95.leaf 6367 9)) (Tree49_s95.node 6388 (Tree49_s95.leaf 6383 8) (Tree49_s95.leaf 6388 9))) (Tree49_s95.node 6391 (Tree49_s95.node 6390 (Tree49_s95.leaf 6389 8) (Tree49_s95.leaf 6390 9)) (Tree49_s95.node 6392 (Tree49_s95.leaf 6391 9) (Tree49_s95.node 6393 (Tree49_s95.leaf 6392 9) (Tree49_s95.leaf 6393 9))))) (Tree49_s95.node 6398 (Tree49_s95.node 6396 (Tree49_s95.node 6395 (Tree49_s95.leaf 6394 8) (Tree49_s95.leaf 6395 8)) (Tree49_s95.node 6397 (Tree49_s95.leaf 6396 10) (Tree49_s95.leaf 6397 10))) (Tree49_s95.node 6442 (Tree49_s95.node 6399 (Tree49_s95.leaf 6398 10) (Tree49_s95.leaf 6399 11)) (Tree49_s95.node 6454 (Tree49_s95.leaf 6442 8) (Tree49_s95.node 6457 (Tree49_s95.leaf 6454 8) (Tree49_s95.leaf 6457 8)))))) (Tree49_s95.node 6536 (Tree49_s95.node 6524 (Tree49_s95.node 6462 (Tree49_s95.node 6461 (Tree49_s95.leaf 6460 9) (Tree49_s95.leaf 6461 9)) (Tree49_s95.node 6463 (Tree49_s95.leaf 6462 9) (Tree49_s95.leaf 6463 10))) (Tree49_s95.node 6527 (Tree49_s95.node 6526 (Tree49_s95.leaf 6524 8) (Tree49_s95.leaf 6526 8)) (Tree49_s95.node 6534 (Tree49_s95.leaf 6527 9) (Tree49_s95.node 6535 (Tree49_s95.leaf 6534 6) (Tree49_s95.leaf 6535 6))))) (Tree49_s95.node 6541 (Tree49_s95.node 6538 (Tree49_s95.node 6537 (Tree49_s95.leaf 6536 7) (Tree49_s95.leaf 6537 7)) (Tree49_s95.node 6539 (Tree49_s95.leaf 6538 8) (Tree49_s95.leaf 6539 7))) (Tree49_s95.node 6547 (Tree49_s95.node 6546 (Tree49_s95.leaf 6541 6) (Tree49_s95.leaf 6546 6)) (Tree49_s95.node 6552 (Tree49_s95.leaf 6547 6) (Tree49_s95.node 6554 (Tree49_s95.leaf 6552 6) (Tree49_s95.leaf 6554 7))))))) (Tree49_s95.node 6578 (Tree49_s95.node 6568 (Tree49_s95.node 6562 (Tree49_s95.node 6560 (Tree49_s95.node 6556 (Tree49_s95.leaf 6555 6) (Tree49_s95.leaf 6556 6)) (Tree49_s95.node 6561 (Tree49_s95.leaf 6560 7) (Tree49_s95.leaf 6561 7))) (Tree49_s95.node 6564 (Tree49_s95.node 6563 (Tree49_s95.leaf 6562 8) (Tree49_s95.leaf 6563 7)) (Tree49_s95.node 6566 (Tree49_s95.leaf 6564 7) (Tree49_s95.node 6567 (Tree49_s95.leaf 6566 7) (Tree49_s95.leaf 6567 6))))) (Tree49_s95.node 6572 (Tree49_s95.node 6570 (Tree49_s95.node 6569 (Tree49_s95.leaf 6568 8) (Tree49_s95.leaf 6569 7)) (Tree49_s95.node 6571 (Tree49_s95.leaf 6570 8) (Tree49_s95.leaf 6571 7))) (Tree49_s95.node 6574 (Tree49_s95.node 6573 (Tree49_s95.leaf 6572 7) (Tree49_s95.leaf 6573 6)) (Tree49_s95.node 6575 (Tree49_s95.leaf 6574 7) (Tree49_s95.node 6577 (Tree49_s95.leaf 6575 6) (Tree49_s95.leaf 6577 7)))))) (Tree49_s95.node 6588 (Tree49_s95.node 6583 (Tree49_s95.node 6580 (Tree49_s95.node 6579 (Tree49_s95.leaf 6578 7) (Tree49_s95.leaf 6579 6)) (Tree49_s95.node 6582 (Tree49_s95.leaf 6580 7) (Tree49_s95.leaf 6582 7))) (Tree49_s95.node 6585 (Tree49_s95.node 6584 (Tree49_s95.leaf 6583 6) (Tree49_s95.leaf 6584 7)) (Tree49_s95.node 6586 (Tree49_s95.leaf 6585 7) (Tree49_s95.node 6587 (Tree49_s95.leaf 6586 7) (Tree49_s95.leaf 6587 6))))) (Tree49_s95.node 6596 (Tree49_s95.node 6590 (Tree49_s95.node 6589 (Tree49_s95.leaf 6588 8) (Tree49_s95.leaf 6589 8)) (Tree49_s95.node 6591 (Tree49_s95.leaf 6590 8) (Tree49_s95.leaf 6591 9))) (Tree49_s95.node 6598 (Tree49_s95.node 6597 (Tree49_s95.leaf 6596 7) (Tree49_s95.leaf 6597 7)) (Tree49_s95.node 6599 (Tree49_s95.leaf 6598 8) (Tree49_s95.node 6600 (Tree49_s95.leaf 6599 7) (Tree49_s95.leaf 6600 7)))))))) (Tree49_s95.node 6641 (Tree49_s95.node 6623 (Tree49_s95.node 6610 (Tree49_s95.node 6605 (Tree49_s95.node 6603 (Tree49_s95.node 6602 (Tree49_s95.leaf 6601 8) (Tree49_s95.leaf 6602 7)) (Tree49_s95.node 6604 (Tree49_s95.leaf 6603 7) (Tree49_s95.leaf 6604 8))) (Tree49_s95.node 6607 (Tree49_s95.node 6606 (Tree49_s95.leaf 6605 8) (Tree49_s95.leaf 6606 8)) (Tree49_s95.node 6608 (Tree49_s95.leaf 6607 9) (Tree49_s95.node 6609 (Tree49_s95.leaf 6608 7) (Tree49_s95.leaf 6609 7))))) (Tree49_s95.node 6618 (Tree49_s95.node 6616 (Tree49_s95.node 6611 (Tree49_s95.leaf 6610 8) (Tree49_s95.leaf 6611 7)) (Tree49_s95.node 6617 (Tree49_s95.leaf 6616 8) (Tree49_s95.leaf 6617 7))) (Tree49_s95.node 6620 (Tree49_s95.node 6619 (Tree49_s95.leaf 6618 7) (Tree49_s95.leaf 6619 7)) (Tree49_s95.node 6621 (Tree49_s95.leaf 6620 7) (Tree49_s95.node 6622 (Tree49_s95.leaf 6621 7) (Tree49_s95.leaf 6622 7)))))) (Tree49_s95.node 6632 (Tree49_s95.node 6627 (Tree49_s95.node 6625 (Tree49_s95.node 6624 (Tree49_s95.leaf 6623 8) (Tree49_s95.leaf 6624 7)) (Tree49_s95.node 6626 (Tree49_s95.leaf 6625 8) (Tree49_s95.leaf 6626 7))) (Tree49_s95.node 6629 (Tree49_s95.node 6628 (Tree49_s95.leaf 6627 7) (Tree49_s95.leaf 6628 8)) (Tree49_s95.node 6630 (Tree49_s95.leaf 6629 7) (Tree49_s95.node 6631 (Tree49_s95.leaf 6630 7) (Tree49_s95.leaf 6631 7))))) (Tree49_s95.node 6636 (Tree49_s95.node 6634 (Tree49_s95.node 6633 (Tree49_s95.leaf 6632 7) (Tree49_s95.leaf 6633 7)) (Tree49_s95.node 6635 (Tree49_s95.leaf 6634 7) (Tree49_s95.leaf 6635 6))) (Tree49_s95.node 6638 (Tree49_s95.node 6637 (Tree49_s95.leaf 6636 7) (Tree49_s95.leaf 6637 7)) (Tree49_s95.node 6639 (Tree49_s95.leaf 6638 7) (Tree49_s95.node 6640 (Tree49_s95.leaf 6639 8) (Tree49_s95.leaf 6640 8))))))) (Tree49_s95.node 6708 (Tree49_s95.node 6650 (Tree49_s95.node 6645 (Tree49_s95.node 6643 (Tree49_s95.node 6642 (Tree49_s95.leaf 6641 9) (Tree49_s95.leaf 6642 9)) (Tree49_s95.node 6644 (Tree49_s95.leaf 6643 9) (Tree49_s95.leaf 6644 9))) (Tree49_s95.node 6647 (Tree49_s95.node 6646 (Tree49_s95.leaf 6645 8) (Tree49_s95.leaf 6646 9)) (Tree49_s95.node 6648 (Tree49_s95.leaf 6647 8) (Tree49_s95.node 6649 (Tree49_s95.leaf 6648 9) (Tree49_s95.leaf 6649 9))))) (Tree49_s95.node 6654 (Tree49_s95.node 6652 (Tree49_s95.node 6651 (Tree49_s95.leaf 6650 8) (Tree49_s95.leaf 6651 8)) (Tree49_s95.node 6653 (Tree49_s95.leaf 6652 10) (Tree49_s95.leaf 6653 10))) (Tree49_s95.node 6682 (Tree49_s95.node 6655 (Tree49_s95.leaf 6654 10) (Tree49_s95.leaf 6655 11)) (Tree49_s95.node 6694 (Tree49_s95.leaf 6682 8) (Tree49_s95.node 6697 (Tree49_s95.leaf 6694 8) (Tree49_s95.leaf 6697 8)))))) (Tree49_s95.node 6717 (Tree49_s95.node 6712 (Tree49_s95.node 6710 (Tree49_s95.node 6709 (Tree49_s95.leaf 6708 9) (Tree49_s95.leaf 6709 8)) (Tree49_s95.node 6711 (Tree49_s95.leaf 6710 9) (Tree49_s95.leaf 6711 8))) (Tree49_s95.node 6714 (Tree49_s95.node 6713 (Tree49_s95.leaf 6712 9) (Tree49_s95.leaf 6713 9)) (Tree49_s95.node 6715 (Tree49_s95.leaf 6714 8) (Tree49_s95.node 6716 (Tree49_s95.leaf 6715 8) (Tree49_s95.leaf 6716 10))))) (Tree49_s95.node 6726 (Tree49_s95.node 6719 (Tree49_s95.node 6718 (Tree49_s95.leaf 6717 10) (Tree49_s95.leaf 6718 10)) (Tree49_s95.node 6724 (Tree49_s95.leaf 6719 11) (Tree49_s95.node 6725 (Tree49_s95.leaf 6724 7) (Tree49_s95.leaf 6725 7)))) (Tree49_s95.node 6728 (Tree49_s95.node 6727 (Tree49_s95.leaf 6726 8) (Tree49_s95.leaf 6727 7)) (Tree49_s95.node 6729 (Tree49_s95.leaf 6728 7) (Tree49_s95.node 6730 (Tree49_s95.leaf 6729 8) (Tree49_s95.leaf 6730 8)))))))))
+def tree49_11_s95 : Tree49_s95 :=
+  (Tree49_s95.node 6811 (Tree49_s95.node 6773 (Tree49_s95.node 6755 (Tree49_s95.node 6745 (Tree49_s95.node 6736 (Tree49_s95.node 6734 (Tree49_s95.node 6733 (Tree49_s95.leaf 6731 7) (Tree49_s95.leaf 6733 7)) (Tree49_s95.node 6735 (Tree49_s95.leaf 6734 7) (Tree49_s95.leaf 6735 6))) (Tree49_s95.node 6738 (Tree49_s95.node 6737 (Tree49_s95.leaf 6736 7) (Tree49_s95.leaf 6737 7)) (Tree49_s95.node 6739 (Tree49_s95.leaf 6738 8) (Tree49_s95.node 6744 (Tree49_s95.leaf 6739 7) (Tree49_s95.leaf 6744 8))))) (Tree49_s95.node 6750 (Tree49_s95.node 6747 (Tree49_s95.node 6746 (Tree49_s95.leaf 6745 7) (Tree49_s95.leaf 6746 7)) (Tree49_s95.node 6748 (Tree49_s95.leaf 6747 7) (Tree49_s95.leaf 6748 7))) (Tree49_s95.node 6752 (Tree49_s95.node 6751 (Tree49_s95.leaf 6750 7) (Tree49_s95.leaf 6751 6)) (Tree49_s95.node 6753 (Tree49_s95.leaf 6752 7) (Tree49_s95.node 6754 (Tree49_s95.leaf 6753 8) (Tree49_s95.leaf 6754 8)))))) (Tree49_s95.node 6764 (Tree49_s95.node 6759 (Tree49_s95.node 6757 (Tree49_s95.node 6756 (Tree49_s95.leaf 6755 7) (Tree49_s95.leaf 6756 8)) (Tree49_s95.node 6758 (Tree49_s95.leaf 6757 7) (Tree49_s95.leaf 6758 7))) (Tree49_s95.node 6761 (Tree49_s95.node 6760 (Tree49_s95.leaf 6759 7) (Tree49_s95.leaf 6760 8)) (Tree49_s95.node 6762 (Tree49_s95.leaf 6761 7) (Tree49_s95.node 6763 (Tree49_s95.leaf 6762 7) (Tree49_s95.leaf 6763 7))))) (Tree49_s95.node 6768 (Tree49_s95.node 6766 (Tree49_s95.node 6765 (Tree49_s95.leaf 6764 7) (Tree49_s95.leaf 6765 7)) (Tree49_s95.node 6767 (Tree49_s95.leaf 6766 7) (Tree49_s95.leaf 6767 6))) (Tree49_s95.node 6770 (Tree49_s95.node 6769 (Tree49_s95.leaf 6768 8) (Tree49_s95.leaf 6769 9)) (Tree49_s95.node 6771 (Tree49_s95.leaf 6770 9) (Tree49_s95.node 6772 (Tree49_s95.leaf 6771 8) (Tree49_s95.leaf 6772 9))))))) (Tree49_s95.node 6793 (Tree49_s95.node 6782 (Tree49_s95.node 6777 (Tree49_s95.node 6775 (Tree49_s95.node 6774 (Tree49_s95.leaf 6773 8) (Tree49_s95.leaf 6774 9)) (Tree49_s95.node 6776 (Tree49_s95.leaf 6775 8) (Tree49_s95.leaf 6776 9))) (Tree49_s95.node 6779 (Tree49_s95.node 6778 (Tree49_s95.leaf 6777 9) (Tree49_s95.leaf 6778 8)) (Tree49_s95.node 6780 (Tree49_s95.leaf 6779 8) (Tree49_s95.node 6781 (Tree49_s95.leaf 6780 10) (Tree49_s95.leaf 6781 10))))) (Tree49_s95.node 6788 (Tree49_s95.node 6785 (Tree49_s95.node 6783 (Tree49_s95.leaf 6782 10) (Tree49_s95.leaf 6783 11)) (Tree49_s95.node 6786 (Tree49_s95.leaf 6785 8) (Tree49_s95.leaf 6786 8))) (Tree49_s95.node 6790 (Tree49_s95.node 6789 (Tree49_s95.leaf 6788 8) (Tree49_s95.leaf 6789 8)) (Tree49_s95.node 6791 (Tree49_s95.leaf 6790 9) (Tree49_s95.node 6792 (Tree49_s95.leaf 6791 8) (Tree49_s95.leaf 6792 8)))))) (Tree49_s95.node 6802 (Tree49_s95.node 6797 (Tree49_s95.node 6795 (Tree49_s95.node 6794 (Tree49_s95.leaf 6793 9) (Tree49_s95.leaf 6794 8)) (Tree49_s95.node 6796 (Tree49_s95.leaf 6795 8) (Tree49_s95.leaf 6796 7))) (Tree49_s95.node 6799 (Tree49_s95.node 6798 (Tree49_s95.leaf 6797 8) (Tree49_s95.leaf 6798 8)) (Tree49_s95.node 6800 (Tree49_s95.leaf 6799 7) (Tree49_s95.node 6801 (Tree49_s95.leaf 6800 8) (Tree49_s95.leaf 6801 8))))) (Tree49_s95.node 6806 (Tree49_s95.node 6804 (Tree49_s95.node 6803 (Tree49_s95.leaf 6802 9) (Tree49_s95.leaf 6803 8)) (Tree49_s95.node 6805 (Tree49_s95.leaf 6804 8) (Tree49_s95.leaf 6805 7))) (Tree49_s95.node 6808 (Tree49_s95.node 6807 (Tree49_s95.leaf 6806 8) (Tree49_s95.leaf 6807 7)) (Tree49_s95.node 6809 (Tree49_s95.leaf 6808 9) (Tree49_s95.node 6810 (Tree49_s95.leaf 6809 8) (Tree49_s95.leaf 6810 8)))))))) (Tree49_s95.node 6847 (Tree49_s95.node 6829 (Tree49_s95.node 6820 (Tree49_s95.node 6815 (Tree49_s95.node 6813 (Tree49_s95.node 6812 (Tree49_s95.leaf 6811 8) (Tree49_s95.leaf 6812 8)) (Tree49_s95.node 6814 (Tree49_s95.leaf 6813 7) (Tree49_s95.leaf 6814 8))) (Tree49_s95.node 6817 (Tree49_s95.node 6816 (Tree49_s95.leaf 6815 7) (Tree49_s95.leaf 6816 8)) (Tree49_s95.node 6818 (Tree49_s95.leaf 6817 9) (Tree49_s95.node 6819 (Tree49_s95.leaf 6818 8) (Tree49_s95.leaf 6819 8))))) (Tree49_s95.node 6824 (Tree49_s95.node 6822 (Tree49_s95.node 6821 (Tree49_s95.leaf 6820 9) (Tree49_s95.leaf 6821 8)) (Tree49_s95.node 6823 (Tree49_s95.leaf 6822 8) (Tree49_s95.leaf 6823 8))) (Tree49_s95.node 6826 (Tree49_s95.node 6825 (Tree49_s95.leaf 6824 8) (Tree49_s95.leaf 6825 8)) (Tree49_s95.node 6827 (Tree49_s95.leaf 6826 7) (Tree49_s95.node 6828 (Tree49_s95.leaf 6827 8) (Tree49_s95.leaf 6828 8)))))) (Tree49_s95.node 6838 (Tree49_s95.node 6833 (Tree49_s95.node 6831 (Tree49_s95.node 6830 (Tree49_s95.leaf 6829 8) (Tree49_s95.leaf 6830 8)) (Tree49_s95.node 6832 (Tree49_s95.leaf 6831 8) (Tree49_s95.leaf 6832 9))) (Tree49_s95.node 6835 (Tree49_s95.node 6834 (Tree49_s95.leaf 6833 10) (Tree49_s95.leaf 6834 10)) (Tree49_s95.node 6836 (Tree49_s95.leaf 6835 9) (Tree49_s95.node 6837 (Tree49_s95.leaf 6836 10) (Tree49_s95.leaf 6837 9))))) (Tree49_s95.node 6842 (Tree49_s95.node 6840 (Tree49_s95.node 6839 (Tree49_s95.leaf 6838 10) (Tree49_s95.leaf 6839 9)) (Tree49_s95.node 6841 (Tree49_s95.leaf 6840 10) (Tree49_s95.leaf 6841 10))) (Tree49_s95.node 6844 (Tree49_s95.node 6843 (Tree49_s95.leaf 6842 9) (Tree49_s95.leaf 6843 9)) (Tree49_s95.node 6845 (Tree49_s95.leaf 6844 11) (Tree49_s95.node 6846 (Tree49_s95.leaf 6845 11) (Tree49_s95.leaf 6846 11))))))) (Tree49_s95.node 6867 (Tree49_s95.node 6858 (Tree49_s95.node 6853 (Tree49_s95.node 6850 (Tree49_s95.node 6849 (Tree49_s95.leaf 6847 12) (Tree49_s95.leaf 6849 8)) (Tree49_s95.node 6852 (Tree49_s95.leaf 6850 8) (Tree49_s95.leaf 6852 8))) (Tree49_s95.node 6855 (Tree49_s95.node 6854 (Tree49_s95.leaf 6853 8) (Tree49_s95.leaf 6854 9)) (Tree49_s95.node 6856 (Tree49_s95.leaf 6855 8) (Tree49_s95.node 6857 (Tree49_s95.leaf 6856 8) (Tree49_s95.leaf 6857 9))))) (Tree49_s95.node 6862 (Tree49_s95.node 6860 (Tree49_s95.node 6859 (Tree49_s95.leaf 6858 9) (Tree49_s95.leaf 6859 8)) (Tree49_s95.node 6861 (Tree49_s95.leaf 6860 9) (Tree49_s95.leaf 6861 9))) (Tree49_s95.node 6864 (Tree49_s95.node 6863 (Tree49_s95.leaf 6862 9) (Tree49_s95.leaf 6863 10)) (Tree49_s95.node 6865 (Tree49_s95.leaf 6864 8) (Tree49_s95.node 6866 (Tree49_s95.leaf 6865 8) (Tree49_s95.leaf 6866 9)))))) (Tree49_s95.node 6876 (Tree49_s95.node 6871 (Tree49_s95.node 6869 (Tree49_s95.node 6868 (Tree49_s95.leaf 6867 8) (Tree49_s95.leaf 6868 8)) (Tree49_s95.node 6870 (Tree49_s95.leaf 6869 7) (Tree49_s95.leaf 6870 8))) (Tree49_s95.node 6873 (Tree49_s95.node 6872 (Tree49_s95.leaf 6871 7) (Tree49_s95.leaf 6872 9)) (Tree49_s95.node 6874 (Tree49_s95.leaf 6873 8) (Tree49_s95.node 6875 (Tree49_s95.leaf 6874 9) (Tree49_s95.leaf 6875 8))))) (Tree49_s95.node 6881 (Tree49_s95.node 6878 (Tree49_s95.node 6877 (Tree49_s95.leaf 6876 9) (Tree49_s95.leaf 6877 9)) (Tree49_s95.node 6879 (Tree49_s95.leaf 6878 9) (Tree49_s95.node 6880 (Tree49_s95.leaf 6879 10) (Tree49_s95.leaf 6880 8)))) (Tree49_s95.node 6883 (Tree49_s95.node 6882 (Tree49_s95.leaf 6881 9) (Tree49_s95.leaf 6882 9)) (Tree49_s95.node 6884 (Tree49_s95.leaf 6883 8) (Tree49_s95.node 6885 (Tree49_s95.leaf 6884 9) (Tree49_s95.leaf 6885 8)))))))))
+def tree49_12_s95 : Tree49_s95 :=
+  (Tree49_s95.node 7013 (Tree49_s95.node 6957 (Tree49_s95.node 6904 (Tree49_s95.node 6895 (Tree49_s95.node 6890 (Tree49_s95.node 6888 (Tree49_s95.node 6887 (Tree49_s95.leaf 6886 9) (Tree49_s95.leaf 6887 8)) (Tree49_s95.node 6889 (Tree49_s95.leaf 6888 9) (Tree49_s95.leaf 6889 9))) (Tree49_s95.node 6892 (Tree49_s95.node 6891 (Tree49_s95.leaf 6890 8) (Tree49_s95.leaf 6891 8)) (Tree49_s95.node 6893 (Tree49_s95.leaf 6892 10) (Tree49_s95.node 6894 (Tree49_s95.leaf 6893 10) (Tree49_s95.leaf 6894 10))))) (Tree49_s95.node 6899 (Tree49_s95.node 6897 (Tree49_s95.node 6896 (Tree49_s95.leaf 6895 11) (Tree49_s95.leaf 6896 9)) (Tree49_s95.node 6898 (Tree49_s95.leaf 6897 10) (Tree49_s95.leaf 6898 10))) (Tree49_s95.node 6901 (Tree49_s95.node 6900 (Tree49_s95.leaf 6899 10) (Tree49_s95.leaf 6900 10)) (Tree49_s95.node 6902 (Tree49_s95.leaf 6901 9) (Tree49_s95.node 6903 (Tree49_s95.leaf 6902 10) (Tree49_s95.leaf 6903 10)))))) (Tree49_s95.node 6938 (Tree49_s95.node 6908 (Tree49_s95.node 6906 (Tree49_s95.node 6905 (Tree49_s95.leaf 6904 10) (Tree49_s95.leaf 6905 10)) (Tree49_s95.node 6907 (Tree49_s95.leaf 6906 10) (Tree49_s95.leaf 6907 11))) (Tree49_s95.node 6910 (Tree49_s95.node 6909 (Tree49_s95.leaf 6908 11) (Tree49_s95.leaf 6909 11)) (Tree49_s95.node 6911 (Tree49_s95.leaf 6910 11) (Tree49_s95.node 6937 (Tree49_s95.leaf 6911 12) (Tree49_s95.leaf 6937 8))))) (Tree49_s95.node 6950 (Tree49_s95.node 6943 (Tree49_s95.node 6939 (Tree49_s95.leaf 6938 9) (Tree49_s95.leaf 6939 8)) (Tree49_s95.node 6949 (Tree49_s95.leaf 6943 8) (Tree49_s95.leaf 6949 8))) (Tree49_s95.node 6953 (Tree49_s95.node 6951 (Tree49_s95.leaf 6950 9) (Tree49_s95.leaf 6951 8)) (Tree49_s95.node 6954 (Tree49_s95.leaf 6953 9) (Tree49_s95.node 6955 (Tree49_s95.leaf 6954 9) (Tree49_s95.leaf 6955 8))))))) (Tree49_s95.node 6989 (Tree49_s95.node 6975 (Tree49_s95.node 6969 (Tree49_s95.node 6966 (Tree49_s95.node 6958 (Tree49_s95.leaf 6957 8) (Tree49_s95.leaf 6958 8)) (Tree49_s95.node 6967 (Tree49_s95.leaf 6966 8) (Tree49_s95.leaf 6967 8))) (Tree49_s95.node 6972 (Tree49_s95.node 6970 (Tree49_s95.leaf 6969 8) (Tree49_s95.leaf 6970 8)) (Tree49_s95.node 6973 (Tree49_s95.leaf 6972 9) (Tree49_s95.node 6974 (Tree49_s95.leaf 6973 9) (Tree49_s95.leaf 6974 9))))) (Tree49_s95.node 6984 (Tree49_s95.node 6982 (Tree49_s95.node 6980 (Tree49_s95.leaf 6975 10) (Tree49_s95.leaf 6980 7)) (Tree49_s95.node 6983 (Tree49_s95.leaf 6982 7) (Tree49_s95.leaf 6983 7))) (Tree49_s95.node 6986 (Tree49_s95.node 6985 (Tree49_s95.leaf 6984 8) (Tree49_s95.leaf 6985 8)) (Tree49_s95.node 6987 (Tree49_s95.leaf 6986 9) (Tree49_s95.node 6988 (Tree49_s95.leaf 6987 8) (Tree49_s95.leaf 6988 7)))))) (Tree49_s95.node 7003 (Tree49_s95.node 6994 (Tree49_s95.node 6991 (Tree49_s95.node 6990 (Tree49_s95.leaf 6989 7) (Tree49_s95.leaf 6990 7)) (Tree49_s95.node 6992 (Tree49_s95.leaf 6991 8) (Tree49_s95.leaf 6992 7))) (Tree49_s95.node 7000 (Tree49_s95.node 6995 (Tree49_s95.leaf 6994 7) (Tree49_s95.leaf 6995 7)) (Tree49_s95.node 7001 (Tree49_s95.leaf 7000 7) (Tree49_s95.node 7002 (Tree49_s95.leaf 7001 7) (Tree49_s95.leaf 7002 8))))) (Tree49_s95.node 7008 (Tree49_s95.node 7006 (Tree49_s95.node 7004 (Tree49_s95.leaf 7003 7) (Tree49_s95.leaf 7004 7)) (Tree49_s95.node 7007 (Tree49_s95.leaf 7006 6) (Tree49_s95.leaf 7007 7))) (Tree49_s95.node 7010 (Tree49_s95.node 7009 (Tree49_s95.leaf 7008 8) (Tree49_s95.leaf 7009 8)) (Tree49_s95.node 7011 (Tree49_s95.leaf 7010 9) (Tree49_s95.node 7012 (Tree49_s95.leaf 7011 8) (Tree49_s95.leaf 7012 8)))))))) (Tree49_s95.node 7053 (Tree49_s95.node 7031 (Tree49_s95.node 7022 (Tree49_s95.node 7017 (Tree49_s95.node 7015 (Tree49_s95.node 7014 (Tree49_s95.leaf 7013 7) (Tree49_s95.leaf 7014 8)) (Tree49_s95.node 7016 (Tree49_s95.leaf 7015 7) (Tree49_s95.leaf 7016 9))) (Tree49_s95.node 7019 (Tree49_s95.node 7018 (Tree49_s95.leaf 7017 8) (Tree49_s95.leaf 7018 9)) (Tree49_s95.node 7020 (Tree49_s95.leaf 7019 8) (Tree49_s95.node 7021 (Tree49_s95.leaf 7020 8) (Tree49_s95.leaf 7021 7))))) (Tree49_s95.node 7026 (Tree49_s95.node 7024 (Tree49_s95.node 7023 (Tree49_s95.leaf 7022 8) (Tree49_s95.leaf 7023 7)) (Tree49_s95.node 7025 (Tree49_s95.leaf 7024 7) (Tree49_s95.leaf 7025 8))) (Tree49_s95.node 7028 (Tree49_s95.node 7027 (Tree49_s95.leaf 7026 8) (Tree49_s95.leaf 7027 8)) (Tree49_s95.node 7029 (Tree49_s95.leaf 7028 8) (Tree49_s95.node 7030 (Tree49_s95.leaf 7029 7) (Tree49_s95.leaf 7030 8)))))) (Tree49_s95.node 7044 (Tree49_s95.node 7035 (Tree49_s95.node 7033 (Tree49_s95.node 7032 (Tree49_s95.leaf 7031 7) (Tree49_s95.leaf 7032 8)) (Tree49_s95.node 7034 (Tree49_s95.leaf 7033 8) (Tree49_s95.leaf 7034 8))) (Tree49_s95.node 7037 (Tree49_s95.node 7036 (Tree49_s95.leaf 7035 7) (Tree49_s95.leaf 7036 9)) (Tree49_s95.node 7038 (Tree49_s95.leaf 7037 9) (Tree49_s95.node 7039 (Tree49_s95.leaf 7038 9) (Tree49_s95.leaf 7039 10))))) (Tree49_s95.node 7048 (Tree49_s95.node 7046 (Tree49_s95.node 7045 (Tree49_s95.leaf 7044 7) (Tree49_s95.leaf 7045 7)) (Tree49_s95.node 7047 (Tree49_s95.leaf 7046 8) (Tree49_s95.leaf 7047 8))) (Tree49_s95.node 7050 (Tree49_s95.node 7049 (Tree49_s95.leaf 7048 8) (Tree49_s95.leaf 7049 8)) (Tree49_s95.node 7051 (Tree49_s95.leaf 7050 9) (Tree49_s95.node 7052 (Tree49_s95.leaf 7051 8) (Tree49_s95.leaf 7052 8))))))) (Tree49_s95.node 7072 (Tree49_s95.node 7063 (Tree49_s95.node 7057 (Tree49_s95.node 7055 (Tree49_s95.node 7054 (Tree49_s95.leaf 7053 8) (Tree49_s95.leaf 7054 8)) (Tree49_s95.node 7056 (Tree49_s95.leaf 7055 9) (Tree49_s95.leaf 7056 7))) (Tree49_s95.node 7059 (Tree49_s95.node 7058 (Tree49_s95.leaf 7057 7) (Tree49_s95.leaf 7058 8)) (Tree49_s95.node 7060 (Tree49_s95.leaf 7059 8) (Tree49_s95.node 7062 (Tree49_s95.leaf 7060 7) (Tree49_s95.leaf 7062 7))))) (Tree49_s95.node 7067 (Tree49_s95.node 7065 (Tree49_s95.node 7064 (Tree49_s95.leaf 7063 7) (Tree49_s95.leaf 7064 8)) (Tree49_s95.node 7066 (Tree49_s95.leaf 7065 8) (Tree49_s95.leaf 7066 9))) (Tree49_s95.node 7069 (Tree49_s95.node 7068 (Tree49_s95.leaf 7067 8) (Tree49_s95.leaf 7068 8)) (Tree49_s95.node 7070 (Tree49_s95.leaf 7069 8) (Tree49_s95.node 7071 (Tree49_s95.leaf 7070 8) (Tree49_s95.leaf 7071 9)))))) (Tree49_s95.node 7081 (Tree49_s95.node 7076 (Tree49_s95.node 7074 (Tree49_s95.node 7073 (Tree49_s95.leaf 7072 8) (Tree49_s95.leaf 7073 8)) (Tree49_s95.node 7075 (Tree49_s95.leaf 7074 9) (Tree49_s95.leaf 7075 9))) (Tree49_s95.node 7078 (Tree49_s95.node 7077 (Tree49_s95.leaf 7076 8) (Tree49_s95.leaf 7077 8)) (Tree49_s95.node 7079 (Tree49_s95.leaf 7078 9) (Tree49_s95.node 7080 (Tree49_s95.leaf 7079 9) (Tree49_s95.leaf 7080 9))))) (Tree49_s95.node 7086 (Tree49_s95.node 7083 (Tree49_s95.node 7082 (Tree49_s95.leaf 7081 9) (Tree49_s95.leaf 7082 9)) (Tree49_s95.node 7084 (Tree49_s95.leaf 7083 10) (Tree49_s95.node 7085 (Tree49_s95.leaf 7084 9) (Tree49_s95.leaf 7085 9)))) (Tree49_s95.node 7088 (Tree49_s95.node 7087 (Tree49_s95.leaf 7086 10) (Tree49_s95.leaf 7087 10)) (Tree49_s95.node 7089 (Tree49_s95.leaf 7088 8) (Tree49_s95.node 7090 (Tree49_s95.leaf 7089 9) (Tree49_s95.leaf 7090 9)))))))))
+def tree49_13_s95 : Tree49_s95 :=
+  (Tree49_s95.node 7164 (Tree49_s95.node 7128 (Tree49_s95.node 7110 (Tree49_s95.node 7100 (Tree49_s95.node 7095 (Tree49_s95.node 7093 (Tree49_s95.node 7092 (Tree49_s95.leaf 7091 9) (Tree49_s95.leaf 7092 9)) (Tree49_s95.node 7094 (Tree49_s95.leaf 7093 8) (Tree49_s95.leaf 7094 9))) (Tree49_s95.node 7097 (Tree49_s95.node 7096 (Tree49_s95.leaf 7095 9) (Tree49_s95.leaf 7096 9)) (Tree49_s95.node 7098 (Tree49_s95.leaf 7097 9) (Tree49_s95.node 7099 (Tree49_s95.leaf 7098 10) (Tree49_s95.leaf 7099 10))))) (Tree49_s95.node 7105 (Tree49_s95.node 7102 (Tree49_s95.node 7101 (Tree49_s95.leaf 7100 10) (Tree49_s95.leaf 7101 10)) (Tree49_s95.node 7103 (Tree49_s95.leaf 7102 10) (Tree49_s95.leaf 7103 11))) (Tree49_s95.node 7107 (Tree49_s95.node 7106 (Tree49_s95.leaf 7105 8) (Tree49_s95.leaf 7106 8)) (Tree49_s95.node 7108 (Tree49_s95.leaf 7107 8) (Tree49_s95.node 7109 (Tree49_s95.leaf 7108 8) (Tree49_s95.leaf 7109 8)))))) (Tree49_s95.node 7119 (Tree49_s95.node 7114 (Tree49_s95.node 7112 (Tree49_s95.node 7111 (Tree49_s95.leaf 7110 9) (Tree49_s95.leaf 7111 9)) (Tree49_s95.node 7113 (Tree49_s95.leaf 7112 9) (Tree49_s95.leaf 7113 9))) (Tree49_s95.node 7116 (Tree49_s95.node 7115 (Tree49_s95.leaf 7114 10) (Tree49_s95.leaf 7115 9)) (Tree49_s95.node 7117 (Tree49_s95.leaf 7116 9) (Tree49_s95.node 7118 (Tree49_s95.leaf 7117 9) (Tree49_s95.leaf 7118 9))))) (Tree49_s95.node 7123 (Tree49_s95.node 7121 (Tree49_s95.node 7120 (Tree49_s95.leaf 7119 10) (Tree49_s95.leaf 7120 8)) (Tree49_s95.node 7122 (Tree49_s95.leaf 7121 8) (Tree49_s95.leaf 7122 9))) (Tree49_s95.node 7125 (Tree49_s95.node 7124 (Tree49_s95.leaf 7123 9) (Tree49_s95.leaf 7124 8)) (Tree49_s95.node 7126 (Tree49_s95.leaf 7125 7) (Tree49_s95.node 7127 (Tree49_s95.leaf 7126 8) (Tree49_s95.leaf 7127 8))))))) (Tree49_s95.node 7146 (Tree49_s95.node 7137 (Tree49_s95.node 7132 (Tree49_s95.node 7130 (Tree49_s95.node 7129 (Tree49_s95.leaf 7128 9) (Tree49_s95.leaf 7129 9)) (Tree49_s95.node 7131 (Tree49_s95.leaf 7130 10) (Tree49_s95.leaf 7131 9))) (Tree49_s95.node 7134 (Tree49_s95.node 7133 (Tree49_s95.leaf 7132 9) (Tree49_s95.leaf 7133 9)) (Tree49_s95.node 7135 (Tree49_s95.leaf 7134 9) (Tree49_s95.node 7136 (Tree49_s95.leaf 7135 10) (Tree49_s95.leaf 7136 9))))) (Tree49_s95.node 7141 (Tree49_s95.node 7139 (Tree49_s95.node 7138 (Tree49_s95.leaf 7137 9) (Tree49_s95.leaf 7138 10)) (Tree49_s95.node 7140 (Tree49_s95.leaf 7139 10) (Tree49_s95.leaf 7140 9))) (Tree49_s95.node 7143 (Tree49_s95.node 7142 (Tree49_s95.leaf 7141 9) (Tree49_s95.leaf 7142 10)) (Tree49_s95.node 7144 (Tree49_s95.leaf 7143 10) (Tree49_s95.node 7145 (Tree49_s95.leaf 7144 10) (Tree49_s95.leaf 7145 10)))))) (Tree49_s95.node 7155 (Tree49_s95.node 7150 (Tree49_s95.node 7148 (Tree49_s95.node 7147 (Tree49_s95.leaf 7146 10) (Tree49_s95.leaf 7147 11)) (Tree49_s95.node 7149 (Tree49_s95.leaf 7148 10) (Tree49_s95.leaf 7149 10))) (Tree49_s95.node 7152 (Tree49_s95.node 7151 (Tree49_s95.leaf 7150 11) (Tree49_s95.leaf 7151 11)) (Tree49_s95.node 7153 (Tree49_s95.leaf 7152 9) (Tree49_s95.node 7154 (Tree49_s95.leaf 7153 9) (Tree49_s95.leaf 7154 10))))) (Tree49_s95.node 7159 (Tree49_s95.node 7157 (Tree49_s95.node 7156 (Tree49_s95.leaf 7155 10) (Tree49_s95.leaf 7156 9)) (Tree49_s95.node 7158 (Tree49_s95.leaf 7157 9) (Tree49_s95.leaf 7158 10))) (Tree49_s95.node 7161 (Tree49_s95.node 7160 (Tree49_s95.leaf 7159 10) (Tree49_s95.leaf 7160 10)) (Tree49_s95.node 7162 (Tree49_s95.leaf 7161 10) (Tree49_s95.node 7163 (Tree49_s95.leaf 7162 11) (Tree49_s95.leaf 7163 11)))))))) (Tree49_s95.node 8959 (Tree49_s95.node 8599 (Tree49_s95.node 8539 (Tree49_s95.node 8533 (Tree49_s95.node 7166 (Tree49_s95.node 7165 (Tree49_s95.leaf 7164 10) (Tree49_s95.leaf 7165 10)) (Tree49_s95.node 7167 (Tree49_s95.leaf 7166 11) (Tree49_s95.leaf 7167 10))) (Tree49_s95.node 8535 (Tree49_s95.node 8534 (Tree49_s95.leaf 8533 9) (Tree49_s95.leaf 8534 9)) (Tree49_s95.node 8537 (Tree49_s95.leaf 8535 8) (Tree49_s95.node 8538 (Tree49_s95.leaf 8537 9) (Tree49_s95.leaf 8538 8))))) (Tree49_s95.node 8550 (Tree49_s95.node 8542 (Tree49_s95.node 8541 (Tree49_s95.leaf 8539 8) (Tree49_s95.leaf 8541 8)) (Tree49_s95.node 8549 (Tree49_s95.leaf 8542 8) (Tree49_s95.leaf 8549 9))) (Tree49_s95.node 8565 (Tree49_s95.node 8551 (Tree49_s95.leaf 8550 8) (Tree49_s95.leaf 8551 8)) (Tree49_s95.node 8597 (Tree49_s95.leaf 8565 8) (Tree49_s95.node 8598 (Tree49_s95.leaf 8597 9) (Tree49_s95.leaf 8598 8)))))) (Tree49_s95.node 8795 (Tree49_s95.node 8703 (Tree49_s95.node 8701 (Tree49_s95.node 8661 (Tree49_s95.leaf 8599 8) (Tree49_s95.leaf 8661 8)) (Tree49_s95.node 8702 (Tree49_s95.leaf 8701 8) (Tree49_s95.leaf 8702 8))) (Tree49_s95.node 8789 (Tree49_s95.node 8788 (Tree49_s95.leaf 8703 9) (Tree49_s95.leaf 8788 9)) (Tree49_s95.node 8790 (Tree49_s95.leaf 8789 10) (Tree49_s95.node 8791 (Tree49_s95.leaf 8790 9) (Tree49_s95.leaf 8791 9))))) (Tree49_s95.node 8950 (Tree49_s95.node 8853 (Tree49_s95.node 8798 (Tree49_s95.leaf 8795 8) (Tree49_s95.leaf 8798 8)) (Tree49_s95.node 8895 (Tree49_s95.leaf 8853 8) (Tree49_s95.leaf 8895 8))) (Tree49_s95.node 8956 (Tree49_s95.node 8953 (Tree49_s95.leaf 8950 8) (Tree49_s95.leaf 8953 8)) (Tree49_s95.node 8957 (Tree49_s95.leaf 8956 9) (Tree49_s95.node 8958 (Tree49_s95.leaf 8957 9) (Tree49_s95.leaf 8958 9))))))) (Tree49_s95.node 9214 (Tree49_s95.node 9197 (Tree49_s95.node 9087 (Tree49_s95.node 9046 (Tree49_s95.node 9045 (Tree49_s95.leaf 8959 10) (Tree49_s95.leaf 9045 9)) (Tree49_s95.node 9047 (Tree49_s95.leaf 9046 8) (Tree49_s95.leaf 9047 8))) (Tree49_s95.node 9150 (Tree49_s95.node 9149 (Tree49_s95.leaf 9087 8) (Tree49_s95.leaf 9149 8)) (Tree49_s95.node 9151 (Tree49_s95.leaf 9150 8) (Tree49_s95.node 9183 (Tree49_s95.leaf 9151 9) (Tree49_s95.leaf 9183 8))))) (Tree49_s95.node 9207 (Tree49_s95.node 9199 (Tree49_s95.node 9198 (Tree49_s95.leaf 9197 8) (Tree49_s95.leaf 9198 8)) (Tree49_s95.node 9206 (Tree49_s95.leaf 9199 9) (Tree49_s95.leaf 9206 8))) (Tree49_s95.node 9210 (Tree49_s95.node 9209 (Tree49_s95.leaf 9207 8) (Tree49_s95.leaf 9209 8)) (Tree49_s95.node 9211 (Tree49_s95.leaf 9210 8) (Tree49_s95.node 9213 (Tree49_s95.leaf 9211 9) (Tree49_s95.leaf 9213 8)))))) (Tree49_s95.node 9398 (Tree49_s95.node 9317 (Tree49_s95.node 9302 (Tree49_s95.node 9215 (Tree49_s95.leaf 9214 9) (Tree49_s95.leaf 9215 9)) (Tree49_s95.node 9305 (Tree49_s95.leaf 9302 8) (Tree49_s95.leaf 9305 8))) (Tree49_s95.node 9342 (Tree49_s95.node 9341 (Tree49_s95.leaf 9317 8) (Tree49_s95.leaf 9341 8)) (Tree49_s95.node 9343 (Tree49_s95.leaf 9342 8) (Tree49_s95.node 9365 (Tree49_s95.leaf 9343 9) (Tree49_s95.leaf 9365 8))))) (Tree49_s95.node 9407 (Tree49_s95.node 9404 (Tree49_s95.node 9401 (Tree49_s95.leaf 9398 8) (Tree49_s95.leaf 9401 8)) (Tree49_s95.node 9405 (Tree49_s95.leaf 9404 9) (Tree49_s95.node 9406 (Tree49_s95.leaf 9405 9) (Tree49_s95.leaf 9406 9)))) (Tree49_s95.node 9453 (Tree49_s95.node 9439 (Tree49_s95.leaf 9407 10) (Tree49_s95.leaf 9439 8)) (Tree49_s95.node 9454 (Tree49_s95.leaf 9453 8) (Tree49_s95.node 9455 (Tree49_s95.leaf 9454 8) (Tree49_s95.leaf 9455 9)))))))))
+def tree49_14_s95 : Tree49_s95 :=
+  (Tree49_s95.node 9631 (Tree49_s95.node 9585 (Tree49_s95.node 9527 (Tree49_s95.node 9469 (Tree49_s95.node 9464 (Tree49_s95.node 9462 (Tree49_s95.node 9461 (Tree49_s95.leaf 9460 9) (Tree49_s95.leaf 9461 8)) (Tree49_s95.node 9463 (Tree49_s95.leaf 9462 9) (Tree49_s95.leaf 9463 8))) (Tree49_s95.node 9466 (Tree49_s95.node 9465 (Tree49_s95.leaf 9464 9) (Tree49_s95.leaf 9465 9)) (Tree49_s95.node 9467 (Tree49_s95.leaf 9466 8) (Tree49_s95.node 9468 (Tree49_s95.leaf 9467 9) (Tree49_s95.leaf 9468 10))))) (Tree49_s95.node 9497 (Tree49_s95.node 9471 (Tree49_s95.node 9470 (Tree49_s95.leaf 9469 10) (Tree49_s95.leaf 9470 10)) (Tree49_s95.node 9494 (Tree49_s95.leaf 9471 11) (Tree49_s95.leaf 9494 8))) (Tree49_s95.node 9524 (Tree49_s95.node 9509 (Tree49_s95.leaf 9497 8) (Tree49_s95.leaf 9509 8)) (Tree49_s95.node 9525 (Tree49_s95.leaf 9524 9) (Tree49_s95.node 9526 (Tree49_s95.leaf 9525 8) (Tree49_s95.leaf 9526 9)))))) (Tree49_s95.node 9544 (Tree49_s95.node 9531 (Tree49_s95.node 9529 (Tree49_s95.node 9528 (Tree49_s95.leaf 9527 8) (Tree49_s95.leaf 9528 9)) (Tree49_s95.node 9530 (Tree49_s95.leaf 9529 9) (Tree49_s95.leaf 9530 8))) (Tree49_s95.node 9533 (Tree49_s95.node 9532 (Tree49_s95.leaf 9531 8) (Tree49_s95.leaf 9532 10)) (Tree49_s95.node 9534 (Tree49_s95.leaf 9533 10) (Tree49_s95.node 9535 (Tree49_s95.leaf 9534 10) (Tree49_s95.leaf 9535 11))))) (Tree49_s95.node 9568 (Tree49_s95.node 9546 (Tree49_s95.node 9545 (Tree49_s95.leaf 9544 8) (Tree49_s95.leaf 9545 9)) (Tree49_s95.node 9547 (Tree49_s95.leaf 9546 8) (Tree49_s95.leaf 9547 8))) (Tree49_s95.node 9570 (Tree49_s95.node 9569 (Tree49_s95.leaf 9568 8) (Tree49_s95.leaf 9569 9)) (Tree49_s95.node 9571 (Tree49_s95.leaf 9570 8) (Tree49_s95.node 9584 (Tree49_s95.leaf 9571 8) (Tree49_s95.leaf 9584 9))))))) (Tree49_s95.node 9609 (Tree49_s95.node 9596 (Tree49_s95.node 9590 (Tree49_s95.node 9587 (Tree49_s95.node 9586 (Tree49_s95.leaf 9585 10) (Tree49_s95.leaf 9586 10)) (Tree49_s95.node 9588 (Tree49_s95.leaf 9587 9) (Tree49_s95.leaf 9588 10))) (Tree49_s95.node 9593 (Tree49_s95.node 9592 (Tree49_s95.leaf 9590 10) (Tree49_s95.leaf 9592 10)) (Tree49_s95.node 9594 (Tree49_s95.leaf 9593 10) (Tree49_s95.node 9595 (Tree49_s95.leaf 9594 9) (Tree49_s95.leaf 9595 9))))) (Tree49_s95.node 9604 (Tree49_s95.node 9598 (Tree49_s95.node 9597 (Tree49_s95.leaf 9596 11) (Tree49_s95.leaf 9597 11)) (Tree49_s95.node 9599 (Tree49_s95.leaf 9598 11) (Tree49_s95.leaf 9599 12))) (Tree49_s95.node 9606 (Tree49_s95.node 9605 (Tree49_s95.leaf 9604 7) (Tree49_s95.leaf 9605 8)) (Tree49_s95.node 9607 (Tree49_s95.leaf 9606 8) (Tree49_s95.node 9608 (Tree49_s95.leaf 9607 7) (Tree49_s95.leaf 9608 7)))))) (Tree49_s95.node 9619 (Tree49_s95.node 9614 (Tree49_s95.node 9611 (Tree49_s95.node 9610 (Tree49_s95.leaf 9609 8) (Tree49_s95.leaf 9610 7)) (Tree49_s95.node 9613 (Tree49_s95.leaf 9611 7) (Tree49_s95.leaf 9613 7))) (Tree49_s95.node 9616 (Tree49_s95.node 9615 (Tree49_s95.leaf 9614 7) (Tree49_s95.leaf 9615 6)) (Tree49_s95.node 9617 (Tree49_s95.leaf 9616 7) (Tree49_s95.node 9618 (Tree49_s95.leaf 9617 8) (Tree49_s95.leaf 9618 8))))) (Tree49_s95.node 9626 (Tree49_s95.node 9624 (Tree49_s95.node 9620 (Tree49_s95.leaf 9619 7) (Tree49_s95.leaf 9620 8)) (Tree49_s95.node 9625 (Tree49_s95.leaf 9624 8) (Tree49_s95.leaf 9625 7))) (Tree49_s95.node 9628 (Tree49_s95.node 9627 (Tree49_s95.leaf 9626 7) (Tree49_s95.leaf 9627 7)) (Tree49_s95.node 9629 (Tree49_s95.leaf 9628 7) (Tree49_s95.node 9630 (Tree49_s95.leaf 9629 7) (Tree49_s95.leaf 9630 7)))))))) (Tree49_s95.node 9669 (Tree49_s95.node 9649 (Tree49_s95.node 9640 (Tree49_s95.node 9635 (Tree49_s95.node 9633 (Tree49_s95.node 9632 (Tree49_s95.leaf 9631 6) (Tree49_s95.leaf 9632 7)) (Tree49_s95.node 9634 (Tree49_s95.leaf 9633 8) (Tree49_s95.leaf 9634 7))) (Tree49_s95.node 9637 (Tree49_s95.node 9636 (Tree49_s95.leaf 9635 7) (Tree49_s95.leaf 9636 8)) (Tree49_s95.node 9638 (Tree49_s95.leaf 9637 7) (Tree49_s95.node 9639 (Tree49_s95.leaf 9638 7) (Tree49_s95.leaf 9639 7))))) (Tree49_s95.node 9644 (Tree49_s95.node 9642 (Tree49_s95.node 9641 (Tree49_s95.leaf 9640 7) (Tree49_s95.leaf 9641 7)) (Tree49_s95.node 9643 (Tree49_s95.leaf 9642 6) (Tree49_s95.leaf 9643 6))) (Tree49_s95.node 9646 (Tree49_s95.node 9645 (Tree49_s95.leaf 9644 7) (Tree49_s95.leaf 9645 7)) (Tree49_s95.node 9647 (Tree49_s95.leaf 9646 6) (Tree49_s95.node 9648 (Tree49_s95.leaf 9647 6) (Tree49_s95.leaf 9648 8)))))) (Tree49_s95.node 9658 (Tree49_s95.node 9653 (Tree49_s95.node 9651 (Tree49_s95.node 9650 (Tree49_s95.leaf 9649 9) (Tree49_s95.leaf 9650 9)) (Tree49_s95.node 9652 (Tree49_s95.leaf 9651 8) (Tree49_s95.leaf 9652 9))) (Tree49_s95.node 9655 (Tree49_s95.node 9654 (Tree49_s95.leaf 9653 8) (Tree49_s95.leaf 9654 9)) (Tree49_s95.node 9656 (Tree49_s95.leaf 9655 8) (Tree49_s95.node 9657 (Tree49_s95.leaf 9656 9) (Tree49_s95.leaf 9657 9))))) (Tree49_s95.node 9662 (Tree49_s95.node 9660 (Tree49_s95.node 9659 (Tree49_s95.leaf 9658 8) (Tree49_s95.leaf 9659 8)) (Tree49_s95.node 9661 (Tree49_s95.leaf 9660 10) (Tree49_s95.leaf 9661 10))) (Tree49_s95.node 9665 (Tree49_s95.node 9663 (Tree49_s95.leaf 9662 10) (Tree49_s95.leaf 9663 11)) (Tree49_s95.node 9666 (Tree49_s95.leaf 9665 8) (Tree49_s95.node 9668 (Tree49_s95.leaf 9666 8) (Tree49_s95.leaf 9668 8))))))) (Tree49_s95.node 9688 (Tree49_s95.node 9678 (Tree49_s95.node 9673 (Tree49_s95.node 9671 (Tree49_s95.node 9670 (Tree49_s95.leaf 9669 9) (Tree49_s95.leaf 9670 9)) (Tree49_s95.node 9672 (Tree49_s95.leaf 9671 8) (Tree49_s95.leaf 9672 8))) (Tree49_s95.node 9675 (Tree49_s95.node 9674 (Tree49_s95.leaf 9673 9) (Tree49_s95.leaf 9674 8)) (Tree49_s95.node 9676 (Tree49_s95.leaf 9675 8) (Tree49_s95.node 9677 (Tree49_s95.leaf 9676 9) (Tree49_s95.leaf 9677 9))))) (Tree49_s95.node 9682 (Tree49_s95.node 9680 (Tree49_s95.node 9679 (Tree49_s95.leaf 9678 9) (Tree49_s95.leaf 9679 10)) (Tree49_s95.node 9681 (Tree49_s95.leaf 9680 8) (Tree49_s95.leaf 9681 9))) (Tree49_s95.node 9684 (Tree49_s95.node 9683 (Tree49_s95.leaf 9682 9) (Tree49_s95.leaf 9683 8)) (Tree49_s95.node 9686 (Tree49_s95.leaf 9684 9) (Tree49_s95.node 9687 (Tree49_s95.leaf 9686 9) (Tree49_s95.leaf 9687 8)))))) (Tree49_s95.node 9697 (Tree49_s95.node 9692 (Tree49_s95.node 9690 (Tree49_s95.node 9689 (Tree49_s95.leaf 9688 9) (Tree49_s95.leaf 9689 9)) (Tree49_s95.node 9691 (Tree49_s95.leaf 9690 8) (Tree49_s95.leaf 9691 8))) (Tree49_s95.node 9694 (Tree49_s95.node 9693 (Tree49_s95.leaf 9692 10) (Tree49_s95.leaf 9693 10)) (Tree49_s95.node 9695 (Tree49_s95.leaf 9694 10) (Tree49_s95.node 9696 (Tree49_s95.leaf 9695 11) (Tree49_s95.leaf 9696 8))))) (Tree49_s95.node 9702 (Tree49_s95.node 9699 (Tree49_s95.node 9698 (Tree49_s95.leaf 9697 9) (Tree49_s95.leaf 9698 8)) (Tree49_s95.node 9700 (Tree49_s95.leaf 9699 8) (Tree49_s95.node 9701 (Tree49_s95.leaf 9700 9) (Tree49_s95.leaf 9701 9)))) (Tree49_s95.node 9704 (Tree49_s95.node 9703 (Tree49_s95.leaf 9702 8) (Tree49_s95.leaf 9703 8)) (Tree49_s95.node 9705 (Tree49_s95.leaf 9704 8) (Tree49_s95.node 9706 (Tree49_s95.leaf 9705 8) (Tree49_s95.leaf 9706 7)))))))))
+def tree49_15_s95 : Tree49_s95 :=
+  (Tree49_s95.node 9849 (Tree49_s95.node 9808 (Tree49_s95.node 9725 (Tree49_s95.node 9716 (Tree49_s95.node 9711 (Tree49_s95.node 9709 (Tree49_s95.node 9708 (Tree49_s95.leaf 9707 7) (Tree49_s95.leaf 9708 9)) (Tree49_s95.node 9710 (Tree49_s95.leaf 9709 9) (Tree49_s95.leaf 9710 9))) (Tree49_s95.node 9713 (Tree49_s95.node 9712 (Tree49_s95.leaf 9711 10) (Tree49_s95.leaf 9712 9)) (Tree49_s95.node 9714 (Tree49_s95.leaf 9713 10) (Tree49_s95.node 9715 (Tree49_s95.leaf 9714 10) (Tree49_s95.leaf 9715 10))))) (Tree49_s95.node 9720 (Tree49_s95.node 9718 (Tree49_s95.node 9717 (Tree49_s95.leaf 9716 10) (Tree49_s95.leaf 9717 10)) (Tree49_s95.node 9719 (Tree49_s95.leaf 9718 10) (Tree49_s95.leaf 9719 11))) (Tree49_s95.node 9722 (Tree49_s95.node 9721 (Tree49_s95.leaf 9720 10) (Tree49_s95.leaf 9721 10)) (Tree49_s95.node 9723 (Tree49_s95.leaf 9722 9) (Tree49_s95.node 9724 (Tree49_s95.leaf 9723 10) (Tree49_s95.leaf 9724 11)))))) (Tree49_s95.node 9791 (Tree49_s95.node 9782 (Tree49_s95.node 9727 (Tree49_s95.node 9726 (Tree49_s95.leaf 9725 11) (Tree49_s95.leaf 9726 11)) (Tree49_s95.node 9749 (Tree49_s95.leaf 9727 12) (Tree49_s95.leaf 9749 8))) (Tree49_s95.node 9788 (Tree49_s95.node 9785 (Tree49_s95.leaf 9782 8) (Tree49_s95.leaf 9785 8)) (Tree49_s95.node 9789 (Tree49_s95.leaf 9788 9) (Tree49_s95.node 9790 (Tree49_s95.leaf 9789 9) (Tree49_s95.leaf 9790 9))))) (Tree49_s95.node 9799 (Tree49_s95.node 9797 (Tree49_s95.node 9796 (Tree49_s95.leaf 9791 10) (Tree49_s95.leaf 9796 7)) (Tree49_s95.node 9798 (Tree49_s95.leaf 9797 8) (Tree49_s95.leaf 9798 7))) (Tree49_s95.node 9802 (Tree49_s95.node 9801 (Tree49_s95.leaf 9799 7) (Tree49_s95.leaf 9801 6)) (Tree49_s95.node 9803 (Tree49_s95.leaf 9802 6) (Tree49_s95.node 9806 (Tree49_s95.leaf 9803 6) (Tree49_s95.leaf 9806 6))))))) (Tree49_s95.node 9830 (Tree49_s95.node 9820 (Tree49_s95.node 9812 (Tree49_s95.node 9810 (Tree49_s95.node 9809 (Tree49_s95.leaf 9808 7) (Tree49_s95.leaf 9809 8)) (Tree49_s95.node 9811 (Tree49_s95.leaf 9810 7) (Tree49_s95.leaf 9811 7))) (Tree49_s95.node 9817 (Tree49_s95.node 9816 (Tree49_s95.leaf 9812 8) (Tree49_s95.leaf 9816 7)) (Tree49_s95.node 9818 (Tree49_s95.leaf 9817 7) (Tree49_s95.node 9819 (Tree49_s95.leaf 9818 6) (Tree49_s95.leaf 9819 6))))) (Tree49_s95.node 9825 (Tree49_s95.node 9822 (Tree49_s95.node 9821 (Tree49_s95.leaf 9820 7) (Tree49_s95.leaf 9821 7)) (Tree49_s95.node 9823 (Tree49_s95.leaf 9822 6) (Tree49_s95.leaf 9823 6))) (Tree49_s95.node 9827 (Tree49_s95.node 9826 (Tree49_s95.leaf 9825 6) (Tree49_s95.leaf 9826 6)) (Tree49_s95.node 9828 (Tree49_s95.leaf 9827 6) (Tree49_s95.node 9829 (Tree49_s95.leaf 9828 6) (Tree49_s95.leaf 9829 7)))))) (Tree49_s95.node 9839 (Tree49_s95.node 9834 (Tree49_s95.node 9832 (Tree49_s95.node 9831 (Tree49_s95.leaf 9830 6) (Tree49_s95.leaf 9831 6)) (Tree49_s95.node 9833 (Tree49_s95.leaf 9832 6) (Tree49_s95.leaf 9833 5))) (Tree49_s95.node 9836 (Tree49_s95.node 9835 (Tree49_s95.leaf 9834 5) (Tree49_s95.leaf 9835 5)) (Tree49_s95.node 9837 (Tree49_s95.leaf 9836 6) (Tree49_s95.node 9838 (Tree49_s95.leaf 9837 5) (Tree49_s95.leaf 9838 5))))) (Tree49_s95.node 9844 (Tree49_s95.node 9842 (Tree49_s95.node 9841 (Tree49_s95.leaf 9839 5) (Tree49_s95.leaf 9841 7)) (Tree49_s95.node 9843 (Tree49_s95.leaf 9842 7) (Tree49_s95.leaf 9843 6))) (Tree49_s95.node 9846 (Tree49_s95.node 9845 (Tree49_s95.leaf 9844 7) (Tree49_s95.leaf 9845 7)) (Tree49_s95.node 9847 (Tree49_s95.leaf 9846 7) (Tree49_s95.node 9848 (Tree49_s95.leaf 9847 6) (Tree49_s95.leaf 9848 7)))))))) (Tree49_s95.node 9903 (Tree49_s95.node 9882 (Tree49_s95.node 9865 (Tree49_s95.node 9853 (Tree49_s95.node 9851 (Tree49_s95.node 9850 (Tree49_s95.leaf 9849 7) (Tree49_s95.leaf 9850 6)) (Tree49_s95.node 9852 (Tree49_s95.leaf 9851 6) (Tree49_s95.leaf 9852 8))) (Tree49_s95.node 9855 (Tree49_s95.node 9854 (Tree49_s95.leaf 9853 8) (Tree49_s95.leaf 9854 8)) (Tree49_s95.node 9861 (Tree49_s95.leaf 9855 9) (Tree49_s95.node 9862 (Tree49_s95.leaf 9861 6) (Tree49_s95.leaf 9862 6))))) (Tree49_s95.node 9877 (Tree49_s95.node 9874 (Tree49_s95.node 9873 (Tree49_s95.leaf 9865 6) (Tree49_s95.leaf 9873 6)) (Tree49_s95.node 9876 (Tree49_s95.leaf 9874 6) (Tree49_s95.leaf 9876 6))) (Tree49_s95.node 9879 (Tree49_s95.node 9878 (Tree49_s95.leaf 9877 7) (Tree49_s95.leaf 9878 6)) (Tree49_s95.node 9880 (Tree49_s95.leaf 9879 6) (Tree49_s95.node 9881 (Tree49_s95.leaf 9880 6) (Tree49_s95.leaf 9881 5)))))) (Tree49_s95.node 9894 (Tree49_s95.node 9886 (Tree49_s95.node 9884 (Tree49_s95.node 9883 (Tree49_s95.leaf 9882 5) (Tree49_s95.leaf 9883 5)) (Tree49_s95.node 9885 (Tree49_s95.leaf 9884 5) (Tree49_s95.leaf 9885 5))) (Tree49_s95.node 9889 (Tree49_s95.node 9887 (Tree49_s95.leaf 9886 5) (Tree49_s95.leaf 9887 4)) (Tree49_s95.node 9892 (Tree49_s95.leaf 9889 6) (Tree49_s95.node 9893 (Tree49_s95.leaf 9892 6) (Tree49_s95.leaf 9893 5))))) (Tree49_s95.node 9898 (Tree49_s95.node 9896 (Tree49_s95.node 9895 (Tree49_s95.leaf 9894 5) (Tree49_s95.leaf 9895 5)) (Tree49_s95.node 9897 (Tree49_s95.leaf 9896 5) (Tree49_s95.leaf 9897 5))) (Tree49_s95.node 9900 (Tree49_s95.node 9899 (Tree49_s95.leaf 9898 4) (Tree49_s95.leaf 9899 4)) (Tree49_s95.node 9901 (Tree49_s95.leaf 9900 5) (Tree49_s95.node 9902 (Tree49_s95.leaf 9901 5) (Tree49_s95.leaf 9902 4))))))) (Tree49_s95.node 9926 (Tree49_s95.node 9913 (Tree49_s95.node 9908 (Tree49_s95.node 9906 (Tree49_s95.node 9905 (Tree49_s95.leaf 9903 4) (Tree49_s95.leaf 9905 7)) (Tree49_s95.node 9907 (Tree49_s95.leaf 9906 7) (Tree49_s95.leaf 9907 6))) (Tree49_s95.node 9910 (Tree49_s95.node 9909 (Tree49_s95.leaf 9908 7) (Tree49_s95.leaf 9909 6)) (Tree49_s95.node 9911 (Tree49_s95.leaf 9910 7) (Tree49_s95.node 9912 (Tree49_s95.leaf 9911 6) (Tree49_s95.leaf 9912 7))))) (Tree49_s95.node 9917 (Tree49_s95.node 9915 (Tree49_s95.node 9914 (Tree49_s95.leaf 9913 7) (Tree49_s95.leaf 9914 6)) (Tree49_s95.node 9916 (Tree49_s95.leaf 9915 6) (Tree49_s95.leaf 9916 8))) (Tree49_s95.node 9919 (Tree49_s95.node 9918 (Tree49_s95.leaf 9917 8) (Tree49_s95.leaf 9918 8)) (Tree49_s95.node 9924 (Tree49_s95.leaf 9919 9) (Tree49_s95.node 9925 (Tree49_s95.leaf 9924 7) (Tree49_s95.leaf 9925 7)))))) (Tree49_s95.node 9935 (Tree49_s95.node 9930 (Tree49_s95.node 9928 (Tree49_s95.node 9927 (Tree49_s95.leaf 9926 8) (Tree49_s95.leaf 9927 7)) (Tree49_s95.node 9929 (Tree49_s95.leaf 9928 7) (Tree49_s95.leaf 9929 8))) (Tree49_s95.node 9932 (Tree49_s95.node 9931 (Tree49_s95.leaf 9930 7) (Tree49_s95.leaf 9931 7)) (Tree49_s95.node 9933 (Tree49_s95.leaf 9932 8) (Tree49_s95.node 9934 (Tree49_s95.leaf 9933 8) (Tree49_s95.leaf 9934 8))))) (Tree49_s95.node 9940 (Tree49_s95.node 9937 (Tree49_s95.node 9936 (Tree49_s95.leaf 9935 9) (Tree49_s95.leaf 9936 7)) (Tree49_s95.node 9938 (Tree49_s95.leaf 9937 7) (Tree49_s95.node 9939 (Tree49_s95.leaf 9938 8) (Tree49_s95.leaf 9939 7)))) (Tree49_s95.node 9942 (Tree49_s95.node 9941 (Tree49_s95.leaf 9940 7) (Tree49_s95.leaf 9941 7)) (Tree49_s95.node 9943 (Tree49_s95.leaf 9942 7) (Tree49_s95.node 9944 (Tree49_s95.leaf 9943 6) (Tree49_s95.leaf 9944 8)))))))))
+def tree49_16_s95 : Tree49_s95 :=
+  (Tree49_s95.node 10065 (Tree49_s95.node 9981 (Tree49_s95.node 9963 (Tree49_s95.node 9954 (Tree49_s95.node 9949 (Tree49_s95.node 9947 (Tree49_s95.node 9946 (Tree49_s95.leaf 9945 7) (Tree49_s95.leaf 9946 7)) (Tree49_s95.node 9948 (Tree49_s95.leaf 9947 7) (Tree49_s95.leaf 9948 7))) (Tree49_s95.node 9951 (Tree49_s95.node 9950 (Tree49_s95.leaf 9949 7) (Tree49_s95.leaf 9950 7)) (Tree49_s95.node 9952 (Tree49_s95.leaf 9951 8) (Tree49_s95.node 9953 (Tree49_s95.leaf 9952 7) (Tree49_s95.leaf 9953 8))))) (Tree49_s95.node 9958 (Tree49_s95.node 9956 (Tree49_s95.node 9955 (Tree49_s95.leaf 9954 7) (Tree49_s95.leaf 9955 7)) (Tree49_s95.node 9957 (Tree49_s95.leaf 9956 8) (Tree49_s95.leaf 9957 7))) (Tree49_s95.node 9960 (Tree49_s95.node 9959 (Tree49_s95.leaf 9958 7) (Tree49_s95.leaf 9959 7)) (Tree49_s95.node 9961 (Tree49_s95.leaf 9960 7) (Tree49_s95.node 9962 (Tree49_s95.leaf 9961 7) (Tree49_s95.leaf 9962 6)))))) (Tree49_s95.node 9972 (Tree49_s95.node 9967 (Tree49_s95.node 9965 (Tree49_s95.node 9964 (Tree49_s95.leaf 9963 6) (Tree49_s95.leaf 9964 7)) (Tree49_s95.node 9966 (Tree49_s95.leaf 9965 7) (Tree49_s95.leaf 9966 7))) (Tree49_s95.node 9969 (Tree49_s95.node 9968 (Tree49_s95.leaf 9967 8) (Tree49_s95.leaf 9968 8)) (Tree49_s95.node 9970 (Tree49_s95.leaf 9969 9) (Tree49_s95.node 9971 (Tree49_s95.leaf 9970 9) (Tree49_s95.leaf 9971 9))))) (Tree49_s95.node 9976 (Tree49_s95.node 9974 (Tree49_s95.node 9973 (Tree49_s95.leaf 9972 9) (Tree49_s95.leaf 9973 8)) (Tree49_s95.node 9975 (Tree49_s95.leaf 9974 9) (Tree49_s95.leaf 9975 8))) (Tree49_s95.node 9978 (Tree49_s95.node 9977 (Tree49_s95.leaf 9976 9) (Tree49_s95.leaf 9977 9)) (Tree49_s95.node 9979 (Tree49_s95.leaf 9978 8) (Tree49_s95.node 9980 (Tree49_s95.leaf 9979 8) (Tree49_s95.leaf 9980 10))))))) (Tree49_s95.node 10043 (Tree49_s95.node 10013 (Tree49_s95.node 10006 (Tree49_s95.node 9983 (Tree49_s95.node 9982 (Tree49_s95.leaf 9981 10) (Tree49_s95.leaf 9982 10)) (Tree49_s95.node 10005 (Tree49_s95.leaf 9983 11) (Tree49_s95.leaf 10005 9))) (Tree49_s95.node 10009 (Tree49_s95.node 10007 (Tree49_s95.leaf 10006 9) (Tree49_s95.leaf 10007 8)) (Tree49_s95.node 10010 (Tree49_s95.leaf 10009 9) (Tree49_s95.node 10011 (Tree49_s95.leaf 10010 8) (Tree49_s95.leaf 10011 8))))) (Tree49_s95.node 10023 (Tree49_s95.node 10021 (Tree49_s95.node 10014 (Tree49_s95.leaf 10013 8) (Tree49_s95.leaf 10014 8)) (Tree49_s95.node 10022 (Tree49_s95.leaf 10021 9) (Tree49_s95.leaf 10022 8))) (Tree49_s95.node 10037 (Tree49_s95.node 10031 (Tree49_s95.leaf 10023 8) (Tree49_s95.leaf 10031 8)) (Tree49_s95.node 10038 (Tree49_s95.leaf 10037 8) (Tree49_s95.node 10041 (Tree49_s95.leaf 10038 8) (Tree49_s95.leaf 10041 8)))))) (Tree49_s95.node 10056 (Tree49_s95.node 10047 (Tree49_s95.node 10045 (Tree49_s95.node 10044 (Tree49_s95.leaf 10043 8) (Tree49_s95.leaf 10044 9)) (Tree49_s95.node 10046 (Tree49_s95.leaf 10045 9) (Tree49_s95.leaf 10046 9))) (Tree49_s95.node 10053 (Tree49_s95.node 10052 (Tree49_s95.leaf 10047 10) (Tree49_s95.leaf 10052 8)) (Tree49_s95.node 10054 (Tree49_s95.leaf 10053 9) (Tree49_s95.node 10055 (Tree49_s95.leaf 10054 8) (Tree49_s95.leaf 10055 8))))) (Tree49_s95.node 10060 (Tree49_s95.node 10058 (Tree49_s95.node 10057 (Tree49_s95.leaf 10056 7) (Tree49_s95.leaf 10057 8)) (Tree49_s95.node 10059 (Tree49_s95.leaf 10058 7) (Tree49_s95.leaf 10059 8))) (Tree49_s95.node 10062 (Tree49_s95.node 10061 (Tree49_s95.leaf 10060 8) (Tree49_s95.leaf 10061 8)) (Tree49_s95.node 10063 (Tree49_s95.leaf 10062 8) (Tree49_s95.node 10064 (Tree49_s95.leaf 10063 9) (Tree49_s95.leaf 10064 8)))))))) (Tree49_s95.node 10101 (Tree49_s95.node 10083 (Tree49_s95.node 10074 (Tree49_s95.node 10069 (Tree49_s95.node 10067 (Tree49_s95.node 10066 (Tree49_s95.leaf 10065 9) (Tree49_s95.leaf 10066 8)) (Tree49_s95.node 10068 (Tree49_s95.leaf 10067 9) (Tree49_s95.leaf 10068 9))) (Tree49_s95.node 10071 (Tree49_s95.node 10070 (Tree49_s95.leaf 10069 9) (Tree49_s95.leaf 10070 9)) (Tree49_s95.node 10072 (Tree49_s95.leaf 10071 10) (Tree49_s95.node 10073 (Tree49_s95.leaf 10072 8) (Tree49_s95.leaf 10073 9))))) (Tree49_s95.node 10078 (Tree49_s95.node 10076 (Tree49_s95.node 10075 (Tree49_s95.leaf 10074 8) (Tree49_s95.leaf 10075 9)) (Tree49_s95.node 10077 (Tree49_s95.leaf 10076 9) (Tree49_s95.leaf 10077 10))) (Tree49_s95.node 10080 (Tree49_s95.node 10079 (Tree49_s95.leaf 10078 9) (Tree49_s95.leaf 10079 10)) (Tree49_s95.node 10081 (Tree49_s95.leaf 10080 7) (Tree49_s95.node 10082 (Tree49_s95.leaf 10081 8) (Tree49_s95.leaf 10082 7)))))) (Tree49_s95.node 10092 (Tree49_s95.node 10087 (Tree49_s95.node 10085 (Tree49_s95.node 10084 (Tree49_s95.leaf 10083 8) (Tree49_s95.leaf 10084 8)) (Tree49_s95.node 10086 (Tree49_s95.leaf 10085 9) (Tree49_s95.leaf 10086 8))) (Tree49_s95.node 10089 (Tree49_s95.node 10088 (Tree49_s95.leaf 10087 8) (Tree49_s95.leaf 10088 7)) (Tree49_s95.node 10090 (Tree49_s95.leaf 10089 7) (Tree49_s95.node 10091 (Tree49_s95.leaf 10090 6) (Tree49_s95.leaf 10091 7))))) (Tree49_s95.node 10096 (Tree49_s95.node 10094 (Tree49_s95.node 10093 (Tree49_s95.leaf 10092 8) (Tree49_s95.leaf 10093 8)) (Tree49_s95.node 10095 (Tree49_s95.leaf 10094 8) (Tree49_s95.leaf 10095 9))) (Tree49_s95.node 10098 (Tree49_s95.node 10097 (Tree49_s95.leaf 10096 8) (Tree49_s95.leaf 10097 9)) (Tree49_s95.node 10099 (Tree49_s95.leaf 10098 9) (Tree49_s95.node 10100 (Tree49_s95.leaf 10099 9) (Tree49_s95.leaf 10100 9))))))) (Tree49_s95.node 10123 (Tree49_s95.node 10110 (Tree49_s95.node 10105 (Tree49_s95.node 10103 (Tree49_s95.node 10102 (Tree49_s95.leaf 10101 10) (Tree49_s95.leaf 10102 9)) (Tree49_s95.node 10104 (Tree49_s95.leaf 10103 10) (Tree49_s95.leaf 10104 9))) (Tree49_s95.node 10107 (Tree49_s95.node 10106 (Tree49_s95.leaf 10105 9) (Tree49_s95.leaf 10106 8)) (Tree49_s95.node 10108 (Tree49_s95.leaf 10107 9) (Tree49_s95.node 10109 (Tree49_s95.leaf 10108 10) (Tree49_s95.leaf 10109 10))))) (Tree49_s95.node 10118 (Tree49_s95.node 10116 (Tree49_s95.node 10111 (Tree49_s95.leaf 10110 10) (Tree49_s95.leaf 10111 11)) (Tree49_s95.node 10117 (Tree49_s95.leaf 10116 8) (Tree49_s95.leaf 10117 9))) (Tree49_s95.node 10120 (Tree49_s95.node 10119 (Tree49_s95.leaf 10118 8) (Tree49_s95.leaf 10119 8)) (Tree49_s95.node 10121 (Tree49_s95.leaf 10120 7) (Tree49_s95.node 10122 (Tree49_s95.leaf 10121 7) (Tree49_s95.leaf 10122 6)))))) (Tree49_s95.node 10132 (Tree49_s95.node 10127 (Tree49_s95.node 10125 (Tree49_s95.node 10124 (Tree49_s95.leaf 10123 7) (Tree49_s95.leaf 10124 7)) (Tree49_s95.node 10126 (Tree49_s95.leaf 10125 7) (Tree49_s95.leaf 10126 7))) (Tree49_s95.node 10129 (Tree49_s95.node 10128 (Tree49_s95.leaf 10127 8) (Tree49_s95.leaf 10128 8)) (Tree49_s95.node 10130 (Tree49_s95.leaf 10129 9) (Tree49_s95.node 10131 (Tree49_s95.leaf 10130 8) (Tree49_s95.leaf 10131 8))))) (Tree49_s95.node 10137 (Tree49_s95.node 10134 (Tree49_s95.node 10133 (Tree49_s95.leaf 10132 9) (Tree49_s95.leaf 10133 9)) (Tree49_s95.node 10135 (Tree49_s95.leaf 10134 8) (Tree49_s95.node 10136 (Tree49_s95.leaf 10135 8) (Tree49_s95.leaf 10136 8)))) (Tree49_s95.node 10139 (Tree49_s95.node 10138 (Tree49_s95.leaf 10137 8) (Tree49_s95.leaf 10138 7)) (Tree49_s95.node 10140 (Tree49_s95.leaf 10139 7) (Tree49_s95.node 10141 (Tree49_s95.leaf 10140 8) (Tree49_s95.leaf 10141 8)))))))))
+def tree49_17_s95 : Tree49_s95 :=
+  (Tree49_s95.node 10215 (Tree49_s95.node 10179 (Tree49_s95.node 10160 (Tree49_s95.node 10151 (Tree49_s95.node 10146 (Tree49_s95.node 10144 (Tree49_s95.node 10143 (Tree49_s95.leaf 10142 7) (Tree49_s95.leaf 10143 7)) (Tree49_s95.node 10145 (Tree49_s95.leaf 10144 7) (Tree49_s95.leaf 10145 7))) (Tree49_s95.node 10148 (Tree49_s95.node 10147 (Tree49_s95.leaf 10146 6) (Tree49_s95.leaf 10147 7)) (Tree49_s95.node 10149 (Tree49_s95.leaf 10148 7) (Tree49_s95.node 10150 (Tree49_s95.leaf 10149 8) (Tree49_s95.leaf 10150 7))))) (Tree49_s95.node 10155 (Tree49_s95.node 10153 (Tree49_s95.node 10152 (Tree49_s95.leaf 10151 7) (Tree49_s95.leaf 10152 6)) (Tree49_s95.node 10154 (Tree49_s95.leaf 10153 6) (Tree49_s95.leaf 10154 5))) (Tree49_s95.node 10157 (Tree49_s95.node 10156 (Tree49_s95.leaf 10155 6) (Tree49_s95.leaf 10156 7)) (Tree49_s95.node 10158 (Tree49_s95.leaf 10157 6) (Tree49_s95.node 10159 (Tree49_s95.leaf 10158 6) (Tree49_s95.leaf 10159 7)))))) (Tree49_s95.node 10169 (Tree49_s95.node 10164 (Tree49_s95.node 10162 (Tree49_s95.node 10161 (Tree49_s95.leaf 10160 7) (Tree49_s95.leaf 10161 8)) (Tree49_s95.node 10163 (Tree49_s95.leaf 10162 8) (Tree49_s95.leaf 10163 8))) (Tree49_s95.node 10166 (Tree49_s95.node 10165 (Tree49_s95.leaf 10164 8) (Tree49_s95.leaf 10165 8)) (Tree49_s95.node 10167 (Tree49_s95.leaf 10166 8) (Tree49_s95.node 10168 (Tree49_s95.leaf 10167 7) (Tree49_s95.leaf 10168 8))))) (Tree49_s95.node 10173 (Tree49_s95.node 10171 (Tree49_s95.node 10170 (Tree49_s95.leaf 10169 8) (Tree49_s95.leaf 10170 7)) (Tree49_s95.node 10172 (Tree49_s95.leaf 10171 7) (Tree49_s95.leaf 10172 9))) (Tree49_s95.node 10175 (Tree49_s95.node 10174 (Tree49_s95.leaf 10173 9) (Tree49_s95.leaf 10174 9)) (Tree49_s95.node 10177 (Tree49_s95.leaf 10175 10) (Tree49_s95.node 10178 (Tree49_s95.leaf 10177 8) (Tree49_s95.leaf 10178 8))))))) (Tree49_s95.node 10197 (Tree49_s95.node 10188 (Tree49_s95.node 10183 (Tree49_s95.node 10181 (Tree49_s95.node 10180 (Tree49_s95.leaf 10179 8) (Tree49_s95.leaf 10180 9)) (Tree49_s95.node 10182 (Tree49_s95.leaf 10181 10) (Tree49_s95.leaf 10182 9))) (Tree49_s95.node 10185 (Tree49_s95.node 10184 (Tree49_s95.leaf 10183 9) (Tree49_s95.leaf 10184 8)) (Tree49_s95.node 10186 (Tree49_s95.leaf 10185 9) (Tree49_s95.node 10187 (Tree49_s95.leaf 10186 8) (Tree49_s95.leaf 10187 9))))) (Tree49_s95.node 10192 (Tree49_s95.node 10190 (Tree49_s95.node 10189 (Tree49_s95.leaf 10188 9) (Tree49_s95.leaf 10189 9)) (Tree49_s95.node 10191 (Tree49_s95.leaf 10190 9) (Tree49_s95.leaf 10191 10))) (Tree49_s95.node 10194 (Tree49_s95.node 10193 (Tree49_s95.leaf 10192 9) (Tree49_s95.leaf 10193 10)) (Tree49_s95.node 10195 (Tree49_s95.leaf 10194 9) (Tree49_s95.node 10196 (Tree49_s95.leaf 10195 10) (Tree49_s95.leaf 10196 10)))))) (Tree49_s95.node 10206 (Tree49_s95.node 10201 (Tree49_s95.node 10199 (Tree49_s95.node 10198 (Tree49_s95.leaf 10197 10) (Tree49_s95.leaf 10198 10)) (Tree49_s95.node 10200 (Tree49_s95.leaf 10199 11) (Tree49_s95.leaf 10200 9))) (Tree49_s95.node 10203 (Tree49_s95.node 10202 (Tree49_s95.leaf 10201 10) (Tree49_s95.leaf 10202 9)) (Tree49_s95.node 10204 (Tree49_s95.leaf 10203 10) (Tree49_s95.node 10205 (Tree49_s95.leaf 10204 10) (Tree49_s95.leaf 10205 11))))) (Tree49_s95.node 10210 (Tree49_s95.node 10208 (Tree49_s95.node 10207 (Tree49_s95.leaf 10206 10) (Tree49_s95.leaf 10207 11)) (Tree49_s95.node 10209 (Tree49_s95.leaf 10208 8) (Tree49_s95.leaf 10209 9))) (Tree49_s95.node 10212 (Tree49_s95.node 10211 (Tree49_s95.leaf 10210 8) (Tree49_s95.leaf 10211 9)) (Tree49_s95.node 10213 (Tree49_s95.leaf 10212 9) (Tree49_s95.node 10214 (Tree49_s95.leaf 10213 10) (Tree49_s95.leaf 10214 9)))))))) (Tree49_s95.node 10495 (Tree49_s95.node 10233 (Tree49_s95.node 10224 (Tree49_s95.node 10219 (Tree49_s95.node 10217 (Tree49_s95.node 10216 (Tree49_s95.leaf 10215 9) (Tree49_s95.leaf 10216 8)) (Tree49_s95.node 10218 (Tree49_s95.leaf 10217 8) (Tree49_s95.leaf 10218 7))) (Tree49_s95.node 10221 (Tree49_s95.node 10220 (Tree49_s95.leaf 10219 8) (Tree49_s95.leaf 10220 9)) (Tree49_s95.node 10222 (Tree49_s95.leaf 10221 9) (Tree49_s95.node 10223 (Tree49_s95.leaf 10222 9) (Tree49_s95.leaf 10223 10))))) (Tree49_s95.node 10228 (Tree49_s95.node 10226 (Tree49_s95.node 10225 (Tree49_s95.leaf 10224 9) (Tree49_s95.leaf 10225 10)) (Tree49_s95.node 10227 (Tree49_s95.leaf 10226 9) (Tree49_s95.leaf 10227 10))) (Tree49_s95.node 10230 (Tree49_s95.node 10229 (Tree49_s95.leaf 10228 10) (Tree49_s95.leaf 10229 11)) (Tree49_s95.node 10231 (Tree49_s95.leaf 10230 10) (Tree49_s95.node 10232 (Tree49_s95.leaf 10231 11) (Tree49_s95.leaf 10232 9)))))) (Tree49_s95.node 10326 (Tree49_s95.node 10237 (Tree49_s95.node 10235 (Tree49_s95.node 10234 (Tree49_s95.leaf 10233 10) (Tree49_s95.leaf 10234 9)) (Tree49_s95.node 10236 (Tree49_s95.leaf 10235 10) (Tree49_s95.leaf 10236 10))) (Tree49_s95.node 10239 (Tree49_s95.node 10238 (Tree49_s95.leaf 10237 11) (Tree49_s95.leaf 10238 10)) (Tree49_s95.node 10324 (Tree49_s95.leaf 10239 10) (Tree49_s95.node 10325 (Tree49_s95.leaf 10324 9) (Tree49_s95.leaf 10325 10))))) (Tree49_s95.node 10486 (Tree49_s95.node 10331 (Tree49_s95.node 10327 (Tree49_s95.leaf 10326 9) (Tree49_s95.leaf 10327 9)) (Tree49_s95.node 10334 (Tree49_s95.leaf 10331 8) (Tree49_s95.leaf 10334 8))) (Tree49_s95.node 10492 (Tree49_s95.node 10489 (Tree49_s95.leaf 10486 8) (Tree49_s95.leaf 10489 8)) (Tree49_s95.node 10493 (Tree49_s95.leaf 10492 9) (Tree49_s95.node 10494 (Tree49_s95.leaf 10493 9) (Tree49_s95.leaf 10494 9))))))) (Tree49_s95.node 10578 (Tree49_s95.node 10569 (Tree49_s95.node 10564 (Tree49_s95.node 10518 (Tree49_s95.node 10517 (Tree49_s95.leaf 10495 10) (Tree49_s95.leaf 10517 9)) (Tree49_s95.node 10519 (Tree49_s95.leaf 10518 8) (Tree49_s95.leaf 10519 8))) (Tree49_s95.node 10566 (Tree49_s95.node 10565 (Tree49_s95.leaf 10564 8) (Tree49_s95.leaf 10565 9)) (Tree49_s95.node 10567 (Tree49_s95.leaf 10566 8) (Tree49_s95.node 10568 (Tree49_s95.leaf 10567 8) (Tree49_s95.leaf 10568 7))))) (Tree49_s95.node 10573 (Tree49_s95.node 10571 (Tree49_s95.node 10570 (Tree49_s95.leaf 10569 6) (Tree49_s95.leaf 10570 6)) (Tree49_s95.node 10572 (Tree49_s95.leaf 10571 7) (Tree49_s95.leaf 10572 7))) (Tree49_s95.node 10575 (Tree49_s95.node 10574 (Tree49_s95.leaf 10573 6) (Tree49_s95.leaf 10574 7)) (Tree49_s95.node 10576 (Tree49_s95.leaf 10575 6) (Tree49_s95.node 10577 (Tree49_s95.leaf 10576 8) (Tree49_s95.leaf 10577 9)))))) (Tree49_s95.node 10587 (Tree49_s95.node 10582 (Tree49_s95.node 10580 (Tree49_s95.node 10579 (Tree49_s95.leaf 10578 8) (Tree49_s95.leaf 10579 8)) (Tree49_s95.node 10581 (Tree49_s95.leaf 10580 9) (Tree49_s95.leaf 10581 9))) (Tree49_s95.node 10584 (Tree49_s95.node 10583 (Tree49_s95.leaf 10582 8) (Tree49_s95.leaf 10583 8)) (Tree49_s95.node 10585 (Tree49_s95.leaf 10584 8) (Tree49_s95.node 10586 (Tree49_s95.leaf 10585 8) (Tree49_s95.leaf 10586 7))))) (Tree49_s95.node 10592 (Tree49_s95.node 10589 (Tree49_s95.node 10588 (Tree49_s95.leaf 10587 7) (Tree49_s95.leaf 10588 8)) (Tree49_s95.node 10590 (Tree49_s95.leaf 10589 8) (Tree49_s95.node 10591 (Tree49_s95.leaf 10590 7) (Tree49_s95.leaf 10591 7)))) (Tree49_s95.node 10594 (Tree49_s95.node 10593 (Tree49_s95.leaf 10592 7) (Tree49_s95.leaf 10593 6)) (Tree49_s95.node 10595 (Tree49_s95.leaf 10594 6) (Tree49_s95.node 10596 (Tree49_s95.leaf 10595 7) (Tree49_s95.leaf 10596 7)))))))))
+def tree49_18_s95 : Tree49_s95 :=
+  (Tree49_s95.node 10726 (Tree49_s95.node 10651 (Tree49_s95.node 10615 (Tree49_s95.node 10606 (Tree49_s95.node 10601 (Tree49_s95.node 10599 (Tree49_s95.node 10598 (Tree49_s95.leaf 10597 8) (Tree49_s95.leaf 10598 7)) (Tree49_s95.node 10600 (Tree49_s95.leaf 10599 7) (Tree49_s95.leaf 10600 6))) (Tree49_s95.node 10603 (Tree49_s95.node 10602 (Tree49_s95.leaf 10601 5) (Tree49_s95.leaf 10602 5)) (Tree49_s95.node 10604 (Tree49_s95.leaf 10603 6) (Tree49_s95.node 10605 (Tree49_s95.leaf 10604 7) (Tree49_s95.leaf 10605 6))))) (Tree49_s95.node 10610 (Tree49_s95.node 10608 (Tree49_s95.node 10607 (Tree49_s95.leaf 10606 6) (Tree49_s95.leaf 10607 6)) (Tree49_s95.node 10609 (Tree49_s95.leaf 10608 7) (Tree49_s95.leaf 10609 6))) (Tree49_s95.node 10612 (Tree49_s95.node 10611 (Tree49_s95.leaf 10610 7) (Tree49_s95.leaf 10611 6)) (Tree49_s95.node 10613 (Tree49_s95.leaf 10612 7) (Tree49_s95.node 10614 (Tree49_s95.leaf 10613 8) (Tree49_s95.leaf 10614 7)))))) (Tree49_s95.node 10642 (Tree49_s95.node 10619 (Tree49_s95.node 10617 (Tree49_s95.node 10616 (Tree49_s95.leaf 10615 7) (Tree49_s95.leaf 10616 7)) (Tree49_s95.node 10618 (Tree49_s95.leaf 10617 6) (Tree49_s95.leaf 10618 6))) (Tree49_s95.node 10621 (Tree49_s95.node 10620 (Tree49_s95.leaf 10619 6) (Tree49_s95.leaf 10620 6)) (Tree49_s95.node 10622 (Tree49_s95.leaf 10621 5) (Tree49_s95.node 10623 (Tree49_s95.leaf 10622 6) (Tree49_s95.leaf 10623 5))))) (Tree49_s95.node 10646 (Tree49_s95.node 10644 (Tree49_s95.node 10643 (Tree49_s95.leaf 10642 6) (Tree49_s95.leaf 10643 6)) (Tree49_s95.node 10645 (Tree49_s95.leaf 10644 7) (Tree49_s95.leaf 10645 8))) (Tree49_s95.node 10648 (Tree49_s95.node 10647 (Tree49_s95.leaf 10646 7) (Tree49_s95.leaf 10647 7)) (Tree49_s95.node 10649 (Tree49_s95.leaf 10648 6) (Tree49_s95.node 10650 (Tree49_s95.leaf 10649 5) (Tree49_s95.leaf 10650 5))))))) (Tree49_s95.node 10697 (Tree49_s95.node 10680 (Tree49_s95.node 10655 (Tree49_s95.node 10653 (Tree49_s95.node 10652 (Tree49_s95.leaf 10651 6) (Tree49_s95.leaf 10652 6)) (Tree49_s95.node 10654 (Tree49_s95.leaf 10653 5) (Tree49_s95.leaf 10654 6))) (Tree49_s95.node 10669 (Tree49_s95.node 10668 (Tree49_s95.leaf 10655 5) (Tree49_s95.leaf 10668 5)) (Tree49_s95.node 10670 (Tree49_s95.leaf 10669 4) (Tree49_s95.node 10671 (Tree49_s95.leaf 10670 4) (Tree49_s95.leaf 10671 4))))) (Tree49_s95.node 10684 (Tree49_s95.node 10682 (Tree49_s95.node 10681 (Tree49_s95.leaf 10680 5) (Tree49_s95.leaf 10681 4)) (Tree49_s95.node 10683 (Tree49_s95.leaf 10682 4) (Tree49_s95.leaf 10683 4))) (Tree49_s95.node 10686 (Tree49_s95.node 10685 (Tree49_s95.leaf 10684 5) (Tree49_s95.leaf 10685 4)) (Tree49_s95.node 10687 (Tree49_s95.leaf 10686 4) (Tree49_s95.node 10694 (Tree49_s95.leaf 10687 4) (Tree49_s95.leaf 10694 6)))))) (Tree49_s95.node 10714 (Tree49_s95.node 10709 (Tree49_s95.node 10707 (Tree49_s95.node 10706 (Tree49_s95.leaf 10697 6) (Tree49_s95.leaf 10706 6)) (Tree49_s95.node 10708 (Tree49_s95.leaf 10707 6) (Tree49_s95.leaf 10708 7))) (Tree49_s95.node 10711 (Tree49_s95.node 10710 (Tree49_s95.leaf 10709 8) (Tree49_s95.leaf 10710 7)) (Tree49_s95.node 10712 (Tree49_s95.leaf 10711 7) (Tree49_s95.node 10713 (Tree49_s95.leaf 10712 6) (Tree49_s95.leaf 10713 5))))) (Tree49_s95.node 10718 (Tree49_s95.node 10716 (Tree49_s95.node 10715 (Tree49_s95.leaf 10714 5) (Tree49_s95.leaf 10715 6)) (Tree49_s95.node 10717 (Tree49_s95.leaf 10716 6) (Tree49_s95.leaf 10717 5))) (Tree49_s95.node 10721 (Tree49_s95.node 10719 (Tree49_s95.leaf 10718 6) (Tree49_s95.leaf 10719 5)) (Tree49_s95.node 10724 (Tree49_s95.leaf 10721 6) (Tree49_s95.node 10725 (Tree49_s95.leaf 10724 6) (Tree49_s95.leaf 10725 5)))))))) (Tree49_s95.node 10842 (Tree49_s95.node 10745 (Tree49_s95.node 10735 (Tree49_s95.node 10730 (Tree49_s95.node 10728 (Tree49_s95.node 10727 (Tree49_s95.leaf 10726 5) (Tree49_s95.leaf 10727 5)) (Tree49_s95.node 10729 (Tree49_s95.leaf 10728 5) (Tree49_s95.leaf 10729 5))) (Tree49_s95.node 10732 (Tree49_s95.node 10731 (Tree49_s95.leaf 10730 4) (Tree49_s95.leaf 10731 4)) (Tree49_s95.node 10733 (Tree49_s95.leaf 10732 5) (Tree49_s95.node 10734 (Tree49_s95.leaf 10733 5) (Tree49_s95.leaf 10734 4))))) (Tree49_s95.node 10740 (Tree49_s95.node 10738 (Tree49_s95.node 10737 (Tree49_s95.leaf 10735 4) (Tree49_s95.leaf 10737 7)) (Tree49_s95.node 10739 (Tree49_s95.leaf 10738 7) (Tree49_s95.leaf 10739 6))) (Tree49_s95.node 10742 (Tree49_s95.node 10741 (Tree49_s95.leaf 10740 7) (Tree49_s95.leaf 10741 6)) (Tree49_s95.node 10743 (Tree49_s95.leaf 10742 7) (Tree49_s95.node 10744 (Tree49_s95.leaf 10743 6) (Tree49_s95.leaf 10744 7)))))) (Tree49_s95.node 10833 (Tree49_s95.node 10749 (Tree49_s95.node 10747 (Tree49_s95.node 10746 (Tree49_s95.leaf 10745 7) (Tree49_s95.leaf 10746 6)) (Tree49_s95.node 10748 (Tree49_s95.leaf 10747 6) (Tree49_s95.leaf 10748 8))) (Tree49_s95.node 10751 (Tree49_s95.node 10750 (Tree49_s95.leaf 10749 8) (Tree49_s95.leaf 10750 8)) (Tree49_s95.node 10827 (Tree49_s95.leaf 10751 9) (Tree49_s95.node 10830 (Tree49_s95.leaf 10827 6) (Tree49_s95.leaf 10830 6))))) (Tree49_s95.node 10837 (Tree49_s95.node 10835 (Tree49_s95.node 10834 (Tree49_s95.leaf 10833 6) (Tree49_s95.leaf 10834 7)) (Tree49_s95.node 10836 (Tree49_s95.leaf 10835 7) (Tree49_s95.leaf 10836 8))) (Tree49_s95.node 10839 (Tree49_s95.node 10838 (Tree49_s95.leaf 10837 9) (Tree49_s95.leaf 10838 8)) (Tree49_s95.node 10840 (Tree49_s95.leaf 10839 8) (Tree49_s95.node 10841 (Tree49_s95.leaf 10840 7) (Tree49_s95.leaf 10841 6))))))) (Tree49_s95.node 10866 (Tree49_s95.node 10855 (Tree49_s95.node 10846 (Tree49_s95.node 10844 (Tree49_s95.node 10843 (Tree49_s95.leaf 10842 6) (Tree49_s95.leaf 10843 7)) (Tree49_s95.node 10845 (Tree49_s95.leaf 10844 7) (Tree49_s95.leaf 10845 6))) (Tree49_s95.node 10851 (Tree49_s95.node 10847 (Tree49_s95.leaf 10846 7) (Tree49_s95.leaf 10847 6)) (Tree49_s95.node 10852 (Tree49_s95.leaf 10851 6) (Tree49_s95.node 10854 (Tree49_s95.leaf 10852 5) (Tree49_s95.leaf 10854 4))))) (Tree49_s95.node 10859 (Tree49_s95.node 10857 (Tree49_s95.node 10856 (Tree49_s95.leaf 10855 5) (Tree49_s95.leaf 10856 5)) (Tree49_s95.node 10858 (Tree49_s95.leaf 10857 4) (Tree49_s95.leaf 10858 4))) (Tree49_s95.node 10861 (Tree49_s95.node 10860 (Tree49_s95.leaf 10859 5) (Tree49_s95.leaf 10860 6)) (Tree49_s95.node 10862 (Tree49_s95.leaf 10861 5) (Tree49_s95.node 10863 (Tree49_s95.leaf 10862 5) (Tree49_s95.leaf 10863 5)))))) (Tree49_s95.node 10877 (Tree49_s95.node 10872 (Tree49_s95.node 10870 (Tree49_s95.node 10868 (Tree49_s95.leaf 10866 6) (Tree49_s95.leaf 10868 5)) (Tree49_s95.node 10871 (Tree49_s95.leaf 10870 5) (Tree49_s95.leaf 10871 4))) (Tree49_s95.node 10874 (Tree49_s95.node 10873 (Tree49_s95.leaf 10872 6) (Tree49_s95.leaf 10873 5)) (Tree49_s95.node 10875 (Tree49_s95.leaf 10874 5) (Tree49_s95.node 10876 (Tree49_s95.leaf 10875 5) (Tree49_s95.leaf 10876 5))))) (Tree49_s95.node 10962 (Tree49_s95.node 10879 (Tree49_s95.node 10878 (Tree49_s95.leaf 10877 4) (Tree49_s95.leaf 10878 5)) (Tree49_s95.node 10950 (Tree49_s95.leaf 10879 4) (Tree49_s95.node 10953 (Tree49_s95.leaf 10950 6) (Tree49_s95.leaf 10953 6)))) (Tree49_s95.node 10966 (Tree49_s95.node 10964 (Tree49_s95.leaf 10962 6) (Tree49_s95.leaf 10964 5)) (Tree49_s95.node 10967 (Tree49_s95.leaf 10966 5) (Tree49_s95.node 10968 (Tree49_s95.leaf 10967 4) (Tree49_s95.leaf 10968 6)))))))))
+def tree49_19_s95 : Tree49_s95 :=
+  (Tree49_s95.node 11127 (Tree49_s95.node 11070 (Tree49_s95.node 10990 (Tree49_s95.node 10981 (Tree49_s95.node 10973 (Tree49_s95.node 10971 (Tree49_s95.node 10970 (Tree49_s95.leaf 10969 5) (Tree49_s95.leaf 10970 5)) (Tree49_s95.node 10972 (Tree49_s95.leaf 10971 5) (Tree49_s95.leaf 10972 5))) (Tree49_s95.node 10975 (Tree49_s95.node 10974 (Tree49_s95.leaf 10973 4) (Tree49_s95.leaf 10974 5)) (Tree49_s95.node 10977 (Tree49_s95.leaf 10975 4) (Tree49_s95.node 10980 (Tree49_s95.leaf 10977 6) (Tree49_s95.leaf 10980 6))))) (Tree49_s95.node 10985 (Tree49_s95.node 10983 (Tree49_s95.node 10982 (Tree49_s95.leaf 10981 5) (Tree49_s95.leaf 10982 5)) (Tree49_s95.node 10984 (Tree49_s95.leaf 10983 5) (Tree49_s95.leaf 10984 5))) (Tree49_s95.node 10987 (Tree49_s95.node 10986 (Tree49_s95.leaf 10985 5) (Tree49_s95.leaf 10986 4)) (Tree49_s95.node 10988 (Tree49_s95.leaf 10987 4) (Tree49_s95.node 10989 (Tree49_s95.leaf 10988 5) (Tree49_s95.leaf 10989 5)))))) (Tree49_s95.node 11000 (Tree49_s95.node 10995 (Tree49_s95.node 10993 (Tree49_s95.node 10991 (Tree49_s95.leaf 10990 4) (Tree49_s95.leaf 10991 4)) (Tree49_s95.node 10994 (Tree49_s95.leaf 10993 7) (Tree49_s95.leaf 10994 7))) (Tree49_s95.node 10997 (Tree49_s95.node 10996 (Tree49_s95.leaf 10995 6) (Tree49_s95.leaf 10996 7)) (Tree49_s95.node 10998 (Tree49_s95.leaf 10997 6) (Tree49_s95.node 10999 (Tree49_s95.leaf 10998 7) (Tree49_s95.leaf 10999 6))))) (Tree49_s95.node 11004 (Tree49_s95.node 11002 (Tree49_s95.node 11001 (Tree49_s95.leaf 11000 7) (Tree49_s95.leaf 11001 7)) (Tree49_s95.node 11003 (Tree49_s95.leaf 11002 6) (Tree49_s95.leaf 11003 6))) (Tree49_s95.node 11006 (Tree49_s95.node 11005 (Tree49_s95.leaf 11004 8) (Tree49_s95.leaf 11005 8)) (Tree49_s95.node 11007 (Tree49_s95.leaf 11006 8) (Tree49_s95.node 11069 (Tree49_s95.leaf 11007 9) (Tree49_s95.leaf 11069 8))))))) (Tree49_s95.node 11103 (Tree49_s95.node 11094 (Tree49_s95.node 11089 (Tree49_s95.node 11083 (Tree49_s95.node 11071 (Tree49_s95.leaf 11070 8) (Tree49_s95.leaf 11071 9)) (Tree49_s95.node 11086 (Tree49_s95.leaf 11083 6) (Tree49_s95.leaf 11086 6))) (Tree49_s95.node 11091 (Tree49_s95.node 11090 (Tree49_s95.leaf 11089 6) (Tree49_s95.leaf 11090 7)) (Tree49_s95.node 11092 (Tree49_s95.leaf 11091 7) (Tree49_s95.node 11093 (Tree49_s95.leaf 11092 8) (Tree49_s95.leaf 11093 9))))) (Tree49_s95.node 11098 (Tree49_s95.node 11096 (Tree49_s95.node 11095 (Tree49_s95.leaf 11094 8) (Tree49_s95.leaf 11095 8)) (Tree49_s95.node 11097 (Tree49_s95.leaf 11096 7) (Tree49_s95.leaf 11097 6))) (Tree49_s95.node 11100 (Tree49_s95.node 11099 (Tree49_s95.leaf 11098 6) (Tree49_s95.leaf 11099 7)) (Tree49_s95.node 11101 (Tree49_s95.leaf 11100 7) (Tree49_s95.node 11102 (Tree49_s95.leaf 11101 6) (Tree49_s95.leaf 11102 7)))))) (Tree49_s95.node 11116 (Tree49_s95.node 11111 (Tree49_s95.node 11108 (Tree49_s95.node 11107 (Tree49_s95.leaf 11103 6) (Tree49_s95.leaf 11107 6)) (Tree49_s95.node 11110 (Tree49_s95.leaf 11108 5) (Tree49_s95.leaf 11110 4))) (Tree49_s95.node 11113 (Tree49_s95.node 11112 (Tree49_s95.leaf 11111 5) (Tree49_s95.leaf 11112 5)) (Tree49_s95.node 11114 (Tree49_s95.leaf 11113 4) (Tree49_s95.node 11115 (Tree49_s95.leaf 11114 4) (Tree49_s95.leaf 11115 5))))) (Tree49_s95.node 11121 (Tree49_s95.node 11118 (Tree49_s95.node 11117 (Tree49_s95.leaf 11116 6) (Tree49_s95.leaf 11117 5)) (Tree49_s95.node 11119 (Tree49_s95.leaf 11118 5) (Tree49_s95.leaf 11119 5))) (Tree49_s95.node 11124 (Tree49_s95.node 11122 (Tree49_s95.leaf 11121 6) (Tree49_s95.leaf 11122 6)) (Tree49_s95.node 11125 (Tree49_s95.leaf 11124 6) (Tree49_s95.node 11126 (Tree49_s95.leaf 11125 5) (Tree49_s95.leaf 11126 6)))))))) (Tree49_s95.node 11206 (Tree49_s95.node 11174 (Tree49_s95.node 11156 (Tree49_s95.node 11131 (Tree49_s95.node 11129 (Tree49_s95.node 11128 (Tree49_s95.leaf 11127 5) (Tree49_s95.leaf 11128 6)) (Tree49_s95.node 11130 (Tree49_s95.leaf 11129 6) (Tree49_s95.leaf 11130 5))) (Tree49_s95.node 11133 (Tree49_s95.node 11132 (Tree49_s95.leaf 11131 5) (Tree49_s95.leaf 11132 7)) (Tree49_s95.node 11134 (Tree49_s95.leaf 11133 7) (Tree49_s95.node 11135 (Tree49_s95.leaf 11134 7) (Tree49_s95.leaf 11135 8))))) (Tree49_s95.node 11161 (Tree49_s95.node 11159 (Tree49_s95.node 11158 (Tree49_s95.leaf 11156 5) (Tree49_s95.leaf 11158 4)) (Tree49_s95.node 11160 (Tree49_s95.leaf 11159 4) (Tree49_s95.leaf 11160 5))) (Tree49_s95.node 11163 (Tree49_s95.node 11162 (Tree49_s95.leaf 11161 4) (Tree49_s95.leaf 11162 4)) (Tree49_s95.node 11172 (Tree49_s95.leaf 11163 4) (Tree49_s95.node 11173 (Tree49_s95.leaf 11172 5) (Tree49_s95.leaf 11173 4)))))) (Tree49_s95.node 11193 (Tree49_s95.node 11188 (Tree49_s95.node 11185 (Tree49_s95.node 11175 (Tree49_s95.leaf 11174 4) (Tree49_s95.leaf 11175 4)) (Tree49_s95.node 11186 (Tree49_s95.leaf 11185 6) (Tree49_s95.leaf 11186 6))) (Tree49_s95.node 11190 (Tree49_s95.node 11189 (Tree49_s95.leaf 11188 6) (Tree49_s95.leaf 11189 5)) (Tree49_s95.node 11191 (Tree49_s95.leaf 11190 6) (Tree49_s95.node 11192 (Tree49_s95.leaf 11191 5) (Tree49_s95.leaf 11192 6))))) (Tree49_s95.node 11197 (Tree49_s95.node 11195 (Tree49_s95.node 11194 (Tree49_s95.leaf 11193 6) (Tree49_s95.leaf 11194 5)) (Tree49_s95.node 11196 (Tree49_s95.leaf 11195 5) (Tree49_s95.leaf 11196 7))) (Tree49_s95.node 11199 (Tree49_s95.node 11198 (Tree49_s95.leaf 11197 7) (Tree49_s95.leaf 11198 7)) (Tree49_s95.node 11204 (Tree49_s95.leaf 11199 8) (Tree49_s95.node 11205 (Tree49_s95.leaf 11204 7) (Tree49_s95.leaf 11205 6))))))) (Tree49_s95.node 11224 (Tree49_s95.node 11215 (Tree49_s95.node 11210 (Tree49_s95.node 11208 (Tree49_s95.node 11207 (Tree49_s95.leaf 11206 7) (Tree49_s95.leaf 11207 6)) (Tree49_s95.node 11209 (Tree49_s95.leaf 11208 7) (Tree49_s95.leaf 11209 7))) (Tree49_s95.node 11212 (Tree49_s95.node 11211 (Tree49_s95.leaf 11210 6) (Tree49_s95.leaf 11211 6)) (Tree49_s95.node 11213 (Tree49_s95.leaf 11212 8) (Tree49_s95.node 11214 (Tree49_s95.leaf 11213 8) (Tree49_s95.leaf 11214 8))))) (Tree49_s95.node 11219 (Tree49_s95.node 11217 (Tree49_s95.node 11216 (Tree49_s95.leaf 11215 9) (Tree49_s95.leaf 11216 7)) (Tree49_s95.node 11218 (Tree49_s95.leaf 11217 6) (Tree49_s95.leaf 11218 7))) (Tree49_s95.node 11221 (Tree49_s95.node 11220 (Tree49_s95.leaf 11219 6) (Tree49_s95.leaf 11220 6)) (Tree49_s95.node 11222 (Tree49_s95.leaf 11221 5) (Tree49_s95.node 11223 (Tree49_s95.leaf 11222 6) (Tree49_s95.leaf 11223 5)))))) (Tree49_s95.node 11233 (Tree49_s95.node 11228 (Tree49_s95.node 11226 (Tree49_s95.node 11225 (Tree49_s95.leaf 11224 7) (Tree49_s95.leaf 11225 6)) (Tree49_s95.node 11227 (Tree49_s95.leaf 11226 6) (Tree49_s95.leaf 11227 6))) (Tree49_s95.node 11230 (Tree49_s95.node 11229 (Tree49_s95.leaf 11228 7) (Tree49_s95.leaf 11229 7)) (Tree49_s95.node 11231 (Tree49_s95.leaf 11230 7) (Tree49_s95.node 11232 (Tree49_s95.leaf 11231 8) (Tree49_s95.leaf 11232 7))))) (Tree49_s95.node 11238 (Tree49_s95.node 11235 (Tree49_s95.node 11234 (Tree49_s95.leaf 11233 7) (Tree49_s95.leaf 11234 6)) (Tree49_s95.node 11236 (Tree49_s95.leaf 11235 6) (Tree49_s95.node 11237 (Tree49_s95.leaf 11236 7) (Tree49_s95.leaf 11237 6)))) (Tree49_s95.node 11240 (Tree49_s95.node 11239 (Tree49_s95.leaf 11238 6) (Tree49_s95.leaf 11239 6)) (Tree49_s95.node 11241 (Tree49_s95.leaf 11240 6) (Tree49_s95.node 11242 (Tree49_s95.leaf 11241 6) (Tree49_s95.leaf 11242 5)))))))))
+def tree49_20_s95 : Tree49_s95 :=
+  (Tree49_s95.node 11586 (Tree49_s95.node 11381 (Tree49_s95.node 11261 (Tree49_s95.node 11252 (Tree49_s95.node 11247 (Tree49_s95.node 11245 (Tree49_s95.node 11244 (Tree49_s95.leaf 11243 5) (Tree49_s95.leaf 11244 7)) (Tree49_s95.node 11246 (Tree49_s95.leaf 11245 7) (Tree49_s95.leaf 11246 7))) (Tree49_s95.node 11249 (Tree49_s95.node 11248 (Tree49_s95.leaf 11247 8) (Tree49_s95.leaf 11248 8)) (Tree49_s95.node 11250 (Tree49_s95.leaf 11249 8) (Tree49_s95.node 11251 (Tree49_s95.leaf 11250 8) (Tree49_s95.leaf 11251 9))))) (Tree49_s95.node 11256 (Tree49_s95.node 11254 (Tree49_s95.node 11253 (Tree49_s95.leaf 11252 8) (Tree49_s95.leaf 11253 7)) (Tree49_s95.node 11255 (Tree49_s95.leaf 11254 7) (Tree49_s95.leaf 11255 8))) (Tree49_s95.node 11258 (Tree49_s95.node 11257 (Tree49_s95.leaf 11256 8) (Tree49_s95.leaf 11257 7)) (Tree49_s95.node 11259 (Tree49_s95.leaf 11258 7) (Tree49_s95.node 11260 (Tree49_s95.leaf 11259 8) (Tree49_s95.leaf 11260 9)))))) (Tree49_s95.node 11354 (Tree49_s95.node 11349 (Tree49_s95.node 11263 (Tree49_s95.node 11262 (Tree49_s95.leaf 11261 8) (Tree49_s95.leaf 11262 8)) (Tree49_s95.node 11348 (Tree49_s95.leaf 11263 9) (Tree49_s95.leaf 11348 10))) (Tree49_s95.node 11351 (Tree49_s95.node 11350 (Tree49_s95.leaf 11349 11) (Tree49_s95.leaf 11350 10)) (Tree49_s95.node 11352 (Tree49_s95.leaf 11351 10) (Tree49_s95.node 11353 (Tree49_s95.leaf 11352 9) (Tree49_s95.leaf 11353 9))))) (Tree49_s95.node 11358 (Tree49_s95.node 11356 (Tree49_s95.node 11355 (Tree49_s95.leaf 11354 8) (Tree49_s95.leaf 11355 9)) (Tree49_s95.node 11357 (Tree49_s95.leaf 11356 9) (Tree49_s95.leaf 11357 8))) (Tree49_s95.node 11365 (Tree49_s95.node 11359 (Tree49_s95.leaf 11358 9) (Tree49_s95.leaf 11359 8)) (Tree49_s95.node 11366 (Tree49_s95.leaf 11365 9) (Tree49_s95.node 11367 (Tree49_s95.leaf 11366 8) (Tree49_s95.leaf 11367 8))))))) (Tree49_s95.node 11543 (Tree49_s95.node 11478 (Tree49_s95.node 11415 (Tree49_s95.node 11413 (Tree49_s95.node 11412 (Tree49_s95.leaf 11381 8) (Tree49_s95.leaf 11412 9)) (Tree49_s95.node 11414 (Tree49_s95.leaf 11413 10) (Tree49_s95.leaf 11414 9))) (Tree49_s95.node 11422 (Tree49_s95.node 11419 (Tree49_s95.leaf 11415 9) (Tree49_s95.leaf 11419 8)) (Tree49_s95.node 11455 (Tree49_s95.leaf 11422 8) (Tree49_s95.node 11477 (Tree49_s95.leaf 11455 8) (Tree49_s95.leaf 11477 9))))) (Tree49_s95.node 11518 (Tree49_s95.node 11503 (Tree49_s95.node 11479 (Tree49_s95.leaf 11478 8) (Tree49_s95.leaf 11479 8)) (Tree49_s95.node 11515 (Tree49_s95.leaf 11503 8) (Tree49_s95.leaf 11515 8))) (Tree49_s95.node 11540 (Tree49_s95.node 11519 (Tree49_s95.leaf 11518 8) (Tree49_s95.leaf 11519 8)) (Tree49_s95.node 11541 (Tree49_s95.leaf 11540 9) (Tree49_s95.node 11542 (Tree49_s95.leaf 11541 10) (Tree49_s95.leaf 11542 9)))))) (Tree49_s95.node 11574 (Tree49_s95.node 11551 (Tree49_s95.node 11547 (Tree49_s95.node 11545 (Tree49_s95.leaf 11543 9) (Tree49_s95.leaf 11545 8)) (Tree49_s95.node 11550 (Tree49_s95.leaf 11547 8) (Tree49_s95.leaf 11550 8))) (Tree49_s95.node 11565 (Tree49_s95.node 11557 (Tree49_s95.leaf 11551 8) (Tree49_s95.leaf 11557 8)) (Tree49_s95.node 11566 (Tree49_s95.leaf 11565 8) (Tree49_s95.node 11567 (Tree49_s95.leaf 11566 8) (Tree49_s95.leaf 11567 9))))) (Tree49_s95.node 11579 (Tree49_s95.node 11577 (Tree49_s95.node 11575 (Tree49_s95.leaf 11574 8) (Tree49_s95.leaf 11575 8)) (Tree49_s95.node 11578 (Tree49_s95.leaf 11577 8) (Tree49_s95.leaf 11578 8))) (Tree49_s95.node 11582 (Tree49_s95.node 11581 (Tree49_s95.leaf 11579 9) (Tree49_s95.leaf 11581 8)) (Tree49_s95.node 11583 (Tree49_s95.leaf 11582 9) (Tree49_s95.node 11585 (Tree49_s95.leaf 11583 9) (Tree49_s95.leaf 11585 8)))))))) (Tree49_s95.node 11622 (Tree49_s95.node 11604 (Tree49_s95.node 11595 (Tree49_s95.node 11590 (Tree49_s95.node 11588 (Tree49_s95.node 11587 (Tree49_s95.leaf 11586 8) (Tree49_s95.leaf 11587 8)) (Tree49_s95.node 11589 (Tree49_s95.leaf 11588 9) (Tree49_s95.leaf 11589 10))) (Tree49_s95.node 11592 (Tree49_s95.node 11591 (Tree49_s95.leaf 11590 9) (Tree49_s95.leaf 11591 9)) (Tree49_s95.node 11593 (Tree49_s95.leaf 11592 8) (Tree49_s95.node 11594 (Tree49_s95.leaf 11593 9) (Tree49_s95.leaf 11594 8))))) (Tree49_s95.node 11599 (Tree49_s95.node 11597 (Tree49_s95.node 11596 (Tree49_s95.leaf 11595 9) (Tree49_s95.leaf 11596 9)) (Tree49_s95.node 11598 (Tree49_s95.leaf 11597 9) (Tree49_s95.leaf 11598 9))) (Tree49_s95.node 11601 (Tree49_s95.node 11600 (Tree49_s95.leaf 11599 10) (Tree49_s95.leaf 11600 9)) (Tree49_s95.node 11602 (Tree49_s95.leaf 11601 10) (Tree49_s95.node 11603 (Tree49_s95.leaf 11602 9) (Tree49_s95.leaf 11603 10)))))) (Tree49_s95.node 11613 (Tree49_s95.node 11608 (Tree49_s95.node 11606 (Tree49_s95.node 11605 (Tree49_s95.leaf 11604 10) (Tree49_s95.leaf 11605 10)) (Tree49_s95.node 11607 (Tree49_s95.leaf 11606 10) (Tree49_s95.leaf 11607 11))) (Tree49_s95.node 11610 (Tree49_s95.node 11609 (Tree49_s95.leaf 11608 9) (Tree49_s95.leaf 11609 10)) (Tree49_s95.node 11611 (Tree49_s95.leaf 11610 9) (Tree49_s95.node 11612 (Tree49_s95.leaf 11611 10) (Tree49_s95.leaf 11612 10))))) (Tree49_s95.node 11617 (Tree49_s95.node 11615 (Tree49_s95.node 11614 (Tree49_s95.leaf 11613 11) (Tree49_s95.leaf 11614 10)) (Tree49_s95.node 11616 (Tree49_s95.leaf 11615 11) (Tree49_s95.leaf 11616 8))) (Tree49_s95.node 11619 (Tree49_s95.node 11618 (Tree49_s95.leaf 11617 9) (Tree49_s95.leaf 11618 8)) (Tree49_s95.node 11620 (Tree49_s95.leaf 11619 9) (Tree49_s95.node 11621 (Tree49_s95.leaf 11620 9) (Tree49_s95.leaf 11621 10))))))) (Tree49_s95.node 11640 (Tree49_s95.node 11631 (Tree49_s95.node 11626 (Tree49_s95.node 11624 (Tree49_s95.node 11623 (Tree49_s95.leaf 11622 9) (Tree49_s95.leaf 11623 9)) (Tree49_s95.node 11625 (Tree49_s95.leaf 11624 8) (Tree49_s95.leaf 11625 8))) (Tree49_s95.node 11628 (Tree49_s95.node 11627 (Tree49_s95.leaf 11626 7) (Tree49_s95.leaf 11627 8)) (Tree49_s95.node 11629 (Tree49_s95.leaf 11628 9) (Tree49_s95.node 11630 (Tree49_s95.leaf 11629 9) (Tree49_s95.leaf 11630 9))))) (Tree49_s95.node 11635 (Tree49_s95.node 11633 (Tree49_s95.node 11632 (Tree49_s95.leaf 11631 10) (Tree49_s95.leaf 11632 9)) (Tree49_s95.node 11634 (Tree49_s95.leaf 11633 10) (Tree49_s95.leaf 11634 9))) (Tree49_s95.node 11637 (Tree49_s95.node 11636 (Tree49_s95.leaf 11635 10) (Tree49_s95.leaf 11636 10)) (Tree49_s95.node 11638 (Tree49_s95.leaf 11637 11) (Tree49_s95.node 11639 (Tree49_s95.leaf 11638 10) (Tree49_s95.leaf 11639 11)))))) (Tree49_s95.node 11653 (Tree49_s95.node 11644 (Tree49_s95.node 11642 (Tree49_s95.node 11641 (Tree49_s95.leaf 11640 9) (Tree49_s95.leaf 11641 10)) (Tree49_s95.node 11643 (Tree49_s95.leaf 11642 9) (Tree49_s95.leaf 11643 10))) (Tree49_s95.node 11646 (Tree49_s95.node 11645 (Tree49_s95.leaf 11644 10) (Tree49_s95.leaf 11645 11)) (Tree49_s95.node 11647 (Tree49_s95.leaf 11646 10) (Tree49_s95.node 11652 (Tree49_s95.leaf 11647 10) (Tree49_s95.leaf 11652 7))))) (Tree49_s95.node 11658 (Tree49_s95.node 11655 (Tree49_s95.node 11654 (Tree49_s95.leaf 11653 8) (Tree49_s95.leaf 11654 7)) (Tree49_s95.node 11656 (Tree49_s95.leaf 11655 7) (Tree49_s95.node 11657 (Tree49_s95.leaf 11656 7) (Tree49_s95.leaf 11657 7)))) (Tree49_s95.node 11660 (Tree49_s95.node 11659 (Tree49_s95.leaf 11658 6) (Tree49_s95.leaf 11659 7)) (Tree49_s95.node 11661 (Tree49_s95.leaf 11660 8) (Tree49_s95.node 11662 (Tree49_s95.leaf 11661 8) (Tree49_s95.leaf 11662 8)))))))))
+def tree49_21_s95 : Tree49_s95 :=
+  (Tree49_s95.node 11739 (Tree49_s95.node 11699 (Tree49_s95.node 11681 (Tree49_s95.node 11672 (Tree49_s95.node 11667 (Tree49_s95.node 11665 (Tree49_s95.node 11664 (Tree49_s95.leaf 11663 9) (Tree49_s95.leaf 11664 7)) (Tree49_s95.node 11666 (Tree49_s95.leaf 11665 8) (Tree49_s95.leaf 11666 8))) (Tree49_s95.node 11669 (Tree49_s95.node 11668 (Tree49_s95.leaf 11667 8) (Tree49_s95.leaf 11668 9)) (Tree49_s95.node 11670 (Tree49_s95.leaf 11669 10) (Tree49_s95.node 11671 (Tree49_s95.leaf 11670 9) (Tree49_s95.leaf 11671 9))))) (Tree49_s95.node 11676 (Tree49_s95.node 11674 (Tree49_s95.node 11673 (Tree49_s95.leaf 11672 8) (Tree49_s95.leaf 11673 7)) (Tree49_s95.node 11675 (Tree49_s95.leaf 11674 7) (Tree49_s95.leaf 11675 8))) (Tree49_s95.node 11678 (Tree49_s95.node 11677 (Tree49_s95.leaf 11676 8) (Tree49_s95.leaf 11677 7)) (Tree49_s95.node 11679 (Tree49_s95.leaf 11678 8) (Tree49_s95.node 11680 (Tree49_s95.leaf 11679 8) (Tree49_s95.leaf 11680 7)))))) (Tree49_s95.node 11690 (Tree49_s95.node 11685 (Tree49_s95.node 11683 (Tree49_s95.node 11682 (Tree49_s95.leaf 11681 7) (Tree49_s95.leaf 11682 6)) (Tree49_s95.node 11684 (Tree49_s95.leaf 11683 7) (Tree49_s95.leaf 11684 7))) (Tree49_s95.node 11687 (Tree49_s95.node 11686 (Tree49_s95.leaf 11685 7) (Tree49_s95.leaf 11686 6)) (Tree49_s95.node 11688 (Tree49_s95.leaf 11687 6) (Tree49_s95.node 11689 (Tree49_s95.leaf 11688 6) (Tree49_s95.leaf 11689 6))))) (Tree49_s95.node 11694 (Tree49_s95.node 11692 (Tree49_s95.node 11691 (Tree49_s95.leaf 11690 5) (Tree49_s95.leaf 11691 6)) (Tree49_s95.node 11693 (Tree49_s95.leaf 11692 7) (Tree49_s95.leaf 11693 7))) (Tree49_s95.node 11696 (Tree49_s95.node 11695 (Tree49_s95.leaf 11694 7) (Tree49_s95.leaf 11695 8)) (Tree49_s95.node 11697 (Tree49_s95.leaf 11696 8) (Tree49_s95.node 11698 (Tree49_s95.leaf 11697 8) (Tree49_s95.leaf 11698 8))))))) (Tree49_s95.node 11721 (Tree49_s95.node 11708 (Tree49_s95.node 11703 (Tree49_s95.node 11701 (Tree49_s95.node 11700 (Tree49_s95.leaf 11699 9) (Tree49_s95.leaf 11700 8)) (Tree49_s95.node 11702 (Tree49_s95.leaf 11701 7) (Tree49_s95.leaf 11702 7))) (Tree49_s95.node 11705 (Tree49_s95.node 11704 (Tree49_s95.leaf 11703 8) (Tree49_s95.leaf 11704 8)) (Tree49_s95.node 11706 (Tree49_s95.leaf 11705 7) (Tree49_s95.node 11707 (Tree49_s95.leaf 11706 7) (Tree49_s95.leaf 11707 8))))) (Tree49_s95.node 11716 (Tree49_s95.node 11710 (Tree49_s95.node 11709 (Tree49_s95.leaf 11708 9) (Tree49_s95.leaf 11709 8)) (Tree49_s95.node 11711 (Tree49_s95.leaf 11710 8) (Tree49_s95.leaf 11711 9))) (Tree49_s95.node 11718 (Tree49_s95.node 11717 (Tree49_s95.leaf 11716 8) (Tree49_s95.leaf 11717 9)) (Tree49_s95.node 11719 (Tree49_s95.leaf 11718 8) (Tree49_s95.node 11720 (Tree49_s95.leaf 11719 8) (Tree49_s95.leaf 11720 7)))))) (Tree49_s95.node 11730 (Tree49_s95.node 11725 (Tree49_s95.node 11723 (Tree49_s95.node 11722 (Tree49_s95.leaf 11721 8) (Tree49_s95.leaf 11722 7)) (Tree49_s95.node 11724 (Tree49_s95.leaf 11723 8) (Tree49_s95.leaf 11724 8))) (Tree49_s95.node 11727 (Tree49_s95.node 11726 (Tree49_s95.leaf 11725 8) (Tree49_s95.leaf 11726 8)) (Tree49_s95.node 11728 (Tree49_s95.leaf 11727 9) (Tree49_s95.node 11729 (Tree49_s95.leaf 11728 8) (Tree49_s95.leaf 11729 9))))) (Tree49_s95.node 11734 (Tree49_s95.node 11732 (Tree49_s95.node 11731 (Tree49_s95.leaf 11730 9) (Tree49_s95.leaf 11731 9)) (Tree49_s95.node 11733 (Tree49_s95.leaf 11732 10) (Tree49_s95.leaf 11733 11))) (Tree49_s95.node 11736 (Tree49_s95.node 11735 (Tree49_s95.leaf 11734 10) (Tree49_s95.leaf 11735 10)) (Tree49_s95.node 11737 (Tree49_s95.leaf 11736 9) (Tree49_s95.node 11738 (Tree49_s95.leaf 11737 9) (Tree49_s95.leaf 11738 8)))))))) (Tree49_s95.node 11775 (Tree49_s95.node 11757 (Tree49_s95.node 11748 (Tree49_s95.node 11743 (Tree49_s95.node 11741 (Tree49_s95.node 11740 (Tree49_s95.leaf 11739 9) (Tree49_s95.leaf 11740 9)) (Tree49_s95.node 11742 (Tree49_s95.leaf 11741 10) (Tree49_s95.leaf 11742 9))) (Tree49_s95.node 11745 (Tree49_s95.node 11744 (Tree49_s95.leaf 11743 10) (Tree49_s95.leaf 11744 7)) (Tree49_s95.node 11746 (Tree49_s95.leaf 11745 8) (Tree49_s95.node 11747 (Tree49_s95.leaf 11746 7) (Tree49_s95.leaf 11747 8))))) (Tree49_s95.node 11752 (Tree49_s95.node 11750 (Tree49_s95.node 11749 (Tree49_s95.leaf 11748 8) (Tree49_s95.leaf 11749 9)) (Tree49_s95.node 11751 (Tree49_s95.leaf 11750 8) (Tree49_s95.leaf 11751 8))) (Tree49_s95.node 11754 (Tree49_s95.node 11753 (Tree49_s95.leaf 11752 7) (Tree49_s95.leaf 11753 7)) (Tree49_s95.node 11755 (Tree49_s95.leaf 11754 6) (Tree49_s95.node 11756 (Tree49_s95.leaf 11755 7) (Tree49_s95.leaf 11756 8)))))) (Tree49_s95.node 11766 (Tree49_s95.node 11761 (Tree49_s95.node 11759 (Tree49_s95.node 11758 (Tree49_s95.leaf 11757 8) (Tree49_s95.leaf 11758 8)) (Tree49_s95.node 11760 (Tree49_s95.leaf 11759 9) (Tree49_s95.leaf 11760 8))) (Tree49_s95.node 11763 (Tree49_s95.node 11762 (Tree49_s95.leaf 11761 9) (Tree49_s95.leaf 11762 8)) (Tree49_s95.node 11764 (Tree49_s95.leaf 11763 9) (Tree49_s95.node 11765 (Tree49_s95.leaf 11764 9) (Tree49_s95.leaf 11765 10))))) (Tree49_s95.node 11770 (Tree49_s95.node 11768 (Tree49_s95.node 11767 (Tree49_s95.leaf 11766 9) (Tree49_s95.leaf 11767 10)) (Tree49_s95.node 11769 (Tree49_s95.leaf 11768 8) (Tree49_s95.leaf 11769 9))) (Tree49_s95.node 11772 (Tree49_s95.node 11771 (Tree49_s95.leaf 11770 8) (Tree49_s95.leaf 11771 9)) (Tree49_s95.node 11773 (Tree49_s95.leaf 11772 9) (Tree49_s95.node 11774 (Tree49_s95.leaf 11773 10) (Tree49_s95.leaf 11774 9))))))) (Tree49_s95.node 11854 (Tree49_s95.node 11845 (Tree49_s95.node 11799 (Tree49_s95.node 11797 (Tree49_s95.node 11796 (Tree49_s95.leaf 11775 9) (Tree49_s95.leaf 11796 9)) (Tree49_s95.node 11798 (Tree49_s95.leaf 11797 10) (Tree49_s95.leaf 11798 9))) (Tree49_s95.node 11806 (Tree49_s95.node 11803 (Tree49_s95.leaf 11799 9) (Tree49_s95.leaf 11803 8)) (Tree49_s95.node 11839 (Tree49_s95.leaf 11806 8) (Tree49_s95.node 11844 (Tree49_s95.leaf 11839 8) (Tree49_s95.leaf 11844 8))))) (Tree49_s95.node 11849 (Tree49_s95.node 11847 (Tree49_s95.node 11846 (Tree49_s95.leaf 11845 9) (Tree49_s95.leaf 11846 8)) (Tree49_s95.node 11848 (Tree49_s95.leaf 11847 8) (Tree49_s95.leaf 11848 7))) (Tree49_s95.node 11851 (Tree49_s95.node 11850 (Tree49_s95.leaf 11849 7) (Tree49_s95.leaf 11850 7)) (Tree49_s95.node 11852 (Tree49_s95.leaf 11851 8) (Tree49_s95.node 11853 (Tree49_s95.leaf 11852 7) (Tree49_s95.leaf 11853 7)))))) (Tree49_s95.node 11863 (Tree49_s95.node 11858 (Tree49_s95.node 11856 (Tree49_s95.node 11855 (Tree49_s95.leaf 11854 8) (Tree49_s95.leaf 11855 7)) (Tree49_s95.node 11857 (Tree49_s95.leaf 11856 8) (Tree49_s95.leaf 11857 9))) (Tree49_s95.node 11860 (Tree49_s95.node 11859 (Tree49_s95.leaf 11858 9) (Tree49_s95.leaf 11859 9)) (Tree49_s95.node 11861 (Tree49_s95.leaf 11860 10) (Tree49_s95.node 11862 (Tree49_s95.leaf 11861 11) (Tree49_s95.leaf 11862 10))))) (Tree49_s95.node 11868 (Tree49_s95.node 11865 (Tree49_s95.node 11864 (Tree49_s95.leaf 11863 10) (Tree49_s95.leaf 11864 9)) (Tree49_s95.node 11866 (Tree49_s95.leaf 11865 8) (Tree49_s95.node 11867 (Tree49_s95.leaf 11866 8) (Tree49_s95.leaf 11867 9)))) (Tree49_s95.node 11870 (Tree49_s95.node 11869 (Tree49_s95.leaf 11868 9) (Tree49_s95.leaf 11869 8)) (Tree49_s95.node 11871 (Tree49_s95.leaf 11870 9) (Tree49_s95.node 11872 (Tree49_s95.leaf 11871 8) (Tree49_s95.leaf 11872 7)))))))))
+def tree49_22_s95 : Tree49_s95 :=
+  (Tree49_s95.node 11964 (Tree49_s95.node 11923 (Tree49_s95.node 11891 (Tree49_s95.node 11882 (Tree49_s95.node 11877 (Tree49_s95.node 11875 (Tree49_s95.node 11874 (Tree49_s95.leaf 11873 7) (Tree49_s95.leaf 11874 7)) (Tree49_s95.node 11876 (Tree49_s95.leaf 11875 8) (Tree49_s95.leaf 11876 7))) (Tree49_s95.node 11879 (Tree49_s95.node 11878 (Tree49_s95.leaf 11877 8) (Tree49_s95.leaf 11878 7)) (Tree49_s95.node 11880 (Tree49_s95.leaf 11879 7) (Tree49_s95.node 11881 (Tree49_s95.leaf 11880 7) (Tree49_s95.leaf 11881 6))))) (Tree49_s95.node 11886 (Tree49_s95.node 11884 (Tree49_s95.node 11883 (Tree49_s95.leaf 11882 6) (Tree49_s95.leaf 11883 7)) (Tree49_s95.node 11885 (Tree49_s95.leaf 11884 8) (Tree49_s95.leaf 11885 7))) (Tree49_s95.node 11888 (Tree49_s95.node 11887 (Tree49_s95.leaf 11886 7) (Tree49_s95.leaf 11887 7)) (Tree49_s95.node 11889 (Tree49_s95.leaf 11888 7) (Tree49_s95.node 11890 (Tree49_s95.leaf 11889 7) (Tree49_s95.leaf 11890 8)))))) (Tree49_s95.node 11900 (Tree49_s95.node 11895 (Tree49_s95.node 11893 (Tree49_s95.node 11892 (Tree49_s95.leaf 11891 7) (Tree49_s95.leaf 11892 7)) (Tree49_s95.node 11894 (Tree49_s95.leaf 11893 8) (Tree49_s95.leaf 11894 7))) (Tree49_s95.node 11897 (Tree49_s95.node 11896 (Tree49_s95.leaf 11895 7) (Tree49_s95.leaf 11896 8)) (Tree49_s95.node 11898 (Tree49_s95.leaf 11897 7) (Tree49_s95.node 11899 (Tree49_s95.leaf 11898 7) (Tree49_s95.leaf 11899 7))))) (Tree49_s95.node 11915 (Tree49_s95.node 11902 (Tree49_s95.node 11901 (Tree49_s95.leaf 11900 7) (Tree49_s95.leaf 11901 6)) (Tree49_s95.node 11903 (Tree49_s95.leaf 11902 7) (Tree49_s95.leaf 11903 7))) (Tree49_s95.node 11919 (Tree49_s95.node 11918 (Tree49_s95.leaf 11915 6) (Tree49_s95.leaf 11918 6)) (Tree49_s95.node 11921 (Tree49_s95.leaf 11919 6) (Tree49_s95.node 11922 (Tree49_s95.leaf 11921 6) (Tree49_s95.leaf 11922 7))))))) (Tree49_s95.node 11944 (Tree49_s95.node 11932 (Tree49_s95.node 11927 (Tree49_s95.node 11925 (Tree49_s95.node 11924 (Tree49_s95.leaf 11923 7) (Tree49_s95.leaf 11924 8)) (Tree49_s95.node 11926 (Tree49_s95.leaf 11925 9) (Tree49_s95.leaf 11926 8))) (Tree49_s95.node 11929 (Tree49_s95.node 11928 (Tree49_s95.leaf 11927 8) (Tree49_s95.leaf 11928 7)) (Tree49_s95.node 11930 (Tree49_s95.leaf 11929 6) (Tree49_s95.node 11931 (Tree49_s95.leaf 11930 6) (Tree49_s95.leaf 11931 7))))) (Tree49_s95.node 11939 (Tree49_s95.node 11934 (Tree49_s95.node 11933 (Tree49_s95.leaf 11932 7) (Tree49_s95.leaf 11933 6)) (Tree49_s95.node 11935 (Tree49_s95.leaf 11934 7) (Tree49_s95.leaf 11935 6))) (Tree49_s95.node 11941 (Tree49_s95.node 11940 (Tree49_s95.leaf 11939 6) (Tree49_s95.leaf 11940 5)) (Tree49_s95.node 11942 (Tree49_s95.leaf 11941 4) (Tree49_s95.node 11943 (Tree49_s95.leaf 11942 4) (Tree49_s95.leaf 11943 5)))))) (Tree49_s95.node 11955 (Tree49_s95.node 11948 (Tree49_s95.node 11946 (Tree49_s95.node 11945 (Tree49_s95.leaf 11944 5) (Tree49_s95.leaf 11945 4)) (Tree49_s95.node 11947 (Tree49_s95.leaf 11946 4) (Tree49_s95.leaf 11947 5))) (Tree49_s95.node 11950 (Tree49_s95.node 11949 (Tree49_s95.leaf 11948 6) (Tree49_s95.leaf 11949 5)) (Tree49_s95.node 11951 (Tree49_s95.leaf 11950 5) (Tree49_s95.node 11954 (Tree49_s95.leaf 11951 5) (Tree49_s95.leaf 11954 6))))) (Tree49_s95.node 11959 (Tree49_s95.node 11957 (Tree49_s95.node 11956 (Tree49_s95.leaf 11955 6) (Tree49_s95.leaf 11956 5)) (Tree49_s95.node 11958 (Tree49_s95.leaf 11957 4) (Tree49_s95.leaf 11958 5))) (Tree49_s95.node 11961 (Tree49_s95.node 11960 (Tree49_s95.leaf 11959 5) (Tree49_s95.leaf 11960 6)) (Tree49_s95.node 11962 (Tree49_s95.leaf 11961 5) (Tree49_s95.node 11963 (Tree49_s95.leaf 11962 5) (Tree49_s95.leaf 11963 5)))))))) (Tree49_s95.node 12010 (Tree49_s95.node 11991 (Tree49_s95.node 11981 (Tree49_s95.node 11974 (Tree49_s95.node 11966 (Tree49_s95.node 11965 (Tree49_s95.leaf 11964 6) (Tree49_s95.leaf 11965 6)) (Tree49_s95.node 11967 (Tree49_s95.leaf 11966 6) (Tree49_s95.leaf 11967 7))) (Tree49_s95.node 11978 (Tree49_s95.node 11977 (Tree49_s95.leaf 11974 6) (Tree49_s95.leaf 11977 6)) (Tree49_s95.node 11979 (Tree49_s95.leaf 11978 6) (Tree49_s95.node 11980 (Tree49_s95.leaf 11979 6) (Tree49_s95.leaf 11980 7))))) (Tree49_s95.node 11986 (Tree49_s95.node 11983 (Tree49_s95.node 11982 (Tree49_s95.leaf 11981 7) (Tree49_s95.leaf 11982 7)) (Tree49_s95.node 11985 (Tree49_s95.leaf 11983 8) (Tree49_s95.leaf 11985 6))) (Tree49_s95.node 11988 (Tree49_s95.node 11987 (Tree49_s95.leaf 11986 7) (Tree49_s95.leaf 11987 7)) (Tree49_s95.node 11989 (Tree49_s95.leaf 11988 8) (Tree49_s95.node 11990 (Tree49_s95.leaf 11989 9) (Tree49_s95.leaf 11990 8)))))) (Tree49_s95.node 12001 (Tree49_s95.node 11995 (Tree49_s95.node 11993 (Tree49_s95.node 11992 (Tree49_s95.leaf 11991 8) (Tree49_s95.leaf 11992 7)) (Tree49_s95.node 11994 (Tree49_s95.leaf 11993 6) (Tree49_s95.leaf 11994 6))) (Tree49_s95.node 11997 (Tree49_s95.node 11996 (Tree49_s95.leaf 11995 7) (Tree49_s95.leaf 11996 7)) (Tree49_s95.node 11998 (Tree49_s95.leaf 11997 6) (Tree49_s95.node 11999 (Tree49_s95.leaf 11998 7) (Tree49_s95.leaf 11999 7))))) (Tree49_s95.node 12005 (Tree49_s95.node 12003 (Tree49_s95.node 12002 (Tree49_s95.leaf 12001 6) (Tree49_s95.leaf 12002 6)) (Tree49_s95.node 12004 (Tree49_s95.leaf 12003 6) (Tree49_s95.leaf 12004 6))) (Tree49_s95.node 12007 (Tree49_s95.node 12006 (Tree49_s95.leaf 12005 5) (Tree49_s95.leaf 12006 5)) (Tree49_s95.node 12008 (Tree49_s95.leaf 12007 5) (Tree49_s95.node 12009 (Tree49_s95.leaf 12008 6) (Tree49_s95.leaf 12009 5))))))) (Tree49_s95.node 12028 (Tree49_s95.node 12019 (Tree49_s95.node 12014 (Tree49_s95.node 12012 (Tree49_s95.node 12011 (Tree49_s95.leaf 12010 5) (Tree49_s95.leaf 12011 5)) (Tree49_s95.node 12013 (Tree49_s95.leaf 12012 6) (Tree49_s95.leaf 12013 6))) (Tree49_s95.node 12016 (Tree49_s95.node 12015 (Tree49_s95.leaf 12014 6) (Tree49_s95.leaf 12015 7)) (Tree49_s95.node 12017 (Tree49_s95.leaf 12016 7) (Tree49_s95.node 12018 (Tree49_s95.leaf 12017 7) (Tree49_s95.leaf 12018 7))))) (Tree49_s95.node 12023 (Tree49_s95.node 12021 (Tree49_s95.node 12020 (Tree49_s95.leaf 12019 8) (Tree49_s95.leaf 12020 7)) (Tree49_s95.node 12022 (Tree49_s95.leaf 12021 6) (Tree49_s95.leaf 12022 6))) (Tree49_s95.node 12025 (Tree49_s95.node 12024 (Tree49_s95.leaf 12023 7) (Tree49_s95.leaf 12024 7)) (Tree49_s95.node 12026 (Tree49_s95.leaf 12025 6) (Tree49_s95.node 12027 (Tree49_s95.leaf 12026 6) (Tree49_s95.leaf 12027 7)))))) (Tree49_s95.node 12057 (Tree49_s95.node 12052 (Tree49_s95.node 12030 (Tree49_s95.node 12029 (Tree49_s95.leaf 12028 8) (Tree49_s95.leaf 12029 7)) (Tree49_s95.node 12031 (Tree49_s95.leaf 12030 7) (Tree49_s95.leaf 12031 8))) (Tree49_s95.node 12054 (Tree49_s95.node 12053 (Tree49_s95.leaf 12052 10) (Tree49_s95.leaf 12053 11)) (Tree49_s95.node 12055 (Tree49_s95.leaf 12054 10) (Tree49_s95.node 12056 (Tree49_s95.leaf 12055 10) (Tree49_s95.leaf 12056 9))))) (Tree49_s95.node 12062 (Tree49_s95.node 12059 (Tree49_s95.node 12058 (Tree49_s95.leaf 12057 8) (Tree49_s95.leaf 12058 8)) (Tree49_s95.node 12060 (Tree49_s95.leaf 12059 9) (Tree49_s95.node 12061 (Tree49_s95.leaf 12060 9) (Tree49_s95.leaf 12061 8)))) (Tree49_s95.node 12079 (Tree49_s95.node 12063 (Tree49_s95.leaf 12062 9) (Tree49_s95.leaf 12063 8)) (Tree49_s95.node 12091 (Tree49_s95.leaf 12079 8) (Tree49_s95.node 12094 (Tree49_s95.leaf 12091 8) (Tree49_s95.leaf 12094 8)))))))))
+def tree49_23_s95 : Tree49_s95 :=
+  (Tree49_s95.node 12175 (Tree49_s95.node 12134 (Tree49_s95.node 12116 (Tree49_s95.node 12107 (Tree49_s95.node 12102 (Tree49_s95.node 12100 (Tree49_s95.node 12099 (Tree49_s95.leaf 12098 8) (Tree49_s95.leaf 12099 8)) (Tree49_s95.node 12101 (Tree49_s95.leaf 12100 9) (Tree49_s95.leaf 12101 10))) (Tree49_s95.node 12104 (Tree49_s95.node 12103 (Tree49_s95.leaf 12102 9) (Tree49_s95.leaf 12103 9)) (Tree49_s95.node 12105 (Tree49_s95.leaf 12104 8) (Tree49_s95.node 12106 (Tree49_s95.leaf 12105 8) (Tree49_s95.leaf 12106 8))))) (Tree49_s95.node 12111 (Tree49_s95.node 12109 (Tree49_s95.node 12108 (Tree49_s95.leaf 12107 9) (Tree49_s95.leaf 12108 8)) (Tree49_s95.node 12110 (Tree49_s95.leaf 12109 8) (Tree49_s95.leaf 12110 9))) (Tree49_s95.node 12113 (Tree49_s95.node 12112 (Tree49_s95.leaf 12111 9) (Tree49_s95.leaf 12112 9)) (Tree49_s95.node 12114 (Tree49_s95.leaf 12113 10) (Tree49_s95.node 12115 (Tree49_s95.leaf 12114 10) (Tree49_s95.leaf 12115 10)))))) (Tree49_s95.node 12125 (Tree49_s95.node 12120 (Tree49_s95.node 12118 (Tree49_s95.node 12117 (Tree49_s95.leaf 12116 11) (Tree49_s95.leaf 12117 12)) (Tree49_s95.node 12119 (Tree49_s95.leaf 12118 11) (Tree49_s95.leaf 12119 11))) (Tree49_s95.node 12122 (Tree49_s95.node 12121 (Tree49_s95.leaf 12120 10) (Tree49_s95.leaf 12121 10)) (Tree49_s95.node 12123 (Tree49_s95.leaf 12122 9) (Tree49_s95.node 12124 (Tree49_s95.leaf 12123 10) (Tree49_s95.leaf 12124 10))))) (Tree49_s95.node 12129 (Tree49_s95.node 12127 (Tree49_s95.node 12126 (Tree49_s95.leaf 12125 11) (Tree49_s95.leaf 12126 10)) (Tree49_s95.node 12128 (Tree49_s95.leaf 12127 10) (Tree49_s95.leaf 12128 8))) (Tree49_s95.node 12131 (Tree49_s95.node 12130 (Tree49_s95.leaf 12129 8) (Tree49_s95.leaf 12130 8)) (Tree49_s95.node 12132 (Tree49_s95.leaf 12131 9) (Tree49_s95.node 12133 (Tree49_s95.leaf 12132 9) (Tree49_s95.leaf 12133 10))))))) (Tree49_s95.node 12152 (Tree49_s95.node 12143 (Tree49_s95.node 12138 (Tree49_s95.node 12136 (Tree49_s95.node 12135 (Tree49_s95.leaf 12134 9) (Tree49_s95.leaf 12135 9)) (Tree49_s95.node 12137 (Tree49_s95.leaf 12136 8) (Tree49_s95.leaf 12137 7))) (Tree49_s95.node 12140 (Tree49_s95.node 12139 (Tree49_s95.leaf 12138 7) (Tree49_s95.leaf 12139 8)) (Tree49_s95.node 12141 (Tree49_s95.leaf 12140 9) (Tree49_s95.node 12142 (Tree49_s95.leaf 12141 8) (Tree49_s95.leaf 12142 8))))) (Tree49_s95.node 12147 (Tree49_s95.node 12145 (Tree49_s95.node 12144 (Tree49_s95.leaf 12143 9) (Tree49_s95.leaf 12144 8)) (Tree49_s95.node 12146 (Tree49_s95.leaf 12145 8) (Tree49_s95.leaf 12146 9))) (Tree49_s95.node 12149 (Tree49_s95.node 12148 (Tree49_s95.leaf 12147 9) (Tree49_s95.leaf 12148 10)) (Tree49_s95.node 12150 (Tree49_s95.leaf 12149 11) (Tree49_s95.node 12151 (Tree49_s95.leaf 12150 10) (Tree49_s95.leaf 12151 10)))))) (Tree49_s95.node 12166 (Tree49_s95.node 12156 (Tree49_s95.node 12154 (Tree49_s95.node 12153 (Tree49_s95.leaf 12152 9) (Tree49_s95.leaf 12153 8)) (Tree49_s95.node 12155 (Tree49_s95.leaf 12154 8) (Tree49_s95.leaf 12155 9))) (Tree49_s95.node 12158 (Tree49_s95.node 12157 (Tree49_s95.leaf 12156 9) (Tree49_s95.leaf 12157 8)) (Tree49_s95.node 12159 (Tree49_s95.leaf 12158 9) (Tree49_s95.node 12165 (Tree49_s95.leaf 12159 8) (Tree49_s95.leaf 12165 6))))) (Tree49_s95.node 12170 (Tree49_s95.node 12168 (Tree49_s95.node 12167 (Tree49_s95.leaf 12166 7) (Tree49_s95.leaf 12167 7)) (Tree49_s95.node 12169 (Tree49_s95.leaf 12168 7) (Tree49_s95.leaf 12169 7))) (Tree49_s95.node 12172 (Tree49_s95.node 12171 (Tree49_s95.leaf 12170 7) (Tree49_s95.leaf 12171 8)) (Tree49_s95.node 12173 (Tree49_s95.leaf 12172 7) (Tree49_s95.node 12174 (Tree49_s95.leaf 12173 7) (Tree49_s95.leaf 12174 8)))))))) (Tree49_s95.node 12211 (Tree49_s95.node 12193 (Tree49_s95.node 12184 (Tree49_s95.node 12179 (Tree49_s95.node 12177 (Tree49_s95.node 12176 (Tree49_s95.leaf 12175 8) (Tree49_s95.leaf 12176 8)) (Tree49_s95.node 12178 (Tree49_s95.leaf 12177 8) (Tree49_s95.leaf 12178 9))) (Tree49_s95.node 12181 (Tree49_s95.node 12180 (Tree49_s95.leaf 12179 9) (Tree49_s95.leaf 12180 10)) (Tree49_s95.node 12182 (Tree49_s95.leaf 12181 11) (Tree49_s95.node 12183 (Tree49_s95.leaf 12182 10) (Tree49_s95.leaf 12183 10))))) (Tree49_s95.node 12188 (Tree49_s95.node 12186 (Tree49_s95.node 12185 (Tree49_s95.leaf 12184 9) (Tree49_s95.leaf 12185 8)) (Tree49_s95.node 12187 (Tree49_s95.leaf 12186 8) (Tree49_s95.leaf 12187 9))) (Tree49_s95.node 12190 (Tree49_s95.node 12189 (Tree49_s95.leaf 12188 9) (Tree49_s95.leaf 12189 8)) (Tree49_s95.node 12191 (Tree49_s95.leaf 12190 9) (Tree49_s95.node 12192 (Tree49_s95.leaf 12191 8) (Tree49_s95.leaf 12192 7)))))) (Tree49_s95.node 12202 (Tree49_s95.node 12197 (Tree49_s95.node 12195 (Tree49_s95.node 12194 (Tree49_s95.leaf 12193 7) (Tree49_s95.leaf 12194 7)) (Tree49_s95.node 12196 (Tree49_s95.leaf 12195 8) (Tree49_s95.leaf 12196 7))) (Tree49_s95.node 12199 (Tree49_s95.node 12198 (Tree49_s95.leaf 12197 6) (Tree49_s95.leaf 12198 6)) (Tree49_s95.node 12200 (Tree49_s95.leaf 12199 7) (Tree49_s95.node 12201 (Tree49_s95.leaf 12200 7) (Tree49_s95.leaf 12201 6))))) (Tree49_s95.node 12206 (Tree49_s95.node 12204 (Tree49_s95.node 12203 (Tree49_s95.leaf 12202 6) (Tree49_s95.leaf 12203 7)) (Tree49_s95.node 12205 (Tree49_s95.leaf 12204 8) (Tree49_s95.leaf 12205 7))) (Tree49_s95.node 12208 (Tree49_s95.node 12207 (Tree49_s95.leaf 12206 7) (Tree49_s95.leaf 12207 7)) (Tree49_s95.node 12209 (Tree49_s95.leaf 12208 7) (Tree49_s95.node 12210 (Tree49_s95.leaf 12209 7) (Tree49_s95.leaf 12210 8))))))) (Tree49_s95.node 12231 (Tree49_s95.node 12220 (Tree49_s95.node 12215 (Tree49_s95.node 12213 (Tree49_s95.node 12212 (Tree49_s95.leaf 12211 8) (Tree49_s95.leaf 12212 7)) (Tree49_s95.node 12214 (Tree49_s95.leaf 12213 6) (Tree49_s95.leaf 12214 7))) (Tree49_s95.node 12217 (Tree49_s95.node 12216 (Tree49_s95.leaf 12215 7) (Tree49_s95.leaf 12216 8)) (Tree49_s95.node 12218 (Tree49_s95.leaf 12217 7) (Tree49_s95.node 12219 (Tree49_s95.leaf 12218 7) (Tree49_s95.leaf 12219 7))))) (Tree49_s95.node 12226 (Tree49_s95.node 12222 (Tree49_s95.node 12221 (Tree49_s95.leaf 12220 8) (Tree49_s95.leaf 12221 7)) (Tree49_s95.node 12223 (Tree49_s95.leaf 12222 7) (Tree49_s95.leaf 12223 7))) (Tree49_s95.node 12228 (Tree49_s95.node 12227 (Tree49_s95.leaf 12226 8) (Tree49_s95.leaf 12227 8)) (Tree49_s95.node 12229 (Tree49_s95.leaf 12228 7) (Tree49_s95.node 12230 (Tree49_s95.leaf 12229 7) (Tree49_s95.leaf 12230 8)))))) (Tree49_s95.node 12240 (Tree49_s95.node 12235 (Tree49_s95.node 12233 (Tree49_s95.node 12232 (Tree49_s95.leaf 12231 8) (Tree49_s95.leaf 12232 8)) (Tree49_s95.node 12234 (Tree49_s95.leaf 12233 8) (Tree49_s95.leaf 12234 8))) (Tree49_s95.node 12237 (Tree49_s95.node 12236 (Tree49_s95.leaf 12235 9) (Tree49_s95.leaf 12236 8)) (Tree49_s95.node 12238 (Tree49_s95.leaf 12237 8) (Tree49_s95.node 12239 (Tree49_s95.leaf 12238 9) (Tree49_s95.leaf 12239 8))))) (Tree49_s95.node 12245 (Tree49_s95.node 12242 (Tree49_s95.node 12241 (Tree49_s95.leaf 12240 9) (Tree49_s95.leaf 12241 9)) (Tree49_s95.node 12243 (Tree49_s95.leaf 12242 9) (Tree49_s95.node 12244 (Tree49_s95.leaf 12243 10) (Tree49_s95.leaf 12244 10)))) (Tree49_s95.node 12247 (Tree49_s95.node 12246 (Tree49_s95.leaf 12245 11) (Tree49_s95.leaf 12246 10)) (Tree49_s95.node 12248 (Tree49_s95.leaf 12247 11) (Tree49_s95.node 12249 (Tree49_s95.leaf 12248 9) (Tree49_s95.leaf 12249 9)))))))))
+def tree49_24_s95 : Tree49_s95 :=
+  (Tree49_s95.node 23211 (Tree49_s95.node 12286 (Tree49_s95.node 12268 (Tree49_s95.node 12259 (Tree49_s95.node 12254 (Tree49_s95.node 12252 (Tree49_s95.node 12251 (Tree49_s95.leaf 12250 9) (Tree49_s95.leaf 12251 10)) (Tree49_s95.node 12253 (Tree49_s95.leaf 12252 10) (Tree49_s95.leaf 12253 9))) (Tree49_s95.node 12256 (Tree49_s95.node 12255 (Tree49_s95.leaf 12254 10) (Tree49_s95.leaf 12255 9)) (Tree49_s95.node 12257 (Tree49_s95.leaf 12256 8) (Tree49_s95.node 12258 (Tree49_s95.leaf 12257 8) (Tree49_s95.leaf 12258 8))))) (Tree49_s95.node 12263 (Tree49_s95.node 12261 (Tree49_s95.node 12260 (Tree49_s95.leaf 12259 9) (Tree49_s95.leaf 12260 8)) (Tree49_s95.node 12262 (Tree49_s95.leaf 12261 7) (Tree49_s95.leaf 12262 7))) (Tree49_s95.node 12265 (Tree49_s95.node 12264 (Tree49_s95.leaf 12263 8) (Tree49_s95.leaf 12264 8)) (Tree49_s95.node 12266 (Tree49_s95.leaf 12265 7) (Tree49_s95.node 12267 (Tree49_s95.leaf 12266 7) (Tree49_s95.leaf 12267 8)))))) (Tree49_s95.node 12277 (Tree49_s95.node 12272 (Tree49_s95.node 12270 (Tree49_s95.node 12269 (Tree49_s95.leaf 12268 9) (Tree49_s95.leaf 12269 8)) (Tree49_s95.node 12271 (Tree49_s95.leaf 12270 8) (Tree49_s95.leaf 12271 8))) (Tree49_s95.node 12274 (Tree49_s95.node 12273 (Tree49_s95.leaf 12272 8) (Tree49_s95.leaf 12273 8)) (Tree49_s95.node 12275 (Tree49_s95.leaf 12274 8) (Tree49_s95.node 12276 (Tree49_s95.leaf 12275 8) (Tree49_s95.leaf 12276 8))))) (Tree49_s95.node 12281 (Tree49_s95.node 12279 (Tree49_s95.node 12278 (Tree49_s95.leaf 12277 8) (Tree49_s95.leaf 12278 8)) (Tree49_s95.node 12280 (Tree49_s95.leaf 12279 8) (Tree49_s95.leaf 12280 8))) (Tree49_s95.node 12283 (Tree49_s95.node 12282 (Tree49_s95.leaf 12281 8) (Tree49_s95.leaf 12282 8)) (Tree49_s95.node 12284 (Tree49_s95.leaf 12283 8) (Tree49_s95.node 12285 (Tree49_s95.leaf 12284 7) (Tree49_s95.leaf 12285 7))))))) (Tree49_s95.node 19130 (Tree49_s95.node 19098 (Tree49_s95.node 18090 (Tree49_s95.node 18088 (Tree49_s95.node 12287 (Tree49_s95.leaf 12286 7) (Tree49_s95.leaf 12287 6)) (Tree49_s95.node 18089 (Tree49_s95.leaf 18088 5) (Tree49_s95.leaf 18089 5))) (Tree49_s95.node 18858 (Tree49_s95.node 18091 (Tree49_s95.leaf 18090 6) (Tree49_s95.leaf 18091 5)) (Tree49_s95.node 18859 (Tree49_s95.leaf 18858 5) (Tree49_s95.node 19050 (Tree49_s95.leaf 18859 4) (Tree49_s95.leaf 19050 4))))) (Tree49_s95.node 19113 (Tree49_s95.node 19110 (Tree49_s95.node 19099 (Tree49_s95.leaf 19098 5) (Tree49_s95.leaf 19099 4)) (Tree49_s95.node 19111 (Tree49_s95.leaf 19110 5) (Tree49_s95.leaf 19111 4))) (Tree49_s95.node 19115 (Tree49_s95.node 19114 (Tree49_s95.leaf 19113 5) (Tree49_s95.leaf 19114 5)) (Tree49_s95.node 19117 (Tree49_s95.leaf 19115 4) (Tree49_s95.node 19118 (Tree49_s95.leaf 19117 4) (Tree49_s95.leaf 19118 4)))))) (Tree49_s95.node 22698 (Tree49_s95.node 19455 (Tree49_s95.node 19453 (Tree49_s95.node 19370 (Tree49_s95.leaf 19130 4) (Tree49_s95.leaf 19370 4)) (Tree49_s95.node 19454 (Tree49_s95.leaf 19453 4) (Tree49_s95.leaf 19454 4))) (Tree49_s95.node 21161 (Tree49_s95.node 21160 (Tree49_s95.leaf 19455 5) (Tree49_s95.leaf 21160 5)) (Tree49_s95.node 21162 (Tree49_s95.leaf 21161 5) (Tree49_s95.node 21163 (Tree49_s95.leaf 21162 6) (Tree49_s95.leaf 21163 5))))) (Tree49_s95.node 23179 (Tree49_s95.node 23082 (Tree49_s95.node 22699 (Tree49_s95.leaf 22698 5) (Tree49_s95.leaf 22699 4)) (Tree49_s95.node 23178 (Tree49_s95.leaf 23082 4) (Tree49_s95.leaf 23178 5))) (Tree49_s95.node 23203 (Tree49_s95.node 23202 (Tree49_s95.leaf 23179 4) (Tree49_s95.leaf 23202 5)) (Tree49_s95.node 23208 (Tree49_s95.leaf 23203 4) (Tree49_s95.node 23210 (Tree49_s95.leaf 23208 5) (Tree49_s95.leaf 23210 4)))))))) (Tree49_s95.node 26364 (Tree49_s95.node 25566 (Tree49_s95.node 25085 (Tree49_s95.node 23466 (Tree49_s95.node 23214 (Tree49_s95.node 23212 (Tree49_s95.leaf 23211 4) (Tree49_s95.leaf 23212 4)) (Tree49_s95.node 23226 (Tree49_s95.leaf 23214 4) (Tree49_s95.leaf 23226 4))) (Tree49_s95.node 23550 (Tree49_s95.node 23548 (Tree49_s95.leaf 23466 4) (Tree49_s95.leaf 23548 4)) (Tree49_s95.node 23551 (Tree49_s95.leaf 23550 4) (Tree49_s95.node 25084 (Tree49_s95.leaf 23551 5) (Tree49_s95.leaf 25084 5))))) (Tree49_s95.node 25342 (Tree49_s95.node 25087 (Tree49_s95.node 25086 (Tree49_s95.leaf 25085 5) (Tree49_s95.leaf 25086 5)) (Tree49_s95.node 25341 (Tree49_s95.leaf 25087 6) (Tree49_s95.leaf 25341 4))) (Tree49_s95.node 25470 (Tree49_s95.node 25343 (Tree49_s95.leaf 25342 4) (Tree49_s95.leaf 25343 5)) (Tree49_s95.node 25471 (Tree49_s95.leaf 25470 4) (Tree49_s95.node 25535 (Tree49_s95.leaf 25471 5) (Tree49_s95.leaf 25535 4)))))) (Tree49_s95.node 25595 (Tree49_s95.node 25590 (Tree49_s95.node 25583 (Tree49_s95.node 25567 (Tree49_s95.leaf 25566 4) (Tree49_s95.leaf 25567 5)) (Tree49_s95.node 25588 (Tree49_s95.leaf 25583 4) (Tree49_s95.leaf 25588 5))) (Tree49_s95.node 25592 (Tree49_s95.node 25591 (Tree49_s95.leaf 25590 5) (Tree49_s95.leaf 25591 5)) (Tree49_s95.node 25593 (Tree49_s95.leaf 25592 5) (Tree49_s95.node 25594 (Tree49_s95.leaf 25593 5) (Tree49_s95.leaf 25594 4))))) (Tree49_s95.node 25599 (Tree49_s95.node 25597 (Tree49_s95.node 25596 (Tree49_s95.leaf 25595 4) (Tree49_s95.leaf 25596 6)) (Tree49_s95.node 25598 (Tree49_s95.leaf 25597 6) (Tree49_s95.leaf 25598 6))) (Tree49_s95.node 25853 (Tree49_s95.node 25852 (Tree49_s95.leaf 25599 7) (Tree49_s95.leaf 25852 5)) (Tree49_s95.node 25854 (Tree49_s95.leaf 25853 5) (Tree49_s95.node 25855 (Tree49_s95.leaf 25854 5) (Tree49_s95.leaf 25855 6))))))) (Tree49_s95.node 26622 (Tree49_s95.node 26609 (Tree49_s95.node 26431 (Tree49_s95.node 26367 (Tree49_s95.node 26366 (Tree49_s95.leaf 26364 4) (Tree49_s95.leaf 26366 4)) (Tree49_s95.node 26430 (Tree49_s95.leaf 26367 5) (Tree49_s95.leaf 26430 4))) (Tree49_s95.node 26574 (Tree49_s95.node 26559 (Tree49_s95.leaf 26431 5) (Tree49_s95.leaf 26559 4)) (Tree49_s95.node 26575 (Tree49_s95.leaf 26574 4) (Tree49_s95.node 26607 (Tree49_s95.leaf 26575 5) (Tree49_s95.leaf 26607 4))))) (Tree49_s95.node 26617 (Tree49_s95.node 26611 (Tree49_s95.node 26610 (Tree49_s95.leaf 26609 5) (Tree49_s95.leaf 26610 5)) (Tree49_s95.node 26616 (Tree49_s95.leaf 26611 5) (Tree49_s95.leaf 26616 5))) (Tree49_s95.node 26619 (Tree49_s95.node 26618 (Tree49_s95.leaf 26617 5) (Tree49_s95.leaf 26618 4)) (Tree49_s95.node 26620 (Tree49_s95.leaf 26619 4) (Tree49_s95.node 26621 (Tree49_s95.leaf 26620 6) (Tree49_s95.leaf 26621 6)))))) (Tree49_s95.node 26876 (Tree49_s95.node 26871 (Tree49_s95.node 26868 (Tree49_s95.node 26623 (Tree49_s95.leaf 26622 6) (Tree49_s95.leaf 26623 7)) (Tree49_s95.node 26870 (Tree49_s95.leaf 26868 5) (Tree49_s95.leaf 26870 5))) (Tree49_s95.node 26873 (Tree49_s95.node 26872 (Tree49_s95.leaf 26871 4) (Tree49_s95.leaf 26872 5)) (Tree49_s95.node 26874 (Tree49_s95.leaf 26873 5) (Tree49_s95.node 26875 (Tree49_s95.leaf 26874 4) (Tree49_s95.leaf 26875 4))))) (Tree49_s95.node 27122 (Tree49_s95.node 26878 (Tree49_s95.node 26877 (Tree49_s95.leaf 26876 6) (Tree49_s95.leaf 26877 6)) (Tree49_s95.node 26879 (Tree49_s95.leaf 26878 6) (Tree49_s95.node 27121 (Tree49_s95.leaf 26879 7) (Tree49_s95.leaf 27121 5)))) (Tree49_s95.node 27128 (Tree49_s95.node 27123 (Tree49_s95.leaf 27122 5) (Tree49_s95.leaf 27123 4)) (Tree49_s95.node 27129 (Tree49_s95.leaf 27128 5) (Tree49_s95.node 27130 (Tree49_s95.leaf 27129 5) (Tree49_s95.leaf 27130 4)))))))))
+def tree49_25_s95 : Tree49_s95 :=
+  (Tree49_s95.node 27556 (Tree49_s95.node 27379 (Tree49_s95.node 27358 (Tree49_s95.node 27339 (Tree49_s95.node 27135 (Tree49_s95.node 27133 (Tree49_s95.node 27132 (Tree49_s95.leaf 27131 4) (Tree49_s95.leaf 27132 6)) (Tree49_s95.node 27134 (Tree49_s95.leaf 27133 6) (Tree49_s95.leaf 27134 6))) (Tree49_s95.node 27335 (Tree49_s95.node 27334 (Tree49_s95.leaf 27135 7) (Tree49_s95.leaf 27334 5)) (Tree49_s95.node 27337 (Tree49_s95.leaf 27335 4) (Tree49_s95.node 27338 (Tree49_s95.leaf 27337 5) (Tree49_s95.leaf 27338 4))))) (Tree49_s95.node 27347 (Tree49_s95.node 27342 (Tree49_s95.node 27341 (Tree49_s95.leaf 27339 4) (Tree49_s95.leaf 27341 4)) (Tree49_s95.node 27346 (Tree49_s95.leaf 27342 4) (Tree49_s95.leaf 27346 5))) (Tree49_s95.node 27354 (Tree49_s95.node 27352 (Tree49_s95.leaf 27347 4) (Tree49_s95.leaf 27352 5)) (Tree49_s95.node 27355 (Tree49_s95.leaf 27354 4) (Tree49_s95.node 27356 (Tree49_s95.leaf 27355 4) (Tree49_s95.leaf 27356 4)))))) (Tree49_s95.node 27370 (Tree49_s95.node 27364 (Tree49_s95.node 27362 (Tree49_s95.node 27361 (Tree49_s95.leaf 27358 4) (Tree49_s95.leaf 27361 5)) (Tree49_s95.node 27363 (Tree49_s95.leaf 27362 4) (Tree49_s95.leaf 27363 4))) (Tree49_s95.node 27367 (Tree49_s95.node 27366 (Tree49_s95.leaf 27364 5) (Tree49_s95.leaf 27366 4)) (Tree49_s95.node 27368 (Tree49_s95.leaf 27367 4) (Tree49_s95.node 27369 (Tree49_s95.leaf 27368 4) (Tree49_s95.leaf 27369 4))))) (Tree49_s95.node 27374 (Tree49_s95.node 27372 (Tree49_s95.node 27371 (Tree49_s95.leaf 27370 3) (Tree49_s95.leaf 27371 3)) (Tree49_s95.node 27373 (Tree49_s95.leaf 27372 4) (Tree49_s95.leaf 27373 4))) (Tree49_s95.node 27376 (Tree49_s95.node 27375 (Tree49_s95.leaf 27374 3) (Tree49_s95.leaf 27375 3)) (Tree49_s95.node 27377 (Tree49_s95.leaf 27376 5) (Tree49_s95.node 27378 (Tree49_s95.leaf 27377 6) (Tree49_s95.leaf 27378 6))))))) (Tree49_s95.node 27452 (Tree49_s95.node 27388 (Tree49_s95.node 27383 (Tree49_s95.node 27381 (Tree49_s95.node 27380 (Tree49_s95.leaf 27379 5) (Tree49_s95.leaf 27380 6)) (Tree49_s95.node 27382 (Tree49_s95.leaf 27381 5) (Tree49_s95.leaf 27382 6))) (Tree49_s95.node 27385 (Tree49_s95.node 27384 (Tree49_s95.leaf 27383 5) (Tree49_s95.leaf 27384 6)) (Tree49_s95.node 27386 (Tree49_s95.leaf 27385 6) (Tree49_s95.node 27387 (Tree49_s95.leaf 27386 5) (Tree49_s95.leaf 27387 5))))) (Tree49_s95.node 27418 (Tree49_s95.node 27390 (Tree49_s95.node 27389 (Tree49_s95.leaf 27388 7) (Tree49_s95.leaf 27389 7)) (Tree49_s95.node 27391 (Tree49_s95.leaf 27390 7) (Tree49_s95.leaf 27391 8))) (Tree49_s95.node 27433 (Tree49_s95.node 27430 (Tree49_s95.leaf 27418 4) (Tree49_s95.leaf 27430 4)) (Tree49_s95.node 27446 (Tree49_s95.leaf 27433 4) (Tree49_s95.node 27449 (Tree49_s95.leaf 27446 4) (Tree49_s95.leaf 27449 4)))))) (Tree49_s95.node 27516 (Tree49_s95.node 27466 (Tree49_s95.node 27454 (Tree49_s95.node 27453 (Tree49_s95.leaf 27452 5) (Tree49_s95.leaf 27453 5)) (Tree49_s95.node 27455 (Tree49_s95.leaf 27454 5) (Tree49_s95.leaf 27455 6))) (Tree49_s95.node 27496 (Tree49_s95.node 27490 (Tree49_s95.leaf 27466 4) (Tree49_s95.leaf 27490 4)) (Tree49_s95.node 27506 (Tree49_s95.leaf 27496 4) (Tree49_s95.node 27512 (Tree49_s95.leaf 27506 4) (Tree49_s95.leaf 27512 4))))) (Tree49_s95.node 27526 (Tree49_s95.node 27518 (Tree49_s95.node 27517 (Tree49_s95.leaf 27516 5) (Tree49_s95.leaf 27517 5)) (Tree49_s95.node 27519 (Tree49_s95.leaf 27518 5) (Tree49_s95.leaf 27519 6))) (Tree49_s95.node 27538 (Tree49_s95.node 27529 (Tree49_s95.leaf 27526 4) (Tree49_s95.leaf 27529 4)) (Tree49_s95.node 27544 (Tree49_s95.leaf 27538 4) (Tree49_s95.node 27553 (Tree49_s95.leaf 27544 4) (Tree49_s95.leaf 27553 4)))))))) (Tree49_s95.node 27611 (Tree49_s95.node 27579 (Tree49_s95.node 27569 (Tree49_s95.node 27563 (Tree49_s95.node 27561 (Tree49_s95.node 27560 (Tree49_s95.leaf 27556 4) (Tree49_s95.leaf 27560 3)) (Tree49_s95.node 27562 (Tree49_s95.leaf 27561 3) (Tree49_s95.leaf 27562 2))) (Tree49_s95.node 27565 (Tree49_s95.node 27564 (Tree49_s95.leaf 27563 2) (Tree49_s95.leaf 27564 3)) (Tree49_s95.node 27566 (Tree49_s95.leaf 27565 3) (Tree49_s95.node 27567 (Tree49_s95.leaf 27566 2) (Tree49_s95.leaf 27567 2))))) (Tree49_s95.node 27574 (Tree49_s95.node 27571 (Tree49_s95.node 27570 (Tree49_s95.leaf 27569 5) (Tree49_s95.leaf 27570 5)) (Tree49_s95.node 27572 (Tree49_s95.leaf 27571 4) (Tree49_s95.leaf 27572 5))) (Tree49_s95.node 27576 (Tree49_s95.node 27575 (Tree49_s95.leaf 27574 5) (Tree49_s95.leaf 27575 4)) (Tree49_s95.node 27577 (Tree49_s95.leaf 27576 5) (Tree49_s95.node 27578 (Tree49_s95.leaf 27577 5) (Tree49_s95.leaf 27578 4)))))) (Tree49_s95.node 27595 (Tree49_s95.node 27583 (Tree49_s95.node 27581 (Tree49_s95.node 27580 (Tree49_s95.leaf 27579 4) (Tree49_s95.leaf 27580 6)) (Tree49_s95.node 27582 (Tree49_s95.leaf 27581 6) (Tree49_s95.leaf 27582 6))) (Tree49_s95.node 27591 (Tree49_s95.node 27590 (Tree49_s95.leaf 27583 7) (Tree49_s95.leaf 27590 5)) (Tree49_s95.node 27593 (Tree49_s95.leaf 27591 4) (Tree49_s95.node 27594 (Tree49_s95.leaf 27593 5) (Tree49_s95.leaf 27594 5))))) (Tree49_s95.node 27599 (Tree49_s95.node 27597 (Tree49_s95.node 27596 (Tree49_s95.leaf 27595 4) (Tree49_s95.leaf 27596 5)) (Tree49_s95.node 27598 (Tree49_s95.leaf 27597 5) (Tree49_s95.leaf 27598 5))) (Tree49_s95.node 27603 (Tree49_s95.node 27602 (Tree49_s95.leaf 27599 6) (Tree49_s95.leaf 27602 5)) (Tree49_s95.node 27608 (Tree49_s95.leaf 27603 4) (Tree49_s95.node 27610 (Tree49_s95.leaf 27608 5) (Tree49_s95.leaf 27610 5))))))) (Tree49_s95.node 27631 (Tree49_s95.node 27622 (Tree49_s95.node 27615 (Tree49_s95.node 27613 (Tree49_s95.node 27612 (Tree49_s95.leaf 27611 4) (Tree49_s95.leaf 27612 5)) (Tree49_s95.node 27614 (Tree49_s95.leaf 27613 5) (Tree49_s95.leaf 27614 5))) (Tree49_s95.node 27618 (Tree49_s95.node 27617 (Tree49_s95.leaf 27615 6) (Tree49_s95.leaf 27617 5)) (Tree49_s95.node 27619 (Tree49_s95.leaf 27618 5) (Tree49_s95.node 27620 (Tree49_s95.leaf 27619 4) (Tree49_s95.leaf 27620 5))))) (Tree49_s95.node 27626 (Tree49_s95.node 27624 (Tree49_s95.node 27623 (Tree49_s95.leaf 27622 5) (Tree49_s95.leaf 27623 4)) (Tree49_s95.node 27625 (Tree49_s95.leaf 27624 5) (Tree49_s95.leaf 27625 5))) (Tree49_s95.node 27628 (Tree49_s95.node 27627 (Tree49_s95.leaf 27626 4) (Tree49_s95.leaf 27627 4)) (Tree49_s95.node 27629 (Tree49_s95.leaf 27628 6) (Tree49_s95.node 27630 (Tree49_s95.leaf 27629 6) (Tree49_s95.leaf 27630 6)))))) (Tree49_s95.node 27640 (Tree49_s95.node 27635 (Tree49_s95.node 27633 (Tree49_s95.node 27632 (Tree49_s95.leaf 27631 7) (Tree49_s95.leaf 27632 5)) (Tree49_s95.node 27634 (Tree49_s95.leaf 27633 6) (Tree49_s95.leaf 27634 6))) (Tree49_s95.node 27637 (Tree49_s95.node 27636 (Tree49_s95.leaf 27635 6) (Tree49_s95.leaf 27636 6)) (Tree49_s95.node 27638 (Tree49_s95.leaf 27637 5) (Tree49_s95.node 27639 (Tree49_s95.leaf 27638 6) (Tree49_s95.leaf 27639 6))))) (Tree49_s95.node 27645 (Tree49_s95.node 27642 (Tree49_s95.node 27641 (Tree49_s95.leaf 27640 6) (Tree49_s95.leaf 27641 6)) (Tree49_s95.node 27643 (Tree49_s95.leaf 27642 6) (Tree49_s95.node 27644 (Tree49_s95.leaf 27643 7) (Tree49_s95.leaf 27644 7)))) (Tree49_s95.node 27647 (Tree49_s95.node 27646 (Tree49_s95.leaf 27645 7) (Tree49_s95.leaf 27646 7)) (Tree49_s95.node 27754 (Tree49_s95.leaf 27647 8) (Tree49_s95.node 27775 (Tree49_s95.leaf 27754 4) (Tree49_s95.leaf 27775 4)))))))))
+def tree49_26_s95 : Tree49_s95 :=
+  (Tree49_s95.node 28396 (Tree49_s95.node 28332 (Tree49_s95.node 28111 (Tree49_s95.node 27901 (Tree49_s95.node 27871 (Tree49_s95.node 27817 (Tree49_s95.node 27814 (Tree49_s95.leaf 27802 4) (Tree49_s95.leaf 27814 4)) (Tree49_s95.node 27818 (Tree49_s95.leaf 27817 4) (Tree49_s95.leaf 27818 4))) (Tree49_s95.node 27895 (Tree49_s95.node 27894 (Tree49_s95.leaf 27871 4) (Tree49_s95.leaf 27894 4)) (Tree49_s95.node 27897 (Tree49_s95.leaf 27895 4) (Tree49_s95.node 27900 (Tree49_s95.leaf 27897 4) (Tree49_s95.leaf 27900 5))))) (Tree49_s95.node 27967 (Tree49_s95.node 27903 (Tree49_s95.node 27902 (Tree49_s95.leaf 27901 5) (Tree49_s95.leaf 27902 5)) (Tree49_s95.node 27946 (Tree49_s95.leaf 27903 6) (Tree49_s95.leaf 27946 4))) (Tree49_s95.node 28066 (Tree49_s95.node 28042 (Tree49_s95.leaf 27967 4) (Tree49_s95.leaf 28042 4)) (Tree49_s95.node 28072 (Tree49_s95.leaf 28066 4) (Tree49_s95.node 28074 (Tree49_s95.leaf 28072 4) (Tree49_s95.leaf 28074 4)))))) (Tree49_s95.node 28222 (Tree49_s95.node 28156 (Tree49_s95.node 28147 (Tree49_s95.node 28146 (Tree49_s95.leaf 28111 4) (Tree49_s95.leaf 28146 4)) (Tree49_s95.node 28152 (Tree49_s95.leaf 28147 4) (Tree49_s95.leaf 28152 4))) (Tree49_s95.node 28158 (Tree49_s95.node 28157 (Tree49_s95.leaf 28156 5) (Tree49_s95.leaf 28157 5)) (Tree49_s95.node 28159 (Tree49_s95.leaf 28158 5) (Tree49_s95.node 28221 (Tree49_s95.leaf 28159 6) (Tree49_s95.leaf 28221 4))))) (Tree49_s95.node 28287 (Tree49_s95.node 28284 (Tree49_s95.node 28223 (Tree49_s95.leaf 28222 4) (Tree49_s95.leaf 28223 5)) (Tree49_s95.node 28286 (Tree49_s95.leaf 28284 4) (Tree49_s95.leaf 28286 4))) (Tree49_s95.node 28329 (Tree49_s95.node 28328 (Tree49_s95.leaf 28287 5) (Tree49_s95.leaf 28328 3)) (Tree49_s95.node 28330 (Tree49_s95.leaf 28329 3) (Tree49_s95.node 28331 (Tree49_s95.leaf 28330 3) (Tree49_s95.leaf 28331 4))))))) (Tree49_s95.node 28362 (Tree49_s95.node 28345 (Tree49_s95.node 28337 (Tree49_s95.node 28334 (Tree49_s95.node 28333 (Tree49_s95.leaf 28332 3) (Tree49_s95.leaf 28333 3)) (Tree49_s95.node 28335 (Tree49_s95.leaf 28334 4) (Tree49_s95.leaf 28335 4))) (Tree49_s95.node 28340 (Tree49_s95.node 28338 (Tree49_s95.leaf 28337 4) (Tree49_s95.leaf 28338 4)) (Tree49_s95.node 28342 (Tree49_s95.leaf 28340 4) (Tree49_s95.node 28344 (Tree49_s95.leaf 28342 4) (Tree49_s95.leaf 28344 4))))) (Tree49_s95.node 28349 (Tree49_s95.node 28347 (Tree49_s95.node 28346 (Tree49_s95.leaf 28345 4) (Tree49_s95.leaf 28346 4)) (Tree49_s95.node 28348 (Tree49_s95.leaf 28347 4) (Tree49_s95.leaf 28348 5))) (Tree49_s95.node 28351 (Tree49_s95.node 28350 (Tree49_s95.leaf 28349 5) (Tree49_s95.leaf 28350 5)) (Tree49_s95.node 28358 (Tree49_s95.leaf 28351 6) (Tree49_s95.node 28361 (Tree49_s95.leaf 28358 4) (Tree49_s95.leaf 28361 4)))))) (Tree49_s95.node 28383 (Tree49_s95.node 28370 (Tree49_s95.node 28366 (Tree49_s95.node 28365 (Tree49_s95.leaf 28362 4) (Tree49_s95.leaf 28365 4)) (Tree49_s95.node 28367 (Tree49_s95.leaf 28366 4) (Tree49_s95.leaf 28367 5))) (Tree49_s95.node 28378 (Tree49_s95.node 28376 (Tree49_s95.leaf 28370 4) (Tree49_s95.leaf 28376 4)) (Tree49_s95.node 28380 (Tree49_s95.leaf 28378 4) (Tree49_s95.node 28382 (Tree49_s95.leaf 28380 4) (Tree49_s95.leaf 28382 4))))) (Tree49_s95.node 28390 (Tree49_s95.node 28386 (Tree49_s95.node 28385 (Tree49_s95.leaf 28383 5) (Tree49_s95.leaf 28385 4)) (Tree49_s95.node 28388 (Tree49_s95.leaf 28386 4) (Tree49_s95.leaf 28388 4))) (Tree49_s95.node 28393 (Tree49_s95.node 28392 (Tree49_s95.leaf 28390 4) (Tree49_s95.leaf 28392 4)) (Tree49_s95.node 28394 (Tree49_s95.leaf 28393 4) (Tree49_s95.node 28395 (Tree49_s95.leaf 28394 4) (Tree49_s95.leaf 28395 4)))))))) (Tree49_s95.node 28514 (Tree49_s95.node 28442 (Tree49_s95.node 28407 (Tree49_s95.node 28401 (Tree49_s95.node 28398 (Tree49_s95.node 28397 (Tree49_s95.leaf 28396 5) (Tree49_s95.leaf 28397 5)) (Tree49_s95.node 28399 (Tree49_s95.leaf 28398 5) (Tree49_s95.leaf 28399 6))) (Tree49_s95.node 28403 (Tree49_s95.node 28402 (Tree49_s95.leaf 28401 5) (Tree49_s95.leaf 28402 5)) (Tree49_s95.node 28404 (Tree49_s95.leaf 28403 5) (Tree49_s95.node 28406 (Tree49_s95.leaf 28404 5) (Tree49_s95.leaf 28406 5))))) (Tree49_s95.node 28411 (Tree49_s95.node 28409 (Tree49_s95.node 28408 (Tree49_s95.leaf 28407 5) (Tree49_s95.leaf 28408 5)) (Tree49_s95.node 28410 (Tree49_s95.leaf 28409 5) (Tree49_s95.leaf 28410 5))) (Tree49_s95.node 28413 (Tree49_s95.node 28412 (Tree49_s95.leaf 28411 6) (Tree49_s95.leaf 28412 6)) (Tree49_s95.node 28414 (Tree49_s95.leaf 28413 6) (Tree49_s95.node 28415 (Tree49_s95.leaf 28414 6) (Tree49_s95.leaf 28415 7)))))) (Tree49_s95.node 28462 (Tree49_s95.node 28455 (Tree49_s95.node 28447 (Tree49_s95.node 28443 (Tree49_s95.leaf 28442 5) (Tree49_s95.leaf 28443 4)) (Tree49_s95.node 28454 (Tree49_s95.leaf 28447 4) (Tree49_s95.leaf 28454 5))) (Tree49_s95.node 28458 (Tree49_s95.node 28457 (Tree49_s95.leaf 28455 4) (Tree49_s95.leaf 28457 5)) (Tree49_s95.node 28459 (Tree49_s95.leaf 28458 5) (Tree49_s95.node 28461 (Tree49_s95.leaf 28459 4) (Tree49_s95.leaf 28461 4))))) (Tree49_s95.node 28478 (Tree49_s95.node 28474 (Tree49_s95.node 28471 (Tree49_s95.leaf 28462 4) (Tree49_s95.leaf 28471 4)) (Tree49_s95.node 28477 (Tree49_s95.leaf 28474 4) (Tree49_s95.leaf 28477 4))) (Tree49_s95.node 28490 (Tree49_s95.node 28479 (Tree49_s95.leaf 28478 4) (Tree49_s95.leaf 28479 5)) (Tree49_s95.node 28491 (Tree49_s95.leaf 28490 5) (Tree49_s95.node 28495 (Tree49_s95.leaf 28491 4) (Tree49_s95.leaf 28495 4))))))) (Tree49_s95.node 28558 (Tree49_s95.node 28540 (Tree49_s95.node 28523 (Tree49_s95.node 28520 (Tree49_s95.node 28515 (Tree49_s95.leaf 28514 5) (Tree49_s95.leaf 28515 4)) (Tree49_s95.node 28522 (Tree49_s95.leaf 28520 5) (Tree49_s95.leaf 28522 5))) (Tree49_s95.node 28526 (Tree49_s95.node 28524 (Tree49_s95.leaf 28523 4) (Tree49_s95.leaf 28524 4)) (Tree49_s95.node 28531 (Tree49_s95.leaf 28526 4) (Tree49_s95.node 28538 (Tree49_s95.leaf 28531 4) (Tree49_s95.leaf 28538 4))))) (Tree49_s95.node 28551 (Tree49_s95.node 28543 (Tree49_s95.node 28542 (Tree49_s95.leaf 28540 4) (Tree49_s95.leaf 28542 4)) (Tree49_s95.node 28550 (Tree49_s95.leaf 28543 5) (Tree49_s95.leaf 28550 4))) (Tree49_s95.node 28554 (Tree49_s95.node 28553 (Tree49_s95.leaf 28551 4) (Tree49_s95.leaf 28553 4)) (Tree49_s95.node 28555 (Tree49_s95.leaf 28554 5) (Tree49_s95.node 28557 (Tree49_s95.leaf 28555 4) (Tree49_s95.leaf 28557 4)))))) (Tree49_s95.node 28575 (Tree49_s95.node 28568 (Tree49_s95.node 28562 (Tree49_s95.node 28559 (Tree49_s95.leaf 28558 4) (Tree49_s95.leaf 28559 5)) (Tree49_s95.node 28563 (Tree49_s95.leaf 28562 4) (Tree49_s95.leaf 28563 4))) (Tree49_s95.node 28571 (Tree49_s95.node 28570 (Tree49_s95.leaf 28568 4) (Tree49_s95.leaf 28570 5)) (Tree49_s95.node 28572 (Tree49_s95.leaf 28571 4) (Tree49_s95.node 28574 (Tree49_s95.leaf 28572 4) (Tree49_s95.leaf 28574 4))))) (Tree49_s95.node 28582 (Tree49_s95.node 28578 (Tree49_s95.node 28577 (Tree49_s95.leaf 28575 5) (Tree49_s95.leaf 28577 4)) (Tree49_s95.node 28579 (Tree49_s95.leaf 28578 5) (Tree49_s95.node 28580 (Tree49_s95.leaf 28579 5) (Tree49_s95.leaf 28580 4)))) (Tree49_s95.node 28584 (Tree49_s95.node 28583 (Tree49_s95.leaf 28582 5) (Tree49_s95.leaf 28583 5)) (Tree49_s95.node 28585 (Tree49_s95.leaf 28584 5) (Tree49_s95.node 28586 (Tree49_s95.leaf 28585 5) (Tree49_s95.leaf 28586 5)))))))))
+def tree49_27_s95 : Tree49_s95 :=
+  (Tree49_s95.node 34814 (Tree49_s95.node 28637 (Tree49_s95.node 28607 (Tree49_s95.node 28598 (Tree49_s95.node 28591 (Tree49_s95.node 28589 (Tree49_s95.node 28588 (Tree49_s95.leaf 28587 6) (Tree49_s95.leaf 28588 5)) (Tree49_s95.node 28590 (Tree49_s95.leaf 28589 5) (Tree49_s95.leaf 28590 6))) (Tree49_s95.node 28594 (Tree49_s95.node 28593 (Tree49_s95.leaf 28591 6) (Tree49_s95.leaf 28593 4)) (Tree49_s95.node 28595 (Tree49_s95.leaf 28594 5) (Tree49_s95.node 28596 (Tree49_s95.leaf 28595 5) (Tree49_s95.leaf 28596 4))))) (Tree49_s95.node 28602 (Tree49_s95.node 28600 (Tree49_s95.node 28599 (Tree49_s95.leaf 28598 5) (Tree49_s95.leaf 28599 5)) (Tree49_s95.node 28601 (Tree49_s95.leaf 28600 5) (Tree49_s95.leaf 28601 5))) (Tree49_s95.node 28604 (Tree49_s95.node 28603 (Tree49_s95.leaf 28602 6) (Tree49_s95.leaf 28603 6)) (Tree49_s95.node 28605 (Tree49_s95.leaf 28604 5) (Tree49_s95.node 28606 (Tree49_s95.leaf 28605 5) (Tree49_s95.leaf 28606 6)))))) (Tree49_s95.node 28622 (Tree49_s95.node 28617 (Tree49_s95.node 28615 (Tree49_s95.node 28614 (Tree49_s95.leaf 28607 6) (Tree49_s95.leaf 28614 5)) (Tree49_s95.node 28616 (Tree49_s95.leaf 28615 5) (Tree49_s95.leaf 28616 5))) (Tree49_s95.node 28619 (Tree49_s95.node 28618 (Tree49_s95.leaf 28617 5) (Tree49_s95.leaf 28618 6)) (Tree49_s95.node 28620 (Tree49_s95.leaf 28619 5) (Tree49_s95.node 28621 (Tree49_s95.leaf 28620 5) (Tree49_s95.leaf 28621 5))))) (Tree49_s95.node 28632 (Tree49_s95.node 28626 (Tree49_s95.node 28623 (Tree49_s95.leaf 28622 5) (Tree49_s95.leaf 28623 6)) (Tree49_s95.node 28627 (Tree49_s95.leaf 28626 5) (Tree49_s95.leaf 28627 5))) (Tree49_s95.node 28634 (Tree49_s95.node 28633 (Tree49_s95.leaf 28632 5) (Tree49_s95.leaf 28633 5)) (Tree49_s95.node 28635 (Tree49_s95.leaf 28634 6) (Tree49_s95.node 28636 (Tree49_s95.leaf 28635 5) (Tree49_s95.leaf 28636 5))))))) (Tree49_s95.node 28655 (Tree49_s95.node 28646 (Tree49_s95.node 28641 (Tree49_s95.node 28639 (Tree49_s95.node 28638 (Tree49_s95.leaf 28637 5) (Tree49_s95.leaf 28638 5)) (Tree49_s95.node 28640 (Tree49_s95.leaf 28639 6) (Tree49_s95.leaf 28640 5))) (Tree49_s95.node 28643 (Tree49_s95.node 28642 (Tree49_s95.leaf 28641 5) (Tree49_s95.leaf 28642 6)) (Tree49_s95.node 28644 (Tree49_s95.leaf 28643 6) (Tree49_s95.node 28645 (Tree49_s95.leaf 28644 5) (Tree49_s95.leaf 28645 5))))) (Tree49_s95.node 28650 (Tree49_s95.node 28648 (Tree49_s95.node 28647 (Tree49_s95.leaf 28646 6) (Tree49_s95.leaf 28647 6)) (Tree49_s95.node 28649 (Tree49_s95.leaf 28648 6) (Tree49_s95.leaf 28649 6))) (Tree49_s95.node 28652 (Tree49_s95.node 28651 (Tree49_s95.leaf 28650 6) (Tree49_s95.leaf 28651 7)) (Tree49_s95.node 28653 (Tree49_s95.leaf 28652 6) (Tree49_s95.node 28654 (Tree49_s95.leaf 28653 6) (Tree49_s95.leaf 28654 7)))))) (Tree49_s95.node 28664 (Tree49_s95.node 28659 (Tree49_s95.node 28657 (Tree49_s95.node 28656 (Tree49_s95.leaf 28655 7) (Tree49_s95.leaf 28656 5)) (Tree49_s95.node 28658 (Tree49_s95.leaf 28657 5) (Tree49_s95.leaf 28658 6))) (Tree49_s95.node 28661 (Tree49_s95.node 28660 (Tree49_s95.leaf 28659 6) (Tree49_s95.leaf 28660 5)) (Tree49_s95.node 28662 (Tree49_s95.leaf 28661 5) (Tree49_s95.node 28663 (Tree49_s95.leaf 28662 6) (Tree49_s95.leaf 28663 6))))) (Tree49_s95.node 28668 (Tree49_s95.node 28666 (Tree49_s95.node 28665 (Tree49_s95.leaf 28664 6) (Tree49_s95.leaf 28665 6)) (Tree49_s95.node 28667 (Tree49_s95.leaf 28666 7) (Tree49_s95.leaf 28667 7))) (Tree49_s95.node 28670 (Tree49_s95.node 28669 (Tree49_s95.leaf 28668 6) (Tree49_s95.leaf 28669 6)) (Tree49_s95.node 28671 (Tree49_s95.leaf 28670 6) (Tree49_s95.node 34813 (Tree49_s95.leaf 28671 5) (Tree49_s95.leaf 34813 4)))))))) (Tree49_s95.node 37870 (Tree49_s95.node 36854 (Tree49_s95.node 36351 (Tree49_s95.node 35833 (Tree49_s95.node 35583 (Tree49_s95.node 34815 (Tree49_s95.leaf 34814 4) (Tree49_s95.leaf 34815 5)) (Tree49_s95.node 35830 (Tree49_s95.leaf 35583 4) (Tree49_s95.leaf 35830 4))) (Tree49_s95.node 35837 (Tree49_s95.node 35836 (Tree49_s95.leaf 35833 4) (Tree49_s95.leaf 35836 5)) (Tree49_s95.node 35838 (Tree49_s95.leaf 35837 5) (Tree49_s95.node 35839 (Tree49_s95.leaf 35838 5) (Tree49_s95.leaf 35839 6))))) (Tree49_s95.node 36799 (Tree49_s95.node 36606 (Tree49_s95.node 36605 (Tree49_s95.leaf 36351 4) (Tree49_s95.leaf 36605 4)) (Tree49_s95.node 36607 (Tree49_s95.leaf 36606 4) (Tree49_s95.leaf 36607 5))) (Tree49_s95.node 36845 (Tree49_s95.node 36831 (Tree49_s95.leaf 36799 4) (Tree49_s95.leaf 36831 4)) (Tree49_s95.node 36846 (Tree49_s95.leaf 36845 4) (Tree49_s95.node 36847 (Tree49_s95.leaf 36846 4) (Tree49_s95.leaf 36847 5)))))) (Tree49_s95.node 37375 (Tree49_s95.node 36859 (Tree49_s95.node 36857 (Tree49_s95.node 36855 (Tree49_s95.leaf 36854 4) (Tree49_s95.leaf 36855 4)) (Tree49_s95.node 36858 (Tree49_s95.leaf 36857 4) (Tree49_s95.leaf 36858 4))) (Tree49_s95.node 36862 (Tree49_s95.node 36861 (Tree49_s95.leaf 36859 5) (Tree49_s95.leaf 36861 4)) (Tree49_s95.node 36863 (Tree49_s95.leaf 36862 5) (Tree49_s95.node 37374 (Tree49_s95.leaf 36863 5) (Tree49_s95.leaf 37374 4))))) (Tree49_s95.node 37629 (Tree49_s95.node 37625 (Tree49_s95.node 37622 (Tree49_s95.leaf 37375 5) (Tree49_s95.leaf 37622 4)) (Tree49_s95.node 37628 (Tree49_s95.leaf 37625 4) (Tree49_s95.leaf 37628 5))) (Tree49_s95.node 37631 (Tree49_s95.node 37630 (Tree49_s95.leaf 37629 5) (Tree49_s95.leaf 37630 5)) (Tree49_s95.node 37855 (Tree49_s95.leaf 37631 6) (Tree49_s95.node 37869 (Tree49_s95.leaf 37855 4) (Tree49_s95.leaf 37869 4))))))) (Tree49_s95.node 38141 (Tree49_s95.node 37884 (Tree49_s95.node 37879 (Tree49_s95.node 37876 (Tree49_s95.node 37871 (Tree49_s95.leaf 37870 4) (Tree49_s95.leaf 37871 5)) (Tree49_s95.node 37878 (Tree49_s95.leaf 37876 5) (Tree49_s95.leaf 37878 5))) (Tree49_s95.node 37881 (Tree49_s95.node 37880 (Tree49_s95.leaf 37879 4) (Tree49_s95.leaf 37880 5)) (Tree49_s95.node 37882 (Tree49_s95.leaf 37881 5) (Tree49_s95.node 37883 (Tree49_s95.leaf 37882 4) (Tree49_s95.leaf 37883 5))))) (Tree49_s95.node 38136 (Tree49_s95.node 37886 (Tree49_s95.node 37885 (Tree49_s95.leaf 37884 6) (Tree49_s95.leaf 37885 6)) (Tree49_s95.node 37887 (Tree49_s95.leaf 37886 6) (Tree49_s95.leaf 37887 7))) (Tree49_s95.node 38138 (Tree49_s95.node 38137 (Tree49_s95.leaf 38136 5) (Tree49_s95.leaf 38137 5)) (Tree49_s95.node 38139 (Tree49_s95.leaf 38138 4) (Tree49_s95.node 38140 (Tree49_s95.leaf 38139 4) (Tree49_s95.leaf 38140 6)))))) (Tree49_s95.node 38650 (Tree49_s95.node 38641 (Tree49_s95.node 38143 (Tree49_s95.node 38142 (Tree49_s95.leaf 38141 6) (Tree49_s95.leaf 38142 6)) (Tree49_s95.node 38399 (Tree49_s95.leaf 38143 7) (Tree49_s95.leaf 38399 8))) (Tree49_s95.node 38643 (Tree49_s95.node 38642 (Tree49_s95.leaf 38641 5) (Tree49_s95.leaf 38642 5)) (Tree49_s95.node 38648 (Tree49_s95.leaf 38643 4) (Tree49_s95.node 38649 (Tree49_s95.leaf 38648 5) (Tree49_s95.leaf 38649 5))))) (Tree49_s95.node 38655 (Tree49_s95.node 38652 (Tree49_s95.node 38651 (Tree49_s95.leaf 38650 4) (Tree49_s95.leaf 38651 4)) (Tree49_s95.node 38653 (Tree49_s95.leaf 38652 6) (Tree49_s95.node 38654 (Tree49_s95.leaf 38653 6) (Tree49_s95.leaf 38654 6)))) (Tree49_s95.node 38858 (Tree49_s95.node 38857 (Tree49_s95.leaf 38655 7) (Tree49_s95.leaf 38857 5)) (Tree49_s95.node 38859 (Tree49_s95.leaf 38858 4) (Tree49_s95.node 38860 (Tree49_s95.leaf 38859 4) (Tree49_s95.leaf 38860 5)))))))))
+def tree49_28_s95 : Tree49_s95 :=
+  (Tree49_s95.node 39930 (Tree49_s95.node 39422 (Tree49_s95.node 38900 (Tree49_s95.node 38888 (Tree49_s95.node 38878 (Tree49_s95.node 38863 (Tree49_s95.node 38862 (Tree49_s95.leaf 38861 5) (Tree49_s95.leaf 38862 5)) (Tree49_s95.node 38876 (Tree49_s95.leaf 38863 6) (Tree49_s95.leaf 38876 6))) (Tree49_s95.node 38881 (Tree49_s95.node 38879 (Tree49_s95.leaf 38878 6) (Tree49_s95.leaf 38879 7)) (Tree49_s95.node 38882 (Tree49_s95.leaf 38881 5) (Tree49_s95.node 38883 (Tree49_s95.leaf 38882 4) (Tree49_s95.leaf 38883 4))))) (Tree49_s95.node 38895 (Tree49_s95.node 38893 (Tree49_s95.node 38892 (Tree49_s95.leaf 38888 4) (Tree49_s95.leaf 38892 5)) (Tree49_s95.node 38894 (Tree49_s95.leaf 38893 5) (Tree49_s95.leaf 38894 5))) (Tree49_s95.node 38897 (Tree49_s95.node 38896 (Tree49_s95.leaf 38895 6) (Tree49_s95.leaf 38896 5)) (Tree49_s95.node 38898 (Tree49_s95.leaf 38897 6) (Tree49_s95.node 38899 (Tree49_s95.leaf 38898 6) (Tree49_s95.leaf 38899 6)))))) (Tree49_s95.node 38910 (Tree49_s95.node 38905 (Tree49_s95.node 38903 (Tree49_s95.node 38902 (Tree49_s95.leaf 38900 6) (Tree49_s95.leaf 38902 6)) (Tree49_s95.node 38904 (Tree49_s95.leaf 38903 7) (Tree49_s95.leaf 38904 6))) (Tree49_s95.node 38907 (Tree49_s95.node 38906 (Tree49_s95.leaf 38905 6) (Tree49_s95.leaf 38906 5)) (Tree49_s95.node 38908 (Tree49_s95.leaf 38907 6) (Tree49_s95.node 38909 (Tree49_s95.leaf 38908 7) (Tree49_s95.leaf 38909 7))))) (Tree49_s95.node 39164 (Tree49_s95.node 39158 (Tree49_s95.node 38911 (Tree49_s95.leaf 38910 7) (Tree49_s95.leaf 38911 8)) (Tree49_s95.node 39161 (Tree49_s95.leaf 39158 4) (Tree49_s95.leaf 39161 4))) (Tree49_s95.node 39166 (Tree49_s95.node 39165 (Tree49_s95.leaf 39164 5) (Tree49_s95.leaf 39165 5)) (Tree49_s95.node 39167 (Tree49_s95.leaf 39166 5) (Tree49_s95.node 39420 (Tree49_s95.leaf 39167 6) (Tree49_s95.leaf 39420 4))))))) (Tree49_s95.node 39905 (Tree49_s95.node 39679 (Tree49_s95.node 39674 (Tree49_s95.node 39672 (Tree49_s95.node 39423 (Tree49_s95.leaf 39422 4) (Tree49_s95.leaf 39423 5)) (Tree49_s95.node 39673 (Tree49_s95.leaf 39672 3) (Tree49_s95.leaf 39673 3))) (Tree49_s95.node 39676 (Tree49_s95.node 39675 (Tree49_s95.leaf 39674 2) (Tree49_s95.leaf 39675 2)) (Tree49_s95.node 39677 (Tree49_s95.leaf 39676 4) (Tree49_s95.node 39678 (Tree49_s95.leaf 39677 4) (Tree49_s95.leaf 39678 4))))) (Tree49_s95.node 39886 (Tree49_s95.node 39881 (Tree49_s95.node 39878 (Tree49_s95.leaf 39679 5) (Tree49_s95.leaf 39878 4)) (Tree49_s95.node 39885 (Tree49_s95.leaf 39881 4) (Tree49_s95.leaf 39885 4))) (Tree49_s95.node 39890 (Tree49_s95.node 39887 (Tree49_s95.leaf 39886 4) (Tree49_s95.leaf 39887 5)) (Tree49_s95.node 39896 (Tree49_s95.leaf 39890 4) (Tree49_s95.node 39903 (Tree49_s95.leaf 39896 4) (Tree49_s95.leaf 39903 4)))))) (Tree49_s95.node 39919 (Tree49_s95.node 39914 (Tree49_s95.node 39912 (Tree49_s95.node 39908 (Tree49_s95.leaf 39905 4) (Tree49_s95.leaf 39908 4)) (Tree49_s95.node 39913 (Tree49_s95.leaf 39912 3) (Tree49_s95.leaf 39913 3))) (Tree49_s95.node 39916 (Tree49_s95.node 39915 (Tree49_s95.leaf 39914 2) (Tree49_s95.leaf 39915 2)) (Tree49_s95.node 39917 (Tree49_s95.leaf 39916 3) (Tree49_s95.node 39918 (Tree49_s95.leaf 39917 3) (Tree49_s95.leaf 39918 3))))) (Tree49_s95.node 39924 (Tree49_s95.node 39922 (Tree49_s95.node 39921 (Tree49_s95.leaf 39919 4) (Tree49_s95.leaf 39921 5)) (Tree49_s95.node 39923 (Tree49_s95.leaf 39922 5) (Tree49_s95.leaf 39923 5))) (Tree49_s95.node 39927 (Tree49_s95.node 39926 (Tree49_s95.leaf 39924 5) (Tree49_s95.leaf 39926 5)) (Tree49_s95.node 39928 (Tree49_s95.leaf 39927 4) (Tree49_s95.node 39929 (Tree49_s95.leaf 39928 5) (Tree49_s95.leaf 39929 5)))))))) (Tree49_s95.node 40690 (Tree49_s95.node 40430 (Tree49_s95.node 40187 (Tree49_s95.node 39934 (Tree49_s95.node 39932 (Tree49_s95.node 39931 (Tree49_s95.leaf 39930 4) (Tree49_s95.leaf 39931 4)) (Tree49_s95.node 39933 (Tree49_s95.leaf 39932 6) (Tree49_s95.leaf 39933 6))) (Tree49_s95.node 40175 (Tree49_s95.node 39935 (Tree49_s95.leaf 39934 6) (Tree49_s95.leaf 39935 7)) (Tree49_s95.node 40182 (Tree49_s95.leaf 40175 4) (Tree49_s95.node 40185 (Tree49_s95.leaf 40182 4) (Tree49_s95.leaf 40185 4))))) (Tree49_s95.node 40191 (Tree49_s95.node 40189 (Tree49_s95.node 40188 (Tree49_s95.leaf 40187 4) (Tree49_s95.leaf 40188 5)) (Tree49_s95.node 40190 (Tree49_s95.leaf 40189 5) (Tree49_s95.leaf 40190 5))) (Tree49_s95.node 40399 (Tree49_s95.node 40398 (Tree49_s95.leaf 40191 6) (Tree49_s95.leaf 40398 4)) (Tree49_s95.node 40415 (Tree49_s95.leaf 40399 5) (Tree49_s95.node 40428 (Tree49_s95.leaf 40415 6) (Tree49_s95.leaf 40428 4)))))) (Tree49_s95.node 40443 (Tree49_s95.node 40435 (Tree49_s95.node 40433 (Tree49_s95.node 40431 (Tree49_s95.leaf 40430 4) (Tree49_s95.leaf 40431 5)) (Tree49_s95.node 40434 (Tree49_s95.leaf 40433 5) (Tree49_s95.leaf 40434 5))) (Tree49_s95.node 40440 (Tree49_s95.node 40439 (Tree49_s95.leaf 40435 5) (Tree49_s95.leaf 40439 6)) (Tree49_s95.node 40441 (Tree49_s95.leaf 40440 5) (Tree49_s95.node 40442 (Tree49_s95.leaf 40441 5) (Tree49_s95.leaf 40442 4))))) (Tree49_s95.node 40447 (Tree49_s95.node 40445 (Tree49_s95.node 40444 (Tree49_s95.leaf 40443 5) (Tree49_s95.leaf 40444 6)) (Tree49_s95.node 40446 (Tree49_s95.leaf 40445 6) (Tree49_s95.leaf 40446 6))) (Tree49_s95.node 40686 (Tree49_s95.node 40655 (Tree49_s95.leaf 40447 7) (Tree49_s95.leaf 40655 4)) (Tree49_s95.node 40687 (Tree49_s95.leaf 40686 2) (Tree49_s95.node 40689 (Tree49_s95.leaf 40687 3) (Tree49_s95.leaf 40689 4))))))) (Tree49_s95.node 40751 (Tree49_s95.node 40701 (Tree49_s95.node 40696 (Tree49_s95.node 40692 (Tree49_s95.node 40691 (Tree49_s95.leaf 40690 4) (Tree49_s95.leaf 40691 4)) (Tree49_s95.node 40694 (Tree49_s95.leaf 40692 4) (Tree49_s95.leaf 40694 4))) (Tree49_s95.node 40698 (Tree49_s95.node 40697 (Tree49_s95.leaf 40696 4) (Tree49_s95.leaf 40697 4)) (Tree49_s95.node 40699 (Tree49_s95.leaf 40698 3) (Tree49_s95.node 40700 (Tree49_s95.leaf 40699 3) (Tree49_s95.leaf 40700 5))))) (Tree49_s95.node 40730 (Tree49_s95.node 40703 (Tree49_s95.node 40702 (Tree49_s95.leaf 40701 5) (Tree49_s95.leaf 40702 5)) (Tree49_s95.node 40729 (Tree49_s95.leaf 40703 6) (Tree49_s95.leaf 40729 5))) (Tree49_s95.node 40741 (Tree49_s95.node 40731 (Tree49_s95.leaf 40730 4) (Tree49_s95.leaf 40731 4)) (Tree49_s95.node 40742 (Tree49_s95.leaf 40741 5) (Tree49_s95.node 40743 (Tree49_s95.leaf 40742 4) (Tree49_s95.leaf 40743 4)))))) (Tree49_s95.node 40814 (Tree49_s95.node 40767 (Tree49_s95.node 40765 (Tree49_s95.node 40763 (Tree49_s95.leaf 40751 4) (Tree49_s95.leaf 40763 4)) (Tree49_s95.node 40766 (Tree49_s95.leaf 40765 4) (Tree49_s95.leaf 40766 4))) (Tree49_s95.node 40783 (Tree49_s95.node 40782 (Tree49_s95.leaf 40767 5) (Tree49_s95.leaf 40782 4)) (Tree49_s95.node 40799 (Tree49_s95.leaf 40783 5) (Tree49_s95.node 40812 (Tree49_s95.leaf 40799 6) (Tree49_s95.leaf 40812 4))))) (Tree49_s95.node 40823 (Tree49_s95.node 40817 (Tree49_s95.node 40815 (Tree49_s95.leaf 40814 4) (Tree49_s95.leaf 40815 5)) (Tree49_s95.node 40818 (Tree49_s95.leaf 40817 5) (Tree49_s95.node 40819 (Tree49_s95.leaf 40818 4) (Tree49_s95.leaf 40819 5)))) (Tree49_s95.node 40825 (Tree49_s95.node 40824 (Tree49_s95.leaf 40823 6) (Tree49_s95.leaf 40824 4)) (Tree49_s95.node 40826 (Tree49_s95.leaf 40825 5) (Tree49_s95.node 40827 (Tree49_s95.leaf 40826 4) (Tree49_s95.leaf 40827 5)))))))))
+def tree49_29_s95 : Tree49_s95 :=
+  (Tree49_s95.node 40953 (Tree49_s95.node 40915 (Tree49_s95.node 40892 (Tree49_s95.node 40850 (Tree49_s95.node 40837 (Tree49_s95.node 40830 (Tree49_s95.node 40829 (Tree49_s95.leaf 40828 5) (Tree49_s95.leaf 40829 6)) (Tree49_s95.node 40831 (Tree49_s95.leaf 40830 5) (Tree49_s95.leaf 40831 6))) (Tree49_s95.node 40839 (Tree49_s95.node 40838 (Tree49_s95.leaf 40837 5) (Tree49_s95.leaf 40838 4)) (Tree49_s95.node 40847 (Tree49_s95.leaf 40839 4) (Tree49_s95.node 40849 (Tree49_s95.leaf 40847 4) (Tree49_s95.leaf 40849 5))))) (Tree49_s95.node 40883 (Tree49_s95.node 40878 (Tree49_s95.node 40851 (Tree49_s95.leaf 40850 4) (Tree49_s95.leaf 40851 4)) (Tree49_s95.node 40879 (Tree49_s95.leaf 40878 2) (Tree49_s95.leaf 40879 3))) (Tree49_s95.node 40889 (Tree49_s95.node 40888 (Tree49_s95.leaf 40883 4) (Tree49_s95.leaf 40888 3)) (Tree49_s95.node 40890 (Tree49_s95.leaf 40889 3) (Tree49_s95.node 40891 (Tree49_s95.leaf 40890 2) (Tree49_s95.leaf 40891 3)))))) (Tree49_s95.node 40906 (Tree49_s95.node 40900 (Tree49_s95.node 40894 (Tree49_s95.node 40893 (Tree49_s95.leaf 40892 4) (Tree49_s95.leaf 40893 4)) (Tree49_s95.node 40895 (Tree49_s95.leaf 40894 4) (Tree49_s95.leaf 40895 5))) (Tree49_s95.node 40902 (Tree49_s95.node 40901 (Tree49_s95.leaf 40900 5) (Tree49_s95.leaf 40901 6)) (Tree49_s95.node 40903 (Tree49_s95.leaf 40902 5) (Tree49_s95.node 40905 (Tree49_s95.leaf 40903 5) (Tree49_s95.leaf 40905 5))))) (Tree49_s95.node 40910 (Tree49_s95.node 40908 (Tree49_s95.node 40907 (Tree49_s95.leaf 40906 4) (Tree49_s95.leaf 40907 5)) (Tree49_s95.node 40909 (Tree49_s95.leaf 40908 5) (Tree49_s95.leaf 40909 5))) (Tree49_s95.node 40912 (Tree49_s95.node 40911 (Tree49_s95.leaf 40910 5) (Tree49_s95.leaf 40911 6)) (Tree49_s95.node 40913 (Tree49_s95.leaf 40912 5) (Tree49_s95.node 40914 (Tree49_s95.leaf 40913 6) (Tree49_s95.leaf 40914 5))))))) (Tree49_s95.node 40935 (Tree49_s95.node 40925 (Tree49_s95.node 40920 (Tree49_s95.node 40918 (Tree49_s95.node 40916 (Tree49_s95.leaf 40915 6) (Tree49_s95.leaf 40916 6)) (Tree49_s95.node 40919 (Tree49_s95.leaf 40918 6) (Tree49_s95.leaf 40919 7))) (Tree49_s95.node 40922 (Tree49_s95.node 40921 (Tree49_s95.leaf 40920 5) (Tree49_s95.leaf 40921 6)) (Tree49_s95.node 40923 (Tree49_s95.leaf 40922 5) (Tree49_s95.node 40924 (Tree49_s95.leaf 40923 6) (Tree49_s95.leaf 40924 6))))) (Tree49_s95.node 40930 (Tree49_s95.node 40927 (Tree49_s95.node 40926 (Tree49_s95.leaf 40925 7) (Tree49_s95.leaf 40926 6)) (Tree49_s95.node 40929 (Tree49_s95.leaf 40927 7) (Tree49_s95.leaf 40929 5))) (Tree49_s95.node 40932 (Tree49_s95.node 40931 (Tree49_s95.leaf 40930 4) (Tree49_s95.leaf 40931 5)) (Tree49_s95.node 40933 (Tree49_s95.leaf 40932 5) (Tree49_s95.node 40934 (Tree49_s95.leaf 40933 6) (Tree49_s95.leaf 40934 5)))))) (Tree49_s95.node 40944 (Tree49_s95.node 40939 (Tree49_s95.node 40937 (Tree49_s95.node 40936 (Tree49_s95.leaf 40935 5) (Tree49_s95.leaf 40936 4)) (Tree49_s95.node 40938 (Tree49_s95.leaf 40937 4) (Tree49_s95.leaf 40938 3))) (Tree49_s95.node 40941 (Tree49_s95.node 40940 (Tree49_s95.leaf 40939 4) (Tree49_s95.leaf 40940 5)) (Tree49_s95.node 40942 (Tree49_s95.leaf 40941 5) (Tree49_s95.node 40943 (Tree49_s95.leaf 40942 5) (Tree49_s95.leaf 40943 6))))) (Tree49_s95.node 40948 (Tree49_s95.node 40946 (Tree49_s95.node 40945 (Tree49_s95.leaf 40944 5) (Tree49_s95.leaf 40945 6)) (Tree49_s95.node 40947 (Tree49_s95.leaf 40946 5) (Tree49_s95.leaf 40947 6))) (Tree49_s95.node 40950 (Tree49_s95.node 40949 (Tree49_s95.leaf 40948 6) (Tree49_s95.leaf 40949 7)) (Tree49_s95.node 40951 (Tree49_s95.leaf 40950 6) (Tree49_s95.node 40952 (Tree49_s95.leaf 40951 7) (Tree49_s95.leaf 40952 5)))))))) (Tree49_s95.node 44541 (Tree49_s95.node 43005 (Tree49_s95.node 41980 (Tree49_s95.node 40957 (Tree49_s95.node 40955 (Tree49_s95.node 40954 (Tree49_s95.leaf 40953 6) (Tree49_s95.leaf 40954 5)) (Tree49_s95.node 40956 (Tree49_s95.leaf 40955 6) (Tree49_s95.leaf 40956 6))) (Tree49_s95.node 40959 (Tree49_s95.node 40958 (Tree49_s95.leaf 40957 7) (Tree49_s95.leaf 40958 6)) (Tree49_s95.node 41974 (Tree49_s95.leaf 40959 6) (Tree49_s95.node 41977 (Tree49_s95.leaf 41974 4) (Tree49_s95.leaf 41977 4))))) (Tree49_s95.node 43000 (Tree49_s95.node 41982 (Tree49_s95.node 41981 (Tree49_s95.leaf 41980 5) (Tree49_s95.leaf 41981 5)) (Tree49_s95.node 41983 (Tree49_s95.leaf 41982 5) (Tree49_s95.leaf 41983 6))) (Tree49_s95.node 43002 (Tree49_s95.node 43001 (Tree49_s95.leaf 43000 3) (Tree49_s95.leaf 43001 3)) (Tree49_s95.node 43003 (Tree49_s95.leaf 43002 2) (Tree49_s95.node 43004 (Tree49_s95.leaf 43003 2) (Tree49_s95.leaf 43004 4)))))) (Tree49_s95.node 44027 (Tree49_s95.node 44022 (Tree49_s95.node 43007 (Tree49_s95.node 43006 (Tree49_s95.leaf 43005 4) (Tree49_s95.leaf 43006 4)) (Tree49_s95.node 44020 (Tree49_s95.leaf 43007 5) (Tree49_s95.leaf 44020 3))) (Tree49_s95.node 44024 (Tree49_s95.node 44023 (Tree49_s95.leaf 44022 3) (Tree49_s95.leaf 44023 2)) (Tree49_s95.node 44025 (Tree49_s95.leaf 44024 3) (Tree49_s95.node 44026 (Tree49_s95.leaf 44025 3) (Tree49_s95.leaf 44026 2))))) (Tree49_s95.node 44031 (Tree49_s95.node 44029 (Tree49_s95.node 44028 (Tree49_s95.leaf 44027 2) (Tree49_s95.leaf 44028 4)) (Tree49_s95.node 44030 (Tree49_s95.leaf 44029 4) (Tree49_s95.leaf 44030 4))) (Tree49_s95.node 44286 (Tree49_s95.node 44285 (Tree49_s95.leaf 44031 5) (Tree49_s95.leaf 44285 4)) (Tree49_s95.node 44287 (Tree49_s95.leaf 44286 4) (Tree49_s95.node 44540 (Tree49_s95.leaf 44287 5) (Tree49_s95.leaf 44540 3))))))) (Tree49_s95.node 45016 (Tree49_s95.node 44863 (Tree49_s95.node 44793 (Tree49_s95.node 44543 (Tree49_s95.node 44542 (Tree49_s95.leaf 44541 3) (Tree49_s95.leaf 44542 3)) (Tree49_s95.node 44790 (Tree49_s95.leaf 44543 4) (Tree49_s95.leaf 44790 2))) (Tree49_s95.node 44797 (Tree49_s95.node 44796 (Tree49_s95.leaf 44793 2) (Tree49_s95.leaf 44796 3)) (Tree49_s95.node 44798 (Tree49_s95.leaf 44797 3) (Tree49_s95.node 44799 (Tree49_s95.leaf 44798 3) (Tree49_s95.leaf 44799 4))))) (Tree49_s95.node 44990 (Tree49_s95.node 44927 (Tree49_s95.node 44926 (Tree49_s95.leaf 44863 4) (Tree49_s95.leaf 44926 2)) (Tree49_s95.node 44989 (Tree49_s95.leaf 44927 3) (Tree49_s95.leaf 44989 2))) (Tree49_s95.node 45005 (Tree49_s95.node 44991 (Tree49_s95.leaf 44990 2) (Tree49_s95.leaf 44991 3)) (Tree49_s95.node 45006 (Tree49_s95.leaf 45005 4) (Tree49_s95.node 45007 (Tree49_s95.leaf 45006 4) (Tree49_s95.leaf 45007 5)))))) (Tree49_s95.node 45031 (Tree49_s95.node 45021 (Tree49_s95.node 45019 (Tree49_s95.node 45018 (Tree49_s95.leaf 45016 3) (Tree49_s95.leaf 45018 2)) (Tree49_s95.node 45020 (Tree49_s95.leaf 45019 2) (Tree49_s95.leaf 45020 3))) (Tree49_s95.node 45023 (Tree49_s95.node 45022 (Tree49_s95.leaf 45021 3) (Tree49_s95.leaf 45022 3)) (Tree49_s95.node 45028 (Tree49_s95.leaf 45023 4) (Tree49_s95.node 45030 (Tree49_s95.leaf 45028 3) (Tree49_s95.leaf 45030 2))))) (Tree49_s95.node 45039 (Tree49_s95.node 45036 (Tree49_s95.node 45033 (Tree49_s95.leaf 45031 2) (Tree49_s95.leaf 45033 2)) (Tree49_s95.node 45037 (Tree49_s95.leaf 45036 3) (Tree49_s95.node 45038 (Tree49_s95.leaf 45037 3) (Tree49_s95.leaf 45038 3)))) (Tree49_s95.node 45042 (Tree49_s95.node 45041 (Tree49_s95.leaf 45039 4) (Tree49_s95.leaf 45041 4)) (Tree49_s95.node 45043 (Tree49_s95.leaf 45042 4) (Tree49_s95.node 45044 (Tree49_s95.leaf 45043 5) (Tree49_s95.leaf 45044 4)))))))))
+def tree49_30_s95 : Tree49_s95 :=
+  (Tree49_s95.node 48462 (Tree49_s95.node 46835 (Tree49_s95.node 46572 (Tree49_s95.node 45054 (Tree49_s95.node 45049 (Tree49_s95.node 45047 (Tree49_s95.node 45046 (Tree49_s95.leaf 45045 3) (Tree49_s95.leaf 45046 3)) (Tree49_s95.node 45048 (Tree49_s95.leaf 45047 4) (Tree49_s95.leaf 45048 4))) (Tree49_s95.node 45051 (Tree49_s95.node 45050 (Tree49_s95.leaf 45049 3) (Tree49_s95.leaf 45050 3)) (Tree49_s95.node 45052 (Tree49_s95.leaf 45051 4) (Tree49_s95.node 45053 (Tree49_s95.leaf 45052 5) (Tree49_s95.leaf 45053 4))))) (Tree49_s95.node 46334 (Tree49_s95.node 46319 (Tree49_s95.node 45055 (Tree49_s95.leaf 45054 4) (Tree49_s95.leaf 45055 5)) (Tree49_s95.node 46331 (Tree49_s95.leaf 46319 4) (Tree49_s95.leaf 46331 4))) (Tree49_s95.node 46542 (Tree49_s95.node 46335 (Tree49_s95.leaf 46334 4) (Tree49_s95.leaf 46335 4)) (Tree49_s95.node 46543 (Tree49_s95.leaf 46542 4) (Tree49_s95.node 46559 (Tree49_s95.leaf 46543 5) (Tree49_s95.leaf 46559 6)))))) (Tree49_s95.node 46586 (Tree49_s95.node 46578 (Tree49_s95.node 46575 (Tree49_s95.node 46574 (Tree49_s95.leaf 46572 4) (Tree49_s95.leaf 46574 4)) (Tree49_s95.node 46577 (Tree49_s95.leaf 46575 5) (Tree49_s95.leaf 46577 5))) (Tree49_s95.node 46583 (Tree49_s95.node 46579 (Tree49_s95.leaf 46578 4) (Tree49_s95.leaf 46579 5)) (Tree49_s95.node 46584 (Tree49_s95.leaf 46583 6) (Tree49_s95.node 46585 (Tree49_s95.leaf 46584 4) (Tree49_s95.leaf 46585 5))))) (Tree49_s95.node 46590 (Tree49_s95.node 46588 (Tree49_s95.node 46587 (Tree49_s95.leaf 46586 4) (Tree49_s95.leaf 46587 5)) (Tree49_s95.node 46589 (Tree49_s95.leaf 46588 5) (Tree49_s95.leaf 46589 6))) (Tree49_s95.node 46799 (Tree49_s95.node 46591 (Tree49_s95.leaf 46590 5) (Tree49_s95.leaf 46591 5)) (Tree49_s95.node 46830 (Tree49_s95.leaf 46799 4) (Tree49_s95.node 46831 (Tree49_s95.leaf 46830 2) (Tree49_s95.leaf 46831 3))))))) (Tree49_s95.node 47100 (Tree49_s95.node 47038 (Tree49_s95.node 46844 (Tree49_s95.node 46842 (Tree49_s95.node 46840 (Tree49_s95.leaf 46835 4) (Tree49_s95.leaf 46840 3)) (Tree49_s95.node 46843 (Tree49_s95.leaf 46842 2) (Tree49_s95.leaf 46843 3))) (Tree49_s95.node 46846 (Tree49_s95.node 46845 (Tree49_s95.leaf 46844 4) (Tree49_s95.leaf 46845 3)) (Tree49_s95.node 46847 (Tree49_s95.leaf 46846 3) (Tree49_s95.node 46975 (Tree49_s95.leaf 46847 4) (Tree49_s95.leaf 46975 4))))) (Tree49_s95.node 47087 (Tree49_s95.node 47071 (Tree49_s95.node 47039 (Tree49_s95.leaf 47038 2) (Tree49_s95.leaf 47039 3)) (Tree49_s95.node 47086 (Tree49_s95.leaf 47071 4) (Tree49_s95.leaf 47086 2))) (Tree49_s95.node 47097 (Tree49_s95.node 47095 (Tree49_s95.leaf 47087 3) (Tree49_s95.leaf 47095 4)) (Tree49_s95.node 47098 (Tree49_s95.leaf 47097 3) (Tree49_s95.node 47099 (Tree49_s95.leaf 47098 2) (Tree49_s95.leaf 47099 3)))))) (Tree49_s95.node 48216 (Tree49_s95.node 48127 (Tree49_s95.node 47102 (Tree49_s95.node 47101 (Tree49_s95.leaf 47100 3) (Tree49_s95.leaf 47101 4)) (Tree49_s95.node 47103 (Tree49_s95.leaf 47102 3) (Tree49_s95.leaf 47103 3))) (Tree49_s95.node 48213 (Tree49_s95.node 48212 (Tree49_s95.leaf 48127 2) (Tree49_s95.leaf 48212 6)) (Tree49_s95.node 48214 (Tree49_s95.leaf 48213 7) (Tree49_s95.node 48215 (Tree49_s95.leaf 48214 6) (Tree49_s95.leaf 48215 6))))) (Tree49_s95.node 48222 (Tree49_s95.node 48219 (Tree49_s95.node 48218 (Tree49_s95.leaf 48216 5) (Tree49_s95.leaf 48218 4)) (Tree49_s95.node 48220 (Tree49_s95.leaf 48219 5) (Tree49_s95.leaf 48220 5))) (Tree49_s95.node 48431 (Tree49_s95.node 48223 (Tree49_s95.leaf 48222 5) (Tree49_s95.leaf 48223 4)) (Tree49_s95.node 48443 (Tree49_s95.leaf 48431 4) (Tree49_s95.node 48446 (Tree49_s95.leaf 48443 4) (Tree49_s95.leaf 48446 4)))))))) (Tree49_s95.node 48595 (Tree49_s95.node 48507 (Tree49_s95.node 48495 (Tree49_s95.node 48478 (Tree49_s95.node 48476 (Tree49_s95.node 48463 (Tree49_s95.leaf 48462 5) (Tree49_s95.leaf 48463 5)) (Tree49_s95.node 48477 (Tree49_s95.leaf 48476 6) (Tree49_s95.leaf 48477 7))) (Tree49_s95.node 48488 (Tree49_s95.node 48479 (Tree49_s95.leaf 48478 6) (Tree49_s95.leaf 48479 6)) (Tree49_s95.node 48492 (Tree49_s95.leaf 48488 4) (Tree49_s95.node 48494 (Tree49_s95.leaf 48492 5) (Tree49_s95.leaf 48494 4))))) (Tree49_s95.node 48501 (Tree49_s95.node 48499 (Tree49_s95.node 48498 (Tree49_s95.leaf 48495 5) (Tree49_s95.leaf 48498 5)) (Tree49_s95.node 48500 (Tree49_s95.leaf 48499 5) (Tree49_s95.leaf 48500 6))) (Tree49_s95.node 48503 (Tree49_s95.node 48502 (Tree49_s95.leaf 48501 7) (Tree49_s95.leaf 48502 6)) (Tree49_s95.node 48504 (Tree49_s95.leaf 48503 6) (Tree49_s95.node 48506 (Tree49_s95.leaf 48504 5) (Tree49_s95.leaf 48506 4)))))) (Tree49_s95.node 48570 (Tree49_s95.node 48527 (Tree49_s95.node 48510 (Tree49_s95.node 48508 (Tree49_s95.leaf 48507 5) (Tree49_s95.leaf 48508 5)) (Tree49_s95.node 48511 (Tree49_s95.leaf 48510 5) (Tree49_s95.leaf 48511 4))) (Tree49_s95.node 48559 (Tree49_s95.node 48558 (Tree49_s95.leaf 48527 4) (Tree49_s95.leaf 48558 2)) (Tree49_s95.node 48563 (Tree49_s95.leaf 48559 3) (Tree49_s95.node 48568 (Tree49_s95.leaf 48563 4) (Tree49_s95.leaf 48568 3))))) (Tree49_s95.node 48574 (Tree49_s95.node 48572 (Tree49_s95.node 48571 (Tree49_s95.leaf 48570 2) (Tree49_s95.leaf 48571 3)) (Tree49_s95.node 48573 (Tree49_s95.leaf 48572 4) (Tree49_s95.leaf 48573 3))) (Tree49_s95.node 48587 (Tree49_s95.node 48575 (Tree49_s95.leaf 48574 3) (Tree49_s95.leaf 48575 3)) (Tree49_s95.node 48590 (Tree49_s95.leaf 48587 4) (Tree49_s95.node 48594 (Tree49_s95.leaf 48590 4) (Tree49_s95.leaf 48594 5))))))) (Tree49_s95.node 48623 (Tree49_s95.node 48606 (Tree49_s95.node 48599 (Tree49_s95.node 48597 (Tree49_s95.node 48596 (Tree49_s95.leaf 48595 5) (Tree49_s95.leaf 48596 6)) (Tree49_s95.node 48598 (Tree49_s95.leaf 48597 7) (Tree49_s95.leaf 48598 6))) (Tree49_s95.node 48602 (Tree49_s95.node 48600 (Tree49_s95.leaf 48599 6) (Tree49_s95.leaf 48600 5)) (Tree49_s95.node 48603 (Tree49_s95.leaf 48602 4) (Tree49_s95.node 48604 (Tree49_s95.leaf 48603 5) (Tree49_s95.leaf 48604 5))))) (Tree49_s95.node 48618 (Tree49_s95.node 48611 (Tree49_s95.node 48607 (Tree49_s95.leaf 48606 5) (Tree49_s95.leaf 48607 4)) (Tree49_s95.node 48616 (Tree49_s95.leaf 48611 4) (Tree49_s95.leaf 48616 3))) (Tree49_s95.node 48620 (Tree49_s95.node 48619 (Tree49_s95.leaf 48618 2) (Tree49_s95.leaf 48619 3)) (Tree49_s95.node 48621 (Tree49_s95.leaf 48620 4) (Tree49_s95.node 48622 (Tree49_s95.leaf 48621 3) (Tree49_s95.leaf 48622 3)))))) (Tree49_s95.node 48715 (Tree49_s95.node 48634 (Tree49_s95.node 48632 (Tree49_s95.node 48626 (Tree49_s95.leaf 48623 3) (Tree49_s95.leaf 48626 4)) (Tree49_s95.node 48633 (Tree49_s95.leaf 48632 4) (Tree49_s95.leaf 48633 3))) (Tree49_s95.node 48636 (Tree49_s95.node 48635 (Tree49_s95.leaf 48634 3) (Tree49_s95.leaf 48635 3)) (Tree49_s95.node 48638 (Tree49_s95.leaf 48636 3) (Tree49_s95.node 48639 (Tree49_s95.leaf 48638 3) (Tree49_s95.leaf 48639 2))))) (Tree49_s95.node 48725 (Tree49_s95.node 48722 (Tree49_s95.node 48718 (Tree49_s95.leaf 48715 4) (Tree49_s95.leaf 48718 4)) (Tree49_s95.node 48723 (Tree49_s95.leaf 48722 5) (Tree49_s95.node 48724 (Tree49_s95.leaf 48723 5) (Tree49_s95.leaf 48724 6)))) (Tree49_s95.node 48727 (Tree49_s95.node 48726 (Tree49_s95.leaf 48725 7) (Tree49_s95.leaf 48726 6)) (Tree49_s95.node 48728 (Tree49_s95.leaf 48727 6) (Tree49_s95.node 48730 (Tree49_s95.leaf 48728 5) (Tree49_s95.leaf 48730 4)))))))))
+def tree49_31_s95 : Tree49_s95 :=
+  (Tree49_s95.node 49009 (Tree49_s95.node 48976 (Tree49_s95.node 48761 (Tree49_s95.node 48747 (Tree49_s95.node 48735 (Tree49_s95.node 48732 (Tree49_s95.leaf 48731 5) (Tree49_s95.node 48734 (Tree49_s95.leaf 48732 5) (Tree49_s95.leaf 48734 5))) (Tree49_s95.node 48744 (Tree49_s95.node 48739 (Tree49_s95.leaf 48735 4) (Tree49_s95.leaf 48739 4)) (Tree49_s95.node 48746 (Tree49_s95.leaf 48744 3) (Tree49_s95.leaf 48746 2)))) (Tree49_s95.node 48750 (Tree49_s95.node 48748 (Tree49_s95.leaf 48747 3) (Tree49_s95.node 48749 (Tree49_s95.leaf 48748 4) (Tree49_s95.leaf 48749 3))) (Tree49_s95.node 48754 (Tree49_s95.node 48751 (Tree49_s95.leaf 48750 3) (Tree49_s95.leaf 48751 3)) (Tree49_s95.node 48760 (Tree49_s95.leaf 48754 4) (Tree49_s95.leaf 48760 4))))) (Tree49_s95.node 48967 (Tree49_s95.node 48764 (Tree49_s95.node 48762 (Tree49_s95.leaf 48761 3) (Tree49_s95.node 48763 (Tree49_s95.leaf 48762 3) (Tree49_s95.leaf 48763 3))) (Tree49_s95.node 48767 (Tree49_s95.node 48766 (Tree49_s95.leaf 48764 3) (Tree49_s95.leaf 48766 3)) (Tree49_s95.node 48966 (Tree49_s95.leaf 48767 2) (Tree49_s95.leaf 48966 4)))) (Tree49_s95.node 48971 (Tree49_s95.node 48969 (Tree49_s95.leaf 48967 4) (Tree49_s95.node 48970 (Tree49_s95.leaf 48969 4) (Tree49_s95.leaf 48970 4))) (Tree49_s95.node 48974 (Tree49_s95.node 48973 (Tree49_s95.leaf 48971 5) (Tree49_s95.leaf 48973 4)) (Tree49_s95.node 48975 (Tree49_s95.leaf 48974 5) (Tree49_s95.leaf 48975 4)))))) (Tree49_s95.node 48990 (Tree49_s95.node 48983 (Tree49_s95.node 48979 (Tree49_s95.node 48977 (Tree49_s95.leaf 48976 5) (Tree49_s95.node 48978 (Tree49_s95.leaf 48977 5) (Tree49_s95.leaf 48978 6))) (Tree49_s95.node 48981 (Tree49_s95.node 48980 (Tree49_s95.leaf 48979 6) (Tree49_s95.leaf 48980 7)) (Tree49_s95.node 48982 (Tree49_s95.leaf 48981 8) (Tree49_s95.leaf 48982 7)))) (Tree49_s95.node 48986 (Tree49_s95.node 48984 (Tree49_s95.leaf 48983 7) (Tree49_s95.node 48985 (Tree49_s95.leaf 48984 6) (Tree49_s95.leaf 48985 5))) (Tree49_s95.node 48988 (Tree49_s95.node 48987 (Tree49_s95.leaf 48986 5) (Tree49_s95.leaf 48987 6)) (Tree49_s95.node 48989 (Tree49_s95.leaf 48988 6) (Tree49_s95.leaf 48989 5))))) (Tree49_s95.node 49000 (Tree49_s95.node 48994 (Tree49_s95.node 48991 (Tree49_s95.leaf 48990 6) (Tree49_s95.node 48993 (Tree49_s95.leaf 48991 5) (Tree49_s95.leaf 48993 4))) (Tree49_s95.node 48996 (Tree49_s95.node 48995 (Tree49_s95.leaf 48994 4) (Tree49_s95.leaf 48995 5)) (Tree49_s95.node 48999 (Tree49_s95.leaf 48996 4) (Tree49_s95.leaf 48999 4)))) (Tree49_s95.node 49004 (Tree49_s95.node 49002 (Tree49_s95.node 49001 (Tree49_s95.leaf 49000 4) (Tree49_s95.leaf 49001 3)) (Tree49_s95.node 49003 (Tree49_s95.leaf 49002 3) (Tree49_s95.leaf 49003 4))) (Tree49_s95.node 49006 (Tree49_s95.node 49005 (Tree49_s95.leaf 49004 5) (Tree49_s95.leaf 49005 4)) (Tree49_s95.node 49007 (Tree49_s95.leaf 49006 4) (Tree49_s95.leaf 49007 4))))))) (Tree49_s95.node 109566 (Tree49_s95.node 49085 (Tree49_s95.node 49018 (Tree49_s95.node 49012 (Tree49_s95.node 49010 (Tree49_s95.leaf 49009 4) (Tree49_s95.node 49011 (Tree49_s95.leaf 49010 5) (Tree49_s95.leaf 49011 4))) (Tree49_s95.node 49016 (Tree49_s95.node 49014 (Tree49_s95.leaf 49012 4) (Tree49_s95.leaf 49014 4)) (Tree49_s95.node 49017 (Tree49_s95.leaf 49016 5) (Tree49_s95.leaf 49017 4)))) (Tree49_s95.node 49021 (Tree49_s95.node 49019 (Tree49_s95.leaf 49018 4) (Tree49_s95.node 49020 (Tree49_s95.leaf 49019 4) (Tree49_s95.leaf 49020 4))) (Tree49_s95.node 49023 (Tree49_s95.node 49022 (Tree49_s95.leaf 49021 3) (Tree49_s95.leaf 49022 4)) (Tree49_s95.node 49084 (Tree49_s95.leaf 49023 3) (Tree49_s95.leaf 49084 3))))) (Tree49_s95.node 102398 (Tree49_s95.node 49128 (Tree49_s95.node 49086 (Tree49_s95.leaf 49085 2) (Tree49_s95.node 49087 (Tree49_s95.leaf 49086 2) (Tree49_s95.leaf 49087 2))) (Tree49_s95.node 49130 (Tree49_s95.node 49129 (Tree49_s95.leaf 49128 3) (Tree49_s95.leaf 49129 2)) (Tree49_s95.node 49131 (Tree49_s95.leaf 49130 2) (Tree49_s95.leaf 49131 2)))) (Tree49_s95.node 109554 (Tree49_s95.node 107518 (Tree49_s95.node 102399 (Tree49_s95.leaf 102398 2) (Tree49_s95.leaf 102399 3)) (Tree49_s95.node 107519 (Tree49_s95.leaf 107518 2) (Tree49_s95.leaf 107519 3))) (Tree49_s95.node 109564 (Tree49_s95.node 109560 (Tree49_s95.leaf 109554 2) (Tree49_s95.leaf 109560 2)) (Tree49_s95.node 109565 (Tree49_s95.leaf 109564 3) (Tree49_s95.leaf 109565 3)))))) (Tree49_s95.node 110586 (Tree49_s95.node 110543 (Tree49_s95.node 110332 (Tree49_s95.node 109567 (Tree49_s95.leaf 109566 3) (Tree49_s95.node 109823 (Tree49_s95.leaf 109567 4) (Tree49_s95.leaf 109823 2))) (Tree49_s95.node 110335 (Tree49_s95.node 110334 (Tree49_s95.leaf 110332 2) (Tree49_s95.leaf 110334 2)) (Tree49_s95.node 110527 (Tree49_s95.leaf 110335 3) (Tree49_s95.leaf 110527 2)))) (Tree49_s95.node 110575 (Tree49_s95.node 110572 (Tree49_s95.leaf 110543 2) (Tree49_s95.node 110574 (Tree49_s95.leaf 110572 2) (Tree49_s95.leaf 110574 2))) (Tree49_s95.node 110579 (Tree49_s95.node 110578 (Tree49_s95.leaf 110575 3) (Tree49_s95.leaf 110578 2)) (Tree49_s95.node 110584 (Tree49_s95.leaf 110579 2) (Tree49_s95.leaf 110584 2))))) (Tree49_s95.node 151550 (Tree49_s95.node 110589 (Tree49_s95.node 110587 (Tree49_s95.leaf 110586 2) (Tree49_s95.node 110588 (Tree49_s95.leaf 110587 3) (Tree49_s95.leaf 110588 3))) (Tree49_s95.node 110591 (Tree49_s95.node 110590 (Tree49_s95.leaf 110589 3) (Tree49_s95.leaf 110590 3)) (Tree49_s95.node 143359 (Tree49_s95.leaf 110591 4) (Tree49_s95.leaf 143359 2)))) (Tree49_s95.node 159742 (Tree49_s95.node 155647 (Tree49_s95.node 151551 (Tree49_s95.leaf 151550 2) (Tree49_s95.leaf 151551 2)) (Tree49_s95.node 159740 (Tree49_s95.leaf 155647 3) (Tree49_s95.leaf 159740 2))) (Tree49_s95.node 167935 (Tree49_s95.node 159743 (Tree49_s95.leaf 159742 2) (Tree49_s95.leaf 159743 3)) (Tree49_s95.node 176127 (Tree49_s95.leaf 167935 1) (Tree49_s95.leaf 176127 0))))))))
+def tree49_s95 : Tree49_s95 :=
+  (Tree49_s95.node 9945 (Tree49_s95.node 2912 (Tree49_s95.node 1680 (Tree49_s95.node 668 (Tree49_s95.node 395 tree49_0_s95 tree49_1_s95) (Tree49_s95.node 1418 tree49_2_s95 tree49_3_s95)) (Tree49_s95.node 2495 (Tree49_s95.node 2295 tree49_4_s95 tree49_5_s95) (Tree49_s95.node 2711 tree49_6_s95 tree49_7_s95))) (Tree49_s95.node 6886 (Tree49_s95.node 6366 (Tree49_s95.node 3063 tree49_8_s95 tree49_9_s95) (Tree49_s95.node 6731 tree49_10_s95 tree49_11_s95)) (Tree49_s95.node 9460 (Tree49_s95.node 7091 tree49_12_s95 tree49_13_s95) (Tree49_s95.node 9707 tree49_14_s95 tree49_15_s95)))) (Tree49_s95.node 12250 (Tree49_s95.node 11243 (Tree49_s95.node 10597 (Tree49_s95.node 10142 tree49_16_s95 tree49_17_s95) (Tree49_s95.node 10969 tree49_18_s95 tree49_19_s95)) (Tree49_s95.node 11873 (Tree49_s95.node 11663 tree49_20_s95 tree49_21_s95) (Tree49_s95.node 12098 tree49_22_s95 tree49_23_s95))) (Tree49_s95.node 38861 (Tree49_s95.node 27802 (Tree49_s95.node 27131 tree49_24_s95 tree49_25_s95) (Tree49_s95.node 28587 tree49_26_s95 tree49_27_s95)) (Tree49_s95.node 45045 (Tree49_s95.node 40828 tree49_28_s95 tree49_29_s95) (Tree49_s95.node 48731 tree49_30_s95 tree49_31_s95)))))
+
+def h49_s95 (code : Nat) : Nat :=
+  match tree49_s95.lookup (canon49_s95 code) with
+  | some v => v
+  | none => psiLB49_s95 code
+
+def allPegsIn23_s95 (code : Nat) : Bool :=
+  Nat.ble 2 (code % 4) && Nat.ble 2 ((code / 4) % 4) && Nat.ble 2 ((code / 16) % 4) &&
+  Nat.ble 2 ((code / 64) % 4) && Nat.ble 2 ((code / 256) % 4) && Nat.ble 2 ((code / 1024) % 4) &&
+  Nat.ble 2 ((code / 4096) % 4) && Nat.ble 2 ((code / 16384) % 4) && Nat.ble 2 ((code / 65536) % 4)
+
+def topDisc49_s95 (code p : Nat) : Nat :=
+  if Nat.beq (code % 4) p then 0
+  else if Nat.beq ((code / 4) % 4) p then 1
+  else if Nat.beq ((code / 16) % 4) p then 2
+  else if Nat.beq ((code / 64) % 4) p then 3
+  else if Nat.beq ((code / 256) % 4) p then 4
+  else if Nat.beq ((code / 1024) % 4) p then 5
+  else if Nat.beq ((code / 4096) % 4) p then 6
+  else if Nat.beq ((code / 16384) % 4) p then 7
+  else if Nat.beq ((code / 65536) % 4) p then 8
+  else 9
+
+def pow4_s95 : Nat → Nat
+  | 0 => 1 | 1 => 4 | 2 => 16 | 3 => 64 | 4 => 256
+  | 5 => 1024 | 6 => 4096 | 7 => 16384 | _ => 65536
+
+private theorem pow4_eq_s95 : ∀ i : Fin 9, pow4_s95 i.val = 4 ^ i.val := by decide
+
+def checkMove49_fast_s95 (code val p1 p2 ti tj : Nat) : Bool :=
+  if Nat.ble 9 ti then true
+  else if Nat.blt ti tj then
+    let p4 := pow4_s95 ti
+    let ns := code + p2 * p4 - p1 * p4
+    Nat.ble val (h49_s95 ns + 1)
+  else true
+
+def checkBellmanLeaf49_s95 (code val : Nat) : Bool :=
+  if allPegsIn23_s95 code then Nat.beq val 0
+  else
+    let t0 := topDisc49_s95 code 0
+    let t1 := topDisc49_s95 code 1
+    let t2 := topDisc49_s95 code 2
+    let t3 := topDisc49_s95 code 3
+    checkMove49_fast_s95 code val 0 1 t0 t1 && checkMove49_fast_s95 code val 0 2 t0 t2 && checkMove49_fast_s95 code val 0 3 t0 t3 &&
+    checkMove49_fast_s95 code val 1 0 t1 t0 && checkMove49_fast_s95 code val 1 2 t1 t2 && checkMove49_fast_s95 code val 1 3 t1 t3 &&
+    checkMove49_fast_s95 code val 2 0 t2 t0 && checkMove49_fast_s95 code val 2 1 t2 t1 && checkMove49_fast_s95 code val 2 3 t2 t3 &&
+    checkMove49_fast_s95 code val 3 0 t3 t0 && checkMove49_fast_s95 code val 3 1 t3 t1 && checkMove49_fast_s95 code val 3 2 t3 t2
+
+def checkBellman49_s95 : Tree49_s95 → Bool
+  | .empty => true
+  | .leaf k v => checkBellmanLeaf49_s95 k v
+  | .node _ l r => checkBellman49_s95 l && checkBellman49_s95 r
+
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_0_ok_s95 : checkBellman49_s95 tree49_0_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_1_ok_s95 : checkBellman49_s95 tree49_1_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_2_ok_s95 : checkBellman49_s95 tree49_2_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_3_ok_s95 : checkBellman49_s95 tree49_3_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_4_ok_s95 : checkBellman49_s95 tree49_4_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_5_ok_s95 : checkBellman49_s95 tree49_5_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_6_ok_s95 : checkBellman49_s95 tree49_6_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_7_ok_s95 : checkBellman49_s95 tree49_7_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_8_ok_s95 : checkBellman49_s95 tree49_8_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_9_ok_s95 : checkBellman49_s95 tree49_9_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_10_ok_s95 : checkBellman49_s95 tree49_10_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_11_ok_s95 : checkBellman49_s95 tree49_11_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_12_ok_s95 : checkBellman49_s95 tree49_12_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_13_ok_s95 : checkBellman49_s95 tree49_13_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_14_ok_s95 : checkBellman49_s95 tree49_14_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_15_ok_s95 : checkBellman49_s95 tree49_15_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_16_ok_s95 : checkBellman49_s95 tree49_16_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_17_ok_s95 : checkBellman49_s95 tree49_17_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_18_ok_s95 : checkBellman49_s95 tree49_18_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_19_ok_s95 : checkBellman49_s95 tree49_19_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_20_ok_s95 : checkBellman49_s95 tree49_20_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_21_ok_s95 : checkBellman49_s95 tree49_21_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_22_ok_s95 : checkBellman49_s95 tree49_22_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_23_ok_s95 : checkBellman49_s95 tree49_23_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_24_ok_s95 : checkBellman49_s95 tree49_24_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_25_ok_s95 : checkBellman49_s95 tree49_25_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_26_ok_s95 : checkBellman49_s95 tree49_26_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_27_ok_s95 : checkBellman49_s95 tree49_27_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_28_ok_s95 : checkBellman49_s95 tree49_28_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_29_ok_s95 : checkBellman49_s95 tree49_29_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_30_ok_s95 : checkBellman49_s95 tree49_30_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem bellman49_31_ok_s95 : checkBellman49_s95 tree49_31_s95 = true := by decide
+
+private theorem bellman49_all_ok_s95 : checkBellman49_s95 tree49_s95 = true := by
+  simp [tree49_s95, checkBellman49_s95, bellman49_0_ok_s95, bellman49_1_ok_s95, bellman49_2_ok_s95, bellman49_3_ok_s95, bellman49_4_ok_s95, bellman49_5_ok_s95, bellman49_6_ok_s95, bellman49_7_ok_s95, bellman49_8_ok_s95, bellman49_9_ok_s95, bellman49_10_ok_s95, bellman49_11_ok_s95, bellman49_12_ok_s95, bellman49_13_ok_s95, bellman49_14_ok_s95, bellman49_15_ok_s95, bellman49_16_ok_s95, bellman49_17_ok_s95, bellman49_18_ok_s95, bellman49_19_ok_s95, bellman49_20_ok_s95, bellman49_21_ok_s95, bellman49_22_ok_s95, bellman49_23_ok_s95, bellman49_24_ok_s95, bellman49_25_ok_s95, bellman49_26_ok_s95, bellman49_27_ok_s95, bellman49_28_ok_s95, bellman49_29_ok_s95, bellman49_30_ok_s95, bellman49_31_ok_s95]
+
+private theorem lookup_sound_bellman49_s95 :
+    ∀ (T : Tree49_s95), checkBellman49_s95 T = true →
+      ∀ k v : Nat, T.lookup k = some v → checkBellmanLeaf49_s95 k v = true
+  | .empty, _, _, _, h => by cases h
+  | .leaf k' v', hchk, k, v, hlu => by
+      dsimp only [Tree49_s95.lookup] at hlu
+      cases heq : Nat.beq k' k
+      · rw [heq] at hlu; cases hlu
+      · rw [heq] at hlu; cases hlu
+        have hk : k' = k := Nat.eq_of_beq_eq_true heq
+        subst hk; exact hchk
+  | .node mid l r, hchk, k, v, hlu => by
+      have hp := Bool.and_eq_true_iff.mp hchk
+      dsimp only [Tree49_s95.lookup] at hlu
+      cases hlt : Nat.blt k mid
+      · rw [hlt] at hlu; exact lookup_sound_bellman49_s95 r hp.2 k v hlu
+      · rw [hlt] at hlu; exact lookup_sound_bellman49_s95 l hp.1 k v hlu
+
+private theorem nat_beq_false_of_ne_s95 {a b : Nat} (h : a ≠ b) : Nat.beq a b = false := by
+  cases hc : Nat.beq a b
+  · rfl
+  · exact absurd (Nat.eq_of_beq_eq_true hc) h
+
+private def swap23State_s95 (s : State 4 9) : State 4 9 :=
+  fun i => ⟨swap23Peg_s95 (s i).val, by have := (s i).isLt; dsimp only [swap23Peg_s95]; split <;> omega⟩
+
+private theorem swap23_49_enc49_s95 (s : State 4 9) :
+    swap23_49_s95 (enc49_s95 s) = enc49_s95 (swap23State_s95 s) := by
+  have e0 := pegAt49_enc49_s95 s ⟨0, by omega⟩; have e1 := pegAt49_enc49_s95 s ⟨1, by omega⟩
+  have e2 := pegAt49_enc49_s95 s ⟨2, by omega⟩; have e3 := pegAt49_enc49_s95 s ⟨3, by omega⟩
+  have e4 := pegAt49_enc49_s95 s ⟨4, by omega⟩; have e5 := pegAt49_enc49_s95 s ⟨5, by omega⟩
+  have e6 := pegAt49_enc49_s95 s ⟨6, by omega⟩; have e7 := pegAt49_enc49_s95 s ⟨7, by omega⟩
+  have e8 := pegAt49_enc49_s95 s ⟨8, by omega⟩
+  dsimp only [pegAt49_s95] at e0 e1 e2 e3 e4 e5 e6 e7 e8
+  simp only [Nat.pow_zero, Nat.div_one] at e0
+  dsimp only [swap23_49_s95, swap23State_s95]
+  rw [e0, e1, e2, e3, e4, e5, e6, e7, e8]
+  rfl
+
+private theorem swap23_49_invol_s95 (s : State 4 9) :
+    swap23State_s95 (swap23State_s95 s) = s := by
+  funext i; apply Fin.ext
+  have := (s i).isLt
+  dsimp only [swap23State_s95, swap23Peg_s95]
+  match (s i).val, this with
+  | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl
+
+private theorem hanoiAdj_swap23_s95 {s s' : State 4 9} (hadj : HanoiAdj s s') :
+    HanoiAdj (swap23State_s95 s) (swap23State_s95 s') := by
+  obtain ⟨d, hne, hsame, htop⟩ := hadj
+  have hinj : ∀ a b : Fin 4, swap23Peg_s95 a.val = swap23Peg_s95 b.val → a = b := by decide
+  refine ⟨d, fun e => hne (hinj _ _ (congrArg Fin.val e)), fun i hi => by
+    apply Fin.ext; dsimp only [swap23State_s95]; rw [hsame i hi], fun j hj => ⟨fun e => (htop j hj).1 (hinj _ _ (congrArg Fin.val e)), fun e => (htop j hj).2 (hinj _ _ (congrArg Fin.val e))⟩⟩
+
+private theorem canon49_swap23_s95 (s : State 4 9) :
+    canon49_s95 (enc49_s95 (swap23State_s95 s)) = canon49_s95 (enc49_s95 s) := by
+  dsimp only [canon49_s95]
+  rw [swap23_49_enc49_s95, swap23_49_enc49_s95, swap23_49_invol_s95]
+  cases h1 : Nat.ble (enc49_s95 (swap23State_s95 s)) (enc49_s95 s) <;>
+  cases h2 : Nat.ble (enc49_s95 s) (enc49_s95 (swap23State_s95 s))
+  · exfalso
+    have hn1 : ¬(enc49_s95 (swap23State_s95 s) ≤ enc49_s95 s) := fun h => by rw [Nat.ble_eq_true_of_le h] at h1; cases h1
+    have hn2 : ¬(enc49_s95 s ≤ enc49_s95 (swap23State_s95 s)) := fun h => by rw [Nat.ble_eq_true_of_le h] at h2; cases h2
+    omega
+  · rfl
+  · rfl
+  · dsimp only; have l1 := Nat.le_of_ble_eq_true h1; have l2 := Nat.le_of_ble_eq_true h2; omega
+
+private theorem h49_swap23_s95 (s : State 4 9) :
+    h49_s95 (enc49_s95 (swap23State_s95 s)) = h49_s95 (enc49_s95 s) := by
+  dsimp only [h49_s95]
+  rw [canon49_swap23_s95]
+  cases tree49_s95.lookup (canon49_s95 (enc49_s95 s)) with
+  | some v => rfl
+  | none =>
+      dsimp only [psiLB49_s95]
+      have hm0 : maskOfPeg49_s95 (enc49_s95 (swap23State_s95 s)) 0 = maskOfPeg49_s95 (enc49_s95 s) 0 := by
+        have h0 := (s ⟨0, by omega⟩).isLt; have h1 := (s ⟨1, by omega⟩).isLt; have h2 := (s ⟨2, by omega⟩).isLt
+        have h3 := (s ⟨3, by omega⟩).isLt; have h4 := (s ⟨4, by omega⟩).isLt; have h5 := (s ⟨5, by omega⟩).isLt
+        have h6 := (s ⟨6, by omega⟩).isLt; have h7 := (s ⟨7, by omega⟩).isLt; have h8 := (s ⟨8, by omega⟩).isLt
+        have hp : ∀ i : Fin 9, Nat.beq (pegAt49_s95 (enc49_s95 (swap23State_s95 s)) i.val) 0 = Nat.beq (pegAt49_s95 (enc49_s95 s) i.val) 0 := fun i => by
+          rw [pegAt49_enc49_s95, pegAt49_enc49_s95]; dsimp only [swap23State_s95, swap23Peg_s95]
+          have := (s i).isLt; match (s i).val, this with | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl
+        dsimp only [maskOfPeg49_s95]
+        have p0 := hp ⟨0, by omega⟩; have p1 := hp ⟨1, by omega⟩; have p2 := hp ⟨2, by omega⟩
+        have p3 := hp ⟨3, by omega⟩; have p4 := hp ⟨4, by omega⟩; have p5 := hp ⟨5, by omega⟩
+        have p6 := hp ⟨6, by omega⟩; have p7 := hp ⟨7, by omega⟩; have p8 := hp ⟨8, by omega⟩
+        dsimp only [pegAt49_s95] at p0 p1 p2 p3 p4 p5 p6 p7 p8
+        simp only [Nat.pow_zero, Nat.div_one] at p0
+        rw [p0, p1, p2, p3, p4, p5, p6, p7, p8]
+      have hm1 : maskOfPeg49_s95 (enc49_s95 (swap23State_s95 s)) 1 = maskOfPeg49_s95 (enc49_s95 s) 1 := by
+        have hp : ∀ i : Fin 9, Nat.beq (pegAt49_s95 (enc49_s95 (swap23State_s95 s)) i.val) 1 = Nat.beq (pegAt49_s95 (enc49_s95 s) i.val) 1 := fun i => by
+          rw [pegAt49_enc49_s95, pegAt49_enc49_s95]; dsimp only [swap23State_s95, swap23Peg_s95]
+          have := (s i).isLt; match (s i).val, this with | 0, _ => rfl | 1, _ => rfl | 2, _ => rfl | 3, _ => rfl
+        dsimp only [maskOfPeg49_s95]
+        have p0 := hp ⟨0, by omega⟩; have p1 := hp ⟨1, by omega⟩; have p2 := hp ⟨2, by omega⟩
+        have p3 := hp ⟨3, by omega⟩; have p4 := hp ⟨4, by omega⟩; have p5 := hp ⟨5, by omega⟩
+        have p6 := hp ⟨6, by omega⟩; have p7 := hp ⟨7, by omega⟩; have p8 := hp ⟨8, by omega⟩
+        dsimp only [pegAt49_s95] at p0 p1 p2 p3 p4 p5 p6 p7 p8
+        simp only [Nat.pow_zero, Nat.div_one] at p0
+        rw [p0, p1, p2, p3, p4, p5, p6, p7, p8]
+      rw [hm0, hm1]
+
+private theorem topDisc49_eq_of_hanoiAdj_s95 {s s' : State 4 9} {d : Fin 9}
+    (hne : s d ≠ s' d) (hsame : ∀ i, i ≠ d → s i = s' i)
+    (htop : ∀ j : Fin 9, j.val < d.val → s j ≠ s d ∧ s j ≠ s' d) :
+    topDisc49_s95 (enc49_s95 s) (s d).val = d.val ∧
+    d.val < topDisc49_s95 (enc49_s95 s) (s' d).val ∧
+    enc49_s95 s' = enc49_s95 s + (s' d).val * 4 ^ d.val - (s d).val * 4 ^ d.val := by
+  have hp : ∀ i : Fin 9, pegAt49_s95 (enc49_s95 s) i.val = (s i).val := pegAt49_enc49_s95 s
+  have htd : ∀ p : Fin 4, (∀ j : Fin 9, j.val < d.val → s j ≠ p) →
+      (s d = p → topDisc49_s95 (enc49_s95 s) p.val = d.val) ∧
+      (s d ≠ p → d.val < topDisc49_s95 (enc49_s95 s) p.val) := by
+    intro p hall
+    have hneq : ∀ j : Fin 9, j.val < d.val → Nat.beq (pegAt49_s95 (enc49_s95 s) j.val) p.val = false := fun j hj => by
+      rw [hp j]; exact nat_beq_false_of_ne_s95 (fun e => hall j hj (Fin.ext e))
+    dsimp only [topDisc49_s95]
+    have e0 := hp ⟨0, by omega⟩; have e1 := hp ⟨1, by omega⟩; have e2 := hp ⟨2, by omega⟩
+    have e3 := hp ⟨3, by omega⟩; have e4 := hp ⟨4, by omega⟩; have e5 := hp ⟨5, by omega⟩
+    have e6 := hp ⟨6, by omega⟩; have e7 := hp ⟨7, by omega⟩; have e8 := hp ⟨8, by omega⟩
+    dsimp only [pegAt49_s95] at e0 e1 e2 e3 e4 e5 e6 e7 e8; simp only [Nat.pow_zero, Nat.div_one] at e0
+    rw [e0, e1, e2, e3, e4, e5, e6, e7, e8]
+    rcases d with ⟨dv, hdv⟩
+    match dv with
+    | 0 =>
+        constructor
+        · intro h; have heq : (s ⟨0, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 1 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨1, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 2 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨2, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 3 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n2 : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨2, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, n2, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨3, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨3, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 4 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n2 : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨2, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n3 : Nat.beq (s ⟨3, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨3, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, n2, n3, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨4, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨4, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 5 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n2 : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨2, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n3 : Nat.beq (s ⟨3, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨3, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n4 : Nat.beq (s ⟨4, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨4, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, n2, n3, n4, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨5, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨5, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 6 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n2 : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨2, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n3 : Nat.beq (s ⟨3, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨3, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n4 : Nat.beq (s ⟨4, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨4, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n5 : Nat.beq (s ⟨5, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨5, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, n2, n3, n4, n5, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨6, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨6, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 7 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n2 : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨2, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n3 : Nat.beq (s ⟨3, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨3, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n4 : Nat.beq (s ⟨4, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨4, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n5 : Nat.beq (s ⟨5, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨5, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n6 : Nat.beq (s ⟨6, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨6, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, n2, n3, n4, n5, n6, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨7, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨7, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; repeat (split <;> try omega)
+    | 8 =>
+        have n0 : Nat.beq (s ⟨0, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨0, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n1 : Nat.beq (s ⟨1, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨1, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n2 : Nat.beq (s ⟨2, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨2, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n3 : Nat.beq (s ⟨3, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨3, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n4 : Nat.beq (s ⟨4, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨4, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n5 : Nat.beq (s ⟨5, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨5, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n6 : Nat.beq (s ⟨6, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨6, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        have n7 : Nat.beq (s ⟨7, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => hall ⟨7, by omega⟩ (by dsimp only; omega) (Fin.ext e))
+        simp only [n0, n1, n2, n3, n4, n5, n6, n7, Bool.false_eq_true, ↓reduceIte]
+        constructor
+        · intro h; have heq : (s ⟨8, by omega⟩).val = p.val := congrArg Fin.val h; rw [heq, Nat.beq_refl]; rfl
+        · intro h; have : Nat.beq (s ⟨8, by omega⟩).val p.val = false := nat_beq_false_of_ne_s95 (fun e => h (Fin.ext e)); simp only [this, Bool.false_eq_true, ↓reduceIte]; omega
+  refine ⟨(htd (s d) (fun j hj => (htop j hj).1)).1 rfl, (htd (s' d) (fun j hj => (htop j hj).2)).2 hne, ?_⟩
+  dsimp only [enc49_s95]
+  have hs : ∀ i : Fin 9, i.val ≠ d.val → (s' i).val = (s i).val := fun i hi =>
+    congrArg Fin.val (hsame i (fun e => hi (congrArg Fin.val e))).symm
+  rcases d with ⟨dv, hdv⟩
+  match dv with
+  | 0 => rw [hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨0, by omega⟩).val * 1 - (s ⟨0, by omega⟩).val * 1; omega
+  | 1 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨1, by omega⟩).val * 4 - (s ⟨1, by omega⟩).val * 4; omega
+  | 2 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨2, by omega⟩).val * 16 - (s ⟨2, by omega⟩).val * 16; omega
+  | 3 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨3, by omega⟩).val * 64 - (s ⟨3, by omega⟩).val * 64; omega
+  | 4 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨4, by omega⟩).val * 256 - (s ⟨4, by omega⟩).val * 256; omega
+  | 5 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨5, by omega⟩).val * 1024 - (s ⟨5, by omega⟩).val * 1024; omega
+  | 6 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨6, by omega⟩).val * 4096 - (s ⟨6, by omega⟩).val * 4096; omega
+  | 7 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨8, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨7, by omega⟩).val * 16384 - (s ⟨7, by omega⟩).val * 16384; omega
+  | 8 => rw [hs ⟨0, by omega⟩ (by dsimp only; omega), hs ⟨1, by omega⟩ (by dsimp only; omega), hs ⟨2, by omega⟩ (by dsimp only; omega), hs ⟨3, by omega⟩ (by dsimp only; omega), hs ⟨4, by omega⟩ (by dsimp only; omega), hs ⟨5, by omega⟩ (by dsimp only; omega), hs ⟨6, by omega⟩ (by dsimp only; omega), hs ⟨7, by omega⟩ (by dsimp only; omega)]; change _ = _ + (s' ⟨8, by omega⟩).val * 65536 - (s ⟨8, by omega⟩).val * 65536; omega
+
+private theorem checkBellmanLeaf_step_s95 {s s' : State 4 9} (hadj : HanoiAdj s s') {v : Nat}
+    (hchk : checkBellmanLeaf49_s95 (enc49_s95 s) v = true) :
+    v ≤ h49_s95 (enc49_s95 s') + 1 := by
+  dsimp only [checkBellmanLeaf49_s95] at hchk
+  cases hall : allPegsIn23_s95 (enc49_s95 s)
+  · rw [hall] at hchk
+    obtain ⟨d, hne, hsame, htop⟩ := hadj
+    obtain ⟨ht1, ht2, henc⟩ := topDisc49_eq_of_hanoiAdj_s95 hne hsame htop
+    have hcm : checkMove49_fast_s95 (enc49_s95 s) v (s d).val (s' d).val
+        (topDisc49_s95 (enc49_s95 s) (s d).val) (topDisc49_s95 (enc49_s95 s) (s' d).val) = true := by
+      have h1 := (s d).isLt; have h2 := (s' d).isLt
+      have hvn : (s d).val ≠ (s' d).val := fun e => hne (Fin.ext e)
+      simp only [Bool.false_eq_true, ↓reduceIte, Bool.and_eq_true] at hchk
+      match hsd : (s d).val, hs'd : (s' d).val, h1, h2 with
+      | 0, 1, _, _ => exact hchk.1.1.1.1.1.1.1.1.1.1.1
+      | 0, 2, _, _ => exact hchk.1.1.1.1.1.1.1.1.1.1.2
+      | 0, 3, _, _ => exact hchk.1.1.1.1.1.1.1.1.1.2
+      | 1, 0, _, _ => exact hchk.1.1.1.1.1.1.1.1.2
+      | 1, 2, _, _ => exact hchk.1.1.1.1.1.1.1.2
+      | 1, 3, _, _ => exact hchk.1.1.1.1.1.1.2
+      | 2, 0, _, _ => exact hchk.1.1.1.1.1.2
+      | 2, 1, _, _ => exact hchk.1.1.1.1.2
+      | 2, 3, _, _ => exact hchk.1.1.1.2
+      | 3, 0, _, _ => exact hchk.1.1.2
+      | 3, 1, _, _ => exact hchk.1.2
+      | 3, 2, _, _ => exact hchk.2
+      | 0, 0, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+      | 1, 1, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+      | 2, 2, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+      | 3, 3, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+    dsimp only [checkMove49_fast_s95] at hcm
+    rw [ht1] at hcm
+    have hlt9 : Nat.ble 9 d.val = false := by cases h : Nat.ble 9 d.val; rfl; have := Nat.le_of_ble_eq_true h; omega
+    have hlt2 : Nat.blt d.val (topDisc49_s95 (enc49_s95 s) (s' d).val) = true := Nat.ble_eq_true_of_le (by omega)
+    rw [hlt9, hlt2, pow4_eq_s95 d] at hcm
+    simp only [Bool.false_eq_true, ↓reduceIte] at hcm
+    rw [← henc] at hcm
+    exact Nat.le_of_ble_eq_true hcm
+  · rw [hall] at hchk; have hv0 : v = 0 := Nat.eq_of_beq_eq_true hchk; omega
+
+/-- **Pure-Kernel 4,610-State `H_4^9` Bellman Lower Bound (`v53.0.0`)**:
+    For ANY walk `W : s ~> t` in `H_4^9` of length `k` ending in `{2, 3}^9`, `h49_s95 (enc49_s95 s) ≤ k`. -/
+theorem h49_le_walk_s95 :
+    ∀ {s t : State 4 9} {k : Nat}, WalkData (HanoiAdj (p := 4) (n := 9)) s t k →
+      (∀ i : Fin 9, t i = ⟨2, by omega⟩ ∨ t i = ⟨3, by omega⟩) →
+      h49_s95 (enc49_s95 s) ≤ k
+  | s, _, 0, WalkData.nil _, ht => by
+      have hall : allPegsIn23_s95 (enc49_s95 s) = true := by
+        have hp := pegAt49_enc49_s95 s
+        have hge : ∀ i : Fin 9, Nat.ble 2 (pegAt49_s95 (enc49_s95 s) i.val) = true := fun i => by
+          rw [hp i]; rcases ht i with h | h <;> rw [h] <;> rfl
+        have p0 := hge ⟨0, by omega⟩; have p1 := hge ⟨1, by omega⟩; have p2 := hge ⟨2, by omega⟩
+        have p3 := hge ⟨3, by omega⟩; have p4 := hge ⟨4, by omega⟩; have p5 := hge ⟨5, by omega⟩
+        have p6 := hge ⟨6, by omega⟩; have p7 := hge ⟨7, by omega⟩; have p8 := hge ⟨8, by omega⟩
+        dsimp only [pegAt49_s95] at p0 p1 p2 p3 p4 p5 p6 p7 p8; simp only [Nat.pow_zero, Nat.div_one] at p0
+        dsimp only [allPegsIn23_s95]; rw [p0, p1, p2, p3, p4, p5, p6, p7, p8]; rfl
+      have hall_sw : allPegsIn23_s95 (enc49_s95 (swap23State_s95 s)) = true := by
+        have hp := pegAt49_enc49_s95 (swap23State_s95 s)
+        have hge : ∀ i : Fin 9, Nat.ble 2 (pegAt49_s95 (enc49_s95 (swap23State_s95 s)) i.val) = true := fun i => by
+          rw [hp i]; dsimp only [swap23State_s95]; rcases ht i with h | h <;> rw [h] <;> rfl
+        have p0 := hge ⟨0, by omega⟩; have p1 := hge ⟨1, by omega⟩; have p2 := hge ⟨2, by omega⟩
+        have p3 := hge ⟨3, by omega⟩; have p4 := hge ⟨4, by omega⟩; have p5 := hge ⟨5, by omega⟩
+        have p6 := hge ⟨6, by omega⟩; have p7 := hge ⟨7, by omega⟩; have p8 := hge ⟨8, by omega⟩
+        dsimp only [pegAt49_s95] at p0 p1 p2 p3 p4 p5 p6 p7 p8; simp only [Nat.pow_zero, Nat.div_one] at p0
+        dsimp only [allPegsIn23_s95]; rw [p0, p1, p2, p3, p4, p5, p6, p7, p8]; rfl
+      dsimp only [h49_s95]
+      cases hlu : tree49_s95.lookup (canon49_s95 (enc49_s95 s)) with
+      | none => exact psiLB49_le_walk_s95 (WalkData.nil s) ht
+      | some v =>
+          have hchk := lookup_sound_bellman49_s95 tree49_s95 bellman49_all_ok_s95 _ v hlu
+          dsimp only [canon49_s95] at hchk
+          rw [swap23_49_enc49_s95] at hchk
+          cases hle : Nat.ble (enc49_s95 s) (enc49_s95 (swap23State_s95 s))
+          · rw [hle] at hchk; dsimp only [checkBellmanLeaf49_s95] at hchk; rw [hall_sw] at hchk
+            dsimp only; have hv0 := Nat.eq_of_beq_eq_true hchk; omega
+          · rw [hle] at hchk; dsimp only [checkBellmanLeaf49_s95] at hchk; rw [hall] at hchk
+            dsimp only; have hv0 := Nat.eq_of_beq_eq_true hchk; omega
+  | s, t, k + 1, WalkData.cons (w := s') hadj rest, ht => by
+      dsimp only [h49_s95]
+      cases hlu : tree49_s95.lookup (canon49_s95 (enc49_s95 s)) with
+      | none => exact psiLB49_le_walk_s95 (WalkData.cons hadj rest) ht
+      | some v =>
+          have ih := h49_le_walk_s95 rest ht
+          have hchk := lookup_sound_bellman49_s95 tree49_s95 bellman49_all_ok_s95 _ v hlu
+          dsimp only [canon49_s95] at hchk
+          rw [swap23_49_enc49_s95] at hchk
+          cases hle : Nat.ble (enc49_s95 s) (enc49_s95 (swap23State_s95 s))
+          · rw [hle] at hchk
+            have hstep := checkBellmanLeaf_step_s95 (hanoiAdj_swap23_s95 hadj) hchk
+            dsimp only; rw [h49_swap23_s95] at hstep; omega
+          · rw [hle] at hchk
+            have hstep := checkBellmanLeaf_step_s95 hadj hchk; dsimp only; omega
+
+/-! ### Part 1B: Pure-Kernel 129-State Coupled `(s, ph, om)` DP Certificate (`h49_coupled_post_t3a_ge_6_s95`) -/
+
+inductive Dag49Tree_s95
+  | empty
+  | leaf (code idx rem : Nat)
+  | node (mid : Nat) (l r : Dag49Tree_s95)
+
+def Dag49Tree_s95.lookup : Dag49Tree_s95 → Nat → Option (Nat × Nat)
+  | .empty, _ => none
+  | .leaf k idx rem, q => match Nat.beq k q with | true => some (idx, rem) | false => none
+  | .node mid l r, q => match Nat.blt q mid with | true => l.lookup q | false => r.lookup q
+
+def dag49_0_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 13 (Dag49Tree_s95.node 6 (Dag49Tree_s95.node 2 (Dag49Tree_s95.node 1 (Dag49Tree_s95.leaf 0 0 24) (Dag49Tree_s95.leaf 1 1 23)) (Dag49Tree_s95.node 3 (Dag49Tree_s95.leaf 2 2 23) (Dag49Tree_s95.leaf 3 3 23))) (Dag49Tree_s95.node 9 (Dag49Tree_s95.node 7 (Dag49Tree_s95.leaf 6 4 22) (Dag49Tree_s95.leaf 7 5 22)) (Dag49Tree_s95.node 11 (Dag49Tree_s95.leaf 9 6 22) (Dag49Tree_s95.leaf 11 7 22)))) (Dag49Tree_s95.node 23 (Dag49Tree_s95.node 21 (Dag49Tree_s95.node 14 (Dag49Tree_s95.leaf 13 8 22) (Dag49Tree_s95.leaf 14 9 22)) (Dag49Tree_s95.node 22 (Dag49Tree_s95.leaf 21 10 19) (Dag49Tree_s95.leaf 22 11 20))) (Dag49Tree_s95.node 30 (Dag49Tree_s95.node 27 (Dag49Tree_s95.leaf 23 12 20) (Dag49Tree_s95.leaf 27 13 21)) (Dag49Tree_s95.node 39 (Dag49Tree_s95.leaf 30 14 21) (Dag49Tree_s95.node 41 (Dag49Tree_s95.leaf 39 15 21) (Dag49Tree_s95.leaf 41 16 20))))))
+def dag49_1_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 149 (Dag49Tree_s95.node 57 (Dag49Tree_s95.node 45 (Dag49Tree_s95.node 43 (Dag49Tree_s95.leaf 42 17 19) (Dag49Tree_s95.leaf 43 18 20)) (Dag49Tree_s95.node 54 (Dag49Tree_s95.leaf 45 19 21) (Dag49Tree_s95.leaf 54 20 21))) (Dag49Tree_s95.node 62 (Dag49Tree_s95.node 61 (Dag49Tree_s95.leaf 57 21 21) (Dag49Tree_s95.leaf 61 22 20)) (Dag49Tree_s95.node 63 (Dag49Tree_s95.leaf 62 23 20) (Dag49Tree_s95.leaf 63 24 19)))) (Dag49Tree_s95.node 213 (Dag49Tree_s95.node 189 (Dag49Tree_s95.node 151 (Dag49Tree_s95.leaf 149 25 18) (Dag49Tree_s95.leaf 151 26 19)) (Dag49Tree_s95.node 191 (Dag49Tree_s95.leaf 189 27 19) (Dag49Tree_s95.leaf 191 28 18))) (Dag49Tree_s95.node 233 (Dag49Tree_s95.node 214 (Dag49Tree_s95.leaf 213 29 18) (Dag49Tree_s95.leaf 214 30 19)) (Dag49Tree_s95.node 234 (Dag49Tree_s95.leaf 233 31 19) (Dag49Tree_s95.node 362 (Dag49Tree_s95.leaf 234 32 18) (Dag49Tree_s95.leaf 362 33 16))))))
+def dag49_2_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 2431 (Dag49Tree_s95.node 725 (Dag49Tree_s95.node 490 (Dag49Tree_s95.node 447 (Dag49Tree_s95.leaf 383 34 16) (Dag49Tree_s95.leaf 447 35 17)) (Dag49Tree_s95.node 661 (Dag49Tree_s95.leaf 490 36 17) (Dag49Tree_s95.leaf 661 37 16))) (Dag49Tree_s95.node 981 (Dag49Tree_s95.node 917 (Dag49Tree_s95.leaf 725 38 17) (Dag49Tree_s95.leaf 917 39 17)) (Dag49Tree_s95.node 2367 (Dag49Tree_s95.leaf 981 40 16) (Dag49Tree_s95.leaf 2367 41 14)))) (Dag49Tree_s95.node 2623 (Dag49Tree_s95.node 2583 (Dag49Tree_s95.node 2581 (Dag49Tree_s95.leaf 2431 42 15) (Dag49Tree_s95.leaf 2581 43 13)) (Dag49Tree_s95.node 2621 (Dag49Tree_s95.leaf 2583 44 12) (Dag49Tree_s95.leaf 2621 45 12))) (Dag49Tree_s95.node 2708 (Dag49Tree_s95.node 2707 (Dag49Tree_s95.leaf 2623 46 13) (Dag49Tree_s95.leaf 2707 47 10)) (Dag49Tree_s95.node 2709 (Dag49Tree_s95.leaf 2708 48 11) (Dag49Tree_s95.node 2711 (Dag49Tree_s95.leaf 2709 49 12) (Dag49Tree_s95.leaf 2711 50 11))))))
+def dag49_3_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 2732 (Dag49Tree_s95.node 2728 (Dag49Tree_s95.node 2723 (Dag49Tree_s95.node 2721 (Dag49Tree_s95.leaf 2716 51 10) (Dag49Tree_s95.leaf 2721 52 9)) (Dag49Tree_s95.node 2724 (Dag49Tree_s95.leaf 2723 53 9) (Dag49Tree_s95.leaf 2724 54 9))) (Dag49Tree_s95.node 2730 (Dag49Tree_s95.node 2729 (Dag49Tree_s95.leaf 2728 55 8) (Dag49Tree_s95.leaf 2729 56 8)) (Dag49Tree_s95.node 2731 (Dag49Tree_s95.leaf 2730 57 7) (Dag49Tree_s95.leaf 2731 58 8)))) (Dag49Tree_s95.node 2749 (Dag49Tree_s95.node 2740 (Dag49Tree_s95.node 2737 (Dag49Tree_s95.leaf 2732 59 9) (Dag49Tree_s95.leaf 2737 60 10)) (Dag49Tree_s95.node 2748 (Dag49Tree_s95.leaf 2740 61 10) (Dag49Tree_s95.leaf 2748 62 11))) (Dag49Tree_s95.node 2837 (Dag49Tree_s95.node 2751 (Dag49Tree_s95.leaf 2749 63 11) (Dag49Tree_s95.leaf 2751 64 12)) (Dag49Tree_s95.node 3029 (Dag49Tree_s95.leaf 2837 65 14) (Dag49Tree_s95.node 3370 (Dag49Tree_s95.leaf 3029 66 15) (Dag49Tree_s95.leaf 3370 67 14))))))
+def dag49_4_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 4052 (Dag49Tree_s95.node 3862 (Dag49Tree_s95.node 3733 (Dag49Tree_s95.node 3605 (Dag49Tree_s95.leaf 3434 68 15) (Dag49Tree_s95.leaf 3605 69 14)) (Dag49Tree_s95.node 3861 (Dag49Tree_s95.leaf 3733 70 15) (Dag49Tree_s95.leaf 3861 71 13))) (Dag49Tree_s95.node 3882 (Dag49Tree_s95.node 3881 (Dag49Tree_s95.leaf 3862 72 12) (Dag49Tree_s95.leaf 3881 73 12)) (Dag49Tree_s95.node 4050 (Dag49Tree_s95.leaf 3882 74 13) (Dag49Tree_s95.leaf 4050 75 10)))) (Dag49Tree_s95.node 4065 (Dag49Tree_s95.node 4054 (Dag49Tree_s95.node 4053 (Dag49Tree_s95.leaf 4052 76 11) (Dag49Tree_s95.leaf 4053 77 12)) (Dag49Tree_s95.node 4056 (Dag49Tree_s95.leaf 4054 78 11) (Dag49Tree_s95.leaf 4056 79 10))) (Dag49Tree_s95.node 4072 (Dag49Tree_s95.node 4068 (Dag49Tree_s95.leaf 4065 80 10) (Dag49Tree_s95.leaf 4068 81 10)) (Dag49Tree_s95.node 4073 (Dag49Tree_s95.leaf 4072 82 11) (Dag49Tree_s95.node 4074 (Dag49Tree_s95.leaf 4073 83 11) (Dag49Tree_s95.leaf 4074 84 12))))))
+def dag49_5_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 12242 (Dag49Tree_s95.node 4092 (Dag49Tree_s95.node 4084 (Dag49Tree_s95.node 4082 (Dag49Tree_s95.leaf 4081 85 9) (Dag49Tree_s95.leaf 4082 86 9)) (Dag49Tree_s95.node 4088 (Dag49Tree_s95.leaf 4084 87 9) (Dag49Tree_s95.leaf 4088 88 9))) (Dag49Tree_s95.node 4094 (Dag49Tree_s95.node 4093 (Dag49Tree_s95.leaf 4092 89 8) (Dag49Tree_s95.leaf 4093 90 8)) (Dag49Tree_s95.node 4095 (Dag49Tree_s95.leaf 4094 91 8) (Dag49Tree_s95.leaf 4095 92 7)))) (Dag49Tree_s95.node 12248 (Dag49Tree_s95.node 12245 (Dag49Tree_s95.node 12244 (Dag49Tree_s95.leaf 12242 93 9) (Dag49Tree_s95.leaf 12244 94 10)) (Dag49Tree_s95.node 12246 (Dag49Tree_s95.leaf 12245 95 11) (Dag49Tree_s95.leaf 12246 96 10))) (Dag49Tree_s95.node 12280 (Dag49Tree_s95.node 12274 (Dag49Tree_s95.leaf 12248 97 9) (Dag49Tree_s95.leaf 12274 98 8)) (Dag49Tree_s95.node 12284 (Dag49Tree_s95.leaf 12280 99 8) (Dag49Tree_s95.node 12285 (Dag49Tree_s95.leaf 12284 100 7) (Dag49Tree_s95.leaf 12285 101 7))))))
+def dag49_6_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 15016 (Dag49Tree_s95.node 14997 (Dag49Tree_s95.node 14995 (Dag49Tree_s95.node 12287 (Dag49Tree_s95.leaf 12286 102 7) (Dag49Tree_s95.leaf 12287 103 6)) (Dag49Tree_s95.node 14996 (Dag49Tree_s95.leaf 14995 104 9) (Dag49Tree_s95.leaf 14996 105 10))) (Dag49Tree_s95.node 15004 (Dag49Tree_s95.node 14999 (Dag49Tree_s95.leaf 14997 106 11) (Dag49Tree_s95.leaf 14999 107 10)) (Dag49Tree_s95.node 15011 (Dag49Tree_s95.leaf 15004 108 9) (Dag49Tree_s95.leaf 15011 109 8)))) (Dag49Tree_s95.node 15020 (Dag49Tree_s95.node 15018 (Dag49Tree_s95.node 15017 (Dag49Tree_s95.leaf 15016 110 7) (Dag49Tree_s95.leaf 15017 111 7)) (Dag49Tree_s95.node 15019 (Dag49Tree_s95.leaf 15018 112 6) (Dag49Tree_s95.leaf 15019 113 7))) (Dag49Tree_s95.node 24575 (Dag49Tree_s95.node 23210 (Dag49Tree_s95.leaf 15020 114 8) (Dag49Tree_s95.leaf 23210 115 4)) (Dag49Tree_s95.node 28670 (Dag49Tree_s95.leaf 24575 116 4) (Dag49Tree_s95.node 28671 (Dag49Tree_s95.leaf 28670 117 6) (Dag49Tree_s95.leaf 28671 118 5))))))
+def dag49_7_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 176127 (Dag49Tree_s95.node 151551 (Dag49Tree_s95.node 31403 (Dag49Tree_s95.leaf 31402 119 5) (Dag49Tree_s95.leaf 31403 120 6)) (Dag49Tree_s95.node 155647 (Dag49Tree_s95.leaf 151551 121 2) (Dag49Tree_s95.node 167935 (Dag49Tree_s95.leaf 155647 122 3) (Dag49Tree_s95.leaf 167935 123 1)))) (Dag49Tree_s95.node 219818 (Dag49Tree_s95.node 215722 (Dag49Tree_s95.leaf 176127 124 0) (Dag49Tree_s95.leaf 215722 125 2)) (Dag49Tree_s95.node 248490 (Dag49Tree_s95.leaf 219818 126 3) (Dag49Tree_s95.node 260778 (Dag49Tree_s95.leaf 248490 127 1) (Dag49Tree_s95.leaf 260778 128 0)))))
+def dag49Tree_s95 : Dag49Tree_s95 :=
+  (Dag49Tree_s95.node 3434 (Dag49Tree_s95.node 383 (Dag49Tree_s95.node 42 dag49_0_s95 dag49_1_s95) (Dag49Tree_s95.node 2716 dag49_2_s95 dag49_3_s95)) (Dag49Tree_s95.node 12286 (Dag49Tree_s95.node 4081 dag49_4_s95 dag49_5_s95) (Dag49Tree_s95.node 31402 dag49_6_s95 dag49_7_s95)))
+
+def dp49Row_s95_tree : TreeNat_s83 :=
+  (TreeNat_s83.node 580 (TreeNat_s83.node 290 (TreeNat_s83.node 145 (TreeNat_s83.node 72 (TreeNat_s83.node 36 (TreeNat_s83.node 18 (TreeNat_s83.node 9 (TreeNat_s83.node 4 (TreeNat_s83.node 2 (TreeNat_s83.node 1 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 3 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 241264265751985))) (TreeNat_s83.node 6 (TreeNat_s83.node 5 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 7 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.node 8 (TreeNat_s83.leaf 281474976710649) (TreeNat_s83.leaf 281474976710649))))) (TreeNat_s83.node 13 (TreeNat_s83.node 11 (TreeNat_s83.node 10 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 12 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985))) (TreeNat_s83.node 15 (TreeNat_s83.node 14 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 16 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 17 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474976710585)))))) (TreeNat_s83.node 27 (TreeNat_s83.node 22 (TreeNat_s83.node 20 (TreeNat_s83.node 19 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 21 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 241264265751985))) (TreeNat_s83.node 24 (TreeNat_s83.node 23 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 25 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.node 26 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474976706553))))) (TreeNat_s83.node 31 (TreeNat_s83.node 29 (TreeNat_s83.node 28 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 30 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 33 (TreeNat_s83.node 32 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 34 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.node 35 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474959933433))))))) (TreeNat_s83.node 54 (TreeNat_s83.node 45 (TreeNat_s83.node 40 (TreeNat_s83.node 38 (TreeNat_s83.node 37 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 39 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985))) (TreeNat_s83.node 42 (TreeNat_s83.node 41 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 43 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 44 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474976706489))))) (TreeNat_s83.node 49 (TreeNat_s83.node 47 (TreeNat_s83.node 46 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 48 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 51 (TreeNat_s83.node 50 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 52 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 53 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474959933369)))))) (TreeNat_s83.node 63 (TreeNat_s83.node 58 (TreeNat_s83.node 56 (TreeNat_s83.node 55 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 57 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985))) (TreeNat_s83.node 60 (TreeNat_s83.node 59 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 61 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 62 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474976706489))))) (TreeNat_s83.node 67 (TreeNat_s83.node 65 (TreeNat_s83.node 64 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 66 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 69 (TreeNat_s83.node 68 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 70 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.node 71 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474959929337)))))))) (TreeNat_s83.node 108 (TreeNat_s83.node 90 (TreeNat_s83.node 81 (TreeNat_s83.node 76 (TreeNat_s83.node 74 (TreeNat_s83.node 73 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 75 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 78 (TreeNat_s83.node 77 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 241264265751985)) (TreeNat_s83.node 79 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 80 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474959933369))))) (TreeNat_s83.node 85 (TreeNat_s83.node 83 (TreeNat_s83.node 82 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 84 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 87 (TreeNat_s83.node 86 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 88 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.node 89 (TreeNat_s83.leaf 241264265751985) (TreeNat_s83.leaf 281474959929337)))))) (TreeNat_s83.node 99 (TreeNat_s83.node 94 (TreeNat_s83.node 92 (TreeNat_s83.node 91 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 93 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 96 (TreeNat_s83.node 95 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 97 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 98 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 276997302868777))))) (TreeNat_s83.node 103 (TreeNat_s83.node 101 (TreeNat_s83.node 100 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 102 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 105 (TreeNat_s83.node 104 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 106 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 107 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 281405015682473))))))) (TreeNat_s83.node 126 (TreeNat_s83.node 117 (TreeNat_s83.node 112 (TreeNat_s83.node 110 (TreeNat_s83.node 109 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 111 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 114 (TreeNat_s83.node 113 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 115 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 116 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 281406105935273))))) (TreeNat_s83.node 121 (TreeNat_s83.node 119 (TreeNat_s83.node 118 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 120 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 123 (TreeNat_s83.node 122 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 124 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 125 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 281474825678249)))))) (TreeNat_s83.node 135 (TreeNat_s83.node 130 (TreeNat_s83.node 128 (TreeNat_s83.node 127 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 129 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 132 (TreeNat_s83.node 131 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 133 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 134 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 281474825678249))))) (TreeNat_s83.node 140 (TreeNat_s83.node 137 (TreeNat_s83.node 136 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 138 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 139 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)))) (TreeNat_s83.node 142 (TreeNat_s83.node 141 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 143 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 144 (TreeNat_s83.leaf 281474825678249) (TreeNat_s83.leaf 160842843834657))))))))) (TreeNat_s83.node 217 (TreeNat_s83.node 181 (TreeNat_s83.node 163 (TreeNat_s83.node 154 (TreeNat_s83.node 149 (TreeNat_s83.node 147 (TreeNat_s83.node 146 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 148 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 151 (TreeNat_s83.node 150 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 152 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 153 (TreeNat_s83.leaf 281405015682473) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 158 (TreeNat_s83.node 156 (TreeNat_s83.node 155 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 157 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 160 (TreeNat_s83.node 159 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 161 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 162 (TreeNat_s83.leaf 276388491218281) (TreeNat_s83.leaf 160842843834657)))))) (TreeNat_s83.node 172 (TreeNat_s83.node 167 (TreeNat_s83.node 165 (TreeNat_s83.node 164 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 166 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 169 (TreeNat_s83.node 168 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 170 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 171 (TreeNat_s83.leaf 281473751674217) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 176 (TreeNat_s83.node 174 (TreeNat_s83.node 173 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 175 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 178 (TreeNat_s83.node 177 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 179 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 180 (TreeNat_s83.leaf 281474825678249) (TreeNat_s83.leaf 160842843834657))))))) (TreeNat_s83.node 199 (TreeNat_s83.node 190 (TreeNat_s83.node 185 (TreeNat_s83.node 183 (TreeNat_s83.node 182 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 184 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 187 (TreeNat_s83.node 186 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 188 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 189 (TreeNat_s83.leaf 281474825678249) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 194 (TreeNat_s83.node 192 (TreeNat_s83.node 191 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 193 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 196 (TreeNat_s83.node 195 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 197 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 198 (TreeNat_s83.leaf 281474825678249) (TreeNat_s83.leaf 160842843834657)))))) (TreeNat_s83.node 208 (TreeNat_s83.node 203 (TreeNat_s83.node 201 (TreeNat_s83.node 200 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 202 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 205 (TreeNat_s83.node 204 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 206 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 207 (TreeNat_s83.leaf 281406105935273) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 212 (TreeNat_s83.node 210 (TreeNat_s83.node 209 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 211 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 214 (TreeNat_s83.node 213 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 215 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 216 (TreeNat_s83.leaf 281473751674217) (TreeNat_s83.leaf 80421421917329)))))))) (TreeNat_s83.node 253 (TreeNat_s83.node 235 (TreeNat_s83.node 226 (TreeNat_s83.node 221 (TreeNat_s83.node 219 (TreeNat_s83.node 218 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 220 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 223 (TreeNat_s83.node 222 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 224 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 225 (TreeNat_s83.leaf 276378678943081) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 230 (TreeNat_s83.node 228 (TreeNat_s83.node 227 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 229 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 232 (TreeNat_s83.node 231 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 233 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 234 (TreeNat_s83.leaf 276997302868777) (TreeNat_s83.leaf 160842843834657)))))) (TreeNat_s83.node 244 (TreeNat_s83.node 239 (TreeNat_s83.node 237 (TreeNat_s83.node 236 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 238 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 241 (TreeNat_s83.node 240 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 242 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 243 (TreeNat_s83.leaf 281406105935273) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 248 (TreeNat_s83.node 246 (TreeNat_s83.node 245 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 247 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 250 (TreeNat_s83.node 249 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 251 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 252 (TreeNat_s83.leaf 281406105935273) (TreeNat_s83.leaf 80421421917329))))))) (TreeNat_s83.node 271 (TreeNat_s83.node 262 (TreeNat_s83.node 257 (TreeNat_s83.node 255 (TreeNat_s83.node 254 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 256 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 259 (TreeNat_s83.node 258 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 260 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 261 (TreeNat_s83.leaf 276378678943081) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 266 (TreeNat_s83.node 264 (TreeNat_s83.node 263 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 265 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 268 (TreeNat_s83.node 267 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 269 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 270 (TreeNat_s83.leaf 276997302868777) (TreeNat_s83.leaf 160842843834657)))))) (TreeNat_s83.node 280 (TreeNat_s83.node 275 (TreeNat_s83.node 273 (TreeNat_s83.node 272 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 274 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 277 (TreeNat_s83.node 276 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 278 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 279 (TreeNat_s83.leaf 281405015682473) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 285 (TreeNat_s83.node 282 (TreeNat_s83.node 281 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 283 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.node 284 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)))) (TreeNat_s83.node 287 (TreeNat_s83.node 286 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 288 (TreeNat_s83.leaf 281405015682473) (TreeNat_s83.node 289 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)))))))))) (TreeNat_s83.node 435 (TreeNat_s83.node 362 (TreeNat_s83.node 326 (TreeNat_s83.node 308 (TreeNat_s83.node 299 (TreeNat_s83.node 294 (TreeNat_s83.node 292 (TreeNat_s83.node 291 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 293 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 296 (TreeNat_s83.node 295 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 297 (TreeNat_s83.leaf 276388491218281) (TreeNat_s83.node 298 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 303 (TreeNat_s83.node 301 (TreeNat_s83.node 300 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 302 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 305 (TreeNat_s83.node 304 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 306 (TreeNat_s83.leaf 276388491218281) (TreeNat_s83.node 307 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)))))) (TreeNat_s83.node 317 (TreeNat_s83.node 312 (TreeNat_s83.node 310 (TreeNat_s83.node 309 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 311 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 314 (TreeNat_s83.node 313 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 315 (TreeNat_s83.leaf 276378678943081) (TreeNat_s83.node 316 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 321 (TreeNat_s83.node 319 (TreeNat_s83.node 318 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 320 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 323 (TreeNat_s83.node 322 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 324 (TreeNat_s83.leaf 276378678943081) (TreeNat_s83.node 325 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))))) (TreeNat_s83.node 344 (TreeNat_s83.node 335 (TreeNat_s83.node 330 (TreeNat_s83.node 328 (TreeNat_s83.node 327 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 329 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 332 (TreeNat_s83.node 331 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 333 (TreeNat_s83.leaf 276388491218281) (TreeNat_s83.node 334 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 339 (TreeNat_s83.node 337 (TreeNat_s83.node 336 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 338 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 341 (TreeNat_s83.node 340 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 342 (TreeNat_s83.leaf 276997302868777) (TreeNat_s83.node 343 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)))))) (TreeNat_s83.node 353 (TreeNat_s83.node 348 (TreeNat_s83.node 346 (TreeNat_s83.node 345 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 347 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 350 (TreeNat_s83.node 349 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 351 (TreeNat_s83.leaf 276997302868777) (TreeNat_s83.node 352 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))))) (TreeNat_s83.node 357 (TreeNat_s83.node 355 (TreeNat_s83.node 354 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 356 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 359 (TreeNat_s83.node 358 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 360 (TreeNat_s83.leaf 276997302868777) (TreeNat_s83.node 361 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)))))))) (TreeNat_s83.node 398 (TreeNat_s83.node 380 (TreeNat_s83.node 371 (TreeNat_s83.node 366 (TreeNat_s83.node 364 (TreeNat_s83.node 363 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 365 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 368 (TreeNat_s83.node 367 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 369 (TreeNat_s83.leaf 276997302868777) (TreeNat_s83.node 370 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 375 (TreeNat_s83.node 373 (TreeNat_s83.node 372 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 374 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 377 (TreeNat_s83.node 376 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 378 (TreeNat_s83.leaf 240635822360857) (TreeNat_s83.node 379 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)))))) (TreeNat_s83.node 389 (TreeNat_s83.node 384 (TreeNat_s83.node 382 (TreeNat_s83.node 381 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 383 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 386 (TreeNat_s83.node 385 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 387 (TreeNat_s83.leaf 276378676546921) (TreeNat_s83.node 388 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 393 (TreeNat_s83.node 391 (TreeNat_s83.node 390 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 392 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 395 (TreeNat_s83.node 394 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 396 (TreeNat_s83.leaf 236167965587737) (TreeNat_s83.node 397 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))))) (TreeNat_s83.node 416 (TreeNat_s83.node 407 (TreeNat_s83.node 402 (TreeNat_s83.node 400 (TreeNat_s83.node 399 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 401 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 404 (TreeNat_s83.node 403 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 405 (TreeNat_s83.leaf 195957257025753) (TreeNat_s83.node 406 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 411 (TreeNat_s83.node 409 (TreeNat_s83.node 408 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 410 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 413 (TreeNat_s83.node 412 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 414 (TreeNat_s83.leaf 196575880951449) (TreeNat_s83.node 415 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329)))))) (TreeNat_s83.node 425 (TreeNat_s83.node 420 (TreeNat_s83.node 418 (TreeNat_s83.node 417 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 419 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 422 (TreeNat_s83.node 421 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 423 (TreeNat_s83.leaf 236167982364889) (TreeNat_s83.node 424 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 430 (TreeNat_s83.node 427 (TreeNat_s83.node 426 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 428 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 429 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))) (TreeNat_s83.node 432 (TreeNat_s83.node 431 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 195957254895313)) (TreeNat_s83.node 433 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 434 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))))))) (TreeNat_s83.node 507 (TreeNat_s83.node 471 (TreeNat_s83.node 453 (TreeNat_s83.node 444 (TreeNat_s83.node 439 (TreeNat_s83.node 437 (TreeNat_s83.node 436 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 438 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 441 (TreeNat_s83.node 440 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 200425111402193)) (TreeNat_s83.node 442 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 443 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 448 (TreeNat_s83.node 446 (TreeNat_s83.node 445 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 447 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 450 (TreeNat_s83.node 449 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 236167965587737)) (TreeNat_s83.node 451 (TreeNat_s83.leaf 1) (TreeNat_s83.node 452 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 462 (TreeNat_s83.node 457 (TreeNat_s83.node 455 (TreeNat_s83.node 454 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 456 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 459 (TreeNat_s83.node 458 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 195957257025753)) (TreeNat_s83.node 460 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 461 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 466 (TreeNat_s83.node 464 (TreeNat_s83.node 463 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 465 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 468 (TreeNat_s83.node 467 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 195957254895313)) (TreeNat_s83.node 469 (TreeNat_s83.leaf 1) (TreeNat_s83.node 470 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))))) (TreeNat_s83.node 489 (TreeNat_s83.node 480 (TreeNat_s83.node 475 (TreeNat_s83.node 473 (TreeNat_s83.node 472 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 474 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 477 (TreeNat_s83.node 476 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 155746546067089)) (TreeNat_s83.node 478 (TreeNat_s83.leaf 1) (TreeNat_s83.node 479 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 484 (TreeNat_s83.node 482 (TreeNat_s83.node 481 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 483 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 486 (TreeNat_s83.node 485 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 156365169992785)) (TreeNat_s83.node 487 (TreeNat_s83.leaf 1) (TreeNat_s83.node 488 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 498 (TreeNat_s83.node 493 (TreeNat_s83.node 491 (TreeNat_s83.node 490 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 492 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 495 (TreeNat_s83.node 494 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 155746546067089)) (TreeNat_s83.node 496 (TreeNat_s83.leaf 1) (TreeNat_s83.node 497 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 502 (TreeNat_s83.node 500 (TreeNat_s83.node 499 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 501 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 504 (TreeNat_s83.node 503 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 155746543707217)) (TreeNat_s83.node 505 (TreeNat_s83.leaf 1) (TreeNat_s83.node 506 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))))) (TreeNat_s83.node 543 (TreeNat_s83.node 525 (TreeNat_s83.node 516 (TreeNat_s83.node 511 (TreeNat_s83.node 509 (TreeNat_s83.node 508 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 510 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 513 (TreeNat_s83.node 512 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 155746543936649)) (TreeNat_s83.node 514 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 515 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 520 (TreeNat_s83.node 518 (TreeNat_s83.node 517 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 519 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 522 (TreeNat_s83.node 521 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115545647383625)) (TreeNat_s83.node 523 (TreeNat_s83.leaf 1) (TreeNat_s83.node 524 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 534 (TreeNat_s83.node 529 (TreeNat_s83.node 527 (TreeNat_s83.node 526 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 528 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 531 (TreeNat_s83.node 530 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 155815279928393)) (TreeNat_s83.node 532 (TreeNat_s83.leaf 1) (TreeNat_s83.node 533 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 538 (TreeNat_s83.node 536 (TreeNat_s83.node 535 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 537 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 540 (TreeNat_s83.node 539 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 156365169992785)) (TreeNat_s83.node 541 (TreeNat_s83.leaf 1) (TreeNat_s83.node 542 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))))) (TreeNat_s83.node 561 (TreeNat_s83.node 552 (TreeNat_s83.node 547 (TreeNat_s83.node 545 (TreeNat_s83.node 544 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 546 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 549 (TreeNat_s83.node 548 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 196025990887057)) (TreeNat_s83.node 550 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 551 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 556 (TreeNat_s83.node 554 (TreeNat_s83.node 553 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 555 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 558 (TreeNat_s83.node 557 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 196025990887057)) (TreeNat_s83.node 559 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 560 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))))) (TreeNat_s83.node 570 (TreeNat_s83.node 565 (TreeNat_s83.node 563 (TreeNat_s83.node 562 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 564 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 567 (TreeNat_s83.node 566 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 200425111402193)) (TreeNat_s83.node 568 (TreeNat_s83.leaf 1) (TreeNat_s83.node 569 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 575 (TreeNat_s83.node 572 (TreeNat_s83.node 571 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 573 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 574 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329)))) (TreeNat_s83.node 577 (TreeNat_s83.node 576 (TreeNat_s83.leaf 196575880951449) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 578 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 579 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329))))))))))) (TreeNat_s83.node 870 (TreeNat_s83.node 725 (TreeNat_s83.node 652 (TreeNat_s83.node 616 (TreeNat_s83.node 598 (TreeNat_s83.node 589 (TreeNat_s83.node 584 (TreeNat_s83.node 582 (TreeNat_s83.node 581 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 583 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 586 (TreeNat_s83.node 585 (TreeNat_s83.leaf 236167982364889) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 587 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 588 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 593 (TreeNat_s83.node 591 (TreeNat_s83.node 590 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 592 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 595 (TreeNat_s83.node 594 (TreeNat_s83.leaf 240635822360857) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 596 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 597 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)))))) (TreeNat_s83.node 607 (TreeNat_s83.node 602 (TreeNat_s83.node 600 (TreeNat_s83.node 599 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 601 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 604 (TreeNat_s83.node 603 (TreeNat_s83.leaf 276378827541289) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 605 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 606 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 611 (TreeNat_s83.node 609 (TreeNat_s83.node 608 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 610 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 613 (TreeNat_s83.node 612 (TreeNat_s83.leaf 240635822360857) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 614 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 615 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))))) (TreeNat_s83.node 634 (TreeNat_s83.node 625 (TreeNat_s83.node 620 (TreeNat_s83.node 618 (TreeNat_s83.node 617 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 619 (TreeNat_s83.leaf 160842843834657) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 622 (TreeNat_s83.node 621 (TreeNat_s83.leaf 276378676546921) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 623 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 624 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 629 (TreeNat_s83.node 627 (TreeNat_s83.node 626 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 628 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 631 (TreeNat_s83.node 630 (TreeNat_s83.leaf 240635822360857) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 632 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 633 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)))))) (TreeNat_s83.node 643 (TreeNat_s83.node 638 (TreeNat_s83.node 636 (TreeNat_s83.node 635 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657)) (TreeNat_s83.node 637 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 160842843834657))) (TreeNat_s83.node 640 (TreeNat_s83.node 639 (TreeNat_s83.leaf 276378676583209) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 641 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 642 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 647 (TreeNat_s83.node 645 (TreeNat_s83.node 644 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 646 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 649 (TreeNat_s83.node 648 (TreeNat_s83.leaf 236167965587737) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 650 (TreeNat_s83.leaf 1) (TreeNat_s83.node 651 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)))))))) (TreeNat_s83.node 688 (TreeNat_s83.node 670 (TreeNat_s83.node 661 (TreeNat_s83.node 656 (TreeNat_s83.node 654 (TreeNat_s83.node 653 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 655 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 658 (TreeNat_s83.node 657 (TreeNat_s83.leaf 195967069300953) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 659 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 660 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329))))) (TreeNat_s83.node 665 (TreeNat_s83.node 663 (TreeNat_s83.node 662 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 664 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 667 (TreeNat_s83.node 666 (TreeNat_s83.leaf 196575880951449) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 668 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 669 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329)))))) (TreeNat_s83.node 679 (TreeNat_s83.node 674 (TreeNat_s83.node 672 (TreeNat_s83.node 671 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 673 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 676 (TreeNat_s83.node 675 (TreeNat_s83.leaf 236167965591769) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 677 (TreeNat_s83.leaf 1) (TreeNat_s83.node 678 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 683 (TreeNat_s83.node 681 (TreeNat_s83.node 680 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 682 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 685 (TreeNat_s83.node 684 (TreeNat_s83.leaf 195958345148113) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 686 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 687 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))))) (TreeNat_s83.node 706 (TreeNat_s83.node 697 (TreeNat_s83.node 692 (TreeNat_s83.node 690 (TreeNat_s83.node 689 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 691 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 694 (TreeNat_s83.node 693 (TreeNat_s83.leaf 200425111402193) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 695 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 696 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 701 (TreeNat_s83.node 699 (TreeNat_s83.node 698 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 700 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 703 (TreeNat_s83.node 702 (TreeNat_s83.leaf 236167965587737) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 704 (TreeNat_s83.leaf 1) (TreeNat_s83.node 705 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))))) (TreeNat_s83.node 715 (TreeNat_s83.node 710 (TreeNat_s83.node 708 (TreeNat_s83.node 707 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 709 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329))) (TreeNat_s83.node 712 (TreeNat_s83.node 711 (TreeNat_s83.leaf 195967069300953) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 713 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 714 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 720 (TreeNat_s83.node 717 (TreeNat_s83.node 716 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 718 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 719 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 195958345148113)))) (TreeNat_s83.node 722 (TreeNat_s83.node 721 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 723 (TreeNat_s83.leaf 1) (TreeNat_s83.node 724 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))))))) (TreeNat_s83.node 797 (TreeNat_s83.node 761 (TreeNat_s83.node 743 (TreeNat_s83.node 734 (TreeNat_s83.node 729 (TreeNat_s83.node 727 (TreeNat_s83.node 726 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 728 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 196025990887057))) (TreeNat_s83.node 731 (TreeNat_s83.node 730 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 732 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 733 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 738 (TreeNat_s83.node 736 (TreeNat_s83.node 735 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 737 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 196025990887057))) (TreeNat_s83.node 740 (TreeNat_s83.node 739 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 741 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 742 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))))) (TreeNat_s83.node 752 (TreeNat_s83.node 747 (TreeNat_s83.node 745 (TreeNat_s83.node 744 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 746 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 200425111402193))) (TreeNat_s83.node 749 (TreeNat_s83.node 748 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 750 (TreeNat_s83.leaf 1) (TreeNat_s83.node 751 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 756 (TreeNat_s83.node 754 (TreeNat_s83.node 753 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 755 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 196575880951449))) (TreeNat_s83.node 758 (TreeNat_s83.node 757 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 759 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 760 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))))) (TreeNat_s83.node 779 (TreeNat_s83.node 770 (TreeNat_s83.node 765 (TreeNat_s83.node 763 (TreeNat_s83.node 762 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 764 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 236167965591769))) (TreeNat_s83.node 767 (TreeNat_s83.node 766 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 768 (TreeNat_s83.leaf 1) (TreeNat_s83.node 769 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 774 (TreeNat_s83.node 772 (TreeNat_s83.node 771 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 773 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 155756358342289))) (TreeNat_s83.node 776 (TreeNat_s83.node 775 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 777 (TreeNat_s83.leaf 1) (TreeNat_s83.node 778 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 788 (TreeNat_s83.node 783 (TreeNat_s83.node 781 (TreeNat_s83.node 780 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 782 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 156365169992785))) (TreeNat_s83.node 785 (TreeNat_s83.node 784 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 786 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 787 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 792 (TreeNat_s83.node 790 (TreeNat_s83.node 789 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 791 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 155756358342289))) (TreeNat_s83.node 794 (TreeNat_s83.node 793 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 795 (TreeNat_s83.leaf 1) (TreeNat_s83.node 796 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)))))))) (TreeNat_s83.node 833 (TreeNat_s83.node 815 (TreeNat_s83.node 806 (TreeNat_s83.node 801 (TreeNat_s83.node 799 (TreeNat_s83.node 798 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 800 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 156365169992785))) (TreeNat_s83.node 803 (TreeNat_s83.node 802 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 804 (TreeNat_s83.leaf 1) (TreeNat_s83.node 805 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 810 (TreeNat_s83.node 808 (TreeNat_s83.node 807 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 809 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 155746694665297))) (TreeNat_s83.node 812 (TreeNat_s83.node 811 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 813 (TreeNat_s83.leaf 1) (TreeNat_s83.node 814 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 824 (TreeNat_s83.node 819 (TreeNat_s83.node 817 (TreeNat_s83.node 816 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 818 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 155747634189449))) (TreeNat_s83.node 821 (TreeNat_s83.node 820 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 822 (TreeNat_s83.leaf 1) (TreeNat_s83.node 823 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 828 (TreeNat_s83.node 826 (TreeNat_s83.node 825 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 827 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 155815279928393))) (TreeNat_s83.node 830 (TreeNat_s83.node 829 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 831 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 832 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))))) (TreeNat_s83.node 851 (TreeNat_s83.node 842 (TreeNat_s83.node 837 (TreeNat_s83.node 835 (TreeNat_s83.node 834 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 836 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115535835108425))) (TreeNat_s83.node 839 (TreeNat_s83.node 838 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 840 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 841 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 846 (TreeNat_s83.node 844 (TreeNat_s83.node 843 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 845 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 195958345148113))) (TreeNat_s83.node 848 (TreeNat_s83.node 847 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 849 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 850 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))))) (TreeNat_s83.node 860 (TreeNat_s83.node 855 (TreeNat_s83.node 853 (TreeNat_s83.node 852 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 854 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 200425111402193))) (TreeNat_s83.node 857 (TreeNat_s83.node 856 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 858 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 859 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 865 (TreeNat_s83.node 862 (TreeNat_s83.node 861 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 863 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.node 864 (TreeNat_s83.leaf 236167965587737) (TreeNat_s83.leaf 1)))) (TreeNat_s83.node 867 (TreeNat_s83.node 866 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 868 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 869 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))))))) (TreeNat_s83.node 1015 (TreeNat_s83.node 942 (TreeNat_s83.node 906 (TreeNat_s83.node 888 (TreeNat_s83.node 879 (TreeNat_s83.node 874 (TreeNat_s83.node 872 (TreeNat_s83.node 871 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 873 (TreeNat_s83.leaf 195967069300953) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 876 (TreeNat_s83.node 875 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 877 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 878 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 883 (TreeNat_s83.node 881 (TreeNat_s83.node 880 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 882 (TreeNat_s83.leaf 195958345148113) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 885 (TreeNat_s83.node 884 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 886 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 887 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 897 (TreeNat_s83.node 892 (TreeNat_s83.node 890 (TreeNat_s83.node 889 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 891 (TreeNat_s83.leaf 156365169992785) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 894 (TreeNat_s83.node 893 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 895 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 896 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 901 (TreeNat_s83.node 899 (TreeNat_s83.node 898 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 900 (TreeNat_s83.leaf 156365169992785) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 903 (TreeNat_s83.node 902 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 904 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 905 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))))) (TreeNat_s83.node 924 (TreeNat_s83.node 915 (TreeNat_s83.node 910 (TreeNat_s83.node 908 (TreeNat_s83.node 907 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 909 (TreeNat_s83.leaf 155746694665297) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 912 (TreeNat_s83.node 911 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 913 (TreeNat_s83.leaf 1) (TreeNat_s83.node 914 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 919 (TreeNat_s83.node 917 (TreeNat_s83.node 916 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 918 (TreeNat_s83.leaf 155747634189449) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 921 (TreeNat_s83.node 920 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 922 (TreeNat_s83.leaf 1) (TreeNat_s83.node 923 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 933 (TreeNat_s83.node 928 (TreeNat_s83.node 926 (TreeNat_s83.node 925 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 927 (TreeNat_s83.leaf 155815279928393) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 930 (TreeNat_s83.node 929 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 931 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 932 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 937 (TreeNat_s83.node 935 (TreeNat_s83.node 934 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 936 (TreeNat_s83.leaf 115535835108425) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 939 (TreeNat_s83.node 938 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 940 (TreeNat_s83.leaf 1) (TreeNat_s83.node 941 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))))))) (TreeNat_s83.node 978 (TreeNat_s83.node 960 (TreeNat_s83.node 951 (TreeNat_s83.node 946 (TreeNat_s83.node 944 (TreeNat_s83.node 943 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 945 (TreeNat_s83.leaf 195957254895313) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 948 (TreeNat_s83.node 947 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 949 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 950 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 955 (TreeNat_s83.node 953 (TreeNat_s83.node 952 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 954 (TreeNat_s83.leaf 200425111402193) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 957 (TreeNat_s83.node 956 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 958 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 959 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)))))) (TreeNat_s83.node 969 (TreeNat_s83.node 964 (TreeNat_s83.node 962 (TreeNat_s83.node 961 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 963 (TreeNat_s83.leaf 236167965587737) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 966 (TreeNat_s83.node 965 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 967 (TreeNat_s83.leaf 1) (TreeNat_s83.node 968 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 973 (TreeNat_s83.node 971 (TreeNat_s83.node 970 (TreeNat_s83.leaf 80421421917329) (TreeNat_s83.leaf 80421421917329)) (TreeNat_s83.node 972 (TreeNat_s83.leaf 195957257025753) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 975 (TreeNat_s83.node 974 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 976 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.node 977 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665))))))) (TreeNat_s83.node 996 (TreeNat_s83.node 987 (TreeNat_s83.node 982 (TreeNat_s83.node 980 (TreeNat_s83.node 979 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 981 (TreeNat_s83.leaf 195957254895313) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 984 (TreeNat_s83.node 983 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 985 (TreeNat_s83.leaf 1) (TreeNat_s83.node 986 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665))))) (TreeNat_s83.node 991 (TreeNat_s83.node 989 (TreeNat_s83.node 988 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 990 (TreeNat_s83.leaf 156365169992785) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 993 (TreeNat_s83.node 992 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 994 (TreeNat_s83.leaf 1) (TreeNat_s83.node 995 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)))))) (TreeNat_s83.node 1005 (TreeNat_s83.node 1000 (TreeNat_s83.node 998 (TreeNat_s83.node 997 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 999 (TreeNat_s83.leaf 155746543707217) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 1002 (TreeNat_s83.node 1001 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1003 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1004 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1010 (TreeNat_s83.node 1007 (TreeNat_s83.node 1006 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1008 (TreeNat_s83.leaf 155746543936649) (TreeNat_s83.node 1009 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)))) (TreeNat_s83.node 1012 (TreeNat_s83.node 1011 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1013 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1014 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))))))) (TreeNat_s83.node 1088 (TreeNat_s83.node 1051 (TreeNat_s83.node 1033 (TreeNat_s83.node 1024 (TreeNat_s83.node 1019 (TreeNat_s83.node 1017 (TreeNat_s83.node 1016 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115545647383625)) (TreeNat_s83.node 1018 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 1021 (TreeNat_s83.node 1020 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1022 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1023 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1028 (TreeNat_s83.node 1026 (TreeNat_s83.node 1025 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 155815279928393)) (TreeNat_s83.node 1027 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665))) (TreeNat_s83.node 1030 (TreeNat_s83.node 1029 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 40210710958665)) (TreeNat_s83.node 1031 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1032 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 1042 (TreeNat_s83.node 1037 (TreeNat_s83.node 1035 (TreeNat_s83.node 1034 (TreeNat_s83.leaf 40210710958665) (TreeNat_s83.leaf 156365169992785)) (TreeNat_s83.node 1036 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1039 (TreeNat_s83.node 1038 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1040 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1041 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1046 (TreeNat_s83.node 1044 (TreeNat_s83.node 1043 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115545647383625)) (TreeNat_s83.node 1045 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1048 (TreeNat_s83.node 1047 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1049 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1050 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))))) (TreeNat_s83.node 1069 (TreeNat_s83.node 1060 (TreeNat_s83.node 1055 (TreeNat_s83.node 1053 (TreeNat_s83.node 1052 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115535835108425)) (TreeNat_s83.node 1054 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 1057 (TreeNat_s83.node 1056 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1058 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1059 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1064 (TreeNat_s83.node 1062 (TreeNat_s83.node 1061 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 155815279928393)) (TreeNat_s83.node 1063 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1066 (TreeNat_s83.node 1065 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1067 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1068 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 1078 (TreeNat_s83.node 1073 (TreeNat_s83.node 1071 (TreeNat_s83.node 1070 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115535835108425)) (TreeNat_s83.node 1072 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1075 (TreeNat_s83.node 1074 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1076 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1077 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1083 (TreeNat_s83.node 1080 (TreeNat_s83.node 1079 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 115545647383625)) (TreeNat_s83.node 1081 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1082 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))) (TreeNat_s83.node 1085 (TreeNat_s83.node 1084 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1086 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1087 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))))) (TreeNat_s83.node 1124 (TreeNat_s83.node 1106 (TreeNat_s83.node 1097 (TreeNat_s83.node 1092 (TreeNat_s83.node 1090 (TreeNat_s83.node 1089 (TreeNat_s83.leaf 155815279928393) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1091 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1094 (TreeNat_s83.node 1093 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1095 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1096 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1101 (TreeNat_s83.node 1099 (TreeNat_s83.node 1098 (TreeNat_s83.leaf 115535835108425) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1100 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1103 (TreeNat_s83.node 1102 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1)) (TreeNat_s83.node 1104 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1105 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 1115 (TreeNat_s83.node 1110 (TreeNat_s83.node 1108 (TreeNat_s83.node 1107 (TreeNat_s83.leaf 115535835108425) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1109 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1112 (TreeNat_s83.node 1111 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1113 (TreeNat_s83.leaf 1) (TreeNat_s83.node 1114 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1119 (TreeNat_s83.node 1117 (TreeNat_s83.node 1116 (TreeNat_s83.leaf 115535835108425) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1118 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1121 (TreeNat_s83.node 1120 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1122 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1123 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))))))) (TreeNat_s83.node 1142 (TreeNat_s83.node 1133 (TreeNat_s83.node 1128 (TreeNat_s83.node 1126 (TreeNat_s83.node 1125 (TreeNat_s83.leaf 75334938821705) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1127 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 1130 (TreeNat_s83.node 1129 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1131 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1132 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1137 (TreeNat_s83.node 1135 (TreeNat_s83.node 1134 (TreeNat_s83.leaf 115545647383625) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1136 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))) (TreeNat_s83.node 1139 (TreeNat_s83.node 1138 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1140 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1141 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 1)))))) (TreeNat_s83.node 1151 (TreeNat_s83.node 1146 (TreeNat_s83.node 1144 (TreeNat_s83.node 1143 (TreeNat_s83.leaf 115545647383625) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1145 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648))) (TreeNat_s83.node 1148 (TreeNat_s83.node 1147 (TreeNat_s83.leaf 1) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1149 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1150 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 1))))) (TreeNat_s83.node 1156 (TreeNat_s83.node 1153 (TreeNat_s83.node 1152 (TreeNat_s83.leaf 115545647383625) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1154 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1155 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)))) (TreeNat_s83.node 1158 (TreeNat_s83.node 1157 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 281474976710648)) (TreeNat_s83.node 1159 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.node 1160 (TreeNat_s83.leaf 281474976710648) (TreeNat_s83.leaf 75334938821705))))))))))))
+
+def dp49_s95 (idx ph om : Nat) : Nat :=
+  (dp49Row_s95_tree.get (idx * 9 + ph) / (8 ^ om)) % 8
+
+def mustReach8_s95 (idx ph : Nat) : Bool :=
+  Nat.beq (dp49Row_s95_tree.get (idx * 9 + ph) % 2) 1
+
+def popcnt4_s95 (m : Nat) : Nat :=
+  (m % 2) + ((m / 2) % 2) + ((m / 4) % 2) + ((m / 8) % 2)
+
+def maskDiff4_s95 (a b : Nat) : Nat :=
+  (if Nat.beq (a % 2) 1 && Nat.beq (b % 2) 0 then 1 else 0) +
+  (if Nat.beq ((a / 2) % 2) 1 && Nat.beq ((b / 2) % 2) 0 then 1 else 0) +
+  (if Nat.beq ((a / 4) % 2) 1 && Nat.beq ((b / 4) % 2) 0 then 1 else 0) +
+  (if Nat.beq ((a / 8) % 2) 1 && Nat.beq ((b / 8) % 2) 0 then 1 else 0)
+
+def maskCost4_s95 (om nm : Nat) : Nat :=
+  maxFast_s83 (maskDiff4_s95 om nm) (maskDiff4_s95 nm om)
+
+def nextPhase49_s95 (ph p1 p2 : Nat) : Nat :=
+  if Nat.beq ph 8 then 8
+  else
+    let b1 := if Nat.ble 1 p1 then 2 ^ (p1 - 1) else 0
+    let b2 := if Nat.ble 1 p2 then 2 ^ (p2 - 1) else 0
+    let s1 := ph ||| b1 ||| b2
+    if Nat.beq s1 7 && (Nat.beq p1 0 || Nat.beq p2 0) then 8 else s1
+
+def maskAvoidsPegs4_s95 (m p1 p2 : Nat) : Bool :=
+  Nat.beq ((m / 2 ^ p1) % 2) 0 && Nat.beq ((m / 2 ^ p2) % 2) 0
+
+def minFast_s95 (a b : Nat) : Nat :=
+  match Nat.ble a b with | true => a | false => b
+
+private theorem minFast_le_s95 (a b : Nat) : minFast_s95 a b ≤ a ∧ minFast_s95 a b ≤ b := by
+  dsimp only [minFast_s95]
+  cases h : Nat.ble a b
+  · dsimp only
+    have : ¬(a ≤ b) := fun hle => by rw [Nat.ble_eq_true_of_le hle] at h; cases h
+    omega
+  · dsimp only; have := Nat.le_of_ble_eq_true h; omega
+
+def pow8_s95 : Nat → Nat
+  | 0 => 1 | 1 => 8 | 2 => 64 | 3 => 512 | 4 => 4096
+  | 5 => 32768 | 6 => 262144 | 7 => 2097152 | 8 => 16777216
+  | 9 => 134217728 | 10 => 1073741824 | 11 => 8589934592 | 12 => 68719476736
+  | 13 => 549755813888 | 14 => 4398046511104 | _ => 35184372088832
+
+private theorem pow8_eq_s95 : ∀ m : Fin 16, pow8_s95 m.val = 8 ^ m.val := by decide
+
+def avMasks4_s95 (p1 p2 : Nat) : Nat × Nat × Nat :=
+  let q1 := if !Nat.beq p1 0 && !Nat.beq p2 0 then 0 else if !Nat.beq p1 1 && !Nat.beq p2 1 then 1 else 2
+  let q2 := if !Nat.beq p1 3 && !Nat.beq p2 3 then 3 else if !Nat.beq p1 2 && !Nat.beq p2 2 then 2 else 1
+  let m1 := 2 ^ q1
+  let m2 := 2 ^ q2
+  (m1, m2, m1 + m2)
+
+private theorem avMasks4_complete_s95 :
+    ∀ p1 p2 : Fin 4, p1 ≠ p2 → ∀ nm : Fin 16, 1 ≤ nm.val →
+      maskAvoidsPegs4_s95 nm.val p1.val p2.val = true →
+      let (m1, m2, m3) := avMasks4_s95 p1.val p2.val
+      nm.val = m1 ∨ nm.val = m2 ∨ nm.val = m3 := by decide
+
+private theorem avMasks4_lt16_s95 :
+    ∀ p1 p2 : Fin 4, p1 ≠ p2 →
+      let (m1, m2, m3) := avMasks4_s95 p1.val p2.val
+      m1 < 16 ∧ m2 < 16 ∧ m3 < 16 := by decide
+
+def checkDagMove49_s95 (code idx rem p1 p2 ti tj : Nat) : Bool :=
+  if Nat.ble 9 ti then true
+  else if Nat.blt ti tj then
+    let p4 := pow4_s95 ti
+    let ns := code + p2 * p4 - p1 * p4
+    if Nat.blt (h49_s95 ns) rem then
+      match dag49Tree_s95.lookup ns with
+      | none => false
+      | some (nidx, nrem) =>
+          let (m1, m2, m3) := avMasks4_s95 p1 p2
+          let pm1 := pow8_s95 m1
+          let pm2 := pow8_s95 m2
+          let pm3 := pow8_s95 m3
+          Nat.beq (nrem + 1) rem &&
+          checkAllNat_s83 (fun ph =>
+            let nph := nextPhase49_s95 ph p1 p2
+            let row := dp49Row_s95_tree.get (idx * 9 + ph)
+            let nrow := dp49Row_s95_tree.get (nidx * 9 + nph)
+            let minN := minFast_s95 ((nrow / pm1) % 8) (minFast_s95 ((nrow / pm2) % 8) ((nrow / pm3) % 8))
+            (!Nat.beq (row % 2) 1 || Nat.beq (nrow % 2) 1) &&
+            checkAllNat_s83 (fun om' => Nat.ble ((row / pow8_s95 (om' + 1)) % 8) minN) 15) 8 &&
+          (let row8 := dp49Row_s95_tree.get (idx * 9 + 8)
+           let nrow8 := dp49Row_s95_tree.get (nidx * 9 + 8)
+           let v1 := (nrow8 / pm1) % 8
+           let v2 := (nrow8 / pm2) % 8
+           let v3 := (nrow8 / pm3) % 8
+           checkAllNat_s83 (fun om' =>
+             let om := om' + 1
+             let v := (row8 / pow8_s95 om) % 8
+             Nat.ble v (maskCost4_s95 om m1 + v1) &&
+             Nat.ble v (maskCost4_s95 om m2 + v2) &&
+             Nat.ble v (maskCost4_s95 om m3 + v3)) 15)
+    else true
+  else true
+
+def checkDagLeaf49_s95 (code idx rem : Nat) : Bool :=
+  if Nat.beq rem 0 then
+    checkAllNat_s83 (fun ph =>
+      let row := dp49Row_s95_tree.get (idx * 9 + ph)
+      checkAllNat_s83 (fun om' =>
+        let om := om' + 1
+        let v := (row / pow8_s95 om) % 8
+        if Nat.beq ph 8 then
+          Nat.ble v (maskCost4_s95 om 4) &&
+          Nat.ble v (maskCost4_s95 om 8) &&
+          Nat.ble v (maskCost4_s95 om 12)
+        else !Nat.beq (row % 2) 1) 15) 9
+  else
+    let t0 := topDisc49_s95 code 0
+    let t1 := topDisc49_s95 code 1
+    let t2 := topDisc49_s95 code 2
+    let t3 := topDisc49_s95 code 3
+    checkDagMove49_s95 code idx rem 0 1 t0 t1 && checkDagMove49_s95 code idx rem 0 2 t0 t2 && checkDagMove49_s95 code idx rem 0 3 t0 t3 &&
+    checkDagMove49_s95 code idx rem 1 0 t1 t0 && checkDagMove49_s95 code idx rem 1 2 t1 t2 && checkDagMove49_s95 code idx rem 1 3 t1 t3 &&
+    checkDagMove49_s95 code idx rem 2 0 t2 t0 && checkDagMove49_s95 code idx rem 2 1 t2 t1 && checkDagMove49_s95 code idx rem 2 3 t2 t3 &&
+    checkDagMove49_s95 code idx rem 3 0 t3 t0 && checkDagMove49_s95 code idx rem 3 1 t3 t1 && checkDagMove49_s95 code idx rem 3 2 t3 t2
+
+def checkDag49_s95 : Dag49Tree_s95 → Bool
+  | .empty => true
+  | .leaf code idx rem => checkDagLeaf49_s95 code idx rem
+  | .node _ l r => checkDag49_s95 l && checkDag49_s95 r
+
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_0_ok_s95 : checkDag49_s95 dag49_0_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_1_ok_s95 : checkDag49_s95 dag49_1_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_2_ok_s95 : checkDag49_s95 dag49_2_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_3_ok_s95 : checkDag49_s95 dag49_3_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_4_ok_s95 : checkDag49_s95 dag49_4_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_5_ok_s95 : checkDag49_s95 dag49_5_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_6_ok_s95 : checkDag49_s95 dag49_6_s95 = true := by decide
+set_option maxHeartbeats 1200000 in
+private theorem checkDag49_7_ok_s95 : checkDag49_s95 dag49_7_s95 = true := by decide
+
+private theorem checkDag49_all_ok_s95 : checkDag49_s95 dag49Tree_s95 = true := by
+  simp [dag49Tree_s95, checkDag49_s95, checkDag49_0_ok_s95, checkDag49_1_ok_s95, checkDag49_2_ok_s95, checkDag49_3_ok_s95, checkDag49_4_ok_s95, checkDag49_5_ok_s95, checkDag49_6_ok_s95, checkDag49_7_ok_s95]
+
+private theorem dag49_start_ok_s95 :
+    dag49Tree_s95.lookup 0 = some (0, 24) ∧ dp49_s95 0 0 14 = 6 ∧ mustReach8_s95 0 0 = true := by decide
+
+private theorem dag49_lookup_sound_s95 :
+    ∀ (T : Dag49Tree_s95), checkDag49_s95 T = true →
+      ∀ code idx rem : Nat, T.lookup code = some (idx, rem) → checkDagLeaf49_s95 code idx rem = true
+  | .empty, _, _, _, _, h => by cases h
+  | .leaf k' idx' rem', hchk, code, idx, rem, hlu => by
+      dsimp only [Dag49Tree_s95.lookup] at hlu
+      cases heq : Nat.beq k' code
+      · rw [heq] at hlu; cases hlu
+      · rw [heq] at hlu; cases hlu
+        have hk : k' = code := Nat.eq_of_beq_eq_true heq
+        subst hk; exact hchk
+  | .node mid l r, hchk, code, idx, rem, hlu => by
+      have hp := Bool.and_eq_true_iff.mp hchk
+      dsimp only [Dag49Tree_s95.lookup] at hlu
+      cases hlt : Nat.blt code mid
+      · rw [hlt] at hlu; exact dag49_lookup_sound_s95 r hp.2 code idx rem hlu
+      · rw [hlt] at hlu; exact dag49_lookup_sound_s95 l hp.1 code idx rem hlu
+
+/-- Sum of `k` consecutive `maskCost4_s95` steps starting from index `a`. -/
+def sumMaskCost_s95 (om : Nat → Nat) (a : Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => maskCost4_s95 (om a) (om (a + 1)) + sumMaskCost_s95 om (a + 1) k
+
+private theorem nextPhase_lt9_s95 (ph p1 p2 : Nat) (hph : ph < 9) (hp1 : p1 < 4) (hp2 : p2 < 4) :
+    nextPhase49_s95 ph p1 p2 < 9 := by
+  have h : ∀ a : Fin 9, ∀ b c : Fin 4, nextPhase49_s95 a.val b.val c.val < 9 := by decide
+  exact h ⟨ph, hph⟩ ⟨p1, hp1⟩ ⟨p2, hp2⟩
+
+private theorem nextPhase_eq8_of_eq8_s95 (p1 p2 : Nat) : nextPhase49_s95 8 p1 p2 = 8 := by
+  simp [nextPhase49_s95]
+
+private theorem nextPhase_bits_s95 (ph p1 p2 : Nat) (hph : ph < 8) (hp1 : p1 < 4) (hp2 : p2 < 4) :
+    (nextPhase49_s95 ph p1 p2 = 8 →
+      (p1 = 0 ∨ p2 = 0) ∧
+      (∀ q : Nat, 1 ≤ q → q ≤ 3 → (ph / 2 ^ (q - 1)) % 2 = 1 ∨ p1 = q ∨ p2 = q)) ∧
+    (nextPhase49_s95 ph p1 p2 < 8 →
+      ∀ q : Nat, 1 ≤ q → q ≤ 3 →
+        (nextPhase49_s95 ph p1 p2 / 2 ^ (q - 1)) % 2 = 1 →
+        (ph / 2 ^ (q - 1)) % 2 = 1 ∨ p1 = q ∨ p2 = q) := by
+  have h : ∀ a : Fin 8, ∀ b c : Fin 4,
+      (nextPhase49_s95 a.val b.val c.val = 8 →
+        (b.val = 0 ∨ c.val = 0) ∧
+        (∀ q : Fin 3, (a.val / 2 ^ q.val) % 2 = 1 ∨ b.val = q.val + 1 ∨ c.val = q.val + 1)) ∧
+      (nextPhase49_s95 a.val b.val c.val < 8 →
+        ∀ q : Fin 3,
+          (nextPhase49_s95 a.val b.val c.val / 2 ^ q.val) % 2 = 1 →
+          (a.val / 2 ^ q.val) % 2 = 1 ∨ b.val = q.val + 1 ∨ c.val = q.val + 1) := by decide
+  have hr := h ⟨ph, hph⟩ ⟨p1, hp1⟩ ⟨p2, hp2⟩
+  refine ⟨fun h8 => ⟨(hr.1 h8).1, fun q hq1 hq3 => by
+    have := (hr.1 h8).2 ⟨q - 1, by omega⟩; rw [show q - 1 + 1 = q by omega] at this; exact this⟩,
+    fun hlt q hq1 hq3 hbit => by
+      have := hr.2 hlt ⟨q - 1, by omega⟩ hbit; rw [show q - 1 + 1 = q by omega] at this; exact this⟩
+
+/-- Core coupled DP soundness on any `rem`-step walk `W : s ~> t` in `H_4^9` ending in `{2, 3}^9`. -/
+private theorem dp49_sound_s95 :
+    ∀ (rem : Nat) {s t : State 4 9} (W : WalkData (HanoiAdj (p := 4) (n := 9)) s t rem),
+      (∀ i : Fin 9, t i = ⟨2, by omega⟩ ∨ t i = ⟨3, by omega⟩) →
+      ∀ (idx ph : Nat), dag49Tree_s95.lookup (enc49_s95 s) = some (idx, rem) →
+      ph < 9 → ∀ (om : Nat → Nat),
+      (∀ j ≤ rem, 1 ≤ om j ∧ om j ≤ 15) →
+      (∀ j (hj : j < rem), ∀ (d : Fin 9), W.stateAt j (Nat.le_of_lt hj) d ≠ W.stateAt (j + 1) hj d →
+        maskAvoidsPegs4_s95 (om (j + 1)) (W.stateAt j (Nat.le_of_lt hj) d).val (W.stateAt (j + 1) hj d).val = true) →
+      (om (rem + 1) = 4 ∨ om (rem + 1) = 8 ∨ om (rem + 1) = 12) →
+      (ph = 8 → dp49_s95 idx 8 (om 0) ≤ sumMaskCost_s95 om 0 (rem + 1)) ∧
+      (ph < 8 → mustReach8_s95 idx ph = true →
+        ∃ j_star : Nat, ∃ hj : j_star < rem,
+          (∃ d0 : Fin 9, W.stateAt j_star (Nat.le_of_lt hj) d0 ≠ W.stateAt (j_star + 1) hj d0 ∧
+            ((W.stateAt j_star (Nat.le_of_lt hj) d0).val = 0 ∨ (W.stateAt (j_star + 1) hj d0).val = 0)) ∧
+          (∀ q : Nat, 1 ≤ q → q ≤ 3 → (ph / 2 ^ (q - 1)) % 2 = 1 ∨
+            ∃ j : Nat, ∃ hjj : j ≤ j_star, ∃ dq : Fin 9,
+              W.stateAt j (by omega) dq ≠ W.stateAt (j + 1) (by omega) dq ∧
+              ((W.stateAt j (by omega) dq).val = q ∨ (W.stateAt (j + 1) (by omega) dq).val = q)) ∧
+          dp49_s95 idx ph (om 0) ≤ sumMaskCost_s95 om (j_star + 1) (rem - j_star))
+  | 0, s, _, WalkData.nil _, _, idx, ph, hlu, hph, om, hom_rng, _, hem => by
+      have hchk := dag49_lookup_sound_s95 dag49Tree_s95 checkDag49_all_ok_s95 (enc49_s95 s) idx 0 hlu
+      dsimp only [checkDagLeaf49_s95] at hchk
+      simp only [Nat.beq_refl, ↓reduceIte] at hchk
+      have hr0 := hom_rng 0 (Nat.le_refl 0)
+      have hrow := checkAllNat_sound_s94 _ 15 (checkAllNat_sound_s94 _ 9 hchk ph hph) (om 0 - 1) (by omega)
+      rw [show om 0 - 1 + 1 = om 0 by omega, pow8_eq_s95 ⟨om 0, by omega⟩] at hrow
+      constructor
+      · intro h8; subst h8
+        simp only [Nat.beq_refl, ↓reduceIte, Bool.and_eq_true] at hrow
+        dsimp only [sumMaskCost_s95, dp49_s95]
+        rcases hem with h4 | h8' | h12
+        · rw [h4]; have := Nat.le_of_ble_eq_true hrow.1.1; omega
+        · rw [h8']; have := Nat.le_of_ble_eq_true hrow.1.2; omega
+        · rw [h12]; have := Nat.le_of_ble_eq_true hrow.2; omega
+      · intro hlt hmust
+        have hne8 : Nat.beq ph 8 = false := nat_beq_false_of_ne_s95 (by omega)
+        rw [hne8] at hrow; simp only [Bool.false_eq_true, ↓reduceIte] at hrow
+        dsimp only [mustReach8_s95] at hmust
+        rw [hmust] at hrow; cases hrow
+  | rem + 1, s, t, WalkData.cons (w := s') hadj rest, ht, idx, ph, hlu, hph, om, hom_rng, hom_av, hem => by
+      have hchk := dag49_lookup_sound_s95 dag49Tree_s95 checkDag49_all_ok_s95 (enc49_s95 s) idx (rem + 1) hlu
+      dsimp only [checkDagLeaf49_s95] at hchk
+      have hne0 : Nat.beq (rem + 1) 0 = false := nat_beq_false_of_ne_s95 (by omega)
+      rw [hne0] at hchk; simp only [Bool.false_eq_true, ↓reduceIte] at hchk
+      have ⟨d, hne, hsame, htop⟩ := hadj
+      obtain ⟨ht1, ht2, henc⟩ := topDisc49_eq_of_hanoiAdj_s95 hne hsame htop
+      have hcm : checkDagMove49_s95 (enc49_s95 s) idx (rem + 1) (s d).val (s' d).val
+          (topDisc49_s95 (enc49_s95 s) (s d).val) (topDisc49_s95 (enc49_s95 s) (s' d).val) = true := by
+        have h1 := (s d).isLt; have h2 := (s' d).isLt
+        have hvn : (s d).val ≠ (s' d).val := fun e => hne (Fin.ext e)
+        simp only [Bool.and_eq_true] at hchk
+        match hsd : (s d).val, hs'd : (s' d).val, h1, h2 with
+        | 0, 1, _, _ => exact hchk.1.1.1.1.1.1.1.1.1.1.1
+        | 0, 2, _, _ => exact hchk.1.1.1.1.1.1.1.1.1.1.2
+        | 0, 3, _, _ => exact hchk.1.1.1.1.1.1.1.1.1.2
+        | 1, 0, _, _ => exact hchk.1.1.1.1.1.1.1.1.2
+        | 1, 2, _, _ => exact hchk.1.1.1.1.1.1.1.2
+        | 1, 3, _, _ => exact hchk.1.1.1.1.1.1.2
+        | 2, 0, _, _ => exact hchk.1.1.1.1.1.2
+        | 2, 1, _, _ => exact hchk.1.1.1.1.2
+        | 2, 3, _, _ => exact hchk.1.1.1.2
+        | 3, 0, _, _ => exact hchk.1.1.2
+        | 3, 1, _, _ => exact hchk.1.2
+        | 3, 2, _, _ => exact hchk.2
+        | 0, 0, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+        | 1, 1, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+        | 2, 2, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+        | 3, 3, _, _ => exact absurd (hsd.trans hs'd.symm) hvn
+      dsimp only [checkDagMove49_s95] at hcm
+      have hlt9 : Nat.ble 9 d.val = false := by cases h : Nat.ble 9 d.val; rfl; have := Nat.le_of_ble_eq_true h; omega
+      have hlt2 : Nat.blt d.val (topDisc49_s95 (enc49_s95 s) (s' d).val) = true := Nat.ble_eq_true_of_le (by omega)
+      have hh49 : h49_s95 (enc49_s95 s') ≤ rem := h49_le_walk_s95 rest ht
+      have hblt_rem : Nat.blt (h49_s95 (enc49_s95 s')) (rem + 1) = true := Nat.ble_eq_true_of_le (by omega)
+      rw [ht1, hlt9, hlt2, pow4_eq_s95 d, ← henc, hblt_rem] at hcm
+      simp only [Bool.false_eq_true, ↓reduceIte] at hcm
+      cases hlu' : dag49Tree_s95.lookup (enc49_s95 s') with
+      | none => rw [hlu'] at hcm; cases hcm
+      | some pair =>
+          rcases pair with ⟨nidx, nrem⟩
+          rw [hlu'] at hcm
+          have hp_cm := Bool.and_eq_true_iff.mp hcm
+          have hp_cm1 := Bool.and_eq_true_iff.mp hp_cm.1
+          have hnrem : nrem = rem := by have := Nat.eq_of_beq_eq_true hp_cm1.1; omega
+          subst nrem
+          have hr0 := hom_rng 0 (Nat.zero_le _)
+          have hr1 := hom_rng 1 (by omega)
+          have hstep0_av : maskAvoidsPegs4_s95 (om 1) (s d).val (s' d).val = true := by
+            have hav0 := hom_av 0 (Nat.zero_lt_succ rem) d
+            have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+            have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+            rw [hs0, hs1] at hav0; exact hav0 hne
+          have hav_cases := avMasks4_complete_s95 (s d) (s' d) hne ⟨om 1, by omega⟩ hr1.1 hstep0_av
+          dsimp only at hav_cases
+          have hav_lt := avMasks4_lt16_s95 (s d) (s' d) hne
+          have hp1_8 : pow8_s95 (avMasks4_s95 (s d).val (s' d).val).1 = 8 ^ (avMasks4_s95 (s d).val (s' d).val).1 :=
+            pow8_eq_s95 ⟨(avMasks4_s95 (s d).val (s' d).val).1, hav_lt.1⟩
+          have hp2_8 : pow8_s95 (avMasks4_s95 (s d).val (s' d).val).2.1 = 8 ^ (avMasks4_s95 (s d).val (s' d).val).2.1 :=
+            pow8_eq_s95 ⟨(avMasks4_s95 (s d).val (s' d).val).2.1, hav_lt.2.1⟩
+          have hp3_8 : pow8_s95 (avMasks4_s95 (s d).val (s' d).val).2.2 = 8 ^ (avMasks4_s95 (s d).val (s' d).val).2.2 :=
+            pow8_eq_s95 ⟨(avMasks4_s95 (s d).val (s' d).val).2.2, hav_lt.2.2⟩
+          have hle_step : dp49_s95 idx ph (om 0) ≤
+              (if Nat.beq ph 8 = true then maskCost4_s95 (om 0) (om 1) else 0) +
+              dp49_s95 nidx (nextPhase49_s95 ph (s d).val (s' d).val) (om 1) := by
+            by_cases hph8 : ph = 8
+            · subst hph8
+              have h8 := checkAllNat_sound_s94 _ 15 hp_cm.2 (om 0 - 1) (by omega)
+              rw [show om 0 - 1 + 1 = om 0 by omega, pow8_eq_s95 ⟨om 0, by omega⟩] at h8
+              simp only [Bool.and_eq_true] at h8
+              simp only [Nat.beq_refl, ↓reduceIte, nextPhase_eq8_of_eq8_s95]
+              dsimp only [dp49_s95]
+              rcases hav_cases with hm | hm | hm
+              · rw [hm, ← hp1_8]; exact Nat.le_of_ble_eq_true h8.1.1
+              · rw [hm, ← hp2_8]; exact Nat.le_of_ble_eq_true h8.1.2
+              · rw [hm, ← hp3_8]; exact Nat.le_of_ble_eq_true h8.2
+            · have hne8 : Nat.beq ph 8 = false := nat_beq_false_of_ne_s95 hph8
+              rw [hne8]; simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
+              have hph_chk := Bool.and_eq_true_iff.mp (checkAllNat_sound_s94 _ 8 hp_cm1.2 ph (by omega))
+              have hlt8 := checkAllNat_sound_s94 _ 15 hph_chk.2 (om 0 - 1) (by omega)
+              rw [show om 0 - 1 + 1 = om 0 by omega, pow8_eq_s95 ⟨om 0, by omega⟩] at hlt8
+              have hle_min := Nat.le_of_ble_eq_true hlt8
+              dsimp only at hle_min
+              let a1 := dp49Row_s95_tree.get (nidx * 9 + nextPhase49_s95 ph (s d).val (s' d).val) / pow8_s95 (avMasks4_s95 (s d).val (s' d).val).1 % 8
+              let a2 := dp49Row_s95_tree.get (nidx * 9 + nextPhase49_s95 ph (s d).val (s' d).val) / pow8_s95 (avMasks4_s95 (s d).val (s' d).val).2.1 % 8
+              let a3 := dp49Row_s95_tree.get (nidx * 9 + nextPhase49_s95 ph (s d).val (s' d).val) / pow8_s95 (avMasks4_s95 (s d).val (s' d).val).2.2 % 8
+              change dp49Row_s95_tree.get (idx * 9 + ph) / 8 ^ om 0 % 8 ≤ minFast_s95 a1 (minFast_s95 a2 a3) at hle_min
+              have hm12 := minFast_le_s95 a1 (minFast_s95 a2 a3)
+              have hm23 := minFast_le_s95 a2 a3
+              dsimp only [dp49_s95]
+              rcases hav_cases with hm | hm | hm
+              · rw [hm, ← hp1_8]; change _ ≤ a1; omega
+              · rw [hm, ← hp2_8]; change _ ≤ a2; omega
+              · rw [hm, ← hp3_8]; change _ ≤ a3; omega
+          let nph := nextPhase49_s95 ph (s d).val (s' d).val
+          have hnph_lt : nph < 9 := nextPhase_lt9_s95 ph (s d).val (s' d).val hph (s d).isLt (s' d).isLt
+          have ih := dp49_sound_s95 rem rest ht nidx nph hlu' hnph_lt (fun j => om (j + 1))
+            (fun j hj => hom_rng (j + 1) (Nat.succ_le_succ hj))
+            (fun j hj d' hd' => hom_av (j + 1) (Nat.succ_lt_succ hj) d' hd')
+            hem
+          have hsum_shift : ∀ a len, sumMaskCost_s95 (fun j => om (j + 1)) a len = sumMaskCost_s95 om (a + 1) len := by
+            intro a len; induction len generalizing a with
+            | zero => rfl
+            | succ l ihl => dsimp only [sumMaskCost_s95]; rw [ihl (a + 1)]
+          constructor
+          · intro h8; subst h8
+            have hnph8 : nph = 8 := nextPhase_eq8_of_eq8_s95 (s d).val (s' d).val
+            simp only [Nat.beq_refl, ↓reduceIte] at hle_step
+            have hih8 := ih.1 hnph8
+            rw [hsum_shift 0 (rem + 1)] at hih8
+            change dp49_s95 nidx 8 (om 1) ≤ sumMaskCost_s95 om 1 (rem + 1) at hih8
+            dsimp only [nph] at hnph8
+            rw [hnph8] at hle_step
+            have hsc : sumMaskCost_s95 om 0 (rem + 1 + 1) = maskCost4_s95 (om 0) (om 1) + sumMaskCost_s95 om 1 (rem + 1) := rfl
+            rw [hsc]
+            omega
+          · intro hlt8 hmust
+            have hne8 : Nat.beq ph 8 = false := nat_beq_false_of_ne_s95 (by omega)
+            rw [hne8] at hle_step; simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add] at hle_step
+            have hbits := nextPhase_bits_s95 ph (s d).val (s' d).val hlt8 (s d).isLt (s' d).isLt
+            by_cases hnph8 : nph = 8
+            · -- Phase reaches 8 AT step `j_star = 0`!
+              have hih8 := ih.1 hnph8
+              dsimp only [nph] at hnph8
+              rw [hnph8] at hle_step
+              rw [hsum_shift 0 (rem + 1)] at hih8
+              change dp49_s95 nidx 8 (om 1) ≤ sumMaskCost_s95 om 1 (rem + 1) at hih8
+              have hb8 := hbits.1 hnph8
+              refine ⟨0, Nat.zero_lt_succ rem, ⟨d, ?_, ?_⟩, ?_, ?_⟩
+              · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                rw [hs0, hs1]; exact hne
+              · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                rw [hs0, hs1]; exact hb8.1
+              · intro q hq1 hq3
+                rcases hb8.2 q hq1 hq3 with hbit | h1 | h2
+                · exact Or.inl hbit
+                · right; refine ⟨0, Nat.le_refl 0, d, ?_, ?_⟩
+                  · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                    have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                    rw [hs0, hs1]; exact hne
+                  · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                    have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                    rw [hs0, hs1]; exact Or.inl h1
+                · right; refine ⟨0, Nat.le_refl 0, d, ?_, ?_⟩
+                  · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                    have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                    rw [hs0, hs1]; exact hne
+                  · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                    have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                    rw [hs0, hs1]; exact Or.inr h2
+              · rw [show rem + 1 - 0 = rem + 1 by omega]; exact Nat.le_trans hle_step hih8
+            · -- Phase still `< 8`; recurse to `rest` and shift `j_star + 1`!
+              have hnph_lt8 : nph < 8 := by omega
+              have hmust_n : mustReach8_s95 nidx nph = true := by
+                have hph_chk := Bool.and_eq_true_iff.mp (checkAllNat_sound_s94 _ 8 hp_cm1.2 ph hlt8)
+                have hor := Bool.or_eq_true_iff.mp hph_chk.1
+                dsimp only [mustReach8_s95] at hmust ⊢
+                rcases hor with hno | hyes
+                · rw [hmust] at hno; cases hno
+                · exact hyes
+              obtain ⟨j', hj', ⟨d0, hd0_ne, hd0_0⟩, hall_q, hcost'⟩ := ih.2 hnph_lt8 hmust_n
+              rw [hsum_shift (j' + 1) (rem - j')] at hcost'
+              change dp49_s95 nidx (nextPhase49_s95 ph (s d).val (s' d).val) (om 1) ≤ sumMaskCost_s95 om (j' + 1 + 1) (rem - j') at hcost'
+              refine ⟨j' + 1, by omega, ⟨d0, hd0_ne, hd0_0⟩, ?_, ?_⟩
+              · intro q hq1 hq3
+                rcases hall_q q hq1 hq3 with hbit | ⟨j, hjj, dq, hdq_ne, hdq_q⟩
+                · rcases hbits.2 hnph_lt8 q hq1 hq3 hbit with hbit0 | h1 | h2
+                  · exact Or.inl hbit0
+                  · right; refine ⟨0, Nat.zero_le _, d, ?_, ?_⟩
+                    · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                      have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                      rw [hs0, hs1]; exact hne
+                    · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                      have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                      rw [hs0, hs1]; exact Or.inl h1
+                  · right; refine ⟨0, Nat.zero_le _, d, ?_, ?_⟩
+                    · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                      have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                      rw [hs0, hs1]; exact hne
+                    · have hs0 : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = s := rfl
+                      have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ rem) = s' := rest.stateAt_zero (Nat.zero_le rem)
+                      rw [hs0, hs1]; exact Or.inr h2
+                · exact Or.inr ⟨j + 1, by omega, dq, hdq_ne, hdq_q⟩
+              · rw [show rem + 1 - (j' + 1) = rem - j' by omega]; exact Nat.le_trans hle_step hcost'
+
+/-! ### Part 1C: `UT10` (`sum = 18`) Structural Coupling & `hanoi_5_21_frame_stewart_exact` -/
+
+private theorem stateAt_const_between_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) (d : Fin n)
+    (t1 t2 : Nat) (h12 : t1 ≤ t2) (h2k : t2 ≤ k)
+    (hno : ∀ r ∈ moveTimes W d, ¬(t1 ≤ r ∧ r < t2)) :
+    W.stateAt t1 (Nat.le_trans h12 h2k) d = W.stateAt t2 h2k d :=
+  stateAt_eq_of_no_move W d t1 t2 h12 h2k hno
+
+private theorem extractMove1_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) (d : Fin n)
+    (hc : countDiscMoves W d = 1) (q0 : Fin p) (hu0 : u0 d ≠ q0)
+    (hvis : ∃ t, ∃ ht : t ≤ k, W.stateAt t ht d = q0) :
+    ∃ r1 : Nat, r1 ∈ moveTimes W d ∧
+      (∀ r ∈ moveTimes W d, r = r1) ∧
+      (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d) ∧
+      (∀ t (ht : t ≤ k), r1 < t → W.stateAt t ht d = q0) := by
+  have hlen : (moveTimes W d).length = 1 := by rw [moveTimes_length]; exact hc
+  cases hmt : moveTimes W d with
+  | nil => rw [hmt] at hlen; simp at hlen
+  | cons r1 rest =>
+      cases rest with
+      | cons _ _ => rw [hmt] at hlen; simp at hlen
+      | nil =>
+          have hr1_mem : r1 ∈ moveTimes W d := by rw [hmt]; exact List.mem_cons_self ..
+          have hall : ∀ r ∈ moveTimes W d, r = r1 := fun r hr => by
+            rw [hmt] at hr; simpa using hr
+          have hr1_lt : r1 + 1 ≤ k := moveTimes_lt W d hr1_mem
+          have hpre : ∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d := fun t ht hle => by
+            have h0 := stateAt_const_between_s95h W d 0 t (Nat.zero_le t) ht (fun r hr hrg => by
+              have := hall r hr; omega)
+            rw [W.stateAt_zero] at h0; exact h0.symm
+          have hpost_v : ∀ t (ht : t ≤ k), r1 < t → W.stateAt t ht d = v d := fun t ht hgt => by
+            have h1 := stateAt_const_between_s95h W d t k ht (Nat.le_refl k) (fun r hr hrg => by
+              have := hall r hr; omega)
+            rw [W.stateAt_len] at h1; exact h1
+          obtain ⟨tv, htvk, htv⟩ := hvis
+          have hvq : v d = q0 := by
+            by_cases hle : tv ≤ r1
+            · rw [hpre tv htvk hle] at htv; exact absurd htv hu0
+            · rw [hpost_v tv htvk (by omega)] at htv; exact htv
+          rw [← hmt]
+          exact ⟨r1, hr1_mem, hall, hpre, fun t ht hgt => (hpost_v t ht hgt).trans hvq⟩
+
+private theorem extractMove2_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) (d : Fin n)
+    (hc : countDiscMoves W d = 2) :
+    ∃ r1 r2 : Nat, ∃ x : Fin p,
+      r1 ∈ moveTimes W d ∧ r2 ∈ moveTimes W d ∧ r1 < r2 ∧
+      (∀ r ∈ moveTimes W d, r = r1 ∨ r = r2) ∧
+      u0 d ≠ x ∧ x ≠ v d ∧
+      (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d) ∧
+      (∀ t (ht : t ≤ k), r1 < t → t ≤ r2 → W.stateAt t ht d = x) ∧
+      (∀ t (ht : t ≤ k), r2 < t → W.stateAt t ht d = v d) := by
+  have hlen : (moveTimes W d).length = 2 := by rw [moveTimes_length]; exact hc
+  have hpw := moveTimes_pairwise_lt W d
+  cases hmt : moveTimes W d with
+  | nil => rw [hmt] at hlen; simp at hlen
+  | cons r1 rest =>
+      cases rest with
+      | nil => rw [hmt] at hlen; simp at hlen
+      | cons r2 rest2 =>
+          cases rest2 with
+          | cons _ _ => rw [hmt] at hlen; simp at hlen
+          | nil =>
+              rw [hmt] at hpw
+              have hlt12 : r1 < r2 := (List.pairwise_cons.mp hpw).1 r2 (List.mem_cons_self ..)
+              have hr1_mem : r1 ∈ moveTimes W d := by rw [hmt]; exact List.mem_cons_self ..
+              have hr2_mem : r2 ∈ moveTimes W d := by rw [hmt]; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
+              have hall : ∀ r ∈ moveTimes W d, r = r1 ∨ r = r2 := fun r hr => by
+                rw [hmt] at hr; simpa using hr
+              have hr1_k : r1 + 1 ≤ k := moveTimes_lt W d hr1_mem
+              have hr2_k : r2 + 1 ≤ k := moveTimes_lt W d hr2_mem
+              let x := W.stateAt (r1 + 1) hr1_k d
+              have hpre : ∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d := fun t ht hle => by
+                have h0 := stateAt_const_between_s95h W d 0 t (Nat.zero_le t) ht (fun r hr hrg => by
+                  rcases hall r hr with rfl | rfl <;> omega)
+                rw [W.stateAt_zero] at h0; exact h0.symm
+              have hmid : ∀ t (ht : t ≤ k), r1 < t → t ≤ r2 → W.stateAt t ht d = x := fun t ht hgt hle => by
+                have h1 := stateAt_const_between_s95h W d (r1 + 1) t (by omega) ht (fun r hr hrg => by
+                  rcases hall r hr with rfl | rfl <;> omega)
+                exact h1.symm
+              have hpost : ∀ t (ht : t ≤ k), r2 < t → W.stateAt t ht d = v d := fun t ht hgt => by
+                have h2 := stateAt_const_between_s95h W d t k ht (Nat.le_refl k) (fun r hr hrg => by
+                  rcases hall r hr with rfl | rfl <;> omega)
+                rw [W.stateAt_len] at h2; exact h2
+              have hne1 : u0 d ≠ x := by
+                have hst := (moveTimes_step W d hr1_mem).1
+                rw [hpre r1 (Nat.le_trans (Nat.le_succ r1) hr1_k) (Nat.le_refl r1)] at hst
+                exact hst
+              have hne2 : x ≠ v d := by
+                have hst := (moveTimes_step W d hr2_mem).1
+                rw [hmid r2 (Nat.le_trans (Nat.le_succ r2) hr2_k) hlt12 (Nat.le_refl r2),
+                    hpost (r2 + 1) hr2_k (Nat.lt_succ_self r2)] at hst
+                exact hst
+              rw [← hmt]
+              exact ⟨r1, r2, x, hr1_mem, hr2_mem, hlt12, hall, hne1, hne2, hpre, hmid, hpost⟩
+
+private inductive Cap2Kind_s95h (p : Nat)
+  | t1 (r1 : Nat)
+  | t2 (r1 r2 : Nat) (x : Fin p)
+  | t3a (r1 r2 : Nat)
+  | t3b (r1 r2 : Nat) (y : Fin p)
+
+private def Cap2Spec_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) (q0 : Fin p) (d : Fin n) : Cap2Kind_s95h p → Prop
+  | .t1 r1 =>
+      r1 ∈ moveTimes W d ∧
+      (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d) ∧
+      (∀ t (ht : t ≤ k), r1 < t → W.stateAt t ht d = q0)
+  | .t2 r1 r2 x =>
+      r1 ∈ moveTimes W d ∧ r2 ∈ moveTimes W d ∧ r1 < r2 ∧
+      x ≠ u0 d ∧ x ≠ q0 ∧
+      (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d) ∧
+      (∀ t (ht : t ≤ k), r1 < t → t ≤ r2 → W.stateAt t ht d = x) ∧
+      (∀ t (ht : t ≤ k), r2 < t → W.stateAt t ht d = q0)
+  | .t3a r1 r2 =>
+      r1 ∈ moveTimes W d ∧ r2 ∈ moveTimes W d ∧ r1 < r2 ∧
+      (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d) ∧
+      (∀ t (ht : t ≤ k), r1 < t → t ≤ r2 → W.stateAt t ht d = q0) ∧
+      (∀ t (ht : t ≤ k), r2 < t → W.stateAt t ht d = u0 d)
+  | .t3b r1 r2 y =>
+      r1 ∈ moveTimes W d ∧ r2 ∈ moveTimes W d ∧ r1 < r2 ∧
+      y ≠ u0 d ∧ y ≠ q0 ∧
+      (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = u0 d) ∧
+      (∀ t (ht : t ≤ k), r1 < t → t ≤ r2 → W.stateAt t ht d = q0) ∧
+      (∀ t (ht : t ≤ k), r2 < t → W.stateAt t ht d = y)
+
+private theorem cap2_classify_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) (q0 : Fin p) (d : Fin n)
+    (hu0 : u0 d ≠ q0) (hvis : ∃ t, ∃ ht : t ≤ k, W.stateAt t ht d = q0) (hcap : countDiscMoves W d ≤ 2) :
+    ∃ kind : Cap2Kind_s95h p, Cap2Spec_s95h W q0 d kind := by
+  have hge1 : 1 ≤ countDiscMoves W d := by
+    by_cases hz : countDiscMoves W d = 0
+    · exfalso
+      obtain ⟨tv, htvk, htv⟩ := hvis
+      have hlen : (moveTimes W d).length = 0 := by rw [moveTimes_length]; exact hz
+      have h0 := stateAt_const_between_s95h W d 0 tv (Nat.zero_le tv) htvk (fun r hr _ => by
+        cases hmt : moveTimes W d with
+        | nil => rw [hmt] at hr; cases hr
+        | cons _ _ => rw [hmt] at hlen; simp at hlen)
+      rw [W.stateAt_zero, htv] at h0; exact hu0 h0
+    · omega
+  by_cases hc1 : countDiscMoves W d = 1
+  · obtain ⟨r1, hr1, _, hpre, hpost⟩ := extractMove1_s95h W d hc1 q0 hu0 hvis
+    exact ⟨.t1 r1, hr1, hpre, hpost⟩
+  · have hc2 : countDiscMoves W d = 2 := by omega
+    obtain ⟨r1, r2, x, hr1, hr2, hlt, _, hne1, hne2, hpre, hmid, hpost⟩ := extractMove2_s95h W d hc2
+    by_cases hxq : x = q0
+    · subst hxq
+      by_cases hvu : v d = u0 d
+      · exact ⟨.t3a r1 r2, hr1, hr2, hlt, hpre, hmid, fun t ht hgt => (hpost t ht hgt).trans hvu⟩
+      · exact ⟨.t3b r1 r2 (v d), hr1, hr2, hlt, hvu, hne2.symm, hpre, hmid, hpost⟩
+    · obtain ⟨tv, htvk, htv⟩ := hvis
+      have hvq : v d = q0 := by
+        by_cases h1 : tv ≤ r1
+        · rw [hpre tv htvk h1] at htv; exact absurd htv hu0
+        · by_cases h2 : tv ≤ r2
+          · rw [hmid tv htvk (by omega) h2] at htv; exact absurd htv hxq
+          · rw [hpost tv htvk (by omega)] at htv; exact htv
+      exact ⟨.t2 r1 r2 x, hr1, hr2, hlt, hne1.symm, hxq, hpre, hmid, fun t ht hgt => (hpost t ht hgt).trans hvq⟩
+
+private theorem step_forbids_smaller_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) {d1 d2 : Fin n} (hlt : d1.val < d2.val)
+    {r : Nat} (hr : r ∈ moveTimes W d2) :
+    W.stateAt r (Nat.le_of_lt (moveTimes_lt W d2 hr)) d1 ≠ W.stateAt r (Nat.le_of_lt (moveTimes_lt W d2 hr)) d2 ∧
+    W.stateAt r (Nat.le_of_lt (moveTimes_lt W d2 hr)) d1 ≠ W.stateAt (r + 1) (moveTimes_lt W d2 hr) d2 :=
+  (moveTimes_step W d2 hr).2.2 d1 hlt
+
+private theorem no_two_wq0_after_r1_s95h {p n k : Nat} {u0 v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u0 v k) (w q0 : Fin p)
+    {d1 d2 : Fin n} (hne : d1 ≠ d2)
+    {r1a r2a r1b r2b : Nat}
+    (hr2a : r2a ∈ moveTimes W d1) (hr2b : r2b ∈ moveTimes W d2)
+    (h1a_lt : r1a < r2b) (h1b_lt : r1b < r2a)
+    (ha_after : ∀ t (ht : t ≤ k), r1a < t → W.stateAt t ht d1 = w ∨ W.stateAt t ht d1 = q0)
+    (hb_after : ∀ t (ht : t ≤ k), r1b < t → W.stateAt t ht d2 = w ∨ W.stateAt t ht d2 = q0)
+    (ha_move : (W.stateAt r2a (Nat.le_of_lt (moveTimes_lt W d1 hr2a)) d1 = w ∧
+                W.stateAt (r2a + 1) (moveTimes_lt W d1 hr2a) d1 = q0) ∨
+               (W.stateAt r2a (Nat.le_of_lt (moveTimes_lt W d1 hr2a)) d1 = q0 ∧
+                W.stateAt (r2a + 1) (moveTimes_lt W d1 hr2a) d1 = w))
+    (hb_move : (W.stateAt r2b (Nat.le_of_lt (moveTimes_lt W d2 hr2b)) d2 = w ∧
+                W.stateAt (r2b + 1) (moveTimes_lt W d2 hr2b) d2 = q0) ∨
+               (W.stateAt r2b (Nat.le_of_lt (moveTimes_lt W d2 hr2b)) d2 = q0 ∧
+                W.stateAt (r2b + 1) (moveTimes_lt W d2 hr2b) d2 = w)) :
+    False := by
+  have hvn : d1.val ≠ d2.val := fun e => hne (Fin.ext e)
+  by_cases hlt : d1.val < d2.val
+  · have hf := step_forbids_smaller_s95h W hlt hr2b
+    have hp := ha_after r2b (Nat.le_of_lt (moveTimes_lt W d2 hr2b)) h1a_lt
+    rcases hb_move with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rcases hp with h3 | h3
+    · exact hf.1 (h3.trans h1.symm)
+    · exact hf.2 (h3.trans h2.symm)
+    · exact hf.2 (h3.trans h2.symm)
+    · exact hf.1 (h3.trans h1.symm)
+  · have hlt' : d2.val < d1.val := by omega
+    have hf := step_forbids_smaller_s95h W hlt' hr2a
+    have hp := hb_after r2a (Nat.le_of_lt (moveTimes_lt W d1 hr2a)) h1b_lt
+    rcases ha_move with ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> rcases hp with h3 | h3
+    · exact hf.1 (h3.trans h1.symm)
+    · exact hf.2 (h3.trans h2.symm)
+    · exact hf.2 (h3.trans h2.symm)
+    · exact hf.1 (h3.trans h1.symm)
+
+set_option maxHeartbeats 1200000 in
+private theorem hanoi5_cap2_eq9_type2_a_s95 {n k : Nat}
+    {q0 a : Fin 5} (hqa : q0 ≠ a)
+    {u0 v : State 5 n} (W : WalkData (HanoiAdj (p := 5) (n := n)) u0 v k)
+    (S : List (Fin n)) (hS_nd : S.Nodup) (hS_len : S.length = 9)
+    (hS_start : ∀ d ∈ S, u0 d ≠ q0 ∧ u0 d ≠ a)
+    (hS_end_ne_a : ∀ d ∈ S, v d ≠ a)
+    (hS_vis : ∀ d ∈ S, ∃ t, ∃ ht : t ≤ k, W.stateAt t ht d = q0)
+    (hS_cap2 : ∀ d ∈ S, countDiscMoves W d ≤ 2) :
+    ∀ w : Fin 5, w ≠ q0 → w ≠ a →
+      ∃ d ∈ S, u0 d = w ∧ ∃ r1 r2 : Nat,
+        r1 ∈ moveTimes W d ∧ r2 ∈ moveTimes W d ∧ r1 < r2 ∧
+        (∀ t (ht : t ≤ k), t ≤ r1 → W.stateAt t ht d = w) ∧
+        (∀ t (ht : t ≤ k), r1 < t → t ≤ r2 → W.stateAt t ht d = a) ∧
+        (∀ t (ht : t ≤ k), r2 < t → W.stateAt t ht d = q0) := by
+  let s0 := a
+  have hqs : q0 ≠ s0 := hqa
+  classical
+  have hcl : ∀ d : Fin n, d ∈ S → ∃ kind : Cap2Kind_s95h 5, Cap2Spec_s95h W q0 d kind :=
+    fun d hd => cap2_classify_s95h W q0 d (hS_start d hd).1 (hS_vis d hd) (hS_cap2 d hd)
+  let kind : Fin n → Cap2Kind_s95h 5 := fun d =>
+    if h : d ∈ S then Classical.choose (hcl d h) else .t1 0
+  have hspec : ∀ d ∈ S, Cap2Spec_s95h W q0 d (kind d) := fun d hd => by
+    dsimp only [kind]; rw [dite_eq_left hd]; exact Classical.choose_spec (hcl d hd)
+  let K : Fin n → Fin 5 × Fin 5 := fun d =>
+    match kind d with
+    | .t2 _ _ x => canonPair (u0 d) x
+    | .t3b _ _ y => canonPair (u0 d) y
+    | _ => canonPair (u0 d) q0
+  let isT2 : Cap2Kind_s95h 5 → Prop
+    | .t2 _ _ _ => True
+    | _ => False
+  let isT3b : Cap2Kind_s95h 5 → Prop
+    | .t3b _ _ _ => True
+    | _ => False
+  let reass : Fin n → Prop := fun d =>
+    isT3b (kind d) ∧ ∃ d' ∈ S, d' ≠ d ∧ K d' = K d ∧ (isT2 (kind d') ∨ (isT3b (kind d') ∧ d.val < d'.val))
+  let P : Fin n → Fin 5 × Fin 5 := fun d =>
+    if reass d then canonPair (u0 d) q0 else K d
+  let target := (orderedPairs (List.finRange 5)).erase (canonPair q0 s0)
+  have hmem_P : ∀ d ∈ S, P d ∈ target := fun d hd => by
+    have hsp := hspec d hd
+    have hst := hS_start d hd
+    have hne_qs : ∀ z : Fin 5, u0 d ≠ z → canonPair (u0 d) z ≠ canonPair q0 s0 := fun z _ heq => by
+      rcases canonPair_eq_iff heq with ⟨h1, _⟩ | ⟨h1, _⟩
+      · exact hst.1 h1
+      · exact hst.2 h1
+    dsimp only [P, target]
+    by_cases hr : reass d
+    · rw [ite_eq_left hr]
+      exact mem_erase_of_ne (canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hst.1)
+        (hne_qs q0 hst.1)
+    · rw [ite_eq_right hr]
+      dsimp only [K]
+      cases hk : kind d with
+      | t1 r1 =>
+          exact mem_erase_of_ne (canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hst.1)
+            (hne_qs q0 hst.1)
+      | t2 r1 r2 x =>
+          rw [hk] at hsp
+          exact mem_erase_of_ne (canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hsp.2.2.2.1.symm)
+            (hne_qs x hsp.2.2.2.1.symm)
+      | t3a r1 r2 =>
+          exact mem_erase_of_ne (canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hst.1)
+            (hne_qs q0 hst.1)
+      | t3b r1 r2 y =>
+          rw [hk] at hsp
+          exact mem_erase_of_ne (canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hsp.2.2.2.1.symm)
+            (hne_qs y hsp.2.2.2.1.symm)
+  -- Key Witness Property for any reassigned Type 3b disc `d` (`w -> q0 -> y`):
+  have hwitness : ∀ d ∈ S, ∀ r1 r2 y, kind d = .t3b r1 r2 y → reass d →
+      ∃ (d' : Fin n) (_ : d' ∈ S) (r1' r2' : Nat) (hr2' : r2' ∈ moveTimes W d'),
+        u0 d' = y ∧ r1' < r2 ∧ r2 < r2' ∧
+        (∀ t (ht : t ≤ k), r1' < t → W.stateAt t ht d' = u0 d ∨ W.stateAt t ht d' = q0) ∧
+        ((W.stateAt r2' (Nat.le_of_lt (moveTimes_lt W d' hr2')) d' = u0 d ∧
+          W.stateAt (r2' + 1) (moveTimes_lt W d' hr2') d' = q0) ∨
+         (W.stateAt r2' (Nat.le_of_lt (moveTimes_lt W d' hr2')) d' = q0 ∧
+          W.stateAt (r2' + 1) (moveTimes_lt W d' hr2') d' = u0 d)) := by
+    intro d hd r1 r2 y hkd hre
+    have hsp := hspec d hd; rw [hkd] at hsp
+    obtain ⟨hr1, hr2, hlt12, hyu, hyq, hpre, hmid, hpost⟩ := hsp
+    obtain ⟨_, d', hd', hd'ne, hKd', hcase⟩ := hre
+    have hsp' := hspec d' hd'
+    have hKd_eq : K d = canonPair (u0 d) y := by dsimp only [K]; rw [hkd]
+    rcases hcase with ht2 | ⟨ht3b, hdlt⟩
+    · -- `d'` is Type 2
+      cases hkd' : kind d' with
+      | t1 _ => rw [hkd'] at ht2; exact False.elim ht2
+      | t3a _ _ => rw [hkd'] at ht2; exact False.elim ht2
+      | t3b _ _ _ => rw [hkd'] at ht2; exact False.elim ht2
+      | t2 r1' r2' x' =>
+          rw [hkd'] at hsp'
+          obtain ⟨hr1', hr2', hlt', hx'u, hx'q, hpre', hmid', hpost'⟩ := hsp'
+          have hpair : canonPair (u0 d') x' = canonPair (u0 d) y := by
+            have := hKd'; dsimp only [K] at this; rw [hkd', hkd] at this; exact this
+          have hvn : d.val ≠ d'.val := fun e => hd'ne (Fin.ext e.symm)
+          rcases canonPair_eq_iff hpair with ⟨hu_eq, hx_eq⟩ | ⟨hu_eq, hx_eq⟩
+          · -- Impossible: `d'` is `u0 d -> y -> q0`
+            exfalso
+            by_cases hlt_d : d.val < d'.val
+            · have hf1 := step_forbids_smaller_s95h W hlt_d hr1'
+              have hr1'k := moveTimes_lt W d' hr1'
+              have hs1 : W.stateAt r1' (Nat.le_of_lt hr1'k) d' = u0 d := by
+                rw [hpre' r1' (Nat.le_of_lt hr1'k) (Nat.le_refl r1'), hu_eq]
+              have hs2 : W.stateAt (r1' + 1) hr1'k d' = y := by
+                rw [hmid' (r1' + 1) hr1'k (Nat.lt_succ_self r1') (by omega), hx_eq]
+              rw [hs1, hs2] at hf1
+              have hgt1 : r1 < r1' := by
+                apply Classical.byContradiction; intro hle; exact hf1.1 (hpre r1' (Nat.le_of_lt hr1'k) (by omega))
+              have hf2 := step_forbids_smaller_s95h W hlt_d hr2'
+              have hr2'k := moveTimes_lt W d' hr2'
+              have ht1 : W.stateAt r2' (Nat.le_of_lt hr2'k) d' = y := by
+                rw [hmid' r2' (Nat.le_of_lt hr2'k) hlt' (Nat.le_refl r2'), hx_eq]
+              have ht2' : W.stateAt (r2' + 1) hr2'k d' = q0 :=
+                hpost' (r2' + 1) hr2'k (Nat.lt_succ_self r2')
+              rw [ht1, ht2'] at hf2
+              by_cases hle2 : r2' ≤ r2
+              · exact hf2.2 (hmid r2' (Nat.le_of_lt hr2'k) (by omega) hle2)
+              · exact hf2.1 (hpost r2' (Nat.le_of_lt hr2'k) (by omega))
+            · have hlt_d' : d'.val < d.val := by omega
+              have hf1 := step_forbids_smaller_s95h W hlt_d' hr1
+              have hr1k := moveTimes_lt W d hr1
+              have hs1 : W.stateAt r1 (Nat.le_of_lt hr1k) d = u0 d := hpre r1 (Nat.le_of_lt hr1k) (Nat.le_refl r1)
+              have hs2 : W.stateAt (r1 + 1) hr1k d = q0 := hmid (r1 + 1) hr1k (Nat.lt_succ_self r1) (by omega)
+              rw [hs1, hs2] at hf1
+              have hgt1 : r1' < r1 := by
+                apply Classical.byContradiction; intro hle; exact hf1.1 ((hpre' r1 (Nat.le_of_lt hr1k) (by omega)).trans hu_eq)
+              have hf2 := step_forbids_smaller_s95h W hlt_d' hr2
+              have hr2k := moveTimes_lt W d hr2
+              have ht1 : W.stateAt r2 (Nat.le_of_lt hr2k) d = q0 := hmid r2 (Nat.le_of_lt hr2k) hlt12 (Nat.le_refl r2)
+              have ht2' : W.stateAt (r2 + 1) hr2k d = y := hpost (r2 + 1) hr2k (Nat.lt_succ_self r2)
+              rw [ht1, ht2'] at hf2
+              by_cases hle2 : r2 ≤ r2'
+              · exact hf2.2 ((hmid' r2 (Nat.le_of_lt hr2k) (by omega) hle2).trans hx_eq)
+              · exact hf2.1 (hpost' r2 (Nat.le_of_lt hr2k) (by omega))
+          · -- `u0 d' = y`, `x' = u0 d`: `d'` is `y -> u0 d -> q0`!
+            have hrel : r1' < r2 ∧ r2 < r2' := by
+              by_cases hlt_d : d.val < d'.val
+              · have hf1 := step_forbids_smaller_s95h W hlt_d hr1'
+                have hr1'k := moveTimes_lt W d' hr1'
+                have hs1 : W.stateAt r1' (Nat.le_of_lt hr1'k) d' = y := by
+                  rw [hpre' r1' (Nat.le_of_lt hr1'k) (Nat.le_refl r1'), hu_eq]
+                have hs2 : W.stateAt (r1' + 1) hr1'k d' = u0 d := by
+                  rw [hmid' (r1' + 1) hr1'k (Nat.lt_succ_self r1') (by omega), hx_eq]
+                rw [hs1, hs2] at hf1
+                have hgt1 : r1 < r1' := by
+                  apply Classical.byContradiction; intro hle; exact hf1.2 (hpre r1' (Nat.le_of_lt hr1'k) (by omega))
+                have hle2 : r1' < r2 := by
+                  apply Classical.byContradiction; intro hge
+                  have hne_r : r1' ≠ r2 := fun e => hd'ne (moveTimes_unique_disc W (e ▸ hr1') hr2)
+                  exact hf1.1 (hpost r1' (Nat.le_of_lt hr1'k) (by omega))
+                have hf2 := step_forbids_smaller_s95h W hlt_d hr2'
+                have hr2'k := moveTimes_lt W d' hr2'
+                have ht1 : W.stateAt r2' (Nat.le_of_lt hr2'k) d' = u0 d := by
+                  rw [hmid' r2' (Nat.le_of_lt hr2'k) hlt' (Nat.le_refl r2'), hx_eq]
+                have ht2' : W.stateAt (r2' + 1) hr2'k d' = q0 := hpost' (r2' + 1) hr2'k (Nat.lt_succ_self r2')
+                rw [ht1, ht2'] at hf2
+                have hgt2 : r2 < r2' := by
+                  apply Classical.byContradiction; intro hle; exact hf2.2 (hmid r2' (Nat.le_of_lt hr2'k) (by omega) (by omega))
+                exact ⟨hle2, hgt2⟩
+              · have hlt_d' : d'.val < d.val := by omega
+                have hf2 := step_forbids_smaller_s95h W hlt_d' hr2
+                have hr2k := moveTimes_lt W d hr2
+                have ht1 : W.stateAt r2 (Nat.le_of_lt hr2k) d = q0 := hmid r2 (Nat.le_of_lt hr2k) hlt12 (Nat.le_refl r2)
+                have ht2' : W.stateAt (r2 + 1) hr2k d = y := hpost (r2 + 1) hr2k (Nat.lt_succ_self r2)
+                rw [ht1, ht2'] at hf2
+                have hgt1 : r1' < r2 := by
+                  apply Classical.byContradiction; intro hle; exact hf2.2 ((hpre' r2 (Nat.le_of_lt hr2k) (by omega)).trans hu_eq)
+                have hlt2 : r2 < r2' := by
+                  apply Classical.byContradiction; intro hge
+                  have hne_r : r2 ≠ r2' := fun e => hd'ne (moveTimes_unique_disc W hr2' (e ▸ hr2))
+                  exact hf2.1 (hpost' r2 (Nat.le_of_lt hr2k) (by omega))
+                exact ⟨hgt1, hlt2⟩
+            refine ⟨d', hd', r1', r2', hr2', hu_eq, hrel.1, hrel.2, ?_, Or.inl ⟨?_, ?_⟩⟩
+            · intro t ht hgt
+              by_cases hle : t ≤ r2'
+              · exact Or.inl ((hmid' t ht hgt hle).trans hx_eq)
+              · exact Or.inr (hpost' t ht (by omega))
+            · exact (hmid' r2' (Nat.le_of_lt (moveTimes_lt W d' hr2')) hlt' (Nat.le_refl r2')).trans hx_eq
+            · exact hpost' (r2' + 1) (moveTimes_lt W d' hr2') (Nat.lt_succ_self r2')
+    · -- `d'` is Type 3b with `d.val < d'.val`
+      cases hkd' : kind d' with
+      | t1 _ => rw [hkd'] at ht3b; exact False.elim ht3b
+      | t2 _ _ _ => rw [hkd'] at ht3b; exact False.elim ht3b
+      | t3a _ _ => rw [hkd'] at ht3b; exact False.elim ht3b
+      | t3b r1' r2' y' =>
+          rw [hkd'] at hsp'
+          obtain ⟨hr1', hr2', hlt', hy'u, hy'q, hpre', hmid', hpost'⟩ := hsp'
+          have hpair : canonPair (u0 d') y' = canonPair (u0 d) y := by
+            have := hKd'; dsimp only [K] at this; rw [hkd', hkd] at this; exact this
+          rcases canonPair_eq_iff hpair with ⟨hu_eq, hy_eq⟩ | ⟨hu_eq, hy_eq⟩
+          · -- Impossible: `d'` is `u0 d -> q0 -> y` with `d < d'`
+            exfalso
+            have hf1 := step_forbids_smaller_s95h W hdlt hr1'
+            have hr1'k := moveTimes_lt W d' hr1'
+            have hs1 : W.stateAt r1' (Nat.le_of_lt hr1'k) d' = u0 d := (hpre' r1' (Nat.le_of_lt hr1'k) (Nat.le_refl r1')).trans hu_eq
+            have hs2 : W.stateAt (r1' + 1) hr1'k d' = q0 := hmid' (r1' + 1) hr1'k (Nat.lt_succ_self r1') (by omega)
+            rw [hs1, hs2] at hf1
+            have hgt2 : r2 < r1' := by
+              apply Classical.byContradiction; intro hle
+              by_cases h1 : r1' ≤ r1
+              · exact hf1.1 (hpre r1' (Nat.le_of_lt hr1'k) h1)
+              · exact hf1.2 (hmid r1' (Nat.le_of_lt hr1'k) (by omega) (by omega))
+            have hf2 := step_forbids_smaller_s95h W hdlt hr2'
+            have hr2'k := moveTimes_lt W d' hr2'
+            have ht2' : W.stateAt (r2' + 1) hr2'k d' = y := (hpost' (r2' + 1) hr2'k (Nat.lt_succ_self r2')).trans hy_eq
+            rw [ht2'] at hf2
+            exact hf2.2 (hpost r2' (Nat.le_of_lt hr2'k) (by omega))
+          · -- `u0 d' = y`, `y' = u0 d`: `d'` is `y -> q0 -> u0 d` with `d < d'`!
+            have hf1 := step_forbids_smaller_s95h W hdlt hr1'
+            have hr1'k := moveTimes_lt W d' hr1'
+            have hs1 : W.stateAt r1' (Nat.le_of_lt hr1'k) d' = y := (hpre' r1' (Nat.le_of_lt hr1'k) (Nat.le_refl r1')).trans hu_eq
+            have hs2 : W.stateAt (r1' + 1) hr1'k d' = q0 := hmid' (r1' + 1) hr1'k (Nat.lt_succ_self r1') (by omega)
+            rw [hs1, hs2] at hf1
+            have hlt1 : r1' < r1 := by
+              apply Classical.byContradiction; intro hge
+              have hne_r : r1' ≠ r1 := fun e => hd'ne (moveTimes_unique_disc W (e ▸ hr1') hr1)
+              by_cases h2 : r1' ≤ r2
+              · exact hf1.2 (hmid r1' (Nat.le_of_lt hr1'k) (by omega) h2)
+              · exact hf1.1 (hpost r1' (Nat.le_of_lt hr1'k) (by omega))
+            have hf2 := step_forbids_smaller_s95h W hdlt hr2'
+            have hr2'k := moveTimes_lt W d' hr2'
+            have ht1 : W.stateAt r2' (Nat.le_of_lt hr2'k) d' = q0 := hmid' r2' (Nat.le_of_lt hr2'k) hlt' (Nat.le_refl r2')
+            have ht2' : W.stateAt (r2' + 1) hr2'k d' = u0 d := (hpost' (r2' + 1) hr2'k (Nat.lt_succ_self r2')).trans hy_eq
+            rw [ht1, ht2'] at hf2
+            have hgt2 : r2 < r2' := by
+              apply Classical.byContradiction; intro hle
+              by_cases h1 : r2' ≤ r1
+              · exact hf2.2 (hpre r2' (Nat.le_of_lt hr2'k) h1)
+              · exact hf2.1 (hmid r2' (Nat.le_of_lt hr2'k) (by omega) (by omega))
+            refine ⟨d', hd', r1', r2', hr2', hu_eq, by omega, hgt2, ?_, Or.inr ⟨?_, ?_⟩⟩
+            · intro t ht hgt
+              by_cases hle : t ≤ r2'
+              · exact Or.inr (hmid' t ht hgt hle)
+              · exact Or.inl ((hpost' t ht (by omega)).trans hy_eq)
+            · exact hmid' r2' (Nat.le_of_lt (moveTimes_lt W d' hr2')) hlt' (Nat.le_refl r2')
+            · exact (hpost' (r2' + 1) (moveTimes_lt W d' hr2') (Nat.lt_succ_self r2')).trans hy_eq
+  -- Helper: `q0` membership in `P d`:
+  have hP_has_q0 : ∀ d ∈ S, (P d).1 = q0 ∨ (P d).2 = q0 → P d = canonPair (u0 d) q0 ∧
+      (match kind d with | .t2 _ _ _ => False | .t3b _ _ _ => reass d | _ => True) := by
+    intro d hd hq
+    have hsp := hspec d hd
+    dsimp only [P] at hq ⊢
+    by_cases hr : reass d
+    · rw [ite_eq_left hr]
+      cases hk : kind d with
+      | t1 _ => exact ⟨rfl, trivial⟩
+      | t3a _ _ => exact ⟨rfl, trivial⟩
+      | t3b _ _ _ => exact ⟨rfl, hr⟩
+      | t2 _ _ _ => have := hr.1; rw [hk] at this; exact False.elim this
+    · rw [ite_eq_right hr] at hq ⊢
+      dsimp only [K] at hq ⊢
+      cases hk : kind d with
+      | t1 _ => exact ⟨rfl, trivial⟩
+      | t3a _ _ => exact ⟨rfl, trivial⟩
+      | t2 r1 r2 x =>
+          rw [hk] at hq hsp
+          dsimp only [canonPair] at hq
+          by_cases hlt : (u0 d).val < x.val
+          · rw [ite_eq_left hlt] at hq
+            rcases hq with h1 | h2
+            · exact absurd h1 (hS_start d hd).1
+            · exact absurd h2 hsp.2.2.2.2.1
+          · rw [ite_eq_right hlt] at hq
+            rcases hq with h1 | h2
+            · exact absurd h1 hsp.2.2.2.2.1
+            · exact absurd h2 (hS_start d hd).1
+      | t3b r1 r2 y =>
+          rw [hk] at hq hsp
+          dsimp only [canonPair] at hq
+          by_cases hlt : (u0 d).val < y.val
+          · rw [ite_eq_left hlt] at hq
+            rcases hq with h1 | h2
+            · exact absurd h1 (hS_start d hd).1
+            · exact absurd h2 hsp.2.2.2.2.1
+          · rw [ite_eq_right hlt] at hq
+            rcases hq with h1 | h2
+            · exact absurd h1 hsp.2.2.2.2.1
+            · exact absurd h2 (hS_start d hd).1
+  -- Main injectivity proof (`d1.val < d2.val` → `P d1 ≠ P d2`):
+  have hinj_lt : ∀ d1 ∈ S, ∀ d2 ∈ S, d1.val < d2.val → P d1 ≠ P d2 := by
+    intro d1 hd1 d2 hd2 hlt hPeq
+    have hsp1 := hspec d1 hd1
+    have hsp2 := hspec d2 hd2
+    by_cases hq : (P d1).1 = q0 ∨ (P d1).2 = q0
+    · -- Group B: `P d1 = P d2 = canonPair w q0`
+      have hq2 : (P d2).1 = q0 ∨ (P d2).2 = q0 := hPeq ▸ hq
+      obtain ⟨hP1, hk1⟩ := hP_has_q0 d1 hd1 hq
+      obtain ⟨hP2, hk2⟩ := hP_has_q0 d2 hd2 hq2
+      have hu12 : u0 d1 = u0 d2 := by
+        have heq : canonPair (u0 d1) q0 = canonPair (u0 d2) q0 := hP1.symm.trans (hPeq.trans hP2)
+        rcases canonPair_eq_iff heq with ⟨h1, _⟩ | ⟨h1, _⟩
+        · exact h1
+        · exact absurd h1 (hS_start d1 hd1).1
+      -- Extract `d2`'s first move `u0 d1 -> q0` at `r1b`:
+      have hd2_first : ∃ (r1b : Nat) (hr1b : r1b ∈ moveTimes W d2),
+          W.stateAt r1b (Nat.le_of_lt (moveTimes_lt W d2 hr1b)) d2 = u0 d1 ∧
+          W.stateAt (r1b + 1) (moveTimes_lt W d2 hr1b) d2 = q0 := by
+        cases hkd2 : kind d2 with
+        | t2 _ _ _ => rw [hkd2] at hk2; exact False.elim hk2
+        | t1 r1b =>
+            rw [hkd2] at hsp2
+            refine ⟨r1b, hsp2.1, (hsp2.2.1 r1b _ (Nat.le_refl r1b)).trans hu12.symm, hsp2.2.2 (r1b + 1) _ (Nat.lt_succ_self r1b)⟩
+        | t3a r1b r2b =>
+            rw [hkd2] at hsp2; have hlt2 := hsp2.2.2.1
+            refine ⟨r1b, hsp2.1, (hsp2.2.2.2.1 r1b _ (Nat.le_refl r1b)).trans hu12.symm, hsp2.2.2.2.2.1 (r1b + 1) _ (Nat.lt_succ_self r1b) (by omega)⟩
+        | t3b r1b r2b y2 =>
+            rw [hkd2] at hsp2; have hlt2 := hsp2.2.2.1
+            refine ⟨r1b, hsp2.1, (hsp2.2.2.2.2.2.1 r1b _ (Nat.le_refl r1b)).trans hu12.symm, hsp2.2.2.2.2.2.2.1 (r1b + 1) _ (Nat.lt_succ_self r1b) (by omega)⟩
+      obtain ⟨r1b, hr1b, hs2a, hs2b⟩ := hd2_first
+      have hf12 := step_forbids_smaller_s95h W hlt hr1b
+      rw [hs2a, hs2b] at hf12
+      -- `d1` MUST be reassigned Type 3b with `r2a < r1b`!
+      cases hkd1 : kind d1 with
+      | t2 _ _ _ => rw [hkd1] at hk1; exact False.elim hk1
+      | t1 r1a =>
+          rw [hkd1] at hsp1
+          by_cases hle : r1b ≤ r1a
+          · exact hf12.1 (hsp1.2.1 r1b _ hle)
+          · exact hf12.2 (hsp1.2.2 r1b _ (by omega))
+      | t3a r1a r2a =>
+          rw [hkd1] at hsp1
+          by_cases h1 : r1b ≤ r1a
+          · exact hf12.1 (hsp1.2.2.2.1 r1b _ h1)
+          · by_cases h2 : r1b ≤ r2a
+            · exact hf12.2 (hsp1.2.2.2.2.1 r1b _ (by omega) h2)
+            · exact hf12.1 (hsp1.2.2.2.2.2 r1b _ (by omega))
+      | t3b r1a r2a y1 =>
+          rw [hkd1] at hk1 hsp1
+          have hr2a_lt : r2a < r1b := by
+            apply Classical.byContradiction; intro hge
+            by_cases h1 : r1b ≤ r1a
+            · exact hf12.1 (hsp1.2.2.2.2.2.1 r1b _ h1)
+            · exact hf12.2 (hsp1.2.2.2.2.2.2.1 r1b _ (by omega) (by omega))
+          obtain ⟨d', hd', r1', r2', hr2', hu_d', hr1'_lt, hr2a_lt', hd'_after, hd'_move⟩ :=
+            hwitness d1 hd1 r1a r2a y1 hkd1 hk1
+          have hd'ne2 : d' ≠ d2 := fun e => hsp1.2.2.2.1 (hu_d'.symm.trans ((congrArg u0 e).trans hu12.symm))
+          have hvn : d'.val ≠ d2.val := fun e => hd'ne2 (Fin.ext e)
+          have hd2_lt_d' : d2.val < d'.val := by
+            apply Classical.byContradiction; intro hge
+            have hlt' : d'.val < d2.val := by omega
+            have hf' := step_forbids_smaller_s95h W hlt' hr1b
+            rw [hs2a, hs2b] at hf'
+            rcases hd'_after r1b (Nat.le_of_lt (moveTimes_lt W d2 hr1b)) (by omega) with h | h
+            · exact hf'.1 h
+            · exact hf'.2 h
+          have hf2' := step_forbids_smaller_s95h W hd2_lt_d' hr2'
+          -- At `r2'`, `d2` cannot be on `u0 d1` or `q0`!
+          have hd2_off : W.stateAt r2' (Nat.le_of_lt (moveTimes_lt W d' hr2')) d2 ≠ u0 d1 ∧
+              W.stateAt r2' (Nat.le_of_lt (moveTimes_lt W d' hr2')) d2 ≠ q0 := by
+            rcases hd'_move with ⟨h1, h2⟩ | ⟨h1, h2⟩
+            · rw [h1, h2] at hf2'; exact hf2'
+            · rw [h1, h2] at hf2'; exact ⟨hf2'.2, hf2'.1⟩
+          -- Therefore `d2` MUST also be reassigned Type 3b with `r2b < r2'`!
+          cases hkd2 : kind d2 with
+          | t2 _ _ _ => rw [hkd2] at hk2; exact False.elim hk2
+          | t1 r1b' =>
+              rw [hkd2] at hsp2
+              by_cases h1 : r2' ≤ r1b'
+              · exact hd2_off.1 ((hsp2.2.1 r2' _ h1).trans hu12.symm)
+              · exact hd2_off.2 (hsp2.2.2 r2' _ (by omega))
+          | t3a r1b' r2b' =>
+              rw [hkd2] at hsp2
+              by_cases h1 : r2' ≤ r1b'
+              · exact hd2_off.1 ((hsp2.2.2.2.1 r2' _ h1).trans hu12.symm)
+              · by_cases h2 : r2' ≤ r2b'
+                · exact hd2_off.2 (hsp2.2.2.2.2.1 r2' _ (by omega) h2)
+                · exact hd2_off.1 ((hsp2.2.2.2.2.2 r2' _ (by omega)).trans hu12.symm)
+          | t3b r1b' r2b' y2 =>
+              rw [hkd2] at hk2 hsp2
+              have hr2b_lt : r2b' < r2' := by
+                apply Classical.byContradiction; intro hge
+                by_cases h1 : r2' ≤ r1b'
+                · exact hd2_off.1 ((hsp2.2.2.2.2.2.1 r2' _ h1).trans hu12.symm)
+                · exact hd2_off.2 (hsp2.2.2.2.2.2.2.1 r2' _ (by omega) (by omega))
+              obtain ⟨d'', hd'', r1'', r2'', hr2'', hu_d'', hr1''_lt, hr2b_lt'', hd''_after, hd''_move⟩ :=
+                hwitness d2 hd2 r1b' r2b' y2 hkd2 hk2
+              have hr1b_eq : r1b' = r1b := by
+                have hne1 : W.stateAt r1b' (Nat.le_of_lt (moveTimes_lt W d2 hsp2.1)) d2 ≠
+                    W.stateAt (r1b' + 1) (moveTimes_lt W d2 hsp2.1) d2 := (moveTimes_step W d2 hsp2.1).1
+                have hst := hsp2.2.2.2.2.2.1
+                apply Classical.byContradiction; intro hne_r
+                have hmem : r1b ∈ moveTimes W d2 := hr1b
+                -- Both `r1b` and `r1b'` are in `moveTimes W d2`, and `d2` moves `u0 d1 -> q0` at `r1b`!
+                by_cases hlt_r : r1b < r1b'
+                · have h1 := hsp2.2.2.2.2.2.1 r1b (Nat.le_of_lt (moveTimes_lt W d2 hr1b)) (by omega)
+                  have h2 := hsp2.2.2.2.2.2.1 (r1b + 1) (moveTimes_lt W d2 hr1b) (by omega)
+                  exact (moveTimes_step W d2 hr1b).1 (h1.trans h2.symm)
+                · have hgt_r : r1b' < r1b := by omega
+                  by_cases hle2 : r1b ≤ r2b'
+                  · have h1 := hsp2.2.2.2.2.2.2.1 r1b (Nat.le_of_lt (moveTimes_lt W d2 hr1b)) hgt_r hle2
+                    rw [h1] at hs2a; exact (hS_start d1 hd1).1 hs2a.symm
+                  · have h1 := hsp2.2.2.2.2.2.2.2 r1b (Nat.le_of_lt (moveTimes_lt W d2 hr1b)) (by omega)
+                    have h2 := hsp2.2.2.2.2.2.2.2 (r1b + 1) (moveTimes_lt W d2 hr1b) (by omega)
+                    exact (moveTimes_step W d2 hr1b).1 (h1.trans h2.symm)
+              subst hr1b_eq
+              have hlt2b : r1b' < r2b' := hsp2.2.2.1
+              have hd'_ne_d'' : d' ≠ d'' := fun e => by
+                have hy12 : y1 = y2 := hu_d'.symm.trans ((congrArg u0 e).trans hu_d'')
+                have hf2b := step_forbids_smaller_s95h W hlt hsp2.2.1
+                have ht2' : W.stateAt (r2b' + 1) (moveTimes_lt W d2 hsp2.2.1) d2 = y1 :=
+                  (hsp2.2.2.2.2.2.2.2 (r2b' + 1) _ (Nat.lt_succ_self r2b')).trans hy12.symm
+                rw [ht2'] at hf2b
+                exact hf2b.2 (hsp1.2.2.2.2.2.2.2 r2b' _ (by omega))
+              have hd''_after' : ∀ t (ht : t ≤ k), r1'' < t → W.stateAt t ht d'' = u0 d1 ∨ W.stateAt t ht d'' = q0 :=
+                fun t ht hgt => by rw [hu12]; exact hd''_after t ht hgt
+              have hd''_move' : (W.stateAt r2'' (Nat.le_of_lt (moveTimes_lt W d'' hr2'')) d'' = u0 d1 ∧
+                  W.stateAt (r2'' + 1) (moveTimes_lt W d'' hr2'') d'' = q0) ∨
+                 (W.stateAt r2'' (Nat.le_of_lt (moveTimes_lt W d'' hr2'')) d'' = q0 ∧
+                  W.stateAt (r2'' + 1) (moveTimes_lt W d'' hr2'') d'' = u0 d1) := by
+                rw [hu12]; exact hd''_move
+              exact no_two_wq0_after_r1_s95h W (u0 d1) q0 hd'_ne_d'' hr2' hr2'' (by omega) (by omega)
+                hd'_after hd''_after' hd'_move hd''_move'
+    · -- Group A: `q0` is NOT in `P d1 = P d2`, so neither is reassigned, and both are Type 2 or Type 3b!
+      have hnr1 : ¬reass d1 := fun hr => hq (by
+        dsimp only [P]; rw [ite_eq_left hr]; dsimp only [canonPair]
+        by_cases hc : (u0 d1).val < q0.val <;> simp [hc])
+      have hnr2 : ¬reass d2 := fun hr => hq (by
+        rw [hPeq]; dsimp only [P]; rw [ite_eq_left hr]; dsimp only [canonPair]
+        by_cases hc : (u0 d2).val < q0.val <;> simp [hc])
+      have hKeq : K d1 = K d2 := by dsimp only [P] at hPeq; rw [ite_eq_right hnr1, ite_eq_right hnr2] at hPeq; exact hPeq
+      have hne12 : d1 ≠ d2 := fun e => by subst e; exact Nat.lt_irrefl _ hlt
+      cases hkd1 : kind d1 with
+      | t1 _ =>
+          apply hq; dsimp only [P, K]; rw [ite_eq_right hnr1, hkd1]; dsimp only [canonPair]
+          by_cases hc : (u0 d1).val < q0.val <;> simp [hc]
+      | t3a _ _ =>
+          apply hq; dsimp only [P, K]; rw [ite_eq_right hnr1, hkd1]; dsimp only [canonPair]
+          by_cases hc : (u0 d1).val < q0.val <;> simp [hc]
+      | t3b r1a r2a y1 =>
+          cases hkd2 : kind d2 with
+          | t1 _ =>
+              apply hq; rw [hPeq]; dsimp only [P, K]; rw [ite_eq_right hnr2, hkd2]; dsimp only [canonPair]
+              by_cases hc : (u0 d2).val < q0.val <;> simp [hc]
+          | t3a _ _ =>
+              apply hq; rw [hPeq]; dsimp only [P, K]; rw [ite_eq_right hnr2, hkd2]; dsimp only [canonPair]
+              by_cases hc : (u0 d2).val < q0.val <;> simp [hc]
+          | t2 _ _ _ =>
+              exact hnr1 ⟨by rw [hkd1]; trivial, d2, hd2, hne12.symm, hKeq.symm, Or.inl (by rw [hkd2]; trivial)⟩
+          | t3b _ _ _ =>
+              exact hnr1 ⟨by rw [hkd1]; trivial, d2, hd2, hne12.symm, hKeq.symm, Or.inr ⟨by rw [hkd2]; trivial, hlt⟩⟩
+      | t2 r1a r2a x1 =>
+          cases hkd2 : kind d2 with
+          | t1 _ =>
+              apply hq; rw [hPeq]; dsimp only [P, K]; rw [ite_eq_right hnr2, hkd2]; dsimp only [canonPair]
+              by_cases hc : (u0 d2).val < q0.val <;> simp [hc]
+          | t3a _ _ =>
+              apply hq; rw [hPeq]; dsimp only [P, K]; rw [ite_eq_right hnr2, hkd2]; dsimp only [canonPair]
+              by_cases hc : (u0 d2).val < q0.val <;> simp [hc]
+          | t3b _ _ _ =>
+              exact hnr2 ⟨by rw [hkd2]; trivial, d1, hd1, hne12, hKeq, Or.inl (by rw [hkd1]; trivial)⟩
+          | t2 r1b r2b x2 =>
+              -- Both Type 2 with `canonPair (u0 d1) x1 = canonPair (u0 d2) x2` and `d1 < d2`!
+              rw [hkd1] at hsp1; rw [hkd2] at hsp2
+              have hlt2b : r1b < r2b := hsp2.2.2.1
+              have hpair : canonPair (u0 d1) x1 = canonPair (u0 d2) x2 := by
+                dsimp only [K] at hKeq; rw [hkd1, hkd2] at hKeq; exact hKeq
+              have hf1 := step_forbids_smaller_s95h W hlt hsp2.1
+              have hr1bk := moveTimes_lt W d2 hsp2.1
+              have hs1 : W.stateAt r1b (Nat.le_of_lt hr1bk) d2 = u0 d2 := hsp2.2.2.2.2.2.1 r1b _ (Nat.le_refl r1b)
+              have hs2 : W.stateAt (r1b + 1) hr1bk d2 = x2 := hsp2.2.2.2.2.2.2.1 (r1b + 1) _ (Nat.lt_succ_self r1b) (by omega)
+              rw [hs1, hs2] at hf1
+              have hr2a_lt : r2a < r1b := by
+                apply Classical.byContradiction; intro hge
+                rcases canonPair_eq_iff hpair with ⟨h1, h2⟩ | ⟨h1, h2⟩
+                · by_cases hle : r1b ≤ r1a
+                  · exact hf1.1 ((hsp1.2.2.2.2.2.1 r1b _ hle).trans h1)
+                  · exact hf1.2 ((hsp1.2.2.2.2.2.2.1 r1b _ (by omega) (by omega)).trans h2)
+                · by_cases hle : r1b ≤ r1a
+                  · exact hf1.2 ((hsp1.2.2.2.2.2.1 r1b _ hle).trans h1)
+                  · exact hf1.1 ((hsp1.2.2.2.2.2.2.1 r1b _ (by omega) (by omega)).trans h2)
+              have hf2 := step_forbids_smaller_s95h W hlt hsp2.2.1
+              have ht2 : W.stateAt (r2b + 1) (moveTimes_lt W d2 hsp2.2.1) d2 = q0 :=
+                hsp2.2.2.2.2.2.2.2 (r2b + 1) _ (Nat.lt_succ_self r2b)
+              rw [ht2] at hf2
+              exact hf2.2 (hsp1.2.2.2.2.2.2.2 r2b _ (by omega))
+  have hinj : ∀ d1 ∈ S, ∀ d2 ∈ S, P d1 = P d2 → d1 = d2 := by
+    intro d1 hd1 d2 hd2 hPeq
+    apply Classical.byContradiction; intro hne
+    have hvn : d1.val ≠ d2.val := fun e => hne (Fin.ext e)
+    by_cases hlt : d1.val < d2.val
+    · exact hinj_lt d1 hd1 d2 hd2 hlt hPeq
+    · exact hinj_lt d2 hd2 d1 hd1 (by omega) hPeq.symm
+  have hqs_mem : canonPair q0 s0 ∈ orderedPairs (List.finRange 5) :=
+    canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hqs
+  have her := erase_length_of_mem hqs_mem
+  have hop := orderedPairs_length_mul_two (List.finRange 5) (List.nodup_finRange 5)
+  rw [List.length_finRange] at hop
+  have htgt_len : S.length = target.length := by dsimp only [target]; omega
+  have hsurj := exists_of_inj_length_eq S target P hS_nd hmem_P hinj htgt_len
+  intro w hwq hwa
+  have hw_mem : canonPair a w ∈ target := by
+    dsimp only [target]
+    refine mem_erase_of_ne (canonPair_mem_orderedPairs (List.mem_finRange _) (List.mem_finRange _) hwa.symm) ?_
+    intro heq
+    rcases canonPair_eq_iff heq with ⟨h1, h2⟩ | ⟨h1, h2⟩
+    · exact hqa h1.symm
+    · exact hwq h2
+  obtain ⟨d, hd, hPd⟩ := hsurj (canonPair a w) hw_mem
+  have hno_q0 : ¬((P d).1 = q0 ∨ (P d).2 = q0) := by
+    rw [hPd]; dsimp only [canonPair]
+    by_cases hlt : a.val < w.val
+    · rw [ite_eq_left hlt]; intro h; rcases h with h | h; exact hqa h.symm; exact hwq h
+    · rw [ite_eq_right hlt]; intro h; rcases h with h | h; exact hwq h; exact hqa h.symm
+  have hnr : ¬reass d := fun hr => hno_q0 (by
+    dsimp only [P]; rw [ite_eq_left hr]; dsimp only [canonPair]
+    by_cases hlt : (u0 d).val < q0.val <;> simp [hlt])
+  have hKd : K d = canonPair a w := by dsimp only [P] at hPd; rw [ite_eq_right hnr] at hPd; exact hPd
+  have hsp := hspec d hd
+  cases hkd : kind d with
+  | t1 _ =>
+      exfalso; apply hno_q0; dsimp only [P, K]; rw [ite_eq_right hnr, hkd]; dsimp only [canonPair]
+      by_cases hlt : (u0 d).val < q0.val <;> simp [hlt]
+  | t3a _ _ =>
+      exfalso; apply hno_q0; dsimp only [P, K]; rw [ite_eq_right hnr, hkd]; dsimp only [canonPair]
+      by_cases hlt : (u0 d).val < q0.val <;> simp [hlt]
+  | t3b r1 r2 y =>
+      exfalso
+      rw [hkd] at hsp
+      have hpair : canonPair (u0 d) y = canonPair a w := by dsimp only [K] at hKd; rw [hkd] at hKd; exact hKd
+      rcases canonPair_eq_iff hpair with ⟨h1, _⟩ | ⟨_, h2⟩
+      · exact (hS_start d hd).2 h1
+      · have hv_eq : v d = a := by
+          have := hsp.2.2.2.2.2.2.2 k (Nat.le_refl k) (moveTimes_lt W d hsp.2.1)
+          rw [W.stateAt_len] at this; exact this.trans h2
+        exact hS_end_ne_a d hd hv_eq
+  | t2 r1 r2 x =>
+      rw [hkd] at hsp
+      have hpair : canonPair (u0 d) x = canonPair a w := by dsimp only [K] at hKd; rw [hkd] at hKd; exact hKd
+      rcases canonPair_eq_iff hpair with ⟨h1, _⟩ | ⟨h1, h2⟩
+      · exact absurd h1 (hS_start d hd).2
+      · refine ⟨d, hd, h1, r1, r2, hsp.1, hsp.2.1, hsp.2.2.1, ?_, ?_, hsp.2.2.2.2.2.2.2⟩
+        · intro t ht hle; exact (hsp.2.2.2.2.2.1 t ht hle).trans h1
+        · intro t ht hgt hle; exact (hsp.2.2.2.2.2.2.1 t ht hgt hle).trans h2
+
+
+private def castWalk4_s95 {n1 n2 m1 m2 : Nat} (hn : n1 = n2) (hm : m1 = m2)
+    {s1 t1 : State 4 n1} (W : WalkData (HanoiAdj (p := 4) (n := n1)) s1 t1 m1) :
+    WalkData (HanoiAdj (p := 4) (n := n2))
+      (fun i : Fin n2 => s1 ⟨i.val, hn.symm ▸ i.isLt⟩)
+      (fun i : Fin n2 => t1 ⟨i.val, hn.symm ▸ i.isLt⟩) m2 := by
+  subst hn; subst hm; exact W
+
+private theorem castWalk4_stateAt_s95 {n1 n2 m1 m2 : Nat} (hn : n1 = n2) (hm : m1 = m2)
+    {s1 t1 : State 4 n1} (W : WalkData (HanoiAdj (p := 4) (n := n1)) s1 t1 m1)
+    (j : Nat) (hj : j ≤ m2) (i : Fin n2) :
+    (castWalk4_s95 hn hm W).stateAt j hj i = W.stateAt j (hm.symm ▸ hj) ⟨i.val, hn.symm ▸ i.isLt⟩ := by
+  subst hn; subst hm; rfl
+
+private theorem castStart_stateAt_s95 {V : Type} {R : V → V → Prop} {u u' v : V} {m : Nat}
+    (h : u = u') (W : WalkData R u v m) (t : Nat) (ht : t ≤ m) :
+    (W.castStart h).stateAt t ht = W.stateAt t ht := by
+  subst h; rfl
+
+private theorem countDiscMoves_take_len_s95 {p n : Nat} :
+    ∀ {len0 : Nat} {s1 s2 : State p n} (W0 : WalkData (HanoiAdj (p := p) (n := n)) s1 s2 len0) (d : Fin n),
+      countDiscMoves (W0.take len0 (Nat.le_refl len0)) d = countDiscMoves W0 d
+  | 0, _, _, WalkData.nil _, _ => rfl
+  | n0 + 1, _, _, WalkData.cons _ rest, d => by
+      change stepMoves _ _ d + countDiscMoves (rest.take n0 (Nat.le_refl n0)) d = stepMoves _ _ d + countDiscMoves rest d
+      rw [countDiscMoves_take_len_s95 rest d]
+
+private theorem sum_ge_3len_cap2_s95 {α : Type} (f : α → Nat) :
+    ∀ (L : List α), (∀ x ∈ L, 1 ≤ f x) →
+      3 * L.length ≤ (L.map f).sum + (L.filter (fun x => decide (f x = 1))).length +
+        (L.filter (fun x => decide (f x ≤ 2))).length
+  | [], _ => by simp
+  | d :: rest, hge1 => by
+      have hd1 := hge1 d (List.mem_cons_self ..)
+      have ihr := sum_ge_3len_cap2_s95 f rest (fun x hx => hge1 x (List.mem_cons_of_mem d hx))
+      simp only [List.length_cons, List.map_cons, List.sum_cons, List.filter_cons]
+      by_cases h1 : f d = 1
+      · have hle2 : f d ≤ 2 := by omega
+        rw [decide_eq_true h1, decide_eq_true hle2]; simp only [↓reduceIte, List.length_cons]; omega
+      · by_cases h2 : f d ≤ 2
+        · rw [decide_eq_false h1, decide_eq_true h2]; simp only [Bool.false_eq_true, ↓reduceIte, List.length_cons]; omega
+        · rw [decide_eq_false h1, decide_eq_false h2]; simp only [Bool.false_eq_true, ↓reduceIte]; omega
+
+private theorem sum_ge_3len_ge2_s95 {α : Type} (f : α → Nat) :
+    ∀ (L : List α), (∀ x ∈ L, 2 ≤ f x) →
+      3 * L.length ≤ (L.map f).sum + (L.filter (fun x => decide (f x ≤ 2))).length
+  | [], _ => by simp
+  | d :: rest, hge2 => by
+      have hd2 := hge2 d (List.mem_cons_self ..)
+      have ihr := sum_ge_3len_ge2_s95 f rest (fun x hx => hge2 x (List.mem_cons_of_mem d hx))
+      simp only [List.length_cons, List.map_cons, List.sum_cons, List.filter_cons]
+      by_cases h2 : f d ≤ 2
+      · rw [decide_eq_true h2]; simp only [↓reduceIte, List.length_cons]; omega
+      · rw [decide_eq_false h2]; simp only [Bool.false_eq_true, ↓reduceIte]; omega
+
+private theorem countDiscMoves_drop_congr_s95 {p n k : Nat} {u v : State p n}
+    (W : WalkData (HanoiAdj (p := p) (n := n)) u v k) {t1 t2 : Nat}
+    (h1 : t1 ≤ k) (h2 : t2 ≤ k) (heq : t1 = t2) (d : Fin n) :
+    countDiscMoves (W.drop t1 h1) d = countDiscMoves (W.drop t2 h2) d := by
+  subst heq; rfl
+
+/-- Extract a 4-peg walk on `SB` along with the strictly increasing list of move times in `W`. -/
+private theorem extractBWalk_s95 {n : Nat} (SB : List (Fin n)) (hord : SB.Pairwise (·.val < ·.val))
+    (q0 : Fin 5) (pegMap : Fin 5 → Fin 4)
+    (hinj : ∀ x y : Fin 5, x ≠ q0 → y ≠ q0 → pegMap x = pegMap y → x = y) :
+    ∀ {k : Nat} {u v : State 5 n} (W : WalkData (HanoiAdj (p := 5) (n := n)) u v k),
+      (∀ t (ht : t ≤ k), ∀ d ∈ SB, W.stateAt t ht d ≠ q0) →
+      ∃ (m : Nat) (WB : WalkData (HanoiAdj (p := 4) (n := SB.length))
+            (fun i : Fin SB.length => pegMap (u (SB[i.val]'i.isLt)))
+            (fun i : Fin SB.length => pegMap (v (SB[i.val]'i.isLt))) m)
+        (ts : List Nat),
+        m = (SB.map (countDiscMoves W)).sum ∧
+        ts.length = m ∧
+        ts.Pairwise (· < ·) ∧
+        (∀ r ∈ ts, r < k) ∧
+        (∀ j (hj : j < m) (hj_ts : j < ts.length), ∀ (d : Fin SB.length),
+          WB.stateAt j (Nat.le_of_lt hj) d ≠ WB.stateAt (j + 1) hj d →
+          let r := ts[j]'hj_ts
+          ∃ hrk : r + 1 ≤ k,
+            W.stateAt r (Nat.le_of_lt hrk) (SB[d.val]'d.isLt) ≠ W.stateAt (r + 1) hrk (SB[d.val]'d.isLt) ∧
+            r ∈ moveTimes W (SB[d.val]'d.isLt) ∧
+            pegMap (W.stateAt r (Nat.le_of_lt hrk) (SB[d.val]'d.isLt)) = WB.stateAt j (Nat.le_of_lt hj) d ∧
+            pegMap (W.stateAt (r + 1) hrk (SB[d.val]'d.isLt)) = WB.stateAt (j + 1) hj d)
+  | 0, u, _, WalkData.nil _, _ => by
+      refine ⟨0, WalkData.nil _, [], ?_, rfl, List.Pairwise.nil, (fun _ h => by cases h), (fun _ hj => by omega)⟩
+      have h0 : ∀ L : List (Fin n), (L.map (countDiscMoves (WalkData.nil u))).sum = 0 := fun L => by
+        induction L with | nil => rfl | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih]; rfl
+      exact (h0 SB).symm
+  | k + 1, u, v, WalkData.cons (w := w) hadj rest, hav => by
+      have hav_rest : ∀ t (ht : t ≤ k), ∀ d ∈ SB, rest.stateAt t ht d ≠ q0 := fun t ht d hd =>
+        hav (t + 1) (Nat.succ_le_succ ht) d hd
+      obtain ⟨m, WB, ts, hm, hts_len, hts_pw, hts_lt, hts_step⟩ := extractBWalk_s95 SB hord q0 pegMap hinj rest hav_rest
+      have ⟨d0, hd0_ne, hd0_same, hd0_top⟩ := hadj
+      have hget_inj : ∀ i j (hi : i < SB.length) (hj : j < SB.length), SB[i]'hi = SB[j]'hj → i = j := fun i j hi hj heq => by
+        by_cases hlt : i < j
+        · exact absurd (congrArg Fin.val heq) (Nat.ne_of_lt (List.pairwise_iff_getElem.mp hord i j hi hj hlt))
+        · by_cases hgt : j < i
+          · exact absurd (congrArg Fin.val heq.symm) (Nat.ne_of_lt (List.pairwise_iff_getElem.mp hord j i hj hi hgt))
+          · omega
+      have hnd : SB.Nodup := List.Pairwise.imp (fun {a b} (h : a.val < b.val) (e : a = b) => Nat.lt_irrefl _ (congrArg Fin.val e ▸ h)) hord
+      have hcdm_cons : ∀ (x : Fin n), countDiscMoves (WalkData.cons hadj rest) x =
+          (if u x = w x then 0 else 1) + countDiscMoves rest x := fun _ => rfl
+      have hmt_cons : ∀ (x : Fin n), moveTimes (WalkData.cons hadj rest) x =
+          (if u x = w x then [] else [0]) ++ (moveTimes rest x).map (· + 1) := fun _ => rfl
+      have hsum_step : (SB.map (countDiscMoves (WalkData.cons (w := w) hadj rest))).sum =
+          (if d0 ∈ SB then 1 else 0) + (SB.map (countDiscMoves rest)).sum := by
+        clear hav hav_rest WB ts hm hts_len hts_pw hts_lt hts_step hord hget_inj hmt_cons
+        induction SB with
+        | nil => simp
+        | cons x xs ih =>
+            have hnd' := List.nodup_cons.mp hnd
+            have ihx := ih hnd'.2
+            simp only [List.map_cons, List.sum_cons]
+            rw [hcdm_cons x]
+            by_cases hxd : x = d0
+            · subst hxd
+              have hnot : x ∉ xs := hnd'.1
+              rw [ite_eq_right hd0_ne, ite_eq_left (List.mem_cons_self ..)]
+              rw [ite_eq_right hnot] at ihx
+              omega
+            · have hux : u x = w x := hd0_same x hxd
+              rw [ite_eq_left hux]
+              have hmem_iff : (d0 ∈ x :: xs) ↔ (d0 ∈ xs) := by simp [Ne.symm hxd]
+              by_cases hmxs : d0 ∈ xs
+              · rw [ite_eq_left (hmem_iff.mpr hmxs)]; rw [ite_eq_left hmxs] at ihx; omega
+              · rw [ite_eq_right (fun h => hmxs (hmem_iff.mp h))]; rw [ite_eq_right hmxs] at ihx; omega
+      by_cases hmem : d0 ∈ SB
+      · obtain ⟨i0, hi0_lt, hi0_eq⟩ := List.mem_iff_getElem.mp hmem
+        have hadj4 : HanoiAdj (fun i : Fin SB.length => pegMap (u (SB[i.val]'i.isLt)))
+            (fun i : Fin SB.length => pegMap (w (SB[i.val]'i.isLt))) := by
+          refine ⟨⟨i0, hi0_lt⟩, ?_, ?_, ?_⟩
+          · intro heq
+            have hu_ne : u (SB[i0]'hi0_lt) ≠ q0 := hav 0 (Nat.zero_le _) _ (List.getElem_mem hi0_lt)
+            have hw_ne : w (SB[i0]'hi0_lt) ≠ q0 := by
+              have h1 := hav 1 (Nat.succ_le_succ (Nat.zero_le k)) _ (List.getElem_mem hi0_lt)
+              have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.succ_le_succ (Nat.zero_le k)) = w :=
+                rest.stateAt_zero (Nat.zero_le k)
+              rw [hs1] at h1; exact h1
+            exact (hi0_eq ▸ hd0_ne) (hinj _ _ hu_ne hw_ne heq)
+          · intro i hi
+            have hne_d : SB[i.val]'i.isLt ≠ d0 := fun e => hi (Fin.ext (hget_inj i.val i0 i.isLt hi0_lt (e.trans hi0_eq.symm)))
+            dsimp only; rw [hd0_same _ hne_d]
+          · intro j hj
+            have hj_lt : (SB[j.val]'j.isLt).val < d0.val := by
+              rw [← hi0_eq]; exact List.pairwise_iff_getElem.mp hord j.val i0 j.isLt hi0_lt hj
+            have ht := hd0_top (SB[j.val]'j.isLt) hj_lt
+            have hju : u (SB[j.val]'j.isLt) ≠ q0 := hav 0 (Nat.zero_le _) _ (List.getElem_mem j.isLt)
+            have hu_ne : u (SB[i0]'hi0_lt) ≠ q0 := hav 0 (Nat.zero_le _) _ (List.getElem_mem hi0_lt)
+            have hw_ne : w (SB[i0]'hi0_lt) ≠ q0 := by
+              have h1 := hav 1 (Nat.succ_le_succ (Nat.zero_le k)) _ (List.getElem_mem hi0_lt)
+              have hs1 : (WalkData.cons hadj rest).stateAt 1 (Nat.succ_le_succ (Nat.zero_le k)) = w :=
+                rest.stateAt_zero (Nat.zero_le k)
+              rw [hs1] at h1; exact h1
+            exact ⟨fun e => ht.1 (hi0_eq ▸ hinj _ _ hju hu_ne e), fun e => ht.2 (hi0_eq ▸ hinj _ _ hju hw_ne e)⟩
+        refine ⟨m + 1, WalkData.cons hadj4 WB, 0 :: ts.map (· + 1), ?_, ?_, ?_, ?_, ?_⟩
+        · rw [hsum_step, ite_eq_left hmem, hm]; omega
+        · simp [hts_len]
+        · exact List.pairwise_cons.mpr ⟨fun y hy => by obtain ⟨z, _, rfl⟩ := List.mem_map.mp hy; omega,
+            List.pairwise_map.mpr (List.Pairwise.imp (fun h => by omega) hts_pw)⟩
+        · intro r hr; rcases List.mem_cons.mp hr with rfl | hrest
+          · omega
+          · obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hrest; have := hts_lt z hz; omega
+        · intro j hj hj_ts d hd
+          cases j with
+          | zero =>
+              have hde : d = ⟨i0, hi0_lt⟩ := by
+                apply Classical.byContradiction; intro hne_i
+                have hne_d : SB[d.val]'d.isLt ≠ d0 := fun e => hne_i (Fin.ext (hget_inj d.val i0 d.isLt hi0_lt (e.trans hi0_eq.symm)))
+                have hs0 : (WalkData.cons hadj4 WB).stateAt 0 (Nat.zero_le _) = fun i : Fin SB.length => pegMap (u (SB[i.val]'i.isLt)) := rfl
+                have hs1 : (WalkData.cons hadj4 WB).stateAt 1 (Nat.zero_lt_succ m) = fun i : Fin SB.length => pegMap (w (SB[i.val]'i.isLt)) := WB.stateAt_zero (Nat.zero_le m)
+                rw [hs0, hs1] at hd; exact hd (congrArg pegMap (hd0_same _ hne_d))
+              subst hde
+              have hs0w : (WalkData.cons hadj rest).stateAt 0 (Nat.zero_le _) = u := rfl
+              have hs1w : (WalkData.cons hadj rest).stateAt 1 (Nat.zero_lt_succ k) = w := rest.stateAt_zero (Nat.zero_le k)
+              have hs0b : (WalkData.cons hadj4 WB).stateAt 0 (Nat.zero_le _) = fun i : Fin SB.length => pegMap (u (SB[i.val]'i.isLt)) := rfl
+              have hs1b : (WalkData.cons hadj4 WB).stateAt 1 (Nat.zero_lt_succ m) = fun i : Fin SB.length => pegMap (w (SB[i.val]'i.isLt)) := WB.stateAt_zero (Nat.zero_le m)
+              refine ⟨Nat.zero_lt_succ k, ?_, ?_, ?_, ?_⟩
+              · simp only [List.getElem_cons_zero]; rw [hs0w, hs1w, hi0_eq]; exact hd0_ne
+              · simp only [List.getElem_cons_zero]; rw [hmt_cons, hi0_eq, ite_eq_right hd0_ne]
+                exact List.mem_cons_self ..
+              · simp only [List.getElem_cons_zero]; rw [hs0w, hs0b]
+              · simp only [List.getElem_cons_zero]; rw [hs1w, hs1b]
+          | succ j' =>
+              obtain ⟨hrk, hne_r, hmt_r, hp1, hp2⟩ := hts_step j' (by omega) (by omega) d hd
+              have hr_eq : (0 :: ts.map (· + 1))[j' + 1]'hj_ts = ts[j']'(by omega) + 1 := by simp
+              have hrk' : (0 :: ts.map (· + 1))[j' + 1]'hj_ts + 1 ≤ k + 1 := by rw [hr_eq]; exact Nat.succ_le_succ hrk
+              dsimp only
+              refine ⟨hrk', ?_, ?_, ?_, ?_⟩
+              · rw [stateAt_congr_idx (WalkData.cons hadj rest) (Nat.le_of_lt hrk') (Nat.le_of_lt (Nat.succ_le_succ hrk)) hr_eq,
+                    stateAt_congr_idx (WalkData.cons hadj rest) hrk' (Nat.succ_le_succ hrk) (congrArg (· + 1) hr_eq)]
+                exact hne_r
+              · rw [hr_eq, hmt_cons]
+                exact List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨ts[j']'(by omega), hmt_r, rfl⟩))
+              · rw [stateAt_congr_idx (WalkData.cons hadj rest) _ (Nat.le_of_lt (Nat.succ_le_succ hrk)) hr_eq]
+                exact hp1
+              · rw [stateAt_congr_idx (WalkData.cons hadj rest) hrk' (Nat.succ_le_succ hrk) (congrArg (· + 1) hr_eq)]
+                exact hp2
+      · have heq_st : (fun i : Fin SB.length => pegMap (u (SB[i.val]'i.isLt))) =
+            (fun i : Fin SB.length => pegMap (w (SB[i.val]'i.isLt))) := by
+          funext i; exact congrArg pegMap (hd0_same _ (fun e => hmem (e ▸ List.getElem_mem i.isLt)))
+        refine ⟨m, WB.castStart heq_st.symm, ts.map (· + 1), ?_, ?_, ?_, ?_, ?_⟩
+        · rw [hsum_step, ite_eq_right hmem, hm]; omega
+        · simp [hts_len]
+        · exact List.pairwise_map.mpr (List.Pairwise.imp (fun h => by omega) hts_pw)
+        · intro r hr; obtain ⟨z, hz, rfl⟩ := List.mem_map.mp hr; have := hts_lt z hz; omega
+        · intro j hj hj_ts d hd
+          rw [castStart_stateAt_s95 heq_st.symm WB j (Nat.le_of_lt hj),
+              castStart_stateAt_s95 heq_st.symm WB (j + 1) hj] at hd ⊢
+          obtain ⟨hrk, hne_r, hmt_r, hp1, hp2⟩ := hts_step j hj (by omega) d hd
+          have hr_eq : (ts.map (· + 1))[j]'hj_ts = ts[j]'(by omega) + 1 := by simp
+          have hrk' : (ts.map (· + 1))[j]'hj_ts + 1 ≤ k + 1 := by rw [hr_eq]; exact Nat.succ_le_succ hrk
+          dsimp only
+          refine ⟨hrk', ?_, ?_, ?_, ?_⟩
+          · rw [stateAt_congr_idx (WalkData.cons hadj rest) (Nat.le_of_lt hrk') (Nat.le_of_lt (Nat.succ_le_succ hrk)) hr_eq,
+                stateAt_congr_idx (WalkData.cons hadj rest) hrk' (Nat.succ_le_succ hrk) (congrArg (· + 1) hr_eq)]
+            exact hne_r
+          · rw [hr_eq, hmt_cons]
+            exact List.mem_append.mpr (Or.inr (List.mem_map.mpr ⟨ts[j]'(by omega), hmt_r, rfl⟩))
+          · rw [stateAt_congr_idx (WalkData.cons hadj rest) _ (Nat.le_of_lt (Nat.succ_le_succ hrk)) hr_eq]
+            exact hp1
+          · rw [stateAt_congr_idx (WalkData.cons hadj rest) hrk' (Nat.succ_le_succ hrk) (congrArg (· + 1) hr_eq)]
+            exact hp2
+
+/-- Occupation bitmask of a disc list `UT` on 4 pegs `peg0, peg1, peg2, peg3` at state `st`. -/
+private def occMask4_s95 {n : Nat} (peg0 peg1 peg2 peg3 : Fin 5) (UT : List (Fin n)) (st : State 5 n) : Nat :=
+  (if UT.any (fun d => decide (st d = peg0)) then 1 else 0) +
+  (if UT.any (fun d => decide (st d = peg1)) then 2 else 0) +
+  (if UT.any (fun d => decide (st d = peg2)) then 4 else 0) +
+  (if UT.any (fun d => decide (st d = peg3)) then 8 else 0)
+
+private theorem occMask4_le15_s95 {n : Nat} (p0 p1 p2 p3 : Fin 5) (UT : List (Fin n)) (st : State 5 n) :
+    occMask4_s95 p0 p1 p2 p3 UT st ≤ 15 := by
+  dsimp only [occMask4_s95]; split <;> split <;> split <;> split <;> omega
+
+/-- Every peg in `occMask(t1) \ occMask(t2)` requires a distinct move of `UT` in `[t1, t2)` leaving that peg,
+    and every peg in `occMask(t2) \ occMask(t1)` requires a distinct move of `UT` entering that peg! -/
+private theorem maskCost_le_slice_moves_s95 {n k : Nat} {u0 v : State 5 n}
+    (W : WalkData (HanoiAdj (p := 5) (n := n)) u0 v k) (UT : List (Fin n)) (hUT_nd : UT.Nodup)
+    (p0 p1 p2 p3 : Fin 5) (h01 : p0 ≠ p1) (h02 : p0 ≠ p2) (h03 : p0 ≠ p3)
+    (h12 : p1 ≠ p2) (h13 : p1 ≠ p3) (h23 : p2 ≠ p3)
+    (t1 t2 : Nat) (h12t : t1 ≤ t2) (h2k : t2 ≤ k) :
+    maskCost4_s95 (occMask4_s95 p0 p1 p2 p3 UT (W.stateAt t1 (Nat.le_trans h12t h2k)))
+                  (occMask4_s95 p0 p1 p2 p3 UT (W.stateAt t2 h2k)) ≤
+      (UT.map (countDiscMoves ((W.drop t1 (Nat.le_trans h12t h2k)).take (t2 - t1) (by omega)))).sum := by
+  let Wsl := (W.drop t1 (Nat.le_trans h12t h2k)).take (t2 - t1) (by omega)
+  have hst0 : Wsl.stateAt 0 (Nat.zero_le _) = W.stateAt t1 (Nat.le_trans h12t h2k) := by
+    dsimp only [Wsl]; rw [WalkData.take_stateAt, WalkData.drop_stateAt]
+    exact stateAt_congr_idx W _ (Nat.le_trans h12t h2k) (Nat.add_zero t1)
+  have hst1 : Wsl.stateAt (t2 - t1) (Nat.le_refl _) = W.stateAt t2 h2k := by
+    dsimp only [Wsl]; rw [WalkData.take_stateAt, WalkData.drop_stateAt]
+    exact stateAt_congr_idx W _ h2k (by omega)
+  -- For any single step of `Wsl`, `occMask` changes by at most 1 bit removed and 1 bit added!
+  -- Actually even simpler: induction on ANY walk `W0 : s1 ~> s2` of length `len`!
+  suffices hgen : ∀ {len : Nat} {s1 s2 : State 5 n} (W0 : WalkData (HanoiAdj (p := 5) (n := n)) s1 s2 len),
+      maskDiff4_s95 (occMask4_s95 p0 p1 p2 p3 UT s1) (occMask4_s95 p0 p1 p2 p3 UT s2) ≤ (UT.map (countDiscMoves W0)).sum ∧
+      maskDiff4_s95 (occMask4_s95 p0 p1 p2 p3 UT s2) (occMask4_s95 p0 p1 p2 p3 UT s1) ≤ (UT.map (countDiscMoves W0)).sum by
+    have hg := hgen Wsl
+    have hs1 : Wsl.stateAt 0 (Nat.zero_le _) = W.stateAt t1 (Nat.le_trans h12t h2k) := hst0
+    have hs2 : Wsl.stateAt (t2 - t1) (Nat.le_refl _) = W.stateAt t2 h2k := hst1
+    rw [Wsl.stateAt_zero (Nat.zero_le _)] at hs1; rw [Wsl.stateAt_len] at hs2
+    have h1 := congrArg (occMask4_s95 p0 p1 p2 p3 UT) hs1.symm
+    have h2 := congrArg (occMask4_s95 p0 p1 p2 p3 UT) hs2.symm
+    rw [h1, h2]
+    dsimp only [maskCost4_s95]; rw [maxFast_eq_max_s94]; exact Nat.max_le.mpr hg
+  intro len s1 s2 W0
+  induction W0 with
+  | nil u =>
+      have h0 : maskDiff4_s95 (occMask4_s95 p0 p1 p2 p3 UT u) (occMask4_s95 p0 p1 p2 p3 UT u) = 0 := by
+        have h : ∀ x : Fin 16, maskDiff4_s95 x.val x.val = 0 := by decide
+        exact h ⟨occMask4_s95 p0 p1 p2 p3 UT u, Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT u)⟩
+      rw [h0]; exact ⟨Nat.zero_le _, Nat.zero_le _⟩
+  | @cons u w v m hadj rest ih =>
+      have ⟨d0, hd0_ne, hd0_same, _⟩ := hadj
+      have htri : ∀ a b c : Nat, a < 16 → b < 16 → c < 16 →
+          maskDiff4_s95 a c ≤ maskDiff4_s95 a b + maskDiff4_s95 b c := by
+        intro a b c ha hb hc
+        have h : ∀ x y z : Fin 16, maskDiff4_s95 x.val z.val ≤ maskDiff4_s95 x.val y.val + maskDiff4_s95 y.val z.val := by decide
+        exact h ⟨a, ha⟩ ⟨b, hb⟩ ⟨c, hc⟩
+      have hcdm_cons : ∀ (x : Fin n), countDiscMoves (WalkData.cons hadj rest) x =
+          (if u x = w x then 0 else 1) + countDiscMoves rest x := fun _ => rfl
+      have hstep_sum : (UT.map (countDiscMoves (WalkData.cons hadj rest))).sum =
+          (if d0 ∈ UT then 1 else 0) + (UT.map (countDiscMoves rest)).sum := by
+        clear ih
+        induction UT with
+        | nil => simp
+        | cons x xs ihx =>
+            have hnd' := List.nodup_cons.mp hUT_nd
+            have ihr := ihx hnd'.2
+            simp only [List.map_cons, List.sum_cons]
+            rw [hcdm_cons x]
+            by_cases hxd : x = d0
+            · subst hxd
+              rw [ite_eq_right hd0_ne, ite_eq_left (List.mem_cons_self ..)]
+              rw [ite_eq_right hnd'.1] at ihr
+              omega
+            · rw [ite_eq_left (hd0_same x hxd)]
+              have hmem_iff : (d0 ∈ x :: xs) ↔ (d0 ∈ xs) := by simp [Ne.symm hxd]
+              by_cases hmxs : d0 ∈ xs
+              · rw [ite_eq_left (hmem_iff.mpr hmxs)]; rw [ite_eq_left hmxs] at ihr; omega
+              · rw [ite_eq_right (fun h => hmxs (hmem_iff.mp h))]; rw [ite_eq_right hmxs] at ihr; omega
+      by_cases hmem : d0 ∈ UT
+      · -- At most 1 peg in `{p0,p1,p2,p3}` can drop from occupied to empty (`u d0`), and at most 1 can rise (`w d0`)!
+        have hdrop : ∀ q : Fin 5, q ≠ u d0 → UT.any (fun d => decide (u d = q)) = true → UT.any (fun d => decide (w d = q)) = true := by
+          intro q hq h
+          obtain ⟨x, hx, hux⟩ := List.any_eq_true.mp h
+          have hxne : x ≠ d0 := fun e => hq (e ▸ (of_decide_eq_true hux).symm)
+          exact List.any_eq_true.mpr ⟨x, hx, decide_eq_true ((hd0_same x hxne).symm.trans (of_decide_eq_true hux))⟩
+        have hrise : ∀ q : Fin 5, q ≠ w d0 → UT.any (fun d => decide (w d = q)) = true → UT.any (fun d => decide (u d = q)) = true := by
+          intro q hq h
+          obtain ⟨x, hx, hwx⟩ := List.any_eq_true.mp h
+          have hxne : x ≠ d0 := fun e => hq (e ▸ (of_decide_eq_true hwx).symm)
+          exact List.any_eq_true.mpr ⟨x, hx, decide_eq_true ((hd0_same x hxne).trans (of_decide_eq_true hwx))⟩
+        have h1step_le : maskDiff4_s95 (occMask4_s95 p0 p1 p2 p3 UT u) (occMask4_s95 p0 p1 p2 p3 UT w) ≤ 1 ∧
+            maskDiff4_s95 (occMask4_s95 p0 p1 p2 p3 UT w) (occMask4_s95 p0 p1 p2 p3 UT u) ≤ 1 := by
+          have hbit_le : ∀ (b0 b1 b2 b3 c0 c1 c2 c3 : Bool),
+              (∀ i : Fin 4, i.val = 0 → b0 = true → c0 = false → True) →
+              -- Direct arithmetic on the 4 bits: at most ONE of the 4 pegs equals `u d0` (resp. `w d0`)!
+              True := fun _ _ _ _ _ _ _ _ _ => trivial
+          have hbit_diff : ∀ (a0 a1 a2 a3 b0 b1 b2 b3 : Bool),
+              maskDiff4_s95 ((if a0 then 1 else 0) + (if a1 then 2 else 0) + (if a2 then 4 else 0) + (if a3 then 8 else 0))
+                            ((if b0 then 1 else 0) + (if b1 then 2 else 0) + (if b2 then 4 else 0) + (if b3 then 8 else 0)) =
+              (if a0 && !b0 then 1 else 0) + (if a1 && !b1 then 1 else 0) +
+              (if a2 && !b2 then 1 else 0) + (if a3 && !b3 then 1 else 0) := by decide
+          dsimp only [occMask4_s95]
+          rw [hbit_diff, hbit_diff]
+          constructor
+          · have e0 : (UT.any (fun d => decide (u d = p0)) && !UT.any (fun d => decide (w d = p0))) = true → p0 = u d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hdrop p0 hne hp.1; rw [this] at hp; cases hp.2
+            have e1 : (UT.any (fun d => decide (u d = p1)) && !UT.any (fun d => decide (w d = p1))) = true → p1 = u d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hdrop p1 hne hp.1; rw [this] at hp; cases hp.2
+            have e2 : (UT.any (fun d => decide (u d = p2)) && !UT.any (fun d => decide (w d = p2))) = true → p2 = u d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hdrop p2 hne hp.1; rw [this] at hp; cases hp.2
+            have e3 : (UT.any (fun d => decide (u d = p3)) && !UT.any (fun d => decide (w d = p3))) = true → p3 = u d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hdrop p3 hne hp.1; rw [this] at hp; cases hp.2
+            split <;> split <;> split <;> split <;> first | omega | (exfalso; first | exact h01 ((e0 ‹_›).trans (e1 ‹_›).symm) | exact h02 ((e0 ‹_›).trans (e2 ‹_›).symm) | exact h03 ((e0 ‹_›).trans (e3 ‹_›).symm) | exact h12 ((e1 ‹_›).trans (e2 ‹_›).symm) | exact h13 ((e1 ‹_›).trans (e3 ‹_›).symm) | exact h23 ((e2 ‹_›).trans (e3 ‹_›).symm))
+          · have e0 : (UT.any (fun d => decide (w d = p0)) && !UT.any (fun d => decide (u d = p0))) = true → p0 = w d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hrise p0 hne hp.1; rw [this] at hp; cases hp.2
+            have e1 : (UT.any (fun d => decide (w d = p1)) && !UT.any (fun d => decide (u d = p1))) = true → p1 = w d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hrise p1 hne hp.1; rw [this] at hp; cases hp.2
+            have e2 : (UT.any (fun d => decide (w d = p2)) && !UT.any (fun d => decide (u d = p2))) = true → p2 = w d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hrise p2 hne hp.1; rw [this] at hp; cases hp.2
+            have e3 : (UT.any (fun d => decide (w d = p3)) && !UT.any (fun d => decide (u d = p3))) = true → p3 = w d0 := fun h => by
+              have hp := Bool.and_eq_true_iff.mp h; apply Classical.byContradiction; intro hne
+              have := hrise p3 hne hp.1; rw [this] at hp; cases hp.2
+            split <;> split <;> split <;> split <;> first | omega | (exfalso; first | exact h01 ((e0 ‹_›).trans (e1 ‹_›).symm) | exact h02 ((e0 ‹_›).trans (e2 ‹_›).symm) | exact h03 ((e0 ‹_›).trans (e3 ‹_›).symm) | exact h12 ((e1 ‹_›).trans (e2 ‹_›).symm) | exact h13 ((e1 ‹_›).trans (e3 ‹_›).symm) | exact h23 ((e2 ‹_›).trans (e3 ‹_›).symm))
+        have ht1 := htri _ _ _ (Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT u))
+          (Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT w)) (Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT v))
+        have ht2 := htri _ _ _ (Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT v))
+          (Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT w)) (Nat.lt_succ_of_le (occMask4_le15_s95 p0 p1 p2 p3 UT u))
+        rw [hstep_sum, ite_eq_left hmem]; omega
+      · have heq_m : occMask4_s95 p0 p1 p2 p3 UT u = occMask4_s95 p0 p1 p2 p3 UT w := by
+          have hany : ∀ q : Fin 5, UT.any (fun d => decide (u d = q)) = UT.any (fun d => decide (w d = q)) := fun q => by
+            clear ih hstep_sum
+            induction UT with
+            | nil => rfl
+            | cons x xs ihx =>
+                have hne_x : x ≠ d0 := fun e => hmem (e ▸ List.mem_cons_self ..)
+                have hnot_xs : d0 ∉ xs := fun hm => hmem (List.mem_cons_of_mem x hm)
+                simp only [List.any_cons, hd0_same x hne_x, ihx (List.nodup_cons.mp hUT_nd).2 hnot_xs]
+          dsimp only [occMask4_s95]; rw [hany p0, hany p1, hany p2, hany p3]
+        rw [heq_m, hstep_sum, ite_eq_right hmem]; omega
+
+private theorem fin5_compl3_s95 (a c q0 : Fin 5) (hac : a ≠ c) (haq : a ≠ q0) (hcq : c ≠ q0) :
+    ∃ p2 p3 : Fin 5,
+      p2 ≠ a ∧ p2 ≠ c ∧ p2 ≠ q0 ∧ p3 ≠ a ∧ p3 ≠ c ∧ p3 ≠ q0 ∧ p2 ≠ p3 ∧
+      ∀ x : Fin 5, x = a ∨ x = c ∨ x = q0 ∨ x = p2 ∨ x = p3 := by
+  have h : ∀ a c q0 : Fin 5, a ≠ c → a ≠ q0 → c ≠ q0 →
+      ∃ p2 p3 : Fin 5,
+        p2 ≠ a ∧ p2 ≠ c ∧ p2 ≠ q0 ∧ p3 ≠ a ∧ p3 ≠ c ∧ p3 ≠ q0 ∧ p2 ≠ p3 ∧
+        ∀ x : Fin 5, x = a ∨ x = c ∨ x = q0 ∨ x = p2 ∨ x = p3 := by decide
+  exact h a c q0 hac haq hcq
+
+set_option maxHeartbeats 1200000 in
+/-- **Coupled `Wpost` Deadlock Theorem (`v53.0.0`)**:
+    In ANY 5-peg walk `Wpost : u0 ~> v` with `UT = U0e ++ T0` (`10` discs, `T0 ≠ []`, starting off `{q0, a}`,
+    visiting `q0`, `U0e` ending on `q0`, `T0` ending on `{p2, p3}`) and `B0` (`9` discs, starting on `a`,
+    never visiting `q0`, ending on `{p2, p3}`, all larger than `UT`),
+    `((U0e ++ T0).map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum ≥ 43`! -/
+theorem hanoi_5_post_ut10_b9_ge_43_s95 {n k : Nat}
+    {a c q0 : Fin 5} (hac : a ≠ c) (haq : a ≠ q0) (hcq : c ≠ q0)
+    {u0 v : State 5 n} (W : WalkData (HanoiAdj (p := 5) (n := n)) u0 v k)
+    (U0e T0 B0 : List (Fin n))
+    (hU_nd : U0e.Nodup) (hT_nd : T0.Nodup) (hB_nd : B0.Nodup)
+    (hUT_disj : ∀ x ∈ U0e, ∀ y ∈ T0, x ≠ y)
+    (hUT_len : U0e.length + T0.length = 10) (hT_pos : 1 ≤ T0.length) (hB_len : B0.length = 9)
+    (hU_start : ∀ d ∈ U0e, u0 d ≠ q0 ∧ u0 d ≠ a)
+    (hU_vis : ∀ d ∈ U0e, 1 ≤ countDiscMoves W d ∧ v d = q0)
+    (hT_start : ∀ d ∈ T0, u0 d ≠ q0 ∧ u0 d ≠ a)
+    (hT_vis : ∀ d ∈ T0, 2 ≤ countDiscMoves W d ∧ v d ≠ q0 ∧ v d ≠ a ∧ v d ≠ c ∧
+      ∃ t, ∃ ht : t ≤ k, W.stateAt t ht d = q0)
+    (hB_start : ∀ d ∈ B0, u0 d = a)
+    (hB_end : ∀ d ∈ B0, v d ≠ a ∧ v d ≠ c)
+    (hB_noq0 : ∀ d ∈ B0, ∀ t (ht : t ≤ k), W.stateAt t ht d ≠ q0)
+    (hUT_lt_B : ∀ d ∈ U0e ++ T0, ∀ x ∈ B0, d.val < x.val) :
+    43 ≤ ((U0e ++ T0).map (countDiscMoves W)).sum + (B0.map (countDiscMoves W)).sum := by
+  obtain ⟨p2, p3, hp2a, hp2c, hp2q, hp3a, hp3c, hp3q, hp23, hcov5⟩ := fin5_compl3_s95 a c q0 hac haq hcq
+  let UT := U0e ++ T0
+  have hUT_nd : UT.Nodup := List.nodup_append.mpr ⟨hU_nd, hT_nd, hUT_disj⟩
+  -- Lower bound 1: `sum(UT) ≥ 18` from `hanoi_ut_post_lower_s94`
+  have hUT_ge18 : 18 ≤ (UT.map (countDiscMoves W)).sum := by
+    have h := hanoi_ut_post_lower_s94 (p := 5) (by omega) haq.symm W U0e T0 hU_nd hT_nd hUT_disj
+      hU_start (fun d hd => ⟨(hU_vis d hd).1, k, Nat.le_refl k, by rw [W.stateAt_len]; exact (hU_vis d hd).2⟩)
+      hT_start (fun d hd => ⟨(hT_vis d hd).1, (hT_vis d hd).2.2.2.2⟩)
+    have hmin3 : min U0e.length (5 - 2) ≤ 3 := Nat.min_le_right _ 3
+    have h5 : 5 * (5 - 1) / 2 = 10 := rfl
+    rw [h5] at h
+    dsimp only [UT]; omega
+  -- Build 4-peg projection `pegMap : Fin 5 → Fin 4` sending `a ↦ 0, c ↦ 1, p2 ↦ 2, p3 ↦ 3`!
+  let pegMap : Fin 5 → Fin 4 := fun x =>
+    if x = a then ⟨0, by omega⟩
+    else if x = c then ⟨1, by omega⟩
+    else if x = p2 then ⟨2, by omega⟩
+    else ⟨3, by omega⟩
+  have hpm_a : pegMap a = ⟨0, by omega⟩ := by dsimp only [pegMap]; simp
+  have hpm_c : pegMap c = ⟨1, by omega⟩ := by dsimp only [pegMap]; simp [hac.symm]
+  have hpm_2 : pegMap p2 = ⟨2, by omega⟩ := by dsimp only [pegMap]; simp [hp2a, hp2c]
+  have hpm_3 : pegMap p3 = ⟨3, by omega⟩ := by dsimp only [pegMap]; simp [hp3a, hp3c, hp23.symm]
+  have hpm_inj : ∀ x y : Fin 5, x ≠ q0 → y ≠ q0 → pegMap x = pegMap y → x = y := by
+    intro x y hxq hyq heq
+    rcases hcov5 x with rfl | rfl | rfl | rfl | rfl <;>
+    rcases hcov5 y with rfl | rfl | rfl | rfl | rfl <;>
+      first | rfl | exact absurd rfl hxq | exact absurd rfl hyq |
+      (rw [hpm_a, hpm_c] at heq; cases heq) | (rw [hpm_a, hpm_2] at heq; cases heq) |
+      (rw [hpm_a, hpm_3] at heq; cases heq) | (rw [hpm_c, hpm_2] at heq; cases heq) |
+      (rw [hpm_c, hpm_3] at heq; cases heq) | (rw [hpm_2, hpm_3] at heq; cases heq) |
+      (rw [hpm_c, hpm_a] at heq; cases heq) | (rw [hpm_2, hpm_a] at heq; cases heq) |
+      (rw [hpm_3, hpm_a] at heq; cases heq) | (rw [hpm_2, hpm_c] at heq; cases heq) |
+      (rw [hpm_3, hpm_c] at heq; cases heq) | (rw [hpm_3, hpm_2] at heq; cases heq)
+  let SB := sortFinAsc_s83 B0
+  have hSB_len : SB.length = 9 := (length_sortFinAsc_s83 B0 hB_nd).trans hB_len
+  have hSB_ord := sorted_sortFinAsc_s83 B0
+  obtain ⟨mB, WB_raw, ts, hmB_sum, hts_len, hts_pw, hts_lt, hts_step⟩ :=
+    extractBWalk_s95 SB (List.pairwise_iff_getElem.mpr hSB_ord) q0 pegMap hpm_inj W (fun t ht d hd => hB_noq0 d ((mem_sortFinAsc_s83 B0 d).mp hd) t ht)
+  have hmB_eq : mB = (B0.map (countDiscMoves W)).sum := by
+    rw [hmB_sum, sum_map_sortFinAsc_s83 _ B0 hB_nd]
+  -- Cast `WB_raw` from `SB.length` discs to `9` discs and `extState ⟨0, _⟩` start!
+  have hstartB : (fun i : Fin SB.length => pegMap (u0 (SB[i.val]'i.isLt))) = extState ⟨0, by omega⟩ := by
+    funext i; dsimp only [extState]
+    rw [hB_start _ ((mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt)), hpm_a]
+  have hendB : ∀ i : Fin SB.length,
+      pegMap (v (SB[i.val]'i.isLt)) = ⟨2, by omega⟩ ∨ pegMap (v (SB[i.val]'i.isLt)) = ⟨3, by omega⟩ := by
+    intro i
+    have hdB : SB[i.val]'i.isLt ∈ B0 := (mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt)
+    have hve := hB_end _ hdB
+    have hvq : v (SB[i.val]'i.isLt) ≠ q0 := by
+      have h := hB_noq0 _ hdB k (Nat.le_refl k); rw [W.stateAt_len] at h; exact h
+    rcases hcov5 (v (SB[i.val]'i.isLt)) with h | h | h | h | h
+    · exact absurd h hve.1
+    · exact absurd h hve.2
+    · exact absurd h hvq
+    · rw [h, hpm_2]; exact Or.inl rfl
+    · rw [h, hpm_3]; exact Or.inr rfl
+  -- Transport `WB_raw` across `hSB_len : SB.length = 9`
+  have hB_ge24 : 24 ≤ mB := by
+    let WB0 := castWalk4_s95 hSB_len rfl (WB_raw.castStart hstartB)
+    have h49 := h49_le_walk_s95 WB0 (fun i => hendB ⟨i.val, hSB_len.symm ▸ i.isLt⟩)
+    have h0 : enc49_s95 (extState (p := 4) (n := 9) ⟨0, Nat.zero_lt_succ 3⟩) = 0 := by decide
+    have h24 : h49_s95 0 = 24 := by decide
+    have heq_st : (fun i : Fin 9 => extState (p := 4) (n := SB.length) ⟨0, by omega⟩ ⟨i.val, hSB_len.symm ▸ i.isLt⟩) =
+        extState (p := 4) (n := 9) ⟨0, Nat.zero_lt_succ 3⟩ := rfl
+    rw [heq_st, h0, h24] at h49; exact h49
+  -- If `sum(UT) ≥ 19` or `mB ≥ 25`, we are ALREADY `≥ 43`!
+  by_cases hbig : 19 ≤ (UT.map (countDiscMoves W)).sum ∨ 25 ≤ mB
+  · dsimp only [UT] at hbig hUT_ge18 ⊢; omega
+  · -- EXACT TIGHT CASE: `sum(UT) = 18` AND `mB = 24`! Derive `False`!
+    exfalso
+    have hUT_18 : (UT.map (countDiscMoves W)).sum = 18 := by omega
+    have hmB_24 : mB = 24 := by omega
+    -- 1. Non-emptiness of `occMask4_s95 a c p2 p3 UT (W.stateAt t ht)` for ALL `t ≤ k`!
+    have hocc_pos : ∀ t (ht : t ≤ k), 1 ≤ occMask4_s95 a c p2 p3 UT (W.stateAt t ht) := by
+      intro t ht
+      apply Classical.byContradiction; intro h0
+      have hall_q0 : ∀ d ∈ UT, W.stateAt t ht d = q0 := by
+        intro d hd
+        dsimp only [occMask4_s95] at h0
+        rcases hcov5 (W.stateAt t ht d) with h | h | h | h | h
+        · exfalso; have : UT.any (fun x => decide (W.stateAt t ht x = a)) = true := List.any_eq_true.mpr ⟨d, hd, decide_eq_true h⟩
+          rw [this] at h0; simp at h0
+        · exfalso; have : UT.any (fun x => decide (W.stateAt t ht x = c)) = true := List.any_eq_true.mpr ⟨d, hd, decide_eq_true h⟩
+          rw [this] at h0; simp at h0
+        · exact h
+        · exfalso; have : UT.any (fun x => decide (W.stateAt t ht x = p2)) = true := List.any_eq_true.mpr ⟨d, hd, decide_eq_true h⟩
+          rw [this] at h0; simp at h0
+        · exfalso; have : UT.any (fun x => decide (W.stateAt t ht x = p3)) = true := List.any_eq_true.mpr ⟨d, hd, decide_eq_true h⟩
+          rw [this] at h0; simp at h0
+      -- Reverse `W.take t` restricted to `UT` (`10` discs) → `sum(W.take t, UT) ≥ f5(10) = 19`!
+      let SUT := sortFinAsc_s83 UT
+      have hSUT_len : SUT.length = 10 := by rw [length_sortFinAsc_s83 UT hUT_nd]; dsimp only [UT]; rw [List.length_append]; omega
+      have hSUT_ord := sorted_sortFinAsc_s83 UT
+      let Wrev := WalkData.symm hanoiAdj_symm (W.take t ht)
+      let resU := restrictWalk_s83 SUT hSUT_ord Wrev
+      have hstartU : restrictState_s83 SUT (W.stateAt t ht) = extState q0 := by
+        funext i; dsimp only [restrictState_s83, extState]
+        exact hall_q0 _ ((mem_sortFinAsc_s83 UT _).mp (List.getElem_mem i.isLt))
+      let WU := resU.2.1.castStart hstartU
+      have h19 := hanoi5_half_walk_ge_of_validLB_s94 f5_slope40_s94 f5_slope40_valid_s94 10 SUT.length resU.1 q0 a haq.symm
+        (restrictState_s83 SUT u0) WU (List.finRange SUT.length) (List.nodup_finRange _)
+        (by rw [List.length_finRange, hSUT_len]) (fun i _ => by
+          have hm := (mem_sortFinAsc_s83 UT _).mp (List.getElem_mem i.isLt)
+          dsimp only [restrictState_s83]
+          cases List.mem_append.mp hm with
+          | inl hU => exact hU_start _ hU
+          | inr hT => exact hT_start _ hT)
+      have hf10 : f5_slope40_s94 10 = 19 := by decide
+      rw [hf10, countDiscMoves_sum_eq_len WU, restrictWalk_len_eq_sum_s83 SUT hSUT_ord Wrev,
+          sum_map_sortFinAsc_s83 _ UT hUT_nd] at h19
+      have hrev_eq : (UT.map (countDiscMoves Wrev)).sum = (UT.map (countDiscMoves (W.take t ht))).sum :=
+        congrArg List.sum (List.map_congr_left (fun d _ => countDiscMoves_symm (W.take t ht) d))
+      rw [hrev_eq] at h19
+      -- Plus `T0 ≠ []` moves at least once in `W.drop t`!
+      cases hT0c : T0 with
+      | nil => rw [hT0c] at hT_pos; simp at hT_pos
+      | cons dT _ =>
+          have hdT : dT ∈ T0 := by rw [hT0c]; exact List.mem_cons_self ..
+          have hdT_UT : dT ∈ UT := List.mem_append.mpr (Or.inr hdT)
+          have hdrop1 : 1 ≤ countDiscMoves (W.drop t ht) dT := by
+            by_cases hz : countDiscMoves (W.drop t ht) dT = 0
+            · exfalso; have heq := countDiscMoves_zero_eq (W.drop t ht) dT hz
+              rw [hall_q0 dT hdT_UT] at heq; exact (hT_vis dT hdT).2.1 heq.symm
+            · omega
+          have hdrop_sum : 1 ≤ (UT.map (countDiscMoves (W.drop t ht))).sum :=
+            Nat.le_trans hdrop1 (mem_le_sum_map_s74h hdT_UT (countDiscMoves (W.drop t ht)))
+          have hsp := sum_map_add UT (countDiscMoves (W.take t ht)) (countDiscMoves (W.drop t ht))
+          have hsp_eq : (UT.map (fun d => countDiscMoves (W.take t ht) d + countDiscMoves (W.drop t ht) d)).sum =
+              (UT.map (countDiscMoves W)).sum :=
+            congrArg List.sum (List.map_congr_left (fun d _ => (countDiscMoves_splitAt W t ht d).symm))
+          omega
+    -- 2. Extract the 3 Type-2 discs `d_c, d_2, d_3 ∈ S2` (`w -> a -> q0`)!
+    let S2 := UT.filter (fun d => decide (countDiscMoves W d ≤ 2))
+    have hS2_len : S2.length = 9 := by
+      have hS2_le : S2.length ≤ 9 := by
+        have h := hanoi_visit_q0_cap2_le_s94 (p := 5) (by omega) haq.symm W S2 (nodup_filter_fin _ _ hUT_nd)
+          (fun d hd => by cases List.mem_append.mp (List.mem_filter.mp hd).1 with | inl h => exact hU_start d h | inr h => exact hT_start d h)
+          (fun d hd => by
+            cases List.mem_append.mp (List.mem_filter.mp hd).1 with
+            | inl h => exact ⟨k, Nat.le_refl k, by rw [W.stateAt_len]; exact (hU_vis d h).2⟩
+            | inr h => exact (hT_vis d h).2.2.2.2)
+          (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+        omega
+      let U1 := U0e.filter (fun d => decide (countDiscMoves W d = 1))
+      have hU1_le : U1.length ≤ 3 :=
+        hanoi_visit_q0_c1_le_s94 (p := 5) (by omega) haq.symm W U1 (nodup_filter_fin _ _ hU_nd)
+          (fun d hd => hU_start d (List.mem_filter.mp hd).1)
+          (fun d hd => ⟨k, Nat.le_refl k, by rw [W.stateAt_len]; exact (hU_vis d (List.mem_filter.mp hd).1).2⟩)
+          (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+      have hU_sum : 3 * U0e.length ≤ (U0e.map (countDiscMoves W)).sum + U1.length +
+          (U0e.filter (fun d => decide (countDiscMoves W d ≤ 2))).length :=
+        sum_ge_3len_cap2_s95 (countDiscMoves W) U0e (fun d hd => (hU_vis d hd).1)
+      have hT_sum : 3 * T0.length ≤ (T0.map (countDiscMoves W)).sum +
+          (T0.filter (fun d => decide (countDiscMoves W d ≤ 2))).length :=
+        sum_ge_3len_ge2_s95 (countDiscMoves W) T0 (fun d hd => (hT_vis d hd).1)
+      have hS2_sp : S2.length = (U0e.filter (fun d => decide (countDiscMoves W d ≤ 2))).length +
+          (T0.filter (fun d => decide (countDiscMoves W d ≤ 2))).length := by
+        dsimp only [S2, UT]; rw [List.filter_append, List.length_append]
+      dsimp only [UT] at hUT_18; rw [List.map_append, List.sum_append] at hUT_18; omega
+    have htype2_a := hanoi5_cap2_eq9_type2_a_s95 haq.symm W S2 (nodup_filter_fin _ _ hUT_nd) hS2_len
+      (fun d hd => by cases List.mem_append.mp (List.mem_filter.mp hd).1 with | inl h => exact hU_start d h | inr h => exact hT_start d h)
+      (fun d hd => by
+        cases List.mem_append.mp (List.mem_filter.mp hd).1 with
+        | inl h => rw [(hU_vis d h).2]; exact haq.symm
+        | inr h => exact (hT_vis d h).2.2.1)
+      (fun d hd => by
+        cases List.mem_append.mp (List.mem_filter.mp hd).1 with
+        | inl h => exact ⟨k, Nat.le_refl k, by rw [W.stateAt_len]; exact (hU_vis d h).2⟩
+        | inr h => exact (hT_vis d h).2.2.2.2)
+      (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+    -- 3. Apply `dp49_sound_s95` to `WB24 : extState 0 ~> t4` of length 24!
+    have hts_24 : ts.length = 24 := hts_len.trans hmB_24
+    let om : Nat → Nat := fun j =>
+      if j = 0 then 14
+      else if hj : j ≤ 24 then occMask4_s95 a c p2 p3 UT (W.stateAt (ts[j - 1]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))))
+      else occMask4_s95 a c p2 p3 UT v
+    -- Build `WB24` of length 24 on `Fin 9`!
+    let WB24 := castWalk4_s95 hSB_len hmB_24 (WB_raw.castStart hstartB)
+    have hWB24_end : ∀ i : Fin 9, (fun i : Fin 9 => pegMap (v (SB[i.val]'(hSB_len.symm ▸ i.isLt)))) i = ⟨2, by omega⟩ ∨
+        (fun i : Fin 9 => pegMap (v (SB[i.val]'(hSB_len.symm ▸ i.isLt)))) i = ⟨3, by omega⟩ := fun i => hendB ⟨i.val, hSB_len.symm ▸ i.isLt⟩
+    have hom_rng : ∀ j ≤ 24, 1 ≤ om j ∧ om j ≤ 15 := fun j hj => by
+      dsimp only [om]
+      by_cases hj0 : j = 0
+      · rw [ite_eq_left hj0]; omega
+      · rw [ite_eq_right hj0, dite_eq_left hj]
+        exact ⟨hocc_pos _ _, occMask4_le15_s95 _ _ _ _ _ _⟩
+    have hom_end : om 25 = 4 ∨ om 25 = 8 ∨ om 25 = 12 := by
+      have hne0 : (25 : Nat) ≠ 0 := by omega
+      have hnotle : ¬((25 : Nat) ≤ 24) := by omega
+      dsimp only [om]; rw [ite_eq_right hne0, dite_eq_right hnotle]
+      have hpos := hocc_pos k (Nat.le_refl k); rw [W.stateAt_len] at hpos
+      have hno_a : UT.any (fun d => decide (v d = a)) = false := List.any_eq_false.mpr (fun d hd => by
+        have hne : v d ≠ a := by
+          cases List.mem_append.mp hd with
+          | inl hU => rw [(hU_vis d hU).2]; exact haq.symm
+          | inr hT => exact (hT_vis d hT).2.2.1
+        simp [hne])
+      have hno_c : UT.any (fun d => decide (v d = c)) = false := List.any_eq_false.mpr (fun d hd => by
+        have hne : v d ≠ c := by
+          cases List.mem_append.mp hd with
+          | inl hU => rw [(hU_vis d hU).2]; exact hcq.symm
+          | inr hT => exact (hT_vis d hT).2.2.2.1
+        simp [hne])
+      dsimp only [occMask4_s95] at hpos ⊢
+      rw [hno_a, hno_c] at hpos ⊢
+      cases hp2 : UT.any (fun d => decide (v d = p2)) <;> cases hp3 : UT.any (fun d => decide (v d = p3)) <;>
+        rw [hp2, hp3] at hpos <;> simp at hpos ⊢ <;> try omega
+    -- Helper: `pegOf4 : Fin 4 → Fin 5` inverting `pegMap` on `Fin 5 \ {q0}`!
+    let pegOf4 : Fin 4 → Fin 5 := fun q =>
+      match q.val with
+      | 0 => a
+      | 1 => c
+      | 2 => p2
+      | _ => p3
+    have hpegOf4_pm : ∀ x : Fin 5, x ≠ q0 → pegOf4 (pegMap x) = x := fun x hxq => by
+      rcases hcov5 x with rfl | rfl | rfl | rfl | rfl
+      · rw [hpm_a]; rfl
+      · rw [hpm_c]; rfl
+      · exact absurd rfl hxq
+      · rw [hpm_2]; rfl
+      · rw [hpm_3]; rfl
+    -- Helper: at `B0` move `j < 24`, if `WB24` moves disc `d` from `q1` to `q2`, then NO disc of `UT` is on `pegOf4 q1` or `pegOf4 q2` at `ts[j]`!
+    have hB_move_avoids : ∀ j (hj : j < 24), ∀ (d : Fin 9),
+        WB24.stateAt j (Nat.le_of_lt hj) d ≠ WB24.stateAt (j + 1) hj d →
+        let r := ts[j]'(by omega)
+        ∀ u ∈ UT, W.stateAt r (Nat.le_of_lt (hts_lt r (List.getElem_mem (by omega)))) u ≠ pegOf4 (WB24.stateAt j (Nat.le_of_lt hj) d) ∧
+                  W.stateAt r (Nat.le_of_lt (hts_lt r (List.getElem_mem (by omega)))) u ≠ pegOf4 (WB24.stateAt (j + 1) hj d) := by
+      intro j hj d hd_ne
+      have hst1 : WB24.stateAt j (Nat.le_of_lt hj) d = WB_raw.stateAt j (by omega) ⟨d.val, by omega⟩ := by
+        dsimp only [WB24]; rw [castWalk4_stateAt_s95, castStart_stateAt_s95]
+      have hst2 : WB24.stateAt (j + 1) hj d = WB_raw.stateAt (j + 1) (by omega) ⟨d.val, by omega⟩ := by
+        dsimp only [WB24]; rw [castWalk4_stateAt_s95, castStart_stateAt_s95]
+      have hraw_ne : WB_raw.stateAt j (by omega) ⟨d.val, by omega⟩ ≠ WB_raw.stateAt (j + 1) (by omega) ⟨d.val, by omega⟩ := by
+        rw [← hst1, ← hst2]; exact hd_ne
+      obtain ⟨hrk, _, hmt_r, hp1, hp2⟩ := hts_step j (by omega) (by omega) ⟨d.val, by omega⟩ hraw_ne
+      dsimp only
+      intro u hu
+      have hxB : SB[d.val]'(hSB_len.symm ▸ d.isLt) ∈ B0 := (mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem (hSB_len.symm ▸ d.isLt))
+      have hlt_ux : u.val < (SB[d.val]'(hSB_len.symm ▸ d.isLt)).val := hUT_lt_B u hu _ hxB
+      have hforb := (moveTimes_step W _ hmt_r).2.2 u hlt_ux
+      have hxq0_1 : W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt hrk) (SB[d.val]'(hSB_len.symm ▸ d.isLt)) ≠ q0 :=
+        hB_noq0 _ hxB _ (Nat.le_of_lt hrk)
+      have hxq0_2 : W.stateAt (ts[j]'(by omega) + 1) hrk (SB[d.val]'(hSB_len.symm ▸ d.isLt)) ≠ q0 :=
+        hB_noq0 _ hxB _ hrk
+      have hq1_eq : pegOf4 (WB24.stateAt j (Nat.le_of_lt hj) d) =
+          W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt hrk) (SB[d.val]'(hSB_len.symm ▸ d.isLt)) := by
+        rw [hst1, ← hp1, hpegOf4_pm _ hxq0_1]
+      have hq2_eq : pegOf4 (WB24.stateAt (j + 1) hj d) =
+          W.stateAt (ts[j]'(by omega) + 1) hrk (SB[d.val]'(hSB_len.symm ▸ d.isLt)) := by
+        rw [hst2, ← hp2, hpegOf4_pm _ hxq0_2]
+      rw [hq1_eq, hq2_eq]
+      exact hforb
+    -- Deduce `hom_av` for `dp49_sound_s95`!
+    have hom_av : ∀ j (hj : j < 24), ∀ (d : Fin 9),
+        WB24.stateAt j (Nat.le_of_lt hj) d ≠ WB24.stateAt (j + 1) hj d →
+        maskAvoidsPegs4_s95 (om (j + 1)) (WB24.stateAt j (Nat.le_of_lt hj) d).val (WB24.stateAt (j + 1) hj d).val = true := by
+      intro j hj d hd_ne
+      have hav := hB_move_avoids j hj d hd_ne
+      have hbit_av : ∀ (b0 b1 b2 b3 : Bool) (q : Fin 4),
+          (match q.val with | 0 => b0 | 1 => b1 | 2 => b2 | _ => b3) = false →
+          Nat.beq (((if b0 then 1 else 0) + (if b1 then 2 else 0) + (if b2 then 4 else 0) + (if b3 then 8 else 0)) / 2 ^ q.val % 2) 0 = true := by
+        decide
+      have hne0 : j + 1 ≠ 0 := by omega
+      have hle24 : j + 1 ≤ 24 := by omega
+      have hom_eq : om (j + 1) = occMask4_s95 a c p2 p3 UT (W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega))))) := by
+        dsimp only [om]; rw [ite_eq_right hne0, dite_eq_left hle24]; rfl
+      rw [hom_eq]; dsimp only [maskAvoidsPegs4_s95, occMask4_s95]
+      have hmatch : ∀ (q : Fin 4), (∀ u ∈ UT, W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) u ≠ pegOf4 q) →
+          (match q.val with
+           | 0 => UT.any (fun u => decide (W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) u = a))
+           | 1 => UT.any (fun u => decide (W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) u = c))
+           | 2 => UT.any (fun u => decide (W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) u = p2))
+           | _ => UT.any (fun u => decide (W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) u = p3))) = false := by
+        intro q hq
+        have hf : UT.any (fun u => decide (W.stateAt (ts[j]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) u = pegOf4 q)) = false :=
+          List.any_eq_false.mpr (fun u hu => by simp [hq u hu])
+        rcases q with ⟨qv, hqv⟩
+        match qv with
+        | 0 => exact hf
+        | 1 => exact hf
+        | 2 => exact hf
+        | 3 => exact hf
+      have hb1 := hbit_av _ _ _ _ (WB24.stateAt j (Nat.le_of_lt hj) d) (hmatch _ (fun u hu => (hav u hu).1))
+      have hb2 := hbit_av _ _ _ _ (WB24.stateAt (j + 1) hj d) (hmatch _ (fun u hu => (hav u hu).2))
+      exact Bool.and_eq_true_iff.mpr ⟨hb1, hb2⟩
+    -- Run `dp49_sound_s95`!
+    have henc0 : enc49_s95 (extState (p := 4) (n := 9) ⟨0, Nat.zero_lt_succ 3⟩) = 0 := by decide
+    have hlu0 : dag49Tree_s95.lookup (enc49_s95 (fun i : Fin 9 => extState (p := 4) (n := SB.length) ⟨0, by omega⟩ ⟨i.val, hSB_len.symm ▸ i.isLt⟩)) = some (0, 24) := by
+      have heq_st : (fun i : Fin 9 => extState (p := 4) (n := SB.length) ⟨0, by omega⟩ ⟨i.val, hSB_len.symm ▸ i.isLt⟩) =
+          extState (p := 4) (n := 9) ⟨0, Nat.zero_lt_succ 3⟩ := rfl
+      rw [heq_st, henc0]; exact dag49_start_ok_s95.1
+    have hdp := dp49_sound_s95 24 WB24 hWB24_end 0 0 hlu0 (by omega) om hom_rng hom_av hom_end
+    have hom0 : om 0 = 14 := rfl
+    have hdp6 : dp49_s95 0 0 (om 0) = 6 := by rw [hom0]; exact dag49_start_ok_s95.2.1
+    obtain ⟨j_star, hj_star, ⟨d0, hd0_ne, hd0_0⟩, hall_q, hcost6⟩ := hdp.2 (by omega) dag49_start_ok_s95.2.2
+    rw [hdp6] at hcost6
+    let t_3a := ts[j_star]'(by omega)
+    have ht3a_k : t_3a ≤ k := Nat.le_of_lt (hts_lt t_3a (List.getElem_mem (by omega)))
+    -- 4. Telescope `sumMaskCost_s95 om (j_star + 1) (24 - j_star) ≤ sum(W.drop t_3a, UT)`!
+    have hts_mono : ∀ i j (hi : i < ts.length) (hj : j < ts.length), i < j → ts[i]'hi < ts[j]'hj :=
+      fun i j hi hj hij => List.pairwise_iff_getElem.mp hts_pw i j hi hj hij
+    have htelescope : ∀ (len j0 : Nat) (hj0 : j0 + len = 23),
+        sumMaskCost_s95 om (j0 + 1) (len + 1) ≤
+          (UT.map (countDiscMoves (W.drop (ts[j0]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega))))))).sum := by
+      intro len
+      induction len with
+      | zero =>
+          intro j0 hj0
+          have hj23 : j0 = 23 := by omega
+          subst hj23
+          dsimp only [sumMaskCost_s95]
+          have hm24 : om 24 = occMask4_s95 a c p2 p3 UT (W.stateAt (ts[23]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega))))) := by
+            dsimp only [om]; rfl
+          have hm25 : om 25 = occMask4_s95 a c p2 p3 UT (W.stateAt k (Nat.le_refl k)) := by
+            have hne0 : (25 : Nat) ≠ 0 := by omega
+            have hnotle : ¬((25 : Nat) ≤ 24) := by omega
+            dsimp only [om]; rw [ite_eq_right hne0, dite_eq_right hnotle, W.stateAt_len]
+          rw [hm24, hm25, Nat.add_zero]
+          have hmc := maskCost_le_slice_moves_s95 W UT hUT_nd a c p2 p3 hac hp2a.symm hp3a.symm hp2c.symm hp3c.symm hp23
+            (ts[23]'(by omega)) k (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))) (Nat.le_refl k)
+          have heq_sum : (UT.map (countDiscMoves ((W.drop (ts[23]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega))))).take (k - ts[23]'(by omega)) (by omega)))).sum =
+              (UT.map (countDiscMoves (W.drop (ts[23]'(by omega)) (Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega))))))).sum :=
+            congrArg List.sum (List.map_congr_left (fun d _ => countDiscMoves_take_len_s95 _ d))
+          rw [heq_sum] at hmc; exact hmc
+      | succ l ih =>
+          intro j0 hj0
+          have hlt_ts : ts[j0]'(by omega) < ts[j0 + 1]'(by omega) := hts_mono j0 (j0 + 1) (by omega) (by omega) (Nat.lt_succ_self j0)
+          have hle_ts : ts[j0]'(by omega) ≤ ts[j0 + 1]'(by omega) := Nat.le_of_lt hlt_ts
+          have hk1 : ts[j0 + 1]'(by omega) ≤ k := Nat.le_of_lt (hts_lt _ (List.getElem_mem (by omega)))
+          have hm1 : om (j0 + 1) = occMask4_s95 a c p2 p3 UT (W.stateAt (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)) := by
+            have hne0 : j0 + 1 ≠ 0 := by omega
+            have hle24 : j0 + 1 ≤ 24 := by omega
+            dsimp only [om]; rw [ite_eq_right hne0, dite_eq_left hle24]; rfl
+          have hm2 : om (j0 + 1 + 1) = occMask4_s95 a c p2 p3 UT (W.stateAt (ts[j0 + 1]'(by omega)) hk1) := by
+            have hne0 : j0 + 1 + 1 ≠ 0 := by omega
+            have hle24 : j0 + 1 + 1 ≤ 24 := by omega
+            dsimp only [om]; rw [ite_eq_right hne0, dite_eq_left hle24]; rfl
+          have hmc := maskCost_le_slice_moves_s95 W UT hUT_nd a c p2 p3 hac hp2a.symm hp3a.symm hp2c.symm hp3c.symm hp23
+            (ts[j0]'(by omega)) (ts[j0 + 1]'(by omega)) hle_ts hk1
+          have hih := ih (j0 + 1) (by omega)
+          have hsp_drop : ∀ d : Fin n,
+              countDiscMoves ((W.drop (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)).take (ts[j0 + 1]'(by omega) - ts[j0]'(by omega)) (by omega)) d +
+              countDiscMoves (W.drop (ts[j0 + 1]'(by omega)) hk1) d =
+              countDiscMoves (W.drop (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)) d := fun d => by
+            have h1 := countDiscMoves_splitAt (W.drop (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)) (ts[j0 + 1]'(by omega) - ts[j0]'(by omega)) (by omega) d
+            have h2 := countDiscMoves_drop_add W (ts[j0]'(by omega)) (ts[j0 + 1]'(by omega) - ts[j0]'(by omega)) (by omega) d
+            have h3 := countDiscMoves_drop_congr_s95 W (t1 := ts[j0]'(by omega) + (ts[j0 + 1]'(by omega) - ts[j0]'(by omega)))
+              (t2 := ts[j0 + 1]'(by omega)) (by omega) hk1 (by omega) d
+            omega
+          have hsum_sp := sum_map_add UT
+            (countDiscMoves ((W.drop (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)).take (ts[j0 + 1]'(by omega) - ts[j0]'(by omega)) (by omega)))
+            (countDiscMoves (W.drop (ts[j0 + 1]'(by omega)) hk1))
+          have hsum_eq : (UT.map (fun d =>
+              countDiscMoves ((W.drop (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)).take (ts[j0 + 1]'(by omega) - ts[j0]'(by omega)) (by omega)) d +
+              countDiscMoves (W.drop (ts[j0 + 1]'(by omega)) hk1) d)).sum =
+              (UT.map (countDiscMoves (W.drop (ts[j0]'(by omega)) (Nat.le_trans hle_ts hk1)))).sum :=
+            congrArg List.sum (List.map_congr_left (fun d _ => hsp_drop d))
+          have hsc : sumMaskCost_s95 om (j0 + 1) (l + 1 + 1) =
+              maskCost4_s95 (om (j0 + 1)) (om (j0 + 1 + 1)) + sumMaskCost_s95 om (j0 + 1 + 1) (l + 1) := rfl
+          rw [hsc, hm1, hm2]
+          omega
+    have hdrop_ge6 : 6 ≤ (UT.map (countDiscMoves (W.drop t_3a ht3a_k))).sum := by
+      have htel := htelescope (23 - j_star) j_star (by omega)
+      have heq_len : 24 - j_star = (23 - j_star) + 1 := by omega
+      rw [heq_len] at hcost6
+      dsimp only [t_3a]; omega
+    -- 5. Prove `13 ≤ (UT.map (countDiscMoves (W.take t_3a ht3a_k))).sum`!
+    have hno_a_t3a : ∀ u ∈ UT, W.stateAt t_3a ht3a_k u ≠ a := by
+      intro u hu
+      have hav := hB_move_avoids j_star hj_star d0 hd0_ne u hu
+      rcases hd0_0 with h0 | h0
+      · have hpa : pegOf4 (WB24.stateAt j_star (Nat.le_of_lt hj_star) d0) = a := by dsimp only [pegOf4]; rw [h0]; rfl
+        rw [hpa] at hav; exact hav.1
+      · have hpa : pegOf4 (WB24.stateAt (j_star + 1) hj_star d0) = a := by dsimp only [pegOf4]; rw [h0]; rfl
+        rw [hpa] at hav; exact hav.2
+    have hempty_w : ∀ (q : Fin 4), 1 ≤ q.val →
+        ∃ t_w : Nat, ∃ ht_w : t_w ≤ t_3a, ∀ u ∈ UT, W.stateAt t_w (Nat.le_trans ht_w ht3a_k) u ≠ pegOf4 q := by
+      intro q hq1
+      have hq3 : q.val ≤ 3 := by omega
+      rcases hall_q q.val hq1 hq3 with hbit | ⟨j, hjj, dq, hdq_ne, hdq_q⟩
+      · simp at hbit
+      · refine ⟨ts[j]'(by omega), ?_, fun u hu => ?_⟩
+        · by_cases hjeq : j = j_star
+          · subst hjeq; exact Nat.le_refl _
+          · exact Nat.le_of_lt (hts_mono j j_star (by omega) (by omega) (by omega))
+        · have hav := hB_move_avoids j (by omega) dq hdq_ne u hu
+          rcases hdq_q with h1 | h1
+          · have hpq : pegOf4 (WB24.stateAt j (by omega) dq) = pegOf4 q := by dsimp only [pegOf4]; rw [h1]
+            rw [hpq] at hav; exact hav.1
+          · have hpq : pegOf4 (WB24.stateAt (j + 1) (by omega) dq) = pegOf4 q := by dsimp only [pegOf4]; rw [h1]
+            rw [hpq] at hav; exact hav.2
+    have hempty_peg : ∀ w : Fin 5, w ≠ q0 → w ≠ a →
+        ∃ t_w : Nat, ∃ ht_w : t_w ≤ t_3a, ∀ u ∈ UT, W.stateAt t_w (Nat.le_trans ht_w ht3a_k) u ≠ w := by
+      intro w hwq hwa
+      rcases hcov5 w with rfl | rfl | rfl | rfl | rfl
+      · exact absurd rfl hwa
+      · exact hempty_w ⟨1, by omega⟩ (by dsimp only; omega)
+      · exact absurd rfl hwq
+      · exact hempty_w ⟨2, by omega⟩ (by dsimp only; omega)
+      · exact hempty_w ⟨3, by omega⟩ (by dsimp only; omega)
+    -- Every `d ∈ UT` makes `≥ 1` move in `W.take t_3a`:
+    have hall_take1 : ∀ d ∈ UT, 1 ≤ countDiscMoves (W.take t_3a ht3a_k) d := by
+      intro d hd
+      have hst : u0 d ≠ q0 ∧ u0 d ≠ a := by
+        cases List.mem_append.mp hd with | inl h => exact hU_start d h | inr h => exact hT_start d h
+      obtain ⟨t_w, ht_w, hno_w⟩ := hempty_peg (u0 d) hst.1 hst.2
+      by_cases hz : countDiscMoves (W.take t_3a ht3a_k) d = 0
+      · exfalso
+        have hsp := countDiscMoves_splitAt (W.take t_3a ht3a_k) t_w ht_w d
+        have hz1 : countDiscMoves ((W.take t_3a ht3a_k).take t_w ht_w) d = 0 := by omega
+        have heq := countDiscMoves_zero_eq ((W.take t_3a ht3a_k).take t_w ht_w) d hz1
+        rw [WalkData.take_stateAt] at heq
+        exact hno_w d hd heq.symm
+      · omega
+    -- Each `w ∈ {c, p2, p3}` has a Type-2 disc `d_w ∈ UT` with `u0 d_w = w` and `2 ≤ countDiscMoves (W.take t_3a) d_w`!
+    have htake2_w : ∀ w : Fin 5, w ≠ q0 → w ≠ a →
+        ∃ d ∈ UT, u0 d = w ∧ 2 ≤ countDiscMoves (W.take t_3a ht3a_k) d := by
+      intro w hwq hwa
+      obtain ⟨d, hdS2, hu0d, r1, r2, hr1, hr2, hr12, hst1, hst2, hst3⟩ := htype2_a w hwq hwa
+      have hdUT : d ∈ UT := (List.mem_filter.mp hdS2).1
+      obtain ⟨t_w, ht_w, hno_w⟩ := hempty_peg w hwq hwa
+      have hr1_lt : r1 < t_w := by
+        apply Classical.byContradiction; intro hnot
+        exact hno_w d hdUT (hst1 t_w (Nat.le_trans ht_w ht3a_k) (by omega))
+      have hr2_lt : r2 < t_3a := by
+        apply Classical.byContradiction; intro hnot
+        exact hno_a_t3a d hdUT (hst2 t_3a ht3a_k (by omega) (by omega))
+      have hsp := countDiscMoves_splitAt (W.take t_3a ht3a_k) (r1 + 1) (by omega) d
+      have hm1 : 1 ≤ countDiscMoves ((W.take t_3a ht3a_k).take (r1 + 1) (by omega)) d := by
+        by_cases hz : countDiscMoves ((W.take t_3a ht3a_k).take (r1 + 1) (by omega)) d = 0
+        · exfalso
+          have heq := countDiscMoves_zero_eq ((W.take t_3a ht3a_k).take (r1 + 1) (by omega)) d hz
+          rw [WalkData.take_stateAt, hst2 (r1 + 1) (by omega) (Nat.lt_succ_self r1) (by omega), hu0d] at heq
+          exact hwa heq
+        · omega
+      have hm2 : 1 ≤ countDiscMoves ((W.take t_3a ht3a_k).drop (r1 + 1) (by omega)) d := by
+        by_cases hz : countDiscMoves ((W.take t_3a ht3a_k).drop (r1 + 1) (by omega)) d = 0
+        · exfalso
+          have heq := countDiscMoves_zero_eq ((W.take t_3a ht3a_k).drop (r1 + 1) (by omega)) d hz
+          rw [WalkData.take_stateAt,
+              hst2 (r1 + 1) (by omega) (Nat.lt_succ_self r1) (by omega),
+              hst3 t_3a ht3a_k hr2_lt] at heq
+          exact haq heq
+        · omega
+      exact ⟨d, hdUT, hu0d, by omega⟩
+    obtain ⟨dc, hdc_UT, hdc_u0, hdc_2⟩ := htake2_w c hcq hac.symm
+    obtain ⟨d2, hd2_UT, hd2_u0, hd2_2⟩ := htake2_w p2 hp2q hp2a
+    obtain ⟨d3, hd3_UT, hd3_u0, hd3_2⟩ := htake2_w p3 hp3q hp3a
+    have hdc_ne_d2 : dc ≠ d2 := fun e => hp2c.symm (hdc_u0.symm.trans ((congrArg u0 e).trans hd2_u0))
+    have hdc_ne_d3 : dc ≠ d3 := fun e => hp3c.symm (hdc_u0.symm.trans ((congrArg u0 e).trans hd3_u0))
+    have hd2_ne_d3 : d2 ≠ d3 := fun e => hp23 (hd2_u0.symm.trans ((congrArg u0 e).trans hd3_u0))
+    have htake_ge13 : 13 ≤ (UT.map (countDiscMoves (W.take t_3a ht3a_k))).sum := by
+      have hge_fn : ∀ d ∈ UT, (1 + (if d = dc then 1 else 0) + (if d = d2 then 1 else 0) + (if d = d3 then 1 else 0)) ≤
+          countDiscMoves (W.take t_3a ht3a_k) d := fun d hd => by
+        have h1 := hall_take1 d hd
+        by_cases ec : d = dc
+        · subst ec; simp [hdc_ne_d2, hdc_ne_d3]; exact hdc_2
+        · by_cases e2 : d = d2
+          · subst e2; simp [ec, hd2_ne_d3]; exact hd2_2
+          · by_cases e3 : d = d3
+            · subst e3; simp [ec, e2]; exact hd3_2
+            · simp [ec, e2, e3]; exact h1
+      have hsum_le := sum_map_le_of_le UT _ (countDiscMoves (W.take t_3a ht3a_k)) hge_fn
+      have hadd1 := sum_map_add UT (fun d => 1 + (if d = dc then 1 else 0) + (if d = d2 then 1 else 0)) (fun d => if d = d3 then 1 else 0)
+      have hadd2 := sum_map_add UT (fun d => 1 + (if d = dc then 1 else 0)) (fun d => if d = d2 then 1 else 0)
+      have hadd3 := sum_map_add UT (fun _ => 1) (fun d => if d = dc then 1 else 0)
+      have hconst := sum_map_const_eq_mul UT 1
+      have h1c : 1 ≤ (UT.map (fun d => if d = dc then 1 else 0)).sum := by
+        have h := mem_le_sum_map_s74h hdc_UT (fun d => if d = dc then 1 else 0); simp at h; exact h
+      have h12 : 1 ≤ (UT.map (fun d => if d = d2 then 1 else 0)).sum := by
+        have h := mem_le_sum_map_s74h hd2_UT (fun d => if d = d2 then 1 else 0); simp at h; exact h
+      have h13 : 1 ≤ (UT.map (fun d => if d = d3 then 1 else 0)).sum := by
+        have h := mem_le_sum_map_s74h hd3_UT (fun d => if d = d3 then 1 else 0); simp at h; exact h
+      have hlen10 : UT.length = 10 := by dsimp only [UT]; rw [List.length_append]; exact hUT_len
+      omega
+    -- 6. Combine `take t_3a` (`≥ 13`) + `drop t_3a` (`≥ 6`) = `19 ≤ 18` → CONTRADICTION!
+    have hsp_tot := sum_map_add UT (countDiscMoves (W.take t_3a ht3a_k)) (countDiscMoves (W.drop t_3a ht3a_k))
+    have hsp_eq : (UT.map (fun d => countDiscMoves (W.take t_3a ht3a_k) d + countDiscMoves (W.drop t_3a ht3a_k) d)).sum =
+        (UT.map (countDiscMoves W)).sum :=
+      congrArg List.sum (List.map_congr_left (fun d _ => (countDiscMoves_splitAt W t_3a ht3a_k d).symm))
+    omega
+
+private def checkM20Splits_s95 : Bool :=
+  checkAllNat_s83 (fun c =>
+    checkAllNat_s83 (fun b =>
+      let s := 19 - b
+      let ut_len := 19 - b - c
+      let fast_base := table5_s94 s + ut5Tab_s94 ut_len + bestC5Tab_s94 c + psi4Tab_s94 b
+      if Nat.ble 63 (fast_base + 1) then true
+      else
+        let cb := cbMin5_s83 c b
+        let base_ut5 := table5_s94 s + ut5Tab_s94 ut_len + cb
+        if Nat.ble 63 (base_ut5 + 1) then true
+        else
+          checkAllNat_s83 (fun u =>
+            let t := ut_len - u
+            let base := table5_s94 s + utLower_s94 5 f5_slope40_s94 u t + cb
+            Nat.ble 63 (base + 2) &&
+            (Nat.ble 63 (base + 1) || (Nat.beq c 0 && Nat.beq b 9 && Nat.beq (u + t) 10 && Nat.ble 1 t)))
+          (ut_len + 1))
+    (20 - c)) 20
+
+set_option maxHeartbeats 1200000 in
+private theorem checkM20Splits_ok_s95 : checkM20Splits_s95 = true := by decide
+
+/-- Decidable check: for `m = 20`, every split `(u, t, c, b)` with `u+1+t+c+b = 20` satisfies:
+    (1) `63 ≤ f5(u+t+c) + 2 + utLower(u, t) + cbMin5(c, b)` (so `s0 ≠ a` ALWAYS gives `≥ 63`), AND
+    (2) either `63 ≤ f5(u+t+c) + 1 + utLower(u, t) + cbMin5(c, b)`, OR `(c = 0 ∧ b = 9 ∧ u + t = 10 ∧ 1 ≤ t)`! -/
+private theorem m20_splits_check_s95 (u t c b : Nat) (hsum : u + 1 + t + c + b = 20) :
+    (63 ≤ f5_slope40_s94 (u + t + c) + 2 + utLower_s94 5 f5_slope40_s94 u t + cbMin5_s83 c b) ∧
+    (63 ≤ f5_slope40_s94 (u + t + c) + 1 + utLower_s94 5 f5_slope40_s94 u t + cbMin5_s83 c b ∨
+      (c = 0 ∧ b = 9 ∧ u + t = 10 ∧ 1 ≤ t)) := by
+  have h1 := checkAllNat_sound_s94 _ 20 checkM20Splits_ok_s95 c (by omega)
+  have h2 := checkAllNat_sound_s94 _ (20 - c) h1 b (by omega)
+  have hs : 19 - b = u + t + c := by omega
+  have hut_l : u + t + c - c = u + t := Nat.add_sub_cancel (u + t) c
+  have hf5 : f5_slope40_s94 (u + t + c) = table5_s94 (u + t + c) := by dsimp only [f5_slope40_s94]; simp [show u + t + c ≤ 125 by omega]
+  have hut_le := ut5Tab_le_exact_s94 u t (by omega)
+  have hcb_base := cbMin5_ge_base_s83 c b
+  have hbc_le := bestC5Tab_le_bestC5_s94 c (by omega)
+  have hpsi_le := psi4Tab_le_psi_s94 b (by omega)
+  rw [hf5]
+  dsimp only at h2
+  rw [hs, hut_l] at h2
+  cases hfast : Nat.ble 63 (table5_s94 (u + t + c) + ut5Tab_s94 (u + t) + bestC5Tab_s94 c + psi4Tab_s94 b + 1)
+  · rw [hfast] at h2; simp only [Bool.false_eq_true, ↓reduceIte] at h2
+    cases hmid : Nat.ble 63 (table5_s94 (u + t + c) + ut5Tab_s94 (u + t) + cbMin5_s83 c b + 1)
+    · rw [hmid] at h2; simp only [Bool.false_eq_true, ↓reduceIte] at h2
+      have h3 := checkAllNat_sound_s94 _ (u + t + 1) h2 u (by omega)
+      have ht_eq : u + t - u = t := by omega
+      rw [ht_eq] at h3
+      have hp := Bool.and_eq_true_iff.mp h3
+      refine ⟨by have := Nat.le_of_ble_eq_true hp.1; omega, ?_⟩
+      rcases Bool.or_eq_true_iff.mp hp.2 with hge | hsp
+      · left; have := Nat.le_of_ble_eq_true hge; omega
+      · right; simp only [Bool.and_eq_true] at hsp
+        exact ⟨Nat.eq_of_beq_eq_true hsp.1.1.1, Nat.eq_of_beq_eq_true hsp.1.1.2,
+               Nat.eq_of_beq_eq_true hsp.1.2, Nat.le_of_ble_eq_true hsp.2⟩
+    · have := Nat.le_of_ble_eq_true hmid; exact ⟨by omega, Or.inl (by omega)⟩
+  · have := Nat.le_of_ble_eq_true hfast; exact ⟨by omega, Or.inl (by omega)⟩
+
+set_option maxHeartbeats 1200000 in
+/-- **Exact 20-Disc 5-Peg Half-Walk Theorem (`v53.0.0`)**:
+    Every half-walk on `20` discs in `H_5^n` avoiding `{a, c}` takes `≥ 63` moves! -/
+theorem hanoi_5_20_half_walk_ge_63_s95 {n k : Nat} {a c : Fin 5} (hac : a ≠ c)
+    {v : State 5 n} (W : WalkData (HanoiAdj (p := 5) (n := n)) (extState a) v k)
+    (ds : List (Fin n)) (hds_nd : ds.Nodup) (hds_len : ds.length = 20)
+    (hav : ∀ d ∈ ds, v d ≠ a ∧ v d ≠ c) :
+    63 ≤ (ds.map (countDiscMoves W)).sum := by
+  have hH5 : HalfWalkLB_s83 5 f5_slope40_s94 := hanoi5_half_walk_ge_of_validLB_s94 f5_slope40_s94 f5_slope40_valid_s94
+  have hge1 : ∀ d ∈ ds, 1 ≤ countDiscMoves W d := fun d hd => by
+    by_cases hz : countDiscMoves W d = 0
+    · exact absurd (countDiscMoves_zero_eq W d hz).symm (hav d hd).1
+    · omega
+  have hds_ne : ds ≠ [] := fun h => by rw [h] at hds_len; simp at hds_len
+  let Q0 := (List.finRange 5).filter (fun q => decide (∃ d ∈ ds, v d = q))
+  have hQ0_ne : Q0 ≠ [] := by
+    intro hnil
+    cases hds_c : ds with
+    | nil => exact hds_ne hds_c
+    | cons d0 _ =>
+        have hd0 : d0 ∈ ds := by rw [hds_c]; exact List.mem_cons_self ..
+        have hm : v d0 ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d0, hd0, rfl⟩⟩
+        rw [hnil] at hm; cases hm
+  let S : Fin 5 → List (Fin n) := fun q => ds.filter (fun d => decide (v d = q))
+  have hS_nd : ∀ q, (S q).Nodup := fun q => nodup_filter_fin _ ds hds_nd
+  have hS_ne : ∀ q ∈ Q0, S q ≠ [] := fun q hq hnil => by
+    obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq).2
+    have hm : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true hvd⟩
+    rw [hnil] at hm; cases hm
+  have hLT_ex : ∀ q : Fin 5, ∃ pair : Fin n × Nat,
+      q ∈ Q0 →
+        pair.1 ∈ S q ∧ (∀ x ∈ S q, x.val ≤ pair.1.val) ∧
+        pair.2 ∈ moveTimes W pair.1 ∧ (∀ r ∈ moveTimes W pair.1, r ≤ pair.2) := fun q => by
+    by_cases hq : q ∈ Q0
+    · obtain ⟨Lmax, hLm, hLmax⟩ := exists_list_max_fin (S q) (hS_ne q hq)
+      have hLds : Lmax ∈ ds := (List.mem_filter.mp hLm).1
+      have hpos : 1 ≤ (moveTimes W Lmax).length := by rw [moveTimes_length]; exact hge1 Lmax hLds
+      cases hmt : moveTimes W Lmax with
+      | nil => rw [hmt] at hpos; simp at hpos
+      | cons r0 _ =>
+          have hr0 : r0 ∈ moveTimes W Lmax := by rw [hmt]; exact List.mem_cons_self ..
+          obtain ⟨tmax, htm, _, htmax⟩ := exists_last_move_s64 W Lmax (fun _ => true) ⟨r0, hr0, rfl⟩
+          exact ⟨(Lmax, tmax), fun _ => ⟨hLm, hLmax, htm, fun r hr => htmax r hr rfl⟩⟩
+    · cases hds_c : ds with
+      | nil => exact absurd hds_c hds_ne
+      | cons d0 _ => exact ⟨(d0, 0), fun h => absurd h hq⟩
+  let L : Fin 5 → Fin n := fun q => (Classical.choose (hLT_ex q)).1
+  let tau : Fin 5 → Nat := fun q => (Classical.choose (hLT_ex q)).2
+  have hLT : ∀ q ∈ Q0, L q ∈ S q ∧ (∀ x ∈ S q, x.val ≤ (L q).val) ∧
+      tau q ∈ moveTimes W (L q) ∧ (∀ r ∈ moveTimes W (L q), r ≤ tau q) :=
+    fun q hq => Classical.choose_spec (hLT_ex q) hq
+  obtain ⟨q0, hq0_Q0, hq0_min⟩ := exists_min_on_list_s54 Q0 tau hQ0_ne
+  have hq0_ne_a : q0 ≠ a := by
+    obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2
+    exact hvd ▸ (hav d hd).1
+  have hq0_ne_c : q0 ≠ c := by
+    obtain ⟨d, hd, hvd⟩ := of_decide_eq_true (List.mem_filter.mp hq0_Q0).2
+    exact hvd ▸ (hav d hd).2
+  let L0 := L q0
+  let τ0 := tau q0
+  have hL0_S : L0 ∈ S q0 := (hLT q0 hq0_Q0).1
+  have hL0_ds : L0 ∈ ds := (List.mem_filter.mp hL0_S).1
+  have hL0_v : v L0 = q0 := of_decide_eq_true (List.mem_filter.mp hL0_S).2
+  have hL0_max : ∀ x ∈ S q0, x.val ≤ L0.val := (hLT q0 hq0_Q0).2.1
+  have htau0 : τ0 ∈ moveTimes W L0 := (hLT q0 hq0_Q0).2.2.1
+  have htau0_max : ∀ r ∈ moveTimes W L0, r ≤ τ0 := (hLT q0 hq0_Q0).2.2.2
+  have ht0k1 : τ0 + 1 ≤ k := moveTimes_lt W L0 htau0
+  have ht0k : τ0 ≤ k := Nat.le_of_lt ht0k1
+  have hL0_post : ∀ t (ht : t ≤ k), τ0 < t → W.stateAt t ht L0 = q0 := fun t ht hgt => by
+    have heq := stateAt_eq_of_no_move W L0 t k ht (Nat.le_refl k) (fun r hr _ => by have := htau0_max r hr; omega)
+    rw [W.stateAt_len, hL0_v] at heq; exact heq
+  let s0 := W.stateAt τ0 ht0k L0
+  have hs0_ne : s0 ≠ q0 := by
+    have h1 := (moveTimes_step W L0 htau0).1
+    rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h1; exact h1
+  have hdrop_rem : ∀ d ∈ ds, v d ≠ q0 → 1 ≤ countDiscMoves (W.drop (τ0 + 1) ht0k1) d := by
+    intro d hd hvd_ne
+    let q := v d
+    have hq_Q0 : q ∈ Q0 := List.mem_filter.mpr ⟨List.mem_finRange _, decide_eq_true ⟨d, hd, rfl⟩⟩
+    have hLq_S := (hLT q hq_Q0).1
+    have hLq_v : v (L q) = q := of_decide_eq_true (List.mem_filter.mp hLq_S).2
+    have htauq := (hLT q hq_Q0).2.2.1
+    have htauq_ge : τ0 ≤ tau q := hq0_min q hq_Q0
+    have hLq_ne_L0 : L q ≠ L0 := fun e => hvd_ne (by dsimp only [q] at hLq_v; rw [← hLq_v, e, hL0_v])
+    have htauq_ne : tau q ≠ τ0 := fun e => by
+      have hstep0 := moveTimes_step W L0 htau0
+      have hstepq := moveTimes_step W (L q) (e ▸ htauq)
+      exact hstepq.1 (hstep0.2.1 (L q) hLq_ne_L0)
+    have htauq_gt : τ0 < tau q := by omega
+    by_cases hdLq : d = L q
+    · have hlt_q : tau q < k := moveTimes_lt W (L q) htauq
+      have hstep := stepMoves_stateAt_eq (W.drop (τ0 + 1) ht0k1) (tau q - (τ0 + 1)) (by omega) d
+      rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at hstep
+      have hi1 : τ0 + 1 + (tau q - (τ0 + 1)) = tau q := by omega
+      have hi2 : τ0 + 1 + (tau q - (τ0 + 1) + 1) = tau q + 1 := by omega
+      rw [stateAt_congr_idx W _ (Nat.le_of_lt hlt_q) hi1, stateAt_congr_idx W _ hlt_q hi2] at hstep
+      have hne : W.stateAt (tau q) (Nat.le_of_lt hlt_q) d ≠ W.stateAt (tau q + 1) hlt_q d := by
+        rw [hdLq]; exact (moveTimes_step W (L q) htauq).1
+      dsimp only [stepMoves] at hstep; rw [ite_eq_right hne] at hstep; omega
+    · have hd_S : d ∈ S q := List.mem_filter.mpr ⟨hd, decide_eq_true rfl⟩
+      have hd_lt : d.val < (L q).val := by
+        have hle := (hLT q hq_Q0).2.1 d hd_S
+        have hvn : d.val ≠ (L q).val := fun e => hdLq (Fin.ext e)
+        omega
+      have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt htauq
+      have hLq_after : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) (L q) = q := by
+        have heq := stateAt_eq_of_no_move W (L q) (tau q + 1) k (moveTimes_lt W (L q) htauq) (Nat.le_refl k)
+          (fun r hr _ => by have := (hLT q hq_Q0).2.2.2 r hr; omega)
+        rw [W.stateAt_len, hLq_v] at heq; exact heq
+      have hd_ne_q : W.stateAt (tau q + 1) (moveTimes_lt W (L q) htauq) d ≠ q := by
+        rw [hinfo.2.1]; exact fun e => hinfo.2.2.2 (e.trans hLq_after.symm)
+      by_cases hz : countDiscMoves (W.drop (τ0 + 1) ht0k1) d = 0
+      · exfalso
+        have hlt_q : tau q + 1 ≤ k := moveTimes_lt W (L q) htauq
+        have heq := stateAt_eq_of_no_move (W.drop (τ0 + 1) ht0k1) d (tau q + 1 - (τ0 + 1)) (k - (τ0 + 1))
+          (by omega) (Nat.le_refl _) (fun r hr _ => by
+            have hlen : (moveTimes (W.drop (τ0 + 1) ht0k1) d).length = 0 := by rw [moveTimes_length]; exact hz
+            cases hmt : moveTimes (W.drop (τ0 + 1) ht0k1) d with
+            | nil => rw [hmt] at hr; cases hr
+            | cons _ _ => rw [hmt] at hlen; simp at hlen)
+        rw [WalkData.drop_stateAt, WalkData.drop_stateAt] at heq
+        have hi1 : τ0 + 1 + (tau q + 1 - (τ0 + 1)) = tau q + 1 := by omega
+        have hi2 : τ0 + 1 + (k - (τ0 + 1)) = k := by omega
+        rw [stateAt_congr_idx W _ hlt_q hi1, stateAt_congr_idx W _ (Nat.le_refl k) hi2, W.stateAt_len] at heq
+        exact hd_ne_q heq
+      · omega
+  let U0 := S q0
+  let rem := ds.filter (fun d => !decide (v d = q0))
+  have hds_U_rem : U0.length + rem.length = ds.length := filter_add_not_len ds (fun d => decide (v d = q0))
+  let visQ0 : Fin n → Bool := fun d => decide (∃ t, ∃ ht : t ≤ k, τ0 < t ∧ W.stateAt t ht d = q0)
+  let T0 := rem.filter visQ0
+  let rem' := rem.filter (fun d => !visQ0 d)
+  have hrem_split : T0.length + rem'.length = rem.length := filter_add_not_len rem visQ0
+  let isA : Fin n → Bool := fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = a)
+  let B0 := rem'.filter isA
+  let C0 := rem'.filter (fun d => !isA d)
+  have hrem'_split : B0.length + C0.length = rem'.length := filter_add_not_len rem' isA
+  have hU0_nd : U0.Nodup := hS_nd q0
+  have hrem_nd : rem.Nodup := nodup_filter_fin _ ds hds_nd
+  have hT0_nd : T0.Nodup := nodup_filter_fin _ rem hrem_nd
+  have hrem'_nd : rem'.Nodup := nodup_filter_fin _ rem hrem_nd
+  have hB0_nd : B0.Nodup := nodup_filter_fin _ rem' hrem'_nd
+  have hC0_nd : C0.Nodup := nodup_filter_fin _ rem' hrem'_nd
+  let U0e := U0.erase L0
+  have hU0e_nd : U0e.Nodup := nodup_erase_of_nodup hU0_nd
+  have hU0e_len : U0e.length + 1 = U0.length := erase_length_of_mem hL0_S
+  let u := U0e.length; let t := T0.length; let c_len := C0.length; let b := B0.length
+  have htot_len : u + 1 + t + c_len + b = 20 := by omega
+  have hUT_disj : ∀ x ∈ U0, ∀ y ∈ T0, x ≠ y := fun x hx y hy heq => by
+    subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+    have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+  have hUC_disj : ∀ x ∈ U0, ∀ y ∈ C0, x ≠ y := fun x hx y hy heq => by
+    subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+    have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2; rw [h1] at h2; simp at h2
+  have hUB_disj : ∀ x ∈ U0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+    subst heq; have h1 : v x = q0 := of_decide_eq_true (List.mem_filter.mp hx).2
+    have h2 := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hy).1).1).2; rw [h1] at h2; simp at h2
+  have hTC_disj : ∀ x ∈ T0, ∀ y ∈ C0, x ≠ y := fun x hx y hy heq => by
+    subst heq; have h1 := (List.mem_filter.mp hx).2
+    have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+  have hTB_disj : ∀ x ∈ T0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+    subst heq; have h1 := (List.mem_filter.mp hx).2
+    have h2 := (List.mem_filter.mp (List.mem_filter.mp hy).1).2; rw [h1] at h2; simp at h2
+  have hCB_disj : ∀ x ∈ C0, ∀ y ∈ B0, x ≠ y := fun x hx y hy heq => by
+    subst heq; have h1 := (List.mem_filter.mp hx).2
+    have h2 := (List.mem_filter.mp hy).2; rw [h2] at h1; simp at h1
+  let Wpre := W.take τ0 ht0k
+  let Wpost := W.drop (τ0 + 1) ht0k1
+  have hsplit_disc : ∀ d : Fin n,
+      countDiscMoves Wpre d + (if d = L0 then 1 else 0) + countDiscMoves Wpost d = countDiscMoves W d := fun d => by
+    have h1 := countDiscMoves_splitAt W τ0 ht0k d
+    have h2 := countDiscMoves_splitAt (W.drop τ0 ht0k) 1 (by omega) d
+    have hstep1 : countDiscMoves ((W.drop τ0 ht0k).take 1 (by omega)) d = if d = L0 then 1 else 0 := by
+      have hst := moveTimes_step W L0 htau0
+      have htake1 : ∀ {u1 v1 : State 5 n} (W1 : WalkData (HanoiAdj (p := 5) (n := n)) u1 v1 1),
+          countDiscMoves W1 d = stepMoves u1 v1 d := fun W1 => by
+        cases W1 with | cons _ rest => cases rest with | nil _ => simp [countDiscMoves]
+      rw [htake1]
+      have hs0 : (W.drop τ0 ht0k).stateAt 0 (Nat.zero_le _) = W.stateAt τ0 ht0k := by
+        rw [WalkData.drop_stateAt]; exact stateAt_congr_idx W _ ht0k (Nat.add_zero τ0)
+      have hs1 : (W.drop τ0 ht0k).stateAt 1 (by omega) = W.stateAt (τ0 + 1) ht0k1 := by
+        rw [WalkData.drop_stateAt]
+      rw [hs1]; dsimp only [stepMoves]
+      by_cases hdL : d = L0
+      · subst hdL; simp [hst.1]
+      · simp [hdL, hst.2.1 d hdL]
+    have hdrop_eq : countDiscMoves ((W.drop τ0 ht0k).drop 1 (by omega)) d = countDiscMoves Wpost d := by
+      have hd := countDiscMoves_drop_add W τ0 1 ht0k1 d
+      rw [← hd]
+    rw [hstep1, hdrop_eq] at h2; dsimp only [Wpre, Wpost] at *; omega
+  have hU0e_props : ∀ d ∈ U0e,
+      W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ s0 ∧
+      W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+      1 ≤ countDiscMoves Wpre d := fun d hd => by
+    have hdU0 : d ∈ U0 := List.mem_of_mem_erase hd
+    have hdne : d ≠ L0 := fun e => not_mem_erase_self_of_nodup hU0_nd (e ▸ hd)
+    have hdlt : d.val < L0.val := by
+      have := hL0_max d hdU0; have hvn : d.val ≠ L0.val := fun e => hdne (Fin.ext e); omega
+    have hinfo := disc_lt_L_before_tau_any_s67 W hdlt htau0
+    have hq : W.stateAt τ0 ht0k d ≠ q0 := by
+      have h := hinfo.2.2.2; rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+    exact ⟨hq, hinfo.2.2.1, hinfo.2.1, hinfo.1⟩
+  have hT0_props : ∀ d ∈ T0,
+      W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ s0 ∧
+      W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+      1 ≤ countDiscMoves Wpre d ∧ 2 ≤ countDiscMoves Wpost d := fun d hd => by
+    have hdrem := (List.mem_filter.mp hd).1
+    have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+    obtain ⟨tv, htvk, htv_gt, htv_eq⟩ := of_decide_eq_true (List.mem_filter.mp hd).2
+    have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+    have htv_ne_k : W.stateAt tv htvk d ≠ W.stateAt k (Nat.le_refl k) d := by
+      rw [htv_eq, W.stateAt_len]; exact hdv_ne.symm
+    obtain ⟨r_off, hr_off, hr_off_ge, _⟩ := exists_move_between_s64 W d htvk (Nat.le_refl k) htv_ne_k
+    obtain ⟨sd, hsd_mem, hsd_b, hsd_min⟩ := exists_first_move_s64 W d (fun r => decide (tv ≤ r))
+      ⟨r_off, hr_off, decide_eq_true hr_off_ge⟩
+    have hsd_ge : tv ≤ sd := of_decide_eq_true hsd_b
+    have hsd_k : sd ≤ k := Nat.le_of_lt (moveTimes_lt W d hsd_mem)
+    have hd_sd : W.stateAt sd hsd_k d = q0 := by
+      have heq := stateAt_eq_of_no_move W d tv sd hsd_ge hsd_k
+        (fun r hr hrange => by have := hsd_min r hr (decide_eq_true hrange.1); omega)
+      rw [htv_eq] at heq; exact heq.symm
+    have hd_lt_L0 : d.val < L0.val := by
+      apply Classical.byContradiction; intro hnot
+      have hvn : d.val ≠ L0.val := fun e => hd_ne_L0 (Fin.ext e)
+      have htop := ((moveTimes_step W d hsd_mem).2.2 L0 (by omega)).1
+      rw [hd_sd] at htop; exact htop (hL0_post sd hsd_k (by omega))
+    have hinfo := disc_lt_L_before_tau_any_s67 W hd_lt_L0 htau0
+    have hq : W.stateAt τ0 ht0k d ≠ q0 := by
+      have h := hinfo.2.2.2; rw [hL0_post (τ0 + 1) ht0k1 (Nat.lt_succ_self _)] at h; exact h
+    have hpost2 : 2 ≤ countDiscMoves Wpost d := by
+      have h1ne : W.stateAt (τ0 + 1) ht0k1 d ≠ W.stateAt tv htvk d := by
+        rw [hinfo.2.1, htv_eq]; exact hq
+      have hsp := countDiscMoves_splitAt Wpost (tv - (τ0 + 1)) (by omega) d
+      have hp1 : 1 ≤ countDiscMoves (Wpost.take (tv - (τ0 + 1)) (by omega)) d := by
+        by_cases hz : countDiscMoves (Wpost.take (tv - (τ0 + 1)) (by omega)) d = 0
+        · exfalso
+          have heq := countDiscMoves_zero_eq (Wpost.take (tv - (τ0 + 1)) (by omega)) d hz
+          rw [WalkData.drop_stateAt] at heq
+          have hi1 : τ0 + 1 + (tv - (τ0 + 1)) = tv := by omega
+          rw [stateAt_congr_idx W _ htvk hi1] at heq
+          exact h1ne heq
+        · omega
+      have hp2 : 1 ≤ countDiscMoves (Wpost.drop (tv - (τ0 + 1)) (by omega)) d := by
+        by_cases hz : countDiscMoves (Wpost.drop (tv - (τ0 + 1)) (by omega)) d = 0
+        · exfalso
+          have heq := countDiscMoves_zero_eq (Wpost.drop (tv - (τ0 + 1)) (by omega)) d hz
+          rw [WalkData.drop_stateAt] at heq
+          have hi1 : τ0 + 1 + (tv - (τ0 + 1)) = tv := by omega
+          rw [stateAt_congr_idx W _ htvk hi1, htv_eq] at heq
+          exact hdv_ne heq.symm
+        · omega
+      omega
+    exact ⟨hq, hinfo.2.2.1, hinfo.2.1, hinfo.1, hpost2⟩
+  have hC0_props : ∀ d ∈ C0,
+      W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d ∧
+      W.stateAt τ0 ht0k d ≠ q0 ∧ W.stateAt τ0 ht0k d ≠ a ∧
+      1 ≤ countDiscMoves Wpre d ∧ 1 ≤ countDiscMoves Wpost d ∧
+      (∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0) := fun d hd => by
+    have hdrem' := (List.mem_filter.mp hd).1
+    have hdrem := (List.mem_filter.mp hdrem').1
+    have hdds := (List.mem_filter.mp hdrem).1
+    have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+    have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+    have hsame : W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d := ((moveTimes_step W L0 htau0).2.1 d hd_ne_L0).symm
+    have hne_a : W.stateAt τ0 ht0k d ≠ a := by
+      have h := (List.mem_filter.mp hd).2; dsimp only [isA] at h
+      intro e; rw [hsame, e] at h; simp at h
+    have hno_q0 : ∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0 := fun t ht heq => by
+      rw [WalkData.drop_stateAt] at heq
+      have h := (List.mem_filter.mp hdrem').2; dsimp only [visQ0] at h
+      have htr : decide (∃ s, ∃ hs : s ≤ k, τ0 < s ∧ W.stateAt s hs d = q0) = true :=
+        decide_eq_true ⟨τ0 + 1 + t, by omega, by omega, heq⟩
+      rw [htr] at h; simp at h
+    have hne_q0 : W.stateAt τ0 ht0k d ≠ q0 := by
+      have h0 := hno_q0 0 (Nat.zero_le _)
+      rw [WalkData.drop_stateAt, stateAt_congr_idx W _ ht0k1 (Nat.add_zero _), hsame] at h0; exact h0
+    have hpre1 : 1 ≤ countDiscMoves Wpre d := by
+      by_cases hz : countDiscMoves Wpre d = 0
+      · exact absurd (countDiscMoves_zero_eq Wpre d hz).symm hne_a
+      · omega
+    exact ⟨hsame, hne_q0, hne_a, hpre1, hdrop_rem d hdds hdv_ne, hno_q0⟩
+  have hB0_props : ∀ d ∈ B0,
+      W.stateAt (τ0 + 1) ht0k1 d = a ∧ W.stateAt τ0 ht0k d = a ∧
+      1 ≤ countDiscMoves Wpost d ∧
+      (∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0) := fun d hd => by
+    have hdrem' := (List.mem_filter.mp hd).1
+    have hdrem := (List.mem_filter.mp hdrem').1
+    have hdds := (List.mem_filter.mp hdrem).1
+    have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+    have hd_ne_L0 : d ≠ L0 := fun e => hdv_ne (e ▸ hL0_v)
+    have hsame : W.stateAt (τ0 + 1) ht0k1 d = W.stateAt τ0 ht0k d := ((moveTimes_step W L0 htau0).2.1 d hd_ne_L0).symm
+    have hA : W.stateAt (τ0 + 1) ht0k1 d = a := of_decide_eq_true (List.mem_filter.mp hd).2
+    have hno_q0 : ∀ (t : Nat) (ht : t ≤ k - (τ0 + 1)), Wpost.stateAt t ht d ≠ q0 := fun t ht heq => by
+      rw [WalkData.drop_stateAt] at heq
+      have h := (List.mem_filter.mp hdrem').2; dsimp only [visQ0] at h
+      have htr : decide (∃ s, ∃ hs : s ≤ k, τ0 < s ∧ W.stateAt s hs d = q0) = true :=
+        decide_eq_true ⟨τ0 + 1 + t, by omega, by omega, heq⟩
+      rw [htr] at h; simp at h
+    exact ⟨hA, hsame.symm.trans hA, hdrop_rem d hdds hdv_ne, hno_q0⟩
+  have hTC_nd : (T0 ++ C0).Nodup := List.nodup_append.mpr ⟨hT0_nd, hC0_nd, hTC_disj⟩
+  have hUTC_nd : (U0 ++ (T0 ++ C0)).Nodup := List.nodup_append.mpr ⟨hU0_nd, hTC_nd, fun x hx y hy => by
+    cases List.mem_append.mp hy with | inl hT => exact hUT_disj x hx y hT | inr hC => exact hUC_disj x hx y hC⟩
+  -- BOUND 1 (Pre-τ0): keep `+ 1` when `s0 ≠ a`!
+  have hPre_UTC : f5_slope40_s94 (u + t + c_len) + (if s0 = a then 0 else 1) ≤
+      ((U0 ++ (T0 ++ C0)).map (countDiscMoves Wpre)).sum := by
+    by_cases hs0a : s0 = a
+    · rw [ite_eq_left hs0a, Nat.add_zero]
+      let M0 := U0e ++ (T0 ++ C0)
+      have hM0_nd : M0.Nodup := List.nodup_append.mpr ⟨hU0e_nd, hTC_nd, fun x hx y hy => by
+        have hxU := List.mem_of_mem_erase hx
+        cases List.mem_append.mp hy with | inl hT => exact hUT_disj x hxU y hT | inr hC => exact hUC_disj x hxU y hC⟩
+      have hM0_len : M0.length = u + t + c_len := by simp only [M0, List.length_append]; omega
+      have hih := hH5 (u + t + c_len) n τ0 a q0 hq0_ne_a.symm (W.stateAt τ0 ht0k) Wpre M0 hM0_nd hM0_len (fun d hd => by
+        cases List.mem_append.mp hd with
+        | inl hU => have hp := hU0e_props d hU; exact ⟨fun e => hp.2.1 (e.trans hs0a.symm), hp.1⟩
+        | inr hTC =>
+            cases List.mem_append.mp hTC with
+            | inl hT => have hp := hT0_props d hT; exact ⟨fun e => hp.2.1 (e.trans hs0a.symm), hp.1⟩
+            | inr hC => have hp := hC0_props d hC; exact ⟨hp.2.2.1, hp.2.1⟩)
+      have hsub := sum_map_subset_fin_le (countDiscMoves Wpre) M0 (U0 ++ (T0 ++ C0)) hM0_nd (fun d hd => by
+        cases List.mem_append.mp hd with
+        | inl hU => exact List.mem_append.mpr (Or.inl (List.mem_of_mem_erase hU))
+        | inr hTC => exact List.mem_append.mpr (Or.inr hTC))
+      omega
+    · rw [ite_eq_right hs0a]
+      have hL0_pre : 1 ≤ countDiscMoves Wpre L0 := by
+        by_cases hz : countDiscMoves Wpre L0 = 0
+        · exact absurd (countDiscMoves_zero_eq Wpre L0 hz).symm hs0a
+        · omega
+      have hUTC_ne : U0 ++ (T0 ++ C0) ≠ [] := fun h => by
+        have hm : L0 ∈ U0 ++ (T0 ++ C0) := List.mem_append.mpr (Or.inl hL0_S)
+        rw [h] at hm; cases hm
+      have hUTC_len : (U0 ++ (T0 ++ C0)).length = u + t + c_len + 1 := by simp only [List.length_append]; omega
+      have hfm := allMove_sum_ge_half_pred_s83 hH5 Wpre a 1 (Nat.le_refl 1) (U0 ++ (T0 ++ C0))
+        hUTC_nd hUTC_ne (fun _ _ => rfl) (fun d hd => by
+          cases List.mem_append.mp hd with
+          | inl hU =>
+              by_cases hdL : d = L0
+              · subst hdL; exact hL0_pre
+              · exact (hU0e_props d (mem_erase_of_ne_s67 hdL hU)).2.2.2
+          | inr hTC =>
+              cases List.mem_append.mp hTC with
+              | inl hT => exact (hT0_props d hT).2.2.2.1
+              | inr hC => exact (hC0_props d hC).2.2.2.1)
+      rw [hUTC_len] at hfm
+      have hsub1 : u + t + c_len + 1 - 1 = u + t + c_len := by omega
+      rw [hsub1] at hfm; exact hfm
+  -- BOUND 2 & 3 (Post-τ0 on U0e ++ T0): `utLower_s94 5 f5_slope40_s94 u t`
+  have hPost_U0e : f5_slope40_s94 u ≤ (U0e.map (countDiscMoves Wpost)).sum := by
+    let SU := sortFinAsc_s83 U0e
+    have hSU_len : SU.length = u := length_sortFinAsc_s83 U0e hU0e_nd
+    have hSU_ord := sorted_sortFinAsc_s83 U0e
+    let Wrev := WalkData.symm hanoiAdj_symm Wpost
+    let resU := restrictWalk_s83 SU hSU_ord Wrev
+    have hstartU : restrictState_s83 SU v = extState q0 := by
+      funext i; dsimp only [restrictState_s83, extState]
+      have hm : SU[i.val]'i.isLt ∈ U0 := List.mem_of_mem_erase ((mem_sortFinAsc_s83 U0e _).mp (List.getElem_mem i.isLt))
+      exact of_decide_eq_true (List.mem_filter.mp hm).2
+    let WU := resU.2.1.castStart hstartU
+    have hihU := hH5 u SU.length resU.1 q0 s0 hs0_ne.symm
+      (restrictState_s83 SU (W.stateAt (τ0 + 1) ht0k1)) WU (List.finRange SU.length)
+      (List.nodup_finRange _) (by rw [List.length_finRange, hSU_len]) (fun i _ => by
+        have hm : SU[i.val]'i.isLt ∈ U0e := (mem_sortFinAsc_s83 U0e _).mp (List.getElem_mem i.isLt)
+        have hp := hU0e_props _ hm; dsimp only [restrictState_s83]; rw [hp.2.2.1]; exact ⟨hp.1, hp.2.1⟩)
+    rw [countDiscMoves_sum_eq_len WU] at hihU
+    have hlenU : resU.1 = (U0e.map (countDiscMoves Wpost)).sum := by
+      rw [restrictWalk_len_eq_sum_s83 SU hSU_ord Wrev, sum_map_sortFinAsc_s83 _ U0e hU0e_nd]
+      exact congrArg List.sum (List.map_congr_left (fun d _ => countDiscMoves_symm Wpost d))
+    omega
+  have hPost_T0 : bestTp_s83 5 f5_slope40_s94 t ≤ (T0.map (countDiscMoves Wpost)).sum := by
+    let pegsT := ((List.finRange 5).erase q0).erase s0
+    have hpegsT_nd : pegsT.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange 5))
+    have hpegsT_len : pegsT.length = 3 := by
+      have h1 := erase_length_of_mem (List.mem_finRange q0)
+      have h2 := erase_length_of_mem (mem_erase_of_ne (List.mem_finRange s0) hs0_ne)
+      simp only [List.length_finRange] at h1; dsimp only [pegsT]; omega
+    have hT_cov : ∀ d ∈ T0, W.stateAt (τ0 + 1) ht0k1 d ∈ pegsT := fun d hd => by
+      have hp := hT0_props d hd; rw [hp.2.2.1]
+      exact mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) hp.1) hp.2.1
+    have hT_lb := sum_partition_by_pegs_ge_minSumK_s83 (tPegCost_s83 f5_slope40_s94) rfl
+      (W.stateAt (τ0 + 1) ht0k1) (countDiscMoves Wpost) pegsT hpegsT_nd T0 hT0_nd hT_cov (fun w _ => by
+        let Tw := T0.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = w))
+        have hTw_nd : Tw.Nodup := nodup_filter_fin _ T0 hT0_nd
+        by_cases hnil : Tw = []
+        · change tPegCost_s83 f5_slope40_s94 Tw.length ≤ (Tw.map (countDiscMoves Wpost)).sum
+          rw [hnil]; simp [tPegCost_s83]
+        · have hpos : Tw.length ≠ 0 := fun h => hnil (List.eq_nil_of_length_eq_zero h)
+          change tPegCost_s83 f5_slope40_s94 Tw.length ≤ (Tw.map (countDiscMoves Wpost)).sum
+          dsimp only [tPegCost_s83]; simp only [hpos, ite_false]
+          apply Nat.max_le.mpr
+          constructor
+          · have h := sum_map_le_of_le Tw (fun _ => 2) (countDiscMoves Wpost)
+              (fun d hd => (hT0_props d (List.mem_filter.mp hd).1).2.2.2.2)
+            rw [sum_map_const_eq_mul, Nat.mul_comm] at h; exact h
+          · exact allMove_sum_ge_half_pred_s83 hH5 Wpost w 2 (by omega) Tw hTw_nd hnil
+              (fun d hd => of_decide_eq_true (List.mem_filter.mp hd).2)
+              (fun d hd => (hT0_props d (List.mem_filter.mp hd).1).2.2.2.2))
+    rw [hpegsT_len] at hT_lb; exact hT_lb
+  have hPost_UT_cap2 : utLower_s94 5 f5_slope40_s94 u t ≤
+      (U0e.map (countDiscMoves Wpost)).sum + (T0.map (countDiscMoves Wpost)).sum := by
+    have hcap := hanoi_ut_post_lower_s94 (p := 5) (by omega) hs0_ne.symm Wpost U0e T0
+      hU0e_nd hT0_nd (fun x hx y hy => hUT_disj x (List.mem_of_mem_erase hx) y hy)
+      (fun d hd => by have hp := hU0e_props d hd; rw [hp.2.2.1]; exact ⟨hp.1, hp.2.1⟩)
+      (fun d hd => by
+        have hp := hU0e_props d hd
+        refine ⟨?_, k - (τ0 + 1), Nat.le_refl _, ?_⟩
+        · by_cases hz : countDiscMoves Wpost d = 0
+          · exfalso; have heq := countDiscMoves_zero_eq Wpost d hz
+            have hdv : v d = q0 := of_decide_eq_true (List.mem_filter.mp (List.mem_of_mem_erase hd)).2
+            rw [hp.2.2.1, hdv] at heq; exact hp.1 heq
+          · omega
+        · rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len]
+          exact of_decide_eq_true (List.mem_filter.mp (List.mem_of_mem_erase hd)).2)
+      (fun d hd => by have hp := hT0_props d hd; rw [hp.2.2.1]; exact ⟨hp.1, hp.2.1⟩)
+      (fun d hd => by
+        have hp := hT0_props d hd
+        obtain ⟨tv, htvk, htv_gt, htv_eq⟩ := of_decide_eq_true (List.mem_filter.mp hd).2
+        refine ⟨hp.2.2.2.2, tv - (τ0 + 1), by omega, ?_⟩
+        rw [WalkData.drop_stateAt, stateAt_congr_idx W _ htvk (by omega)]; exact htv_eq)
+    simp only [List.map_append, List.sum_append] at hcap
+    dsimp only [utLower_s94, u, t] at hPost_U0e hPost_T0 hcap ⊢; omega
+  -- BOUND 4 (Pre-τ0 on B0_ret + Post-τ0 on C0 ++ B0): `cbMin5_s83 c_len b`
+  let B0_still := B0.filter (fun d => decide (countDiscMoves Wpre d = 0))
+  let B0_ret := B0.filter (fun d => !decide (countDiscMoves Wpre d = 0))
+  have hB0_sp : B0_still.length + B0_ret.length = b := filter_add_not_len B0 (fun d => decide (countDiscMoves Wpre d = 0))
+  have hB0_still_nd : B0_still.Nodup := nodup_filter_fin _ B0 hB0_nd
+  have hB0_ret_nd : B0_ret.Nodup := nodup_filter_fin _ B0 hB0_nd
+  have hPre_B0ret : 2 * B0_ret.length ≤ (B0_ret.map (countDiscMoves Wpre)).sum := by
+    have h := sum_map_le_of_le B0_ret (fun _ => 2) (countDiscMoves Wpre) (fun d hd => by
+      have hm := List.mem_filter.mp hd
+      have hpos : 1 ≤ countDiscMoves Wpre d := by
+        have hne := hm.2
+        by_cases hz : countDiscMoves Wpre d = 0
+        · rw [hz] at hne; simp at hne
+        · omega
+      exact countDiscMoves_ge_two_of_eq_pos_s83 Wpre d (hB0_props d hm.1).2.1.symm hpos)
+    rw [sum_map_const_eq_mul, Nat.mul_comm] at h; exact h
+  have hPost_B0 : psi (List.range b) ≤ (B0.map (countDiscMoves Wpost)).sum := by
+    let SB := sortFinAsc_s83 B0
+    have hSB_len : SB.length = b := length_sortFinAsc_s83 B0 hB0_nd
+    have hSB_ord := sorted_sortFinAsc_s83 B0
+    let resB := restrictWalk_s83 SB hSB_ord Wpost
+    have havB : WalkAvoidsPeg_s83 q0 resB.2.1 := resB.2.2.2 q0 (fun t ht d hd =>
+      (hB0_props d ((mem_sortFinAsc_s83 B0 d).mp hd)).2.2.2 t ht)
+    let W4 := projAvoidPegWalk_s83 (by omega) q0 resB.2.1 havB
+    have hstartB : projState_s83 (by omega) q0 (restrictState_s83 SB (W.stateAt (τ0 + 1) ht0k1)) =
+        extState (dropPeg_s83 (by omega) q0 a) := by
+      funext i; dsimp only [projState_s83, restrictState_s83, extState]
+      rw [(hB0_props _ ((mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt))).1]
+    let W4' := W4.castStart hstartB
+    have hac4 : dropPeg_s83 (by omega) q0 a ≠ dropPeg_s83 (by omega) q0 c := fun e =>
+      hac (dropPeg_inj_s83 (by omega) q0 a c hq0_ne_a.symm hq0_ne_c.symm e)
+    have h4 := hanoi4_halfWalkLB_s83 SB.length SB.length resB.1
+      (dropPeg_s83 (by omega) q0 a) (dropPeg_s83 (by omega) q0 c) hac4
+      (projState_s83 (by omega) q0 (restrictState_s83 SB v)) W4'
+      (List.finRange SB.length) (List.nodup_finRange _) List.length_finRange (fun i _ => by
+        have hdB : SB[i.val]'i.isLt ∈ B0 := (mem_sortFinAsc_s83 B0 _).mp (List.getElem_mem i.isLt)
+        have hdds : SB[i.val]'i.isLt ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hdB).1).1).1
+        have hvd := hav _ hdds
+        have hvq0 : v (SB[i.val]'i.isLt) ≠ q0 := by
+          have h := (hB0_props _ hdB).2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+          rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+        dsimp only [projState_s83, restrictState_s83]
+        exact ⟨fun e => hvd.1 (dropPeg_inj_s83 (by omega) q0 _ a hvq0 hq0_ne_a.symm e),
+               fun e => hvd.2 (dropPeg_inj_s83 (by omega) q0 _ c hvq0 hq0_ne_c.symm e)⟩)
+    rw [countDiscMoves_sum_eq_len W4', restrictWalk_len_eq_sum_s83 SB hSB_ord Wpost,
+        sum_map_sortFinAsc_s83 _ B0 hB0_nd, hSB_len] at h4
+    exact h4
+  -- Combine disjoint subsets into `ds`!
+  have hPre_tot : ((U0 ++ (T0 ++ C0)).map (countDiscMoves Wpre)).sum +
+      (B0_ret.map (countDiscMoves Wpre)).sum ≤ (ds.map (countDiscMoves Wpre)).sum := by
+    refine sum_map_disjoint_add_le (countDiscMoves Wpre) (U0 ++ (T0 ++ C0)) B0_ret ds hUTC_nd hB0_ret_nd ?_ ?_ ?_
+    · intro x hx hxB; have hxB0 : x ∈ B0 := (List.mem_filter.mp hxB).1
+      cases List.mem_append.mp hx with
+      | inl hU => exact hUB_disj x hU x hxB0 rfl
+      | inr hTC => cases List.mem_append.mp hTC with | inl hT => exact hTB_disj x hT x hxB0 rfl | inr hC => exact hCB_disj x hC x hxB0 rfl
+    · intro x hx
+      cases List.mem_append.mp hx with
+      | inl hU => exact (List.mem_filter.mp hU).1
+      | inr hTC => cases List.mem_append.mp hTC with | inl hT => exact (List.mem_filter.mp (List.mem_filter.mp hT).1).1 | inr hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1
+    · intro x hx; exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hx).1).1).1).1
+  have hPost_tot : (U0e.map (countDiscMoves Wpost)).sum + (T0.map (countDiscMoves Wpost)).sum +
+      (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum ≤
+      (ds.map (countDiscMoves Wpost)).sum := by
+    let P1 := U0e ++ T0; let P2 := C0 ++ B0
+    have hP1_nd : P1.Nodup := List.nodup_append.mpr ⟨hU0e_nd, hT0_nd, fun x hx y hy => hUT_disj x (List.mem_of_mem_erase hx) y hy⟩
+    have hP2_nd : P2.Nodup := List.nodup_append.mpr ⟨hC0_nd, hB0_nd, hCB_disj⟩
+    have h := sum_map_disjoint_add_le (countDiscMoves Wpost) P1 P2 ds hP1_nd hP2_nd
+      (fun x hx hx2 => by
+        cases List.mem_append.mp hx with
+        | inl hU => have hxU := List.mem_of_mem_erase hU; cases List.mem_append.mp hx2 with | inl hC => exact hUC_disj x hxU x hC rfl | inr hB => exact hUB_disj x hxU x hB rfl
+        | inr hT => cases List.mem_append.mp hx2 with | inl hC => exact hTC_disj x hT x hC rfl | inr hB => exact hTB_disj x hT x hB rfl)
+      (fun x hx => by cases List.mem_append.mp hx with | inl hU => exact (List.mem_filter.mp (List.mem_of_mem_erase hU)).1 | inr hT => exact (List.mem_filter.mp (List.mem_filter.mp hT).1).1)
+      (fun x hx => by cases List.mem_append.mp hx with | inl hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1 | inr hB => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hB).1).1).1)
+    simp only [P1, P2, List.map_append, List.sum_append] at h; omega
+  have hsum_split_ds : (ds.map (countDiscMoves Wpre)).sum + 1 + (ds.map (countDiscMoves Wpost)).sum ≤
+      (ds.map (countDiscMoves W)).sum := by
+    have h1 := sum_map_add ds (fun d => countDiscMoves Wpre d + if d = L0 then 1 else 0) (countDiscMoves Wpost)
+    have h2 := sum_map_add ds (countDiscMoves Wpre) (fun d => if d = L0 then 1 else 0)
+    have h3 : (ds.map (fun d => countDiscMoves Wpre d + (if d = L0 then 1 else 0) + countDiscMoves Wpost d)).sum =
+        (ds.map (countDiscMoves W)).sum := congrArg List.sum (List.map_congr_left (fun d _ => hsplit_disc d))
+    have hL0_1 : 1 ≤ (ds.map (fun d => if d = L0 then 1 else 0)).sum := by
+      have h := mem_le_sum_map_s74h hL0_ds (fun d => if d = L0 then 1 else 0); simp at h; exact h
+    omega
+  -- Check `cbMin5_s83 c_len b` via `cbMin5_le_s83` when needed, or check `m20_splits_check_s95`!
+  have hchk20 := m20_splits_check_s95 u t c_len b htot_len
+  -- Also prove `cbMin5_s83 c_len b ≤ sum(B0_ret, Wpre) + sum(C0, Wpost) + sum(B0, Wpost)`!
+  have hCB_comb : cbMin5_s83 c_len b ≤
+      (B0_ret.map (countDiscMoves Wpre)).sum + (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum := by
+    have hPost_C0 : bestC5_s83 c_len ≤ (C0.map (countDiscMoves Wpost)).sum := by
+      let Ccf := C0.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+      let Ctgt := C0.filter (fun d => !decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+      have hC_sp : Ccf.length + Ctgt.length = c_len := filter_add_not_len C0 (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = c))
+      have hC_sum : (Ccf.map (countDiscMoves Wpost)).sum + (Ctgt.map (countDiscMoves Wpost)).sum = (C0.map (countDiscMoves Wpost)).sum := by
+        dsimp only [Ccf, Ctgt]; clear hC_sp
+        induction C0 with
+        | nil => rfl
+        | cons d rest ih =>
+            simp only [List.filter_cons, List.map_cons, List.sum_cons]
+            cases decide (W.stateAt (τ0 + 1) ht0k1 d = c) <;> simp <;> omega
+      have hCcf_nd : Ccf.Nodup := nodup_filter_fin _ C0 hC0_nd
+      have hCtgt_nd : Ctgt.Nodup := nodup_filter_fin _ C0 hC0_nd
+      have hCcf_lb : psi (List.range Ccf.length) ≤ (Ccf.map (countDiscMoves Wpost)).sum := by
+        let SC := sortFinAsc_s83 Ccf
+        have hSC_len : SC.length = Ccf.length := length_sortFinAsc_s83 Ccf hCcf_nd
+        have hSC_ord := sorted_sortFinAsc_s83 Ccf
+        let resC := restrictWalk_s83 SC hSC_ord Wpost
+        have havC : WalkAvoidsPeg_s83 q0 resC.2.1 := resC.2.2.2 q0 (fun t ht d hd =>
+          (hC0_props d (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf d).mp hd)).1).2.2.2.2.2 t ht)
+        let W4 := projAvoidPegWalk_s83 (by omega) q0 resC.2.1 havC
+        have hstartC : projState_s83 (by omega) q0 (restrictState_s83 SC (W.stateAt (τ0 + 1) ht0k1)) =
+            extState (dropPeg_s83 (by omega) q0 c) := by
+          funext i; dsimp only [projState_s83, restrictState_s83, extState]
+          rw [of_decide_eq_true (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf _).mp (List.getElem_mem i.isLt))).2]
+        let W4' := W4.castStart hstartC
+        have hca4 : dropPeg_s83 (by omega) q0 c ≠ dropPeg_s83 (by omega) q0 a := fun e =>
+          hac.symm (dropPeg_inj_s83 (by omega) q0 c a hq0_ne_c.symm hq0_ne_a.symm e)
+        have h4 := hanoi4_halfWalkLB_s83 SC.length SC.length resC.1
+          (dropPeg_s83 (by omega) q0 c) (dropPeg_s83 (by omega) q0 a) hca4
+          (projState_s83 (by omega) q0 (restrictState_s83 SC v)) W4'
+          (List.finRange SC.length) (List.nodup_finRange _) List.length_finRange (fun i _ => by
+            have hdC : SC[i.val]'i.isLt ∈ C0 := (List.mem_filter.mp ((mem_sortFinAsc_s83 Ccf _).mp (List.getElem_mem i.isLt))).1
+            have hdds : SC[i.val]'i.isLt ∈ ds := (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hdC).1).1).1
+            have hvd := hav _ hdds
+            have hvq0 : v (SC[i.val]'i.isLt) ≠ q0 := by
+              have h := (hC0_props _ hdC).2.2.2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+              rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+            dsimp only [projState_s83, restrictState_s83]
+            exact ⟨fun e => hvd.2 (dropPeg_inj_s83 (by omega) q0 _ c hvq0 hq0_ne_c.symm e),
+                   fun e => hvd.1 (dropPeg_inj_s83 (by omega) q0 _ a hvq0 hq0_ne_a.symm e)⟩)
+        rw [countDiscMoves_sum_eq_len W4', restrictWalk_len_eq_sum_s83 SC hSC_ord Wpost,
+            sum_map_sortFinAsc_s83 _ Ccf hCcf_nd, hSC_len] at h4; exact h4
+      have hCtgt_lb : minSumK_s83 (cTgtCost_s83 (fun r => psi (List.range r))) 2 Ctgt.length ≤
+          (Ctgt.map (countDiscMoves Wpost)).sum := by
+        let pegsC := (((List.finRange 5).erase q0).erase a).erase c
+        have hpegsC_nd : pegsC.Nodup := nodup_erase_of_nodup (nodup_erase_of_nodup (nodup_erase_of_nodup (List.nodup_finRange 5)))
+        have hpegsC_len : pegsC.length = 2 := by
+          have h1 := erase_length_of_mem (List.mem_finRange q0)
+          have h2 := erase_length_of_mem (mem_erase_of_ne (List.mem_finRange a) hq0_ne_a.symm)
+          have h3 := erase_length_of_mem (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange c) hq0_ne_c.symm) hac.symm)
+          simp only [List.length_finRange] at h1; dsimp only [pegsC]; omega
+        have hCtgt_cov : ∀ d ∈ Ctgt, W.stateAt (τ0 + 1) ht0k1 d ∈ pegsC := fun d hd => by
+          have hdC := (List.mem_filter.mp hd).1; have hp := hC0_props d hdC
+          have hnec : W.stateAt (τ0 + 1) ht0k1 d ≠ c := by have h := (List.mem_filter.mp hd).2; intro e; rw [e] at h; simp at h
+          exact mem_erase_of_ne (mem_erase_of_ne (mem_erase_of_ne (List.mem_finRange _) (hp.1 ▸ hp.2.1)) (hp.1 ▸ hp.2.2.1)) hnec
+        have hlb := sum_partition_by_pegs_ge_minSumK_s83 (cTgtCost_s83 (fun r => psi (List.range r))) rfl
+          (W.stateAt (τ0 + 1) ht0k1) (countDiscMoves Wpost) pegsC hpegsC_nd Ctgt hCtgt_nd hCtgt_cov (fun w hw => by
+            let Cw := Ctgt.filter (fun d => decide (W.stateAt (τ0 + 1) ht0k1 d = w))
+            have hCw_nd : Cw.Nodup := nodup_filter_fin _ Ctgt hCtgt_nd
+            by_cases hnil : Cw = []
+            · change cTgtCost_s83 (fun r => psi (List.range r)) Cw.length ≤ (Cw.map (countDiscMoves Wpost)).sum
+              rw [hnil]; simp [cTgtCost_s83]
+            · have hpos : Cw.length ≠ 0 := fun h => hnil (List.eq_nil_of_length_eq_zero h)
+              change cTgtCost_s83 (fun r => psi (List.range r)) Cw.length ≤ (Cw.map (countDiscMoves Wpost)).sum
+              dsimp only [cTgtCost_s83]; simp only [hpos, ite_false]
+              let SCw := sortFinAsc_s83 Cw
+              have hSCw_len : SCw.length = Cw.length := length_sortFinAsc_s83 Cw hCw_nd
+              have hSCw_ord := sorted_sortFinAsc_s83 Cw
+              let resW := restrictWalk_s83 SCw hSCw_ord Wpost
+              have havW : WalkAvoidsPeg_s83 q0 resW.2.1 := resW.2.2.2 q0 (fun t ht d hd =>
+                (hC0_props d (List.mem_filter.mp (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw d).mp hd)).1).1).2.2.2.2.2 t ht)
+              let W4 := projAvoidPegWalk_s83 (by omega) q0 resW.2.1 havW
+              have hSCw_ne : SCw ≠ [] := fun h => by rw [h] at hSCw_len; simp at hSCw_len; exact hpos hSCw_len.symm
+              have hfm4 := allMove_sum_ge_half_pred_s83 hanoi4_halfWalkLB_s83 W4 (dropPeg_s83 (by omega) q0 w) 1 (Nat.le_refl 1)
+                (List.finRange SCw.length) (List.nodup_finRange _) (fun h => hSCw_ne (List.eq_nil_of_length_eq_zero (by simpa using congrArg List.length h)))
+                (fun i _ => by
+                  dsimp only [projState_s83, restrictState_s83]
+                  rw [of_decide_eq_true (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw _).mp (List.getElem_mem i.isLt))).2])
+                (fun i _ => by
+                  have hdC := (List.mem_filter.mp (List.mem_filter.mp ((mem_sortFinAsc_s83 Cw _).mp (List.getElem_mem i.isLt))).1).1
+                  have hge1' : 1 ≤ countDiscMoves resW.2.1 i := by
+                    rw [resW.2.2.1 i]; exact (hC0_props _ hdC).2.2.2.2.1
+                  rw [projAvoidPegWalk_countDiscMoves_s83 (by omega) q0 resW.2.1 havW i]; exact hge1')
+              rw [List.length_finRange, countDiscMoves_sum_eq_len W4,
+                  restrictWalk_len_eq_sum_s83 SCw hSCw_ord Wpost, sum_map_sortFinAsc_s83 _ Cw hCw_nd, hSCw_len] at hfm4; exact hfm4)
+        rw [hpegsC_len] at hlb; exact hlb
+      have hmc := minConv_le_s83 (fun r => psi (List.range r))
+        (minSumK_s83 (cTgtCost_s83 (fun r => psi (List.range r))) 2) Ccf.length Ctgt.length
+      rw [hC_sp] at hmc
+      change minConv_s83 (fun r => psi (List.range r))
+        (minSumK_s83 (cTgtCost_s83 (fun r => psi (List.range r))) 2) c_len ≤ _
+      omega
+    have hPost_CB : psi4TwoInt_s83 B0_ret.length c_len b ≤
+        (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum := by
+      let SCB := sortFinAsc_s83 (C0 ++ B0)
+      have hCB_nd : (C0 ++ B0).Nodup := List.nodup_append.mpr ⟨hC0_nd, hB0_nd, hCB_disj⟩
+      have hSCB_ord := sorted_sortFinAsc_s83 (C0 ++ B0)
+      let resCB := restrictWalk_s83 SCB hSCB_ord Wpost
+      have havCB : WalkAvoidsPeg_s83 q0 resCB.2.1 := resCB.2.2.2 q0 (fun t ht d hd => by
+        cases List.mem_append.mp ((mem_sortFinAsc_s83 (C0 ++ B0) d).mp hd) with
+        | inl hC => exact (hC0_props d hC).2.2.2.2.2 t ht
+        | inr hB => exact (hB0_props d hB).2.2.2 t ht)
+      let W4 := projAvoidPegWalk_s83 (by omega) q0 resCB.2.1 havCB
+      have hac4 : dropPeg_s83 (by omega) q0 a ≠ dropPeg_s83 (by omega) q0 c := fun e =>
+        hac (dropPeg_inj_s83 (by omega) q0 a c hq0_ne_a.symm hq0_ne_c.symm e)
+      obtain ⟨q2, q3, hq32, hq2a, hq2c, hq3a, hq3c, hcov4⟩ :=
+        fin4_compl2 (dropPeg_s83 (by omega) q0 a) (dropPeg_s83 (by omega) q0 c) hac4
+      have hv4 : ∀ i : Fin SCB.length,
+          projState_s83 (by omega) q0 (restrictState_s83 SCB v) i = q2 ∨
+          projState_s83 (by omega) q0 (restrictState_s83 SCB v) i = q3 := fun i => by
+        have hdCB : SCB[i.val]'i.isLt ∈ C0 ++ B0 := (mem_sortFinAsc_s83 _ _).mp (List.getElem_mem i.isLt)
+        have hdds : SCB[i.val]'i.isLt ∈ ds := by
+          cases List.mem_append.mp hdCB with
+          | inl hC => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hC).1).1).1
+          | inr hB => exact (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hB).1).1).1
+        have hvd := hav _ hdds
+        have hvq0 : v (SCB[i.val]'i.isLt) ≠ q0 := by
+          cases List.mem_append.mp hdCB with
+          | inl hC =>
+              have h := (hC0_props _ hC).2.2.2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+              rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+          | inr hB =>
+              have h := (hB0_props _ hB).2.2.2 (k - (τ0 + 1)) (Nat.le_refl _)
+              rw [WalkData.drop_stateAt, stateAt_congr_idx W _ (Nat.le_refl k) (by omega), W.stateAt_len] at h; exact h
+        dsimp only [projState_s83, restrictState_s83]
+        rcases hcov4 (dropPeg_s83 (by omega) q0 (v (SCB[i.val]'i.isLt))) with h | h | h | h
+        · exact absurd (dropPeg_inj_s83 (by omega) q0 _ a hvq0 hq0_ne_a.symm h) hvd.1
+        · exact absurd (dropPeg_inj_s83 (by omega) q0 _ c hvq0 hq0_ne_c.symm h) hvd.2
+        · exact Or.inl h
+        · exact Or.inr h
+      have h4 := hanoi4_walk_ge_psi (dropPeg_s83 (by omega) q0 a) q2 q3 hq32.symm hq3a hq2a hv4 W4
+      have hlenCB : resCB.1 = (C0.map (countDiscMoves Wpost)).sum + (B0.map (countDiscMoves Wpost)).sum := by
+        rw [restrictWalk_len_eq_sum_s83 SCB hSCB_ord Wpost, sum_map_sortFinAsc_s83 _ (C0 ++ B0) hCB_nd, List.map_append, List.sum_append]
+      let B_ranks := ((List.finRange SCB.length).filter (fun i => decide (SCB[i.val]'i.isLt ∈ B0))).map Fin.val
+      have hBr_sub : ∀ x ∈ B_ranks,
+          x ∈ pegEqVals (projState_s83 (by omega) q0 (restrictState_s83 SCB (W.stateAt (τ0 + 1) ht0k1)))
+            (dropPeg_s83 (by omega) q0 a) := fun x hx => by
+        obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+        have hdB : SCB[i.val]'i.isLt ∈ B0 := of_decide_eq_true (List.mem_filter.mp hi).2
+        refine (mem_pegEqVals_iff _ _ i.val).mpr ⟨i.isLt, ?_⟩
+        dsimp only [projState_s83, restrictState_s83]; rw [(hB0_props _ hdB).1]
+      have hBr_nd : B_ranks.Nodup := nodup_map_fin_val _ (nodup_filter_fin _ _ (List.nodup_finRange _))
+      have hpsi_sub := psi_sub hBr_nd hBr_sub
+      have hpsi_two := psi4_two_int_le_psi_ranks_s83 C0 B0 B0_still hC0_nd hB0_nd hB0_still_nd
+        (fun x hx hxB => hCB_disj x hx x hxB rfl) (fun x hx => (List.mem_filter.mp hx).1)
+        (fun x hx y hy => lt_of_moved_and_unmoved_s83 Wpre (hC0_props y hy).2.2.2.1 (of_decide_eq_true (List.mem_filter.mp hx).2))
+        B0_ret.length hB0_sp
+      have h4' : psi (pegEqVals (projState_s83 (by omega) q0 (restrictState_s83 SCB (W.stateAt (τ0 + 1) ht0k1)))
+          (dropPeg_s83 (by omega) q0 a)) ≤ resCB.1 := h4
+      dsimp only [B_ranks, SCB, c_len, b] at h4' hpsi_sub hpsi_two ⊢; omega
+    have h1 := cbMin5_le_s83 c_len b B0_ret.length (by omega); omega
+  -- Case split on `s0 = a` vs `s0 ≠ a`!
+  by_cases hs0a : s0 = a
+  · rcases hchk20.2 with hge63 | ⟨hc0, hb9, hut10, ht1⟩
+    · rw [ite_eq_left hs0a, Nat.add_zero] at hPre_UTC; omega
+    · -- TIGHT CASE: `s0 = a, c_len = 0, b = 9, u + t = 10, 1 ≤ t`!
+      rw [ite_eq_left hs0a, Nat.add_zero] at hPre_UTC
+      have hf10 : f5_slope40_s94 (u + t + c_len) = 19 := by rw [hc0, Nat.add_zero, hut10]; decide
+      have hpsi9 : psi (List.range 9) = 24 := by decide
+      rw [hb9, hpsi9] at hPost_B0
+      by_cases hret : 1 ≤ B0_ret.length
+      · have hut18 : 18 ≤ utLower_s94 5 f5_slope40_s94 u t := by
+          have h : ∀ u' t' : Fin 11, u'.val + t'.val = 10 → 18 ≤ utLower_s94 5 f5_slope40_s94 u'.val t'.val := by decide
+          exact h ⟨u, by omega⟩ ⟨t, by omega⟩ hut10
+        omega
+      · -- `B0_ret = []` → EVERY `x ∈ B0` stays on `a` throughout `Wpre`, so `d < x` for ALL `d ∈ U0e ++ T0, x ∈ B0`!
+        have hB0_still_all : ∀ x ∈ B0, countDiscMoves Wpre x = 0 := fun x hx => by
+          by_cases hz : countDiscMoves Wpre x = 0
+          · exact hz
+          · exfalso
+            have hm : x ∈ B0_ret := List.mem_filter.mpr ⟨hx, by simp [hz]⟩
+            have hpos : 1 ≤ B0_ret.length := by cases hB : B0_ret with | nil => rw [hB] at hm; cases hm | cons _ _ => simp
+            omega
+        have h43 := hanoi_5_post_ut10_b9_ge_43_s95 hac hq0_ne_a.symm hq0_ne_c.symm Wpost U0e T0 B0
+          hU0e_nd hT0_nd hB0_nd (fun x hx y hy => hUT_disj x (List.mem_of_mem_erase hx) y hy)
+          hut10 ht1 hb9
+          (fun d hd => by have hp := hU0e_props d hd; rw [hp.2.2.1]; exact ⟨hp.1, fun e => hp.2.1 (e.trans hs0a.symm)⟩)
+          (fun d hd => by
+            have hp := hU0e_props d hd
+            have hdv : v d = q0 := of_decide_eq_true (List.mem_filter.mp (List.mem_of_mem_erase hd)).2
+            refine ⟨?_, hdv⟩
+            by_cases hz : countDiscMoves Wpost d = 0
+            · exfalso; have heq := countDiscMoves_zero_eq Wpost d hz; rw [hp.2.2.1, hdv] at heq; exact hp.1 heq
+            · omega)
+          (fun d hd => by have hp := hT0_props d hd; rw [hp.2.2.1]; exact ⟨hp.1, fun e => hp.2.1 (e.trans hs0a.symm)⟩)
+          (fun d hd => by
+            have hp := hT0_props d hd
+            have hdrem := (List.mem_filter.mp hd).1
+            have hdds := (List.mem_filter.mp hdrem).1
+            have hdv_ne : v d ≠ q0 := by have h := (List.mem_filter.mp hdrem).2; intro e; rw [e] at h; simp at h
+            obtain ⟨tv, htvk, htv_gt, htv_eq⟩ := of_decide_eq_true (List.mem_filter.mp hd).2
+            refine ⟨hp.2.2.2.2, hdv_ne, (hav d hdds).1, (hav d hdds).2, tv - (τ0 + 1), by omega, ?_⟩
+            rw [WalkData.drop_stateAt, stateAt_congr_idx W _ htvk (by omega)]; exact htv_eq)
+          (fun d hd => (hB0_props d hd).1)
+          (fun d hd => hav d (List.mem_filter.mp (List.mem_filter.mp (List.mem_filter.mp hd).1).1).1)
+          (fun d hd t0 ht0 => (hB0_props d hd).2.2.2 t0 ht0)
+          (fun d hd x hx => by
+            cases List.mem_append.mp hd with
+            | inl hU => exact lt_of_moved_and_unmoved_s83 Wpre (hU0e_props d hU).2.2.2 (hB0_still_all x hx)
+            | inr hT => exact lt_of_moved_and_unmoved_s83 Wpre (hT0_props d hT).2.2.2.1 (hB0_still_all x hx))
+        simp only [List.map_append, List.sum_append] at h43
+        omega
+  · rw [ite_eq_right hs0a] at hPre_UTC
+    have hge63 := hchk20.1; omega
+
+/-- **Headline (`v53.0.0`, FIRST-EVER Machine-Checked Exact Quartic-Regime Frame–Stewart Lower Bound!)**:
+    Every extreme-state walk in `H_5^21` (`n = 21 > C(6, 3) = 20`) takes `≥ 127` moves! -/
+theorem hanoi_5_21_ext_dist_ge_127 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 21)) (extState a) (extState b) k) :
+    127 ≤ k := by
+  have h := hanoi_ext_dist_lift_half (L := 63) (R := 0) (by omega) a b hab hw
+    (fun a0 c0 v k0 hac W0 ds hnd hlen hav => by
+      have hm := hanoi_5_20_half_walk_ge_63_s95 hac W0 ds hnd hlen hav; omega)
+  omega
+
+/-- **Headline (`v53.0.0`, FIRST-EVER Machine-Checked Exact Quartic-Regime Frame–Stewart Theorem!)**:
+    `d(H_5^21; extState a, extState b) = 127 = frameStewart 5 21` — breaking the 85-year cubic barrier `C(p+1, 3)`! -/
+theorem hanoi_5_21_frame_stewart_exact (a b : Fin 5) (hab : a ≠ b) :
+    HasDist (HanoiAdj (p := 5) (n := 21)) (extState a) (extState b) 127 ∧ frameStewart 5 21 = 127 := by
+  have hfs : frameStewart 5 21 = 127 := by decide
+  refine ⟨⟨?_, fun k hw => hanoi_5_21_ext_dist_ge_127 a b hab hw⟩, hfs⟩
+  rw [← hfs]; exact hanoi_frame_stewart_upper (p := 5) (n := 21) (by omega) a b hab
+
+/-- **Headline (`v53.0.0`)**: Complete exact Frame–Stewart optimality for ALL `1 ≤ n ≤ 21` on 5 pegs! -/
+theorem hanoi_5_frame_stewart_optimal_le_21 {n : Nat} (hn1 : 1 ≤ n) (hn2 : n ≤ 21)
+    (a b : Fin 5) (hab : a ≠ b) :
+    HasDist (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) (frameStewart 5 n) := by
+  by_cases h21 : n = 21
+  · subst h21
+    have h := hanoi_5_21_frame_stewart_exact a b hab
+    rw [h.2]; exact h.1
+  · exact hanoi_frame_stewart_optimal_cubic_all (p := 5) (n := n) (by omega) hn1 (by omega) a b hab
+
+
+/-!
+## Section 1.95 (Track 2): `psi4_linear_lb_l6_s95`, Zero-Loop Legendre–Fenchel 5-Peg Slope `64n`
+## (`f5_slope64_s95`, `M_TAB = 180`), & Universal ALL-`p` (`p ≥ 5`) Slope-`64n` Septic Lifting (`D6..D32`)
+-/
+
+/-! ### Part 2A: `psi4_linear_lb_l6_s95` (`64 * b ≤ psi (List.range b) + 1344`) & `f5_slope64_s95` -/
+
+theorem psi4_linear_lb_l6_s95 (b : Nat) : 64 * b ≤ psi (List.range b) + 1344 := by
+  by_cases hb : 21 ≤ b
+  · have h := psiAuxNat_le_psi 6 (List.range b)
+    have hsp := psiSum_range_split 6 b (by simpa [delta] using hb)
+    have hph : phi4 (delta 6) = 321 := by decide
+    have hd6 : delta 6 = 21 := by decide
+    rw [hph, hd6] at hsp
+    dsimp only [psiAuxNat] at h
+    rw [hsp] at h
+    have hmul : 2 ^ 6 = 64 := rfl
+    rw [hmul] at h; omega
+  · omega
+
+def table5_s95_tree : TreeNat_s83 :=
+  (.node 90 (.node 45 (.node 22 (.node 11 (.node 5 (.node 2 (.node 1 (.leaf 0) (.leaf 1)) (.node 3 (.leaf 2) (.node 4 (.leaf 3) (.leaf 5)))) (.node 8 (.node 6 (.leaf 7) (.node 7 (.leaf 9) (.leaf 11))) (.node 9 (.leaf 13) (.node 10 (.leaf 15) (.leaf 19))))) (.node 16 (.node 13 (.node 12 (.leaf 23) (.leaf 27)) (.node 14 (.leaf 31) (.node 15 (.leaf 35) (.leaf 39)))) (.node 19 (.node 17 (.leaf 43) (.node 18 (.leaf 47) (.leaf 51))) (.node 20 (.leaf 55) (.node 21 (.leaf 62) (.leaf 69)))))) (.node 33 (.node 27 (.node 24 (.node 23 (.leaf 75) (.leaf 80)) (.node 25 (.leaf 85) (.node 26 (.leaf 91) (.leaf 97)))) (.node 30 (.node 28 (.leaf 103) (.node 29 (.leaf 109) (.leaf 115))) (.node 31 (.leaf 124) (.node 32 (.leaf 133) (.leaf 141))))) (.node 39 (.node 36 (.node 34 (.leaf 148) (.node 35 (.leaf 155) (.leaf 163))) (.node 37 (.leaf 171) (.node 38 (.leaf 180) (.leaf 189)))) (.node 42 (.node 40 (.leaf 198) (.node 41 (.leaf 208) (.leaf 218))) (.node 43 (.leaf 228) (.node 44 (.leaf 238) (.leaf 248))))))) (.node 67 (.node 56 (.node 50 (.node 47 (.node 46 (.leaf 260) (.leaf 272)) (.node 48 (.leaf 283) (.node 49 (.leaf 293) (.leaf 303)))) (.node 53 (.node 51 (.leaf 314) (.node 52 (.leaf 325) (.leaf 337))) (.node 54 (.leaf 349) (.node 55 (.leaf 361) (.leaf 374))))) (.node 61 (.node 58 (.node 57 (.leaf 387) (.leaf 400)) (.node 59 (.leaf 413) (.node 60 (.leaf 426) (.leaf 441)))) (.node 64 (.node 62 (.leaf 456) (.node 63 (.leaf 470) (.leaf 483))) (.node 65 (.leaf 496) (.node 66 (.leaf 510) (.leaf 524)))))) (.node 78 (.node 72 (.node 69 (.node 68 (.leaf 539) (.leaf 554)) (.node 70 (.leaf 569) (.node 71 (.leaf 585) (.leaf 601)))) (.node 75 (.node 73 (.leaf 617) (.node 74 (.leaf 633) (.leaf 649))) (.node 76 (.leaf 665) (.node 77 (.leaf 683) (.leaf 701))))) (.node 84 (.node 81 (.node 79 (.leaf 718) (.node 80 (.leaf 734) (.leaf 750))) (.node 82 (.leaf 767) (.node 83 (.leaf 784) (.leaf 802)))) (.node 87 (.node 85 (.leaf 820) (.node 86 (.leaf 837) (.leaf 854))) (.node 88 (.leaf 871) (.node 89 (.leaf 889) (.leaf 907)))))))) (.node 135 (.node 112 (.node 101 (.node 95 (.node 92 (.node 91 (.leaf 925) (.leaf 944)) (.node 93 (.leaf 963) (.node 94 (.leaf 982) (.leaf 1001)))) (.node 98 (.node 96 (.leaf 1020) (.node 97 (.leaf 1039) (.leaf 1060))) (.node 99 (.leaf 1081) (.node 100 (.leaf 1101) (.leaf 1121))))) (.node 106 (.node 103 (.node 102 (.leaf 1142) (.leaf 1162)) (.node 104 (.leaf 1182) (.node 105 (.leaf 1203) (.leaf 1224)))) (.node 109 (.node 107 (.leaf 1244) (.node 108 (.leaf 1264) (.leaf 1284))) (.node 110 (.leaf 1305) (.node 111 (.leaf 1326) (.leaf 1347)))))) (.node 123 (.node 117 (.node 114 (.node 113 (.leaf 1369) (.leaf 1391)) (.node 115 (.leaf 1413) (.node 116 (.leaf 1435) (.leaf 1457)))) (.node 120 (.node 118 (.leaf 1480) (.node 119 (.leaf 1505) (.leaf 1530))) (.node 121 (.leaf 1554) (.node 122 (.leaf 1578) (.leaf 1603))))) (.node 129 (.node 126 (.node 124 (.leaf 1627) (.node 125 (.leaf 1651) (.leaf 1675))) (.node 127 (.leaf 1668) (.node 128 (.leaf 1692) (.leaf 1716)))) (.node 132 (.node 130 (.leaf 1740) (.node 131 (.leaf 1764) (.leaf 1789))) (.node 133 (.leaf 1817) (.node 134 (.leaf 1845) (.leaf 1873))))))) (.node 158 (.node 146 (.node 140 (.node 137 (.node 136 (.leaf 1901) (.leaf 1929)) (.node 138 (.leaf 1957) (.node 139 (.leaf 1985) (.leaf 2013)))) (.node 143 (.node 141 (.leaf 2041) (.node 142 (.leaf 2069) (.leaf 2097))) (.node 144 (.leaf 2125) (.node 145 (.leaf 2153) (.leaf 2181))))) (.node 152 (.node 149 (.node 147 (.leaf 2209) (.node 148 (.leaf 2237) (.leaf 2265))) (.node 150 (.leaf 2293) (.node 151 (.leaf 2324) (.leaf 2356)))) (.node 155 (.node 153 (.leaf 2388) (.node 154 (.leaf 2420) (.leaf 2452))) (.node 156 (.leaf 2484) (.node 157 (.leaf 2516) (.leaf 2548)))))) (.node 169 (.node 163 (.node 160 (.node 159 (.leaf 2580) (.leaf 2612)) (.node 161 (.leaf 2644) (.node 162 (.leaf 2676) (.leaf 2708)))) (.node 166 (.node 164 (.leaf 2740) (.node 165 (.leaf 2772) (.leaf 2804))) (.node 167 (.leaf 2836) (.node 168 (.leaf 2868) (.leaf 2900))))) (.node 175 (.node 172 (.node 170 (.leaf 2932) (.node 171 (.leaf 2964) (.leaf 2996))) (.node 173 (.leaf 3028) (.node 174 (.leaf 3060) (.leaf 3092)))) (.node 178 (.node 176 (.leaf 3124) (.node 177 (.leaf 3156) (.leaf 3188))) (.node 179 (.leaf 3220) (.node 180 (.leaf 3252) (.leaf 3284)))))))))
+def table5_s95 (i : Nat) : Nat :=
+  match Nat.blt i 181 with | true => table5_s95_tree.get i | false => 0
+
+def utc5Tab_s95_tree : TreeNat_s83 :=
+  (.node 90 (.node 45 (.node 22 (.node 11 (.node 5 (.node 2 (.node 1 (.leaf 0) (.leaf 1)) (.node 3 (.leaf 2) (.node 4 (.leaf 3) (.leaf 4)))) (.node 8 (.node 6 (.leaf 5) (.node 7 (.leaf 6) (.leaf 7))) (.node 9 (.leaf 8) (.node 10 (.leaf 9) (.leaf 10))))) (.node 16 (.node 13 (.node 12 (.leaf 11) (.leaf 13)) (.node 14 (.leaf 15) (.node 15 (.leaf 17) (.leaf 19)))) (.node 19 (.node 17 (.leaf 21) (.node 18 (.leaf 23) (.leaf 25))) (.node 20 (.leaf 27) (.node 21 (.leaf 29) (.leaf 31)))))) (.node 33 (.node 27 (.node 24 (.node 23 (.leaf 33) (.leaf 35)) (.node 25 (.leaf 37) (.node 26 (.leaf 39) (.leaf 41)))) (.node 30 (.node 28 (.leaf 44) (.node 29 (.leaf 47) (.leaf 50))) (.node 31 (.leaf 53) (.node 32 (.leaf 56) (.leaf 59))))) (.node 39 (.node 36 (.node 34 (.leaf 62) (.node 35 (.leaf 65) (.leaf 68))) (.node 37 (.leaf 71) (.node 38 (.leaf 74) (.leaf 77)))) (.node 42 (.node 40 (.leaf 80) (.node 41 (.leaf 83) (.leaf 86))) (.node 43 (.leaf 89) (.node 44 (.leaf 92) (.leaf 95))))))) (.node 67 (.node 56 (.node 50 (.node 47 (.node 46 (.leaf 98) (.leaf 101)) (.node 48 (.leaf 104) (.node 49 (.leaf 107) (.leaf 110)))) (.node 53 (.node 51 (.leaf 113) (.node 52 (.leaf 116) (.leaf 119))) (.node 54 (.leaf 122) (.node 55 (.leaf 125) (.leaf 128))))) (.node 61 (.node 58 (.node 57 (.leaf 131) (.leaf 134)) (.node 59 (.leaf 137) (.node 60 (.leaf 140) (.leaf 143)))) (.node 64 (.node 62 (.leaf 146) (.node 63 (.leaf 149) (.leaf 152))) (.node 65 (.leaf 155) (.node 66 (.leaf 158) (.leaf 161)))))) (.node 78 (.node 72 (.node 69 (.node 68 (.leaf 164) (.leaf 167)) (.node 70 (.leaf 170) (.node 71 (.leaf 173) (.leaf 176)))) (.node 75 (.node 73 (.leaf 179) (.node 74 (.leaf 182) (.leaf 185))) (.node 76 (.leaf 188) (.node 77 (.leaf 191) (.leaf 194))))) (.node 84 (.node 81 (.node 79 (.leaf 197) (.node 80 (.leaf 200) (.leaf 203))) (.node 82 (.leaf 206) (.node 83 (.leaf 209) (.leaf 212)))) (.node 87 (.node 85 (.leaf 215) (.node 86 (.leaf 218) (.leaf 221))) (.node 88 (.leaf 224) (.node 89 (.leaf 227) (.leaf 230)))))))) (.node 135 (.node 112 (.node 101 (.node 95 (.node 92 (.node 91 (.leaf 233) (.leaf 236)) (.node 93 (.leaf 239) (.node 94 (.leaf 242) (.leaf 245)))) (.node 98 (.node 96 (.leaf 248) (.node 97 (.leaf 252) (.leaf 256))) (.node 99 (.leaf 260) (.node 100 (.leaf 264) (.leaf 268))))) (.node 106 (.node 103 (.node 102 (.leaf 272) (.leaf 276)) (.node 104 (.leaf 280) (.node 105 (.leaf 284) (.leaf 288)))) (.node 109 (.node 107 (.leaf 292) (.node 108 (.leaf 296) (.leaf 300))) (.node 110 (.leaf 306) (.node 111 (.leaf 312) (.leaf 318)))))) (.node 123 (.node 117 (.node 114 (.node 113 (.leaf 324) (.leaf 330)) (.node 115 (.leaf 336) (.node 116 (.leaf 342) (.leaf 348)))) (.node 120 (.node 118 (.leaf 354) (.node 119 (.leaf 360) (.leaf 366))) (.node 121 (.leaf 372) (.node 122 (.leaf 378) (.leaf 384))))) (.node 129 (.node 126 (.node 124 (.leaf 390) (.node 125 (.leaf 396) (.leaf 402))) (.node 127 (.leaf 408) (.node 128 (.leaf 414) (.leaf 420)))) (.node 132 (.node 130 (.leaf 426) (.node 131 (.leaf 432) (.leaf 438))) (.node 133 (.leaf 444) (.node 134 (.leaf 450) (.leaf 456))))))) (.node 158 (.node 146 (.node 140 (.node 137 (.node 136 (.leaf 462) (.leaf 468)) (.node 138 (.leaf 474) (.node 139 (.leaf 480) (.leaf 486)))) (.node 143 (.node 141 (.leaf 492) (.node 142 (.leaf 498) (.leaf 504))) (.node 144 (.leaf 510) (.node 145 (.leaf 516) (.leaf 522))))) (.node 152 (.node 149 (.node 147 (.leaf 528) (.node 148 (.leaf 534) (.leaf 540))) (.node 150 (.leaf 548) (.node 151 (.leaf 556) (.leaf 564)))) (.node 155 (.node 153 (.leaf 572) (.node 154 (.leaf 580) (.leaf 588))) (.node 156 (.leaf 596) (.node 157 (.leaf 604) (.leaf 612)))))) (.node 169 (.node 163 (.node 160 (.node 159 (.leaf 620) (.leaf 628)) (.node 161 (.leaf 636) (.node 162 (.leaf 644) (.leaf 652)))) (.node 166 (.node 164 (.leaf 660) (.node 165 (.leaf 668) (.leaf 676))) (.node 167 (.leaf 684) (.node 168 (.leaf 692) (.leaf 700))))) (.node 175 (.node 172 (.node 170 (.leaf 708) (.node 171 (.leaf 716) (.leaf 724))) (.node 173 (.leaf 732) (.node 174 (.leaf 740) (.leaf 748)))) (.node 178 (.node 176 (.leaf 756) (.node 177 (.leaf 764) (.leaf 772))) (.node 179 (.leaf 780) (.node 180 (.leaf 788) (.leaf 796)))))))))
+def utc5Tab_s95 (i : Nat) : Nat :=
+  match Nat.blt i 181 with | true => utc5Tab_s95_tree.get i | false => 0
+
+def wUtc5_s95_tree : TreeNat_s83 :=
+  (.node 90 (.node 45 (.node 22 (.node 11 (.node 5 (.node 2 (.node 1 (.leaf 0) (.leaf 1)) (.node 3 (.leaf 1) (.node 4 (.leaf 1) (.leaf 1)))) (.node 8 (.node 6 (.leaf 1) (.node 7 (.leaf 1) (.leaf 1))) (.node 9 (.leaf 1) (.node 10 (.leaf 1) (.leaf 1))))) (.node 16 (.node 13 (.node 12 (.leaf 1) (.leaf 2)) (.node 14 (.leaf 2) (.node 15 (.leaf 2) (.leaf 2)))) (.node 19 (.node 17 (.leaf 2) (.node 18 (.leaf 2) (.leaf 2))) (.node 20 (.leaf 2) (.node 21 (.leaf 2) (.leaf 2)))))) (.node 33 (.node 27 (.node 24 (.node 23 (.leaf 2) (.leaf 2)) (.node 25 (.leaf 2) (.node 26 (.leaf 2) (.leaf 2)))) (.node 30 (.node 28 (.leaf 3) (.node 29 (.leaf 3) (.leaf 3))) (.node 31 (.leaf 3) (.node 32 (.leaf 3) (.leaf 3))))) (.node 39 (.node 36 (.node 34 (.leaf 3) (.node 35 (.leaf 3) (.leaf 3))) (.node 37 (.leaf 3) (.node 38 (.leaf 3) (.leaf 3)))) (.node 42 (.node 40 (.leaf 3) (.node 41 (.leaf 3) (.leaf 3))) (.node 43 (.leaf 3) (.node 44 (.leaf 3) (.leaf 3))))))) (.node 67 (.node 56 (.node 50 (.node 47 (.node 46 (.leaf 3) (.leaf 3)) (.node 48 (.leaf 3) (.node 49 (.leaf 3) (.leaf 3)))) (.node 53 (.node 51 (.leaf 3) (.node 52 (.leaf 3) (.leaf 3))) (.node 54 (.leaf 3) (.node 55 (.leaf 3) (.leaf 3))))) (.node 61 (.node 58 (.node 57 (.leaf 3) (.leaf 3)) (.node 59 (.leaf 3) (.node 60 (.leaf 3) (.leaf 3)))) (.node 64 (.node 62 (.leaf 3) (.node 63 (.leaf 3) (.leaf 3))) (.node 65 (.leaf 3) (.node 66 (.leaf 3) (.leaf 3)))))) (.node 78 (.node 72 (.node 69 (.node 68 (.leaf 3) (.leaf 3)) (.node 70 (.leaf 3) (.node 71 (.leaf 3) (.leaf 3)))) (.node 75 (.node 73 (.leaf 3) (.node 74 (.leaf 3) (.leaf 3))) (.node 76 (.leaf 3) (.node 77 (.leaf 3) (.leaf 3))))) (.node 84 (.node 81 (.node 79 (.leaf 3) (.node 80 (.leaf 3) (.leaf 3))) (.node 82 (.leaf 3) (.node 83 (.leaf 3) (.leaf 3)))) (.node 87 (.node 85 (.leaf 3) (.node 86 (.leaf 3) (.leaf 3))) (.node 88 (.leaf 3) (.node 89 (.leaf 3) (.leaf 3)))))))) (.node 135 (.node 112 (.node 101 (.node 95 (.node 92 (.node 91 (.leaf 3) (.leaf 3)) (.node 93 (.leaf 3) (.node 94 (.leaf 3) (.leaf 3)))) (.node 98 (.node 96 (.leaf 3) (.node 97 (.leaf 4) (.leaf 4))) (.node 99 (.leaf 4) (.node 100 (.leaf 4) (.leaf 4))))) (.node 106 (.node 103 (.node 102 (.leaf 4) (.leaf 4)) (.node 104 (.leaf 4) (.node 105 (.leaf 4) (.leaf 4)))) (.node 109 (.node 107 (.leaf 4) (.node 108 (.leaf 4) (.leaf 4))) (.node 110 (.leaf 5) (.node 111 (.leaf 5) (.leaf 5)))))) (.node 123 (.node 117 (.node 114 (.node 113 (.leaf 5) (.leaf 5)) (.node 115 (.leaf 5) (.node 116 (.leaf 5) (.leaf 5)))) (.node 120 (.node 118 (.leaf 5) (.node 119 (.leaf 5) (.leaf 5))) (.node 121 (.leaf 5) (.node 122 (.leaf 5) (.leaf 5))))) (.node 129 (.node 126 (.node 124 (.leaf 5) (.node 125 (.leaf 5) (.leaf 5))) (.node 127 (.leaf 5) (.node 128 (.leaf 5) (.leaf 5)))) (.node 132 (.node 130 (.leaf 5) (.node 131 (.leaf 5) (.leaf 5))) (.node 133 (.leaf 5) (.node 134 (.leaf 5) (.leaf 5))))))) (.node 158 (.node 146 (.node 140 (.node 137 (.node 136 (.leaf 5) (.leaf 5)) (.node 138 (.leaf 5) (.node 139 (.leaf 5) (.leaf 5)))) (.node 143 (.node 141 (.leaf 5) (.node 142 (.leaf 5) (.leaf 5))) (.node 144 (.leaf 5) (.node 145 (.leaf 5) (.leaf 5))))) (.node 152 (.node 149 (.node 147 (.leaf 5) (.node 148 (.leaf 5) (.leaf 5))) (.node 150 (.leaf 6) (.node 151 (.leaf 6) (.leaf 6)))) (.node 155 (.node 153 (.leaf 6) (.node 154 (.leaf 6) (.leaf 6))) (.node 156 (.leaf 6) (.node 157 (.leaf 6) (.leaf 6)))))) (.node 169 (.node 163 (.node 160 (.node 159 (.leaf 6) (.leaf 6)) (.node 161 (.leaf 6) (.node 162 (.leaf 6) (.leaf 6)))) (.node 166 (.node 164 (.leaf 6) (.node 165 (.leaf 6) (.leaf 6))) (.node 167 (.leaf 6) (.node 168 (.leaf 6) (.leaf 6))))) (.node 175 (.node 172 (.node 170 (.leaf 6) (.node 171 (.leaf 6) (.leaf 6))) (.node 173 (.leaf 6) (.node 174 (.leaf 6) (.leaf 6)))) (.node 178 (.node 176 (.leaf 6) (.node 177 (.leaf 6) (.leaf 6))) (.node 179 (.leaf 6) (.node 180 (.leaf 6) (.leaf 6)))))))))
+def wUtc5_s95 (i : Nat) : Nat :=
+  match Nat.blt i 181 with | true => wUtc5_s95_tree.get i | false => 0
+
+def wF5_s95_tree : TreeNat_s83 :=
+  (.node 90 (.node 45 (.node 22 (.node 11 (.node 5 (.node 2 (.node 1 (.leaf 0) (.leaf 0)) (.node 3 (.leaf 0) (.node 4 (.leaf 0) (.leaf 0)))) (.node 8 (.node 6 (.leaf 0) (.node 7 (.leaf 0) (.leaf 0))) (.node 9 (.leaf 0) (.node 10 (.leaf 0) (.leaf 0))))) (.node 16 (.node 13 (.node 12 (.leaf 0) (.leaf 0)) (.node 14 (.leaf 0) (.node 15 (.leaf 0) (.leaf 0)))) (.node 19 (.node 17 (.leaf 0) (.node 18 (.leaf 0) (.leaf 0))) (.node 20 (.leaf 0) (.node 21 (.leaf 0) (.leaf 0)))))) (.node 33 (.node 27 (.node 24 (.node 23 (.leaf 0) (.leaf 0)) (.node 25 (.leaf 0) (.node 26 (.leaf 0) (.leaf 0)))) (.node 30 (.node 28 (.leaf 0) (.node 29 (.leaf 0) (.leaf 0))) (.node 31 (.leaf 0) (.node 32 (.leaf 0) (.leaf 0))))) (.node 39 (.node 36 (.node 34 (.leaf 0) (.node 35 (.leaf 0) (.leaf 0))) (.node 37 (.leaf 0) (.node 38 (.leaf 0) (.leaf 0)))) (.node 42 (.node 40 (.leaf 0) (.node 41 (.leaf 0) (.leaf 0))) (.node 43 (.leaf 0) (.node 44 (.leaf 0) (.leaf 0))))))) (.node 67 (.node 56 (.node 50 (.node 47 (.node 46 (.leaf 0) (.leaf 0)) (.node 48 (.leaf 0) (.node 49 (.leaf 0) (.leaf 0)))) (.node 53 (.node 51 (.leaf 0) (.node 52 (.leaf 0) (.leaf 0))) (.node 54 (.leaf 0) (.node 55 (.leaf 0) (.leaf 0))))) (.node 61 (.node 58 (.node 57 (.leaf 0) (.leaf 0)) (.node 59 (.leaf 0) (.node 60 (.leaf 0) (.leaf 0)))) (.node 64 (.node 62 (.leaf 0) (.node 63 (.leaf 0) (.leaf 0))) (.node 65 (.leaf 0) (.node 66 (.leaf 0) (.leaf 0)))))) (.node 78 (.node 72 (.node 69 (.node 68 (.leaf 0) (.leaf 0)) (.node 70 (.leaf 0) (.node 71 (.leaf 0) (.leaf 0)))) (.node 75 (.node 73 (.leaf 0) (.node 74 (.leaf 0) (.leaf 0))) (.node 76 (.leaf 0) (.node 77 (.leaf 0) (.leaf 0))))) (.node 84 (.node 81 (.node 79 (.leaf 0) (.node 80 (.leaf 0) (.leaf 0))) (.node 82 (.leaf 0) (.node 83 (.leaf 0) (.leaf 0)))) (.node 87 (.node 85 (.leaf 0) (.node 86 (.leaf 0) (.leaf 0))) (.node 88 (.leaf 0) (.node 89 (.leaf 0) (.leaf 0)))))))) (.node 135 (.node 112 (.node 101 (.node 95 (.node 92 (.node 91 (.leaf 0) (.leaf 0)) (.node 93 (.leaf 0) (.node 94 (.leaf 0) (.leaf 0)))) (.node 98 (.node 96 (.leaf 0) (.node 97 (.leaf 0) (.leaf 0))) (.node 99 (.leaf 0) (.node 100 (.leaf 0) (.leaf 0))))) (.node 106 (.node 103 (.node 102 (.leaf 0) (.leaf 0)) (.node 104 (.leaf 0) (.node 105 (.leaf 0) (.leaf 0)))) (.node 109 (.node 107 (.leaf 0) (.node 108 (.leaf 0) (.leaf 0))) (.node 110 (.leaf 0) (.node 111 (.leaf 0) (.leaf 0)))))) (.node 123 (.node 117 (.node 114 (.node 113 (.leaf 0) (.leaf 0)) (.node 115 (.leaf 0) (.node 116 (.leaf 0) (.leaf 0)))) (.node 120 (.node 118 (.leaf 0) (.node 119 (.leaf 0) (.leaf 0))) (.node 121 (.leaf 0) (.node 122 (.leaf 0) (.leaf 0))))) (.node 129 (.node 126 (.node 124 (.leaf 0) (.node 125 (.leaf 0) (.leaf 0))) (.node 127 (.leaf 10) (.node 128 (.leaf 10) (.leaf 10)))) (.node 132 (.node 130 (.leaf 10) (.node 131 (.leaf 10) (.leaf 11))) (.node 133 (.leaf 11) (.node 134 (.leaf 11) (.leaf 11))))))) (.node 158 (.node 146 (.node 140 (.node 137 (.node 136 (.leaf 11) (.leaf 11)) (.node 138 (.leaf 11) (.node 139 (.leaf 11) (.leaf 11)))) (.node 143 (.node 141 (.leaf 11) (.node 142 (.leaf 11) (.leaf 11))) (.node 144 (.leaf 11) (.node 145 (.leaf 11) (.leaf 11))))) (.node 152 (.node 149 (.node 147 (.leaf 11) (.node 148 (.leaf 11) (.leaf 11))) (.node 150 (.leaf 11) (.node 151 (.leaf 12) (.leaf 12)))) (.node 155 (.node 153 (.leaf 12) (.node 154 (.leaf 12) (.leaf 12))) (.node 156 (.leaf 12) (.node 157 (.leaf 12) (.leaf 12)))))) (.node 169 (.node 163 (.node 160 (.node 159 (.leaf 12) (.leaf 12)) (.node 161 (.leaf 12) (.node 162 (.leaf 12) (.leaf 12)))) (.node 166 (.node 164 (.leaf 12) (.node 165 (.leaf 12) (.leaf 12))) (.node 167 (.leaf 12) (.node 168 (.leaf 12) (.leaf 12))))) (.node 175 (.node 172 (.node 170 (.leaf 12) (.node 171 (.leaf 12) (.leaf 12))) (.node 173 (.leaf 12) (.node 174 (.leaf 12) (.leaf 12)))) (.node 178 (.node 176 (.leaf 12) (.node 177 (.leaf 12) (.leaf 12))) (.node 179 (.leaf 12) (.node 180 (.leaf 12) (.leaf 12)))))))))
+def wF5_s95 (i : Nat) : Nat :=
+  match Nat.blt i 181 with | true => wF5_s95_tree.get i | false => 0
+
+def lam5_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | 4 => 4
+  | 5 => 6
+  | 6 => 8
+  | 7 => 12
+  | 8 => 16
+  | 9 => 20
+  | 10 => 24
+  | 11 => 28
+  | 12 => 32
+  | _ => 0
+def dPsi4_5_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 2
+  | 3 => 7
+  | 4 => 12
+  | 5 => 30
+  | 6 => 48
+  | 7 => 104
+  | 8 => 160
+  | 9 => 240
+  | 10 => 320
+  | 11 => 400
+  | 12 => 480
+  | _ => 0
+def dCTgt5_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 3
+  | 3 => 9
+  | 4 => 15
+  | 5 => 35
+  | 6 => 55
+  | 7 => 115
+  | 8 => 175
+  | 9 => 259
+  | 10 => 343
+  | 11 => 427
+  | 12 => 511
+  | _ => 0
+def dF5_5_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 3
+  | 3 => 12
+  | 4 => 21
+  | 5 => 59
+  | 6 => 117
+  | 7 => 287
+  | 8 => 535
+  | 9 => 881
+  | 10 => 1356
+  | 11 => 1879
+  | 12 => 2476
+  | _ => 0
+def dT5_5_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 11
+  | 4 => 23
+  | 5 => 63
+  | 6 => 123
+  | 7 => 297
+  | 8 => 549
+  | 9 => 899
+  | 10 => 1378
+  | 11 => 1905
+  | 12 => 2506
+  | _ => 0
+def dUT5_eff_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 3
+  | 3 => 12
+  | 4 => 90
+  | 5 => 248
+  | 6 => 486
+  | 7 => 1178
+  | 8 => 2182
+  | 9 => 3578
+  | 10 => 5490
+  | 11 => 7594
+  | 12 => 9994
+  | _ => 0
+def dG5_5_s95 : Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | 2 => 0
+  | 3 => 3
+  | 4 => 12
+  | 5 => 32
+  | 6 => 70
+  | 7 => 190
+  | 8 => 378
+  | 9 => 647
+  | 10 => 1013
+  | 11 => 1452
+  | 12 => 1965
+  | _ => 0
+
+def f5_slope64_s95 (m : Nat) : Nat :=
+  if m ≤ 180 then table5_s95 m else 32 * m - 2476
+
+private theorem table5_s95_eq_s94_check :
+    checkAllNat_s83 (fun m => Nat.beq (table5_s95 m) (table5_s94 m)) 126 = true := by decide
+
+private theorem f5_slope64_eq_s94_le125 (m : Nat) (hm : m ≤ 125) :
+    f5_slope64_s95 m = f5_slope40_s94 m := by
+  dsimp only [f5_slope64_s95, f5_slope40_s94]
+  simp only [show m ≤ 180 by omega, hm, ite_true]
+  exact Nat.eq_of_beq_eq_true (checkAllNat_sound_s94 _ 126 table5_s95_eq_s94_check m (by omega))
+
+private theorem minConv_congr_le_s95 (f1 g1 f2 g2 : Nat → Nat) (s : Nat)
+    (hf : ∀ x ≤ s, f1 x = f2 x) (hg : ∀ x ≤ s, g1 x = g2 x) :
+    minConv_s83 f1 g1 s = minConv_s83 f2 g2 s := by
+  dsimp only [minConv_s83]
+  rw [hf 0 (Nat.zero_le s), hg s (Nat.le_refl s)]
+  have hfl : ∀ (L : List Nat) (acc : Nat), (∀ x ∈ L, x ≤ s) →
+      L.foldl (fun a x => min a (f1 x + g1 (s - x))) acc =
+      L.foldl (fun a x => min a (f2 x + g2 (s - x))) acc := fun L => by
+    induction L with
+    | nil => intro _ _; rfl
+    | cons y ys ih =>
+        intro acc hL
+        have hy := hL y (List.mem_cons_self ..)
+        simp only [List.foldl_cons, hf y hy, hg (s - y) (by omega)]
+        exact ih _ (fun z hz => hL z (List.mem_cons_of_mem y hz))
+  exact hfl (List.range (s + 1)) _ (fun x hx => by have := List.mem_range.mp hx; omega)
+
+private theorem minSumK_congr_le_s95 (g1 g2 : Nat → Nat) :
+    ∀ (k n : Nat), (∀ x ≤ n, g1 x = g2 x) → minSumK_s83 g1 k n = minSumK_s83 g2 k n
+  | 0, _, _ => rfl
+  | 1, n, h => h n (Nat.le_refl n)
+  | k + 2, n, h => by
+      dsimp only [minSumK_s83]
+      exact minConv_congr_le_s95 g1 (minSumK_s83 g1 (k + 1)) g2 (minSumK_s83 g2 (k + 1)) n h
+        (fun x hx => minSumK_congr_le_s95 g1 g2 (k + 1) x (fun y hy => h y (by omega)))
+
+private theorem utLower_congr_s95 (p : Nat) (f1 f2 : Nat → Nat) (u t : Nat)
+    (heq : ∀ x ≤ u + t, f1 x = f2 x) :
+    utLower_s94 p f1 u t = utLower_s94 p f2 u t := by
+  dsimp only [utLower_s94, bestTp_s83]
+  rw [heq u (by omega)]
+  have ht : minSumK_s83 (tPegCost_s83 f1) (p - 2) t = minSumK_s83 (tPegCost_s83 f2) (p - 2) t :=
+    minSumK_congr_le_s95 (tPegCost_s83 f1) (tPegCost_s83 f2) (p - 2) t (fun x hx => by
+      dsimp only [tPegCost_s83]
+      by_cases hx0 : x = 0
+      · simp [hx0]
+      · simp only [hx0, ite_false]; rw [heq (x - 1) (by omega)])
+  rw [ht]
+
+private theorem leg_psi4_s95_ok :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s95 i * x) (psi4Tab_s94 x + dPsi4_5_s95 i)) 126) 13 = true := by decide
+
+private theorem leg_psi4_all_s95 (i : Nat) (hi : i < 13) (x : Nat) :
+    lam5_s95 i * x ≤ psi (List.range x) + dPsi4_5_s95 i := by
+  by_cases hx : x ≤ 125
+  · have h1 := Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 126 (checkAllNat_sound_s94 _ 13 leg_psi4_s95_ok i hi) x (by omega))
+    have h2 := psi4Tab_le_psi_s94 x hx
+    omega
+  · have h64 := psi4_linear_lb_l6_s95 x
+    have hlam : lam5_s95 i ≤ 32 := by
+      have h : ∀ j : Fin 13, lam5_s95 j.val ≤ 32 := by decide
+      exact h ⟨i, hi⟩
+    have hmul : lam5_s95 i * x ≤ 32 * x := Nat.mul_le_mul_right x hlam
+    omega
+
+private theorem leg_cTgt_s95_ok :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s95 i * x) (cTgtCostFast_s83 psi4Tab_s94 x + dCTgt5_s95 i)) 126) 13 = true := by decide
+
+private theorem leg_cTgt_all_s95 (i : Nat) (hi : i < 13) (x : Nat) :
+    lam5_s95 i * x ≤ cTgtCost_s83 (fun r => psi (List.range r)) x + dCTgt5_s95 i := by
+  by_cases hx : x ≤ 125
+  · have h1 := Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 126 (checkAllNat_sound_s94 _ 13 leg_cTgt_s95_ok i hi) x (by omega))
+    rw [cTgtCostFast_eq_s94] at h1
+    dsimp only [cTgtCost_s83] at h1 ⊢
+    by_cases hx0 : x = 0
+    · simp [hx0]
+    · simp only [hx0, ite_false] at h1 ⊢
+      have h2 := psi4Tab_le_psi_s94 (x - 1) (by omega)
+      omega
+  · dsimp only [cTgtCost_s83]
+    have hx0 : x ≠ 0 := by omega
+    simp only [hx0, ite_false]
+    have h64 := psi4_linear_lb_l6_s95 (x - 1)
+    have hlam : lam5_s95 i ≤ 32 := by
+      have h : ∀ j : Fin 13, lam5_s95 j.val ≤ 32 := by decide
+      exact h ⟨i, hi⟩
+    have hmul : lam5_s95 i * x ≤ 32 * x := Nat.mul_le_mul_right x hlam
+    omega
+
+private theorem leg_f5_s95_ok :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s95 i * x) (table5_s95 x + dF5_5_s95 i)) 181) 13 = true := by decide
+
+private theorem leg_t5_s95_ok :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun x => Nat.ble (lam5_s95 i * x) (tPegCostFast_s83 table5_s95 x + dT5_5_s95 i)) 181) 13 = true := by decide
+
+private theorem leg_ut5_eff_s95_ok :
+    checkAllNat_s83 (fun i =>
+      Nat.ble (dF5_5_s95 i + 3 * dT5_5_s95 i) (dUT5_eff_s95 i) ||
+      (Nat.ble (lam5_s95 i) 3 && Nat.ble 12 (dUT5_eff_s95 i))) 13 = true := by decide
+
+private theorem leg_g5_s95_ok :
+    checkAllNat_s83 (fun i => checkAllNat_s83 (fun s => Nat.ble (lam5_s95 i * s) (table5_s95 s + utc5Tab_s95 s + dG5_5_s95 i)) 181) 13 = true := by decide
+
+private theorem wUtc5_s95_ok :
+    checkAllNat_s83 (fun s =>
+      let i := wUtc5_s95 s
+      Nat.blt i 13 && Nat.ble (utc5Tab_s95 s + (dUT5_eff_s95 i + dPsi4_5_s95 i + 2 * dCTgt5_s95 i)) (lam5_s95 i * s)) 181 = true := by decide
+
+private theorem wF5_s95_ok :
+    checkAllNat_s83 (fun k =>
+      let m := k + 126
+      let i := wF5_s95 m
+      Nat.blt i 13 && Nat.ble (table5_s95 m + (dG5_5_s95 i + dPsi4_5_s95 i)) (1 + lam5_s95 i * (m - 1))) 55 = true := by decide
+
+private theorem utc5Tab_le_exact_s95 (u t c : Nat) (hutc : u + t + c ≤ 180) :
+    utc5Tab_s95 (u + t + c) ≤ utLower_s94 5 f5_slope64_s95 u t + bestC5_s83 c := by
+  have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s94 _ 181 wUtc5_s95_ok (u + t + c) (by omega))
+  let i := wUtc5_s95 (u + t + c)
+  have hi : i < 13 := Nat.le_of_ble_eq_true hw.1
+  have hle : utc5Tab_s95 (u + t + c) + (dUT5_eff_s95 i + dPsi4_5_s95 i + 2 * dCTgt5_s95 i) ≤ lam5_s95 i * (u + t + c) :=
+    Nat.le_of_ble_eq_true hw.2
+  have hut : lam5_s95 i * (u + t) ≤ utLower_s94 5 f5_slope64_s95 u t + dUT5_eff_s95 i := by
+    have heff := checkAllNat_sound_s94 _ 13 leg_ut5_eff_s95_ok i hi
+    rcases Bool.or_eq_true_iff.mp heff with hlf | hcap
+    · have hdle := Nat.le_of_ble_eq_true hlf
+      have hf5 := checkAllNat_sound_s94 _ 13 leg_f5_s95_ok i hi
+      have ht5 := checkAllNat_sound_s94 _ 13 leg_t5_s95_ok i hi
+      have hu : lam5_s95 i * u ≤ f5_slope64_s95 u + dF5_5_s95 i := by
+        have h := Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 hf5 u (by omega))
+        dsimp only [f5_slope64_s95]; simp only [show u ≤ 180 by omega, ite_true]; exact h
+      have ht : lam5_s95 i * t ≤ bestTp_s83 5 f5_slope64_s95 t + 3 * dT5_5_s95 i := by
+        dsimp only [bestTp_s83]
+        apply minSumK_ge_linear_le_s83 (tPegCost_s83 f5_slope64_s95) (lam5_s95 i) (dT5_5_s95 i) 3 t (by omega)
+        intro z hz
+        have htz := Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 ht5 z (by omega))
+        rw [tPegCostFast_eq_s94] at htz
+        dsimp only [tPegCost_s83] at htz ⊢
+        by_cases hz0 : z = 0
+        · simp only [hz0, ite_true] at htz ⊢; exact htz
+        · simp only [hz0, ite_false] at htz ⊢
+          dsimp only [f5_slope64_s95]; simp only [show z - 1 ≤ 180 by omega, ite_true]; exact htz
+      have hmul : lam5_s95 i * (u + t) = lam5_s95 i * u + lam5_s95 i * t := Nat.mul_add _ _ _
+      have hmx : f5_slope64_s95 u + bestTp_s83 5 f5_slope64_s95 t ≤ utLower_s94 5 f5_slope64_s95 u t := Nat.le_max_left _ _
+      omega
+    · have hp := Bool.and_eq_true_iff.mp hcap
+      have hlam3 : lam5_s95 i ≤ 3 := Nat.le_of_ble_eq_true hp.1
+      have hd12 : 12 ≤ dUT5_eff_s95 i := Nat.le_of_ble_eq_true hp.2
+      have hmul : lam5_s95 i * (u + t) ≤ 3 * (u + t) := Nat.mul_le_mul_right (u + t) hlam3
+      have hmx : 3 * (u + t) - min u (5 - 2) - (5 * (5 - 1) / 2 - 1) ≤ utLower_s94 5 f5_slope64_s95 u t := Nat.le_max_right _ _
+      have hmin3 : min u (5 - 2) ≤ 3 := Nat.min_le_right u 3
+      omega
+  have hc : lam5_s95 i * c ≤ bestC5_s83 c + (dPsi4_5_s95 i + 2 * dCTgt5_s95 i) := by
+    dsimp only [bestC5_s83, bestCp_s83]
+    apply minConv_ge_linear_s83 (fun r => psi (List.range r)) (minSumK_s83 (cTgtCost_s83 (fun r => psi (List.range r))) 2)
+      (lam5_s95 i) (dPsi4_5_s95 i) (2 * dCTgt5_s95 i) c
+    · intro x _; exact leg_psi4_all_s95 i hi x
+    · intro y _
+      apply minSumK_ge_linear_le_s83 (cTgtCost_s83 (fun r => psi (List.range r))) (lam5_s95 i) (dCTgt5_s95 i) 2 y (by omega)
+      intro z _; exact leg_cTgt_all_s95 i hi z
+  have hmul : lam5_s95 i * (u + t + c) = lam5_s95 i * (u + t) + lam5_s95 i * c := Nat.mul_add _ _ _
+  omega
+
+private theorem f5_tab_ge_6m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (6 * m) (table5_s95 m + 59)) 181 = true := by decide
+private theorem f5_tab_ge_8m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (8 * m) (table5_s95 m + 117)) 181 = true := by decide
+private theorem f5_tab_ge_10m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (10 * m) (table5_s95 m + 192)) 181 = true := by decide
+private theorem f5_tab_ge_12m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (12 * m) (table5_s95 m + 287)) 181 = true := by decide
+private theorem f5_tab_ge_14m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (14 * m) (table5_s95 m + 400)) 181 = true := by decide
+private theorem f5_tab_ge_16m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (16 * m) (table5_s95 m + 535)) 181 = true := by decide
+private theorem f5_tab_ge_18m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (18 * m) (table5_s95 m + 695)) 181 = true := by decide
+private theorem f5_tab_ge_20m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (20 * m) (table5_s95 m + 881)) 181 = true := by decide
+private theorem f5_tab_ge_22m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (22 * m) (table5_s95 m + 1104)) 181 = true := by decide
+private theorem f5_tab_ge_24m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (24 * m) (table5_s95 m + 1356)) 181 = true := by decide
+private theorem f5_tab_ge_26m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (26 * m) (table5_s95 m + 1617)) 181 = true := by decide
+private theorem f5_tab_ge_28m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (28 * m) (table5_s95 m + 1879)) 181 = true := by decide
+private theorem f5_tab_ge_30m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (30 * m) (table5_s95 m + 2177)) 181 = true := by decide
+private theorem f5_tab_ge_32m_check_s95 : checkAllNat_s83 (fun m => Nat.ble (32 * m) (table5_s95 m + 2476)) 181 = true := by decide
+
+theorem f5_slope64_ge_6m_s95 (r : Nat) : 6 * r ≤ f5_slope64_s95 r + 59 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_6m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_8m_s95 (r : Nat) : 8 * r ≤ f5_slope64_s95 r + 117 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_8m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_10m_s95 (r : Nat) : 10 * r ≤ f5_slope64_s95 r + 192 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_10m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_12m_s95 (r : Nat) : 12 * r ≤ f5_slope64_s95 r + 287 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_12m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_14m_s95 (r : Nat) : 14 * r ≤ f5_slope64_s95 r + 400 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_14m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_16m_s95 (r : Nat) : 16 * r ≤ f5_slope64_s95 r + 535 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_16m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_18m_s95 (r : Nat) : 18 * r ≤ f5_slope64_s95 r + 695 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_18m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_20m_s95 (r : Nat) : 20 * r ≤ f5_slope64_s95 r + 881 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_20m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_22m_s95 (r : Nat) : 22 * r ≤ f5_slope64_s95 r + 1104 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_22m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_24m_s95 (r : Nat) : 24 * r ≤ f5_slope64_s95 r + 1356 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_24m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_26m_s95 (r : Nat) : 26 * r ≤ f5_slope64_s95 r + 1617 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_26m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_28m_s95 (r : Nat) : 28 * r ≤ f5_slope64_s95 r + 1879 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_28m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_30m_s95 (r : Nat) : 30 * r ≤ f5_slope64_s95 r + 2177 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_30m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+theorem f5_slope64_ge_32m_s95 (r : Nat) : 32 * r ≤ f5_slope64_s95 r + 2476 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_32m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+
+private theorem f5_tab_ge_2m_check_s95 :
+    checkAllNat_s83 (fun m => Nat.ble (2 * m) (table5_s95 m + 3)) 181 = true := by decide
+
+theorem f5_slope64_ge_2m_s95 (r : Nat) : 2 * r ≤ f5_slope64_s95 r + 3 := by
+  dsimp only [f5_slope64_s95]; by_cases hr : r ≤ 180
+  · simp only [hr, ite_true]; exact Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 f5_tab_ge_2m_check_s95 r (by omega))
+  · simp only [hr, ite_false]; omega
+
+private theorem tail_b_lt43_check_s95 :
+    checkAllNat_s83 (fun b => Nat.ble (32 * (b + 1) + 644) (1 + 8 * (180 - b) + psi4Tab_s94 b)) 43 = true := by decide
+
+private theorem bestC5_ge_8c_s95 (c : Nat) : 8 * c ≤ bestC5_s83 c + 158 := by
+  have hi : 6 < 13 := by omega
+  have hlam : lam5_s95 6 = 8 := rfl
+  have hd1 : dPsi4_5_s95 6 = 48 := rfl
+  have hd2 : dCTgt5_s95 6 = 55 := rfl
+  dsimp only [bestC5_s83, bestCp_s83]
+  have h := minConv_ge_linear_s83 (fun r => psi (List.range r)) (minSumK_s83 (cTgtCost_s83 (fun r => psi (List.range r))) 2)
+    8 48 (2 * 55) c
+    (fun x _ => by have := leg_psi4_all_s95 6 hi x; rwa [hlam, hd1] at this)
+    (fun y _ => minSumK_ge_linear_le_s83 (cTgtCost_s83 (fun r => psi (List.range r))) 8 55 2 y (by omega)
+      (fun z _ => by have := leg_cTgt_all_s95 6 hi z; rwa [hlam, hd2] at this))
+  omega
+
+/-- **Certified 5-Peg Slope-64 Master Validity Theorem (`v53.0.0`)**:
+    `f5_slope64_s95` satisfies `IsValidH5LB_s94` for ALL `m : Nat` (`m ≤ 125` inherited from `f5_slope40_valid_s94`,
+    `126 ≤ m ≤ 180` zero-loop Legendre–Fenchel, `m ≥ 181` slope-32 infinite tail via `psi4_linear_lb_l6_s95`). -/
+theorem f5_slope64_valid_s95 : IsValidH5LB_s94 f5_slope64_s95 := by
+  refine ⟨by decide, fun m hm => ?_⟩
+  by_cases hm125 : m ≤ 125
+  · have h94 := f5_slope40_valid_s94.2 m hm
+    rw [f5_slope64_eq_s94_le125 m hm125]
+    rcases h94 with h1 | h2 | h4 | h5 | hstep
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h2)
+    · exact Or.inr (Or.inr (Or.inl h4))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl h5)))
+    · right; right; right; right
+      intro u t c b hsum
+      have hs := hstep u t c b hsum
+      rw [f5_slope64_eq_s94_le125 (u + t + c) (by omega),
+          utLower_congr_s95 5 f5_slope64_s95 f5_slope40_s94 u t (fun x hx => f5_slope64_eq_s94_le125 x (by omega))]
+      exact hs
+  · right; right; right; right
+    intro u t c b hsum
+    by_cases hmM : m ≤ 180
+    · have hfm : f5_slope64_s95 m = table5_s95 m := by dsimp only [f5_slope64_s95]; simp [hmM]
+      have hfs : f5_slope64_s95 (u + t + c) = table5_s95 (u + t + c) := by
+        dsimp only [f5_slope64_s95]; simp [show u + t + c ≤ 180 by omega]
+      have hw := Bool.and_eq_true_iff.mp (checkAllNat_sound_s94 _ 55 wF5_s95_ok (m - 126) (by omega))
+      have hmeq : m - 126 + 126 = m := by omega
+      rw [hmeq] at hw
+      let i := wF5_s95 m
+      have hi : i < 13 := Nat.le_of_ble_eq_true hw.1
+      have hle : table5_s95 m + (dG5_5_s95 i + dPsi4_5_s95 i) ≤ 1 + lam5_s95 i * (m - 1) :=
+        Nat.le_of_ble_eq_true hw.2
+      have hg5 := Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 181 (checkAllNat_sound_s94 _ 13 leg_g5_s95_ok i hi) (u + t + c) (by omega))
+      have hpsi_b := leg_psi4_all_s95 i hi b
+      have hutc := utc5Tab_le_exact_s95 u t c (by omega)
+      have hcb := cbMin5_ge_base_s83 c b
+      have hmul : lam5_s95 i * (u + t + c) + lam5_s95 i * b = lam5_s95 i * (m - 1) := by
+        rw [← Nat.mul_add, show u + t + c + b = m - 1 by omega]
+      rw [hfm, hfs]; omega
+    · -- Infinite tail `m ≥ 181`: slope 32 (`f5_slope64_s95 m = 32 * m - 2476`)!
+      have hfm : f5_slope64_s95 m = 32 * m - 2476 := by dsimp only [f5_slope64_s95]; simp [hmM]
+      rw [hfm]
+      have hfs := f5_slope64_ge_32m_s95 (u + t + c)
+      have hcb := cbMin5_ge_base_s83 c b
+      by_cases hb43 : 43 ≤ b
+      · have hpsi6 := psi4_linear_lb_l6_s95 b
+        omega
+      · have hu8 := f5_slope64_ge_8m_s95 u
+        have ht8 : 8 * t ≤ bestTp_s83 5 f5_slope64_s95 t + 3 * 123 := by
+          dsimp only [bestTp_s83]
+          apply minSumK_ge_linear_s83 (tPegCost_s83 f5_slope64_s95) 8 123 (fun z => by
+            dsimp only [tPegCost_s83]
+            by_cases hz0 : z = 0
+            · simp [hz0]
+            · simp only [hz0, ite_false]
+              have hz8 := f5_slope64_ge_8m_s95 (z - 1)
+              have hmx := Nat.le_max_right (2 * z) (f5_slope64_s95 (z - 1) + 2)
+              omega) 3 t (by omega)
+        have hut8 : 8 * (u + t) ≤ utLower_s94 5 f5_slope64_s95 u t + 486 := by
+          have hmx : f5_slope64_s95 u + bestTp_s83 5 f5_slope64_s95 t ≤ utLower_s94 5 f5_slope64_s95 u t := Nat.le_max_left _ _
+          omega
+        have hbc8 := bestC5_ge_8c_s95 c
+        have hpsi_b := psi4Tab_le_psi_s94 b (by omega)
+        have htail := Nat.le_of_ble_eq_true (checkAllNat_sound_s94 _ 43 tail_b_lt43_check_s95 b (by omega))
+        omega
+
+/-- **Headline (`v53.0.0`)**: Universal 5-peg slope-48 bound (`48 * n ≤ k + 2759`). -/
+theorem hanoi_5_ext_dist_lower_48n_sharp {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    48 * n ≤ k + 2759 := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s94 f5_slope64_s95 f5_slope64_valid_s95 hn a b hab hw
+  have h24 := f5_slope64_ge_24m_s95 (n - 1)
+  omega
+
+/-- **Headline (`v53.0.0`)**: Universal 5-peg slope-56 bound (`56 * n ≤ k + 3813`). -/
+theorem hanoi_5_ext_dist_lower_56n_sharp {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    56 * n ≤ k + 3813 := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s94 f5_slope64_s95 f5_slope64_valid_s95 hn a b hab hw
+  have h28 := f5_slope64_ge_28m_s95 (n - 1)
+  omega
+
+/-- **Headline (`v53.0.0`)**: Universal 5-peg slope-64 bound (`64 * n ≤ k + 5015`)! -/
+theorem hanoi_5_ext_dist_lower_64n_sharp {n k : Nat} (hn : 1 ≤ n) (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := n)) (extState a) (extState b) k) :
+    64 * n ≤ k + 5015 := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s94 f5_slope64_s95 f5_slope64_valid_s95 hn a b hab hw
+  have h32 := f5_slope64_ge_32m_s95 (n - 1)
+  omega
+
+/-- **Headline (`v53.0.0`)**: Certified 5-peg landmark `6569 ≤ d(H_5^181)`! -/
+theorem hanoi_5_181_ext_dist_ge_6569 {k : Nat} (a b : Fin 5) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := 5) (n := 181)) (extState a) (extState b) k) :
+    6569 ≤ k := by
+  have h := hanoi5_ext_dist_ge_of_validLB_s94 f5_slope64_s95 f5_slope64_valid_s95 (by omega) a b hab hw
+  have hv : f5_slope64_s95 180 = 3284 := by decide
+  rw [hv] at h; omega
+
+/-! ### Part 2B: Universal ALL-`p` (`p ≥ 5`) `D6_s95..D32_s95` & `fGen_s95` Slope-`64n` Septic Lifting Engine -/
+
+def D6_s95 : Nat → Nat
+  | 0 => 59
+  | p' + 1 => if p' + 1 ≤ 5 then 59 else D6_s95 p' + (2 * (p' + 1) ^ 2 - 3 * (p' + 1) + 2)
+def D8_s95 : Nat → Nat
+  | 0 => 117
+  | p' + 1 => if p' + 1 ≤ 5 then 117 else D8_s95 p' + D6_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 8)
+def D10_s95 : Nat → Nat
+  | 0 => 192
+  | p' + 1 => if p' + 1 ≤ 5 then 192 else D10_s95 p' + D8_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 10)
+def D12_s95 : Nat → Nat
+  | 0 => 287
+  | p' + 1 => if p' + 1 ≤ 5 then 287 else D12_s95 p' + D10_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 12)
+def D14_s95 : Nat → Nat
+  | 0 => 400
+  | p' + 1 => if p' + 1 ≤ 5 then 400 else D14_s95 p' + D12_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 14)
+def D16_s95 : Nat → Nat
+  | 0 => 535
+  | p' + 1 => if p' + 1 ≤ 5 then 535 else D16_s95 p' + D14_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 16)
+def D18_s95 : Nat → Nat
+  | 0 => 695
+  | p' + 1 => if p' + 1 ≤ 5 then 695 else D18_s95 p' + D16_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 18)
+def D20_s95 : Nat → Nat
+  | 0 => 881
+  | p' + 1 => if p' + 1 ≤ 5 then 881 else D20_s95 p' + D18_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 20)
+def D22_s95 : Nat → Nat
+  | 0 => 1104
+  | p' + 1 => if p' + 1 ≤ 5 then 1104 else D22_s95 p' + D20_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 22)
+def D24_s95 : Nat → Nat
+  | 0 => 1356
+  | p' + 1 => if p' + 1 ≤ 5 then 1356 else D24_s95 p' + D22_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 24)
+def D26_s95 : Nat → Nat
+  | 0 => 1617
+  | p' + 1 => if p' + 1 ≤ 5 then 1617 else D26_s95 p' + D24_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 26)
+def D28_s95 : Nat → Nat
+  | 0 => 1879
+  | p' + 1 => if p' + 1 ≤ 5 then 1879 else D28_s95 p' + D26_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 28)
+def D30_s95 : Nat → Nat
+  | 0 => 2177
+  | p' + 1 => if p' + 1 ≤ 5 then 2177 else D30_s95 p' + D28_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 30)
+def D32_s95 : Nat → Nat
+  | 0 => 2476
+  | p' + 1 => if p' + 1 ≤ 5 then 2476 else D32_s95 p' + D30_s95 (p' + 1) + ((p' + 1) ^ 2 - 3 * (p' + 1) + 32)
+
+private theorem D6_s95_five : D6_s95 5 = 59 := by decide
+private theorem D8_s95_five : D8_s95 5 = 117 := by decide
+private theorem D10_s95_five : D10_s95 5 = 192 := by decide
+private theorem D12_s95_five : D12_s95 5 = 287 := by decide
+private theorem D14_s95_five : D14_s95 5 = 400 := by decide
+private theorem D16_s95_five : D16_s95 5 = 535 := by decide
+private theorem D18_s95_five : D18_s95 5 = 695 := by decide
+private theorem D20_s95_five : D20_s95 5 = 881 := by decide
+private theorem D22_s95_five : D22_s95 5 = 1104 := by decide
+private theorem D24_s95_five : D24_s95 5 = 1356 := by decide
+private theorem D26_s95_five : D26_s95 5 = 1617 := by decide
+private theorem D28_s95_five : D28_s95 5 = 1879 := by decide
+private theorem D30_s95_five : D30_s95 5 = 2177 := by decide
+private theorem D32_s95_five : D32_s95 5 = 2476 := by decide
+
+private theorem D6_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D6_s95 p = D6_s95 (p - 1) + (2 * p ^ 2 - 3 * p + 2) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D6_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D8_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D8_s95 p = D8_s95 (p - 1) + D6_s95 p + (p ^ 2 - 3 * p + 8) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D8_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D10_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D10_s95 p = D10_s95 (p - 1) + D8_s95 p + (p ^ 2 - 3 * p + 10) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D10_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D12_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D12_s95 p = D12_s95 (p - 1) + D10_s95 p + (p ^ 2 - 3 * p + 12) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D12_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D14_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D14_s95 p = D14_s95 (p - 1) + D12_s95 p + (p ^ 2 - 3 * p + 14) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D14_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D16_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D16_s95 p = D16_s95 (p - 1) + D14_s95 p + (p ^ 2 - 3 * p + 16) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D16_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D18_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D18_s95 p = D18_s95 (p - 1) + D16_s95 p + (p ^ 2 - 3 * p + 18) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D18_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D20_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D20_s95 p = D20_s95 (p - 1) + D18_s95 p + (p ^ 2 - 3 * p + 20) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D20_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D22_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D22_s95 p = D22_s95 (p - 1) + D20_s95 p + (p ^ 2 - 3 * p + 22) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D22_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D24_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D24_s95 p = D24_s95 (p - 1) + D22_s95 p + (p ^ 2 - 3 * p + 24) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D24_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D26_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D26_s95 p = D26_s95 (p - 1) + D24_s95 p + (p ^ 2 - 3 * p + 26) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D26_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D28_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D28_s95 p = D28_s95 (p - 1) + D26_s95 p + (p ^ 2 - 3 * p + 28) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D28_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D30_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D30_s95 p = D30_s95 (p - 1) + D28_s95 p + (p ^ 2 - 3 * p + 30) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D30_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+private theorem D32_s95_step {p : Nat} (hp : 6 ≤ p) :
+    D32_s95 p = D32_s95 (p - 1) + D30_s95 p + (p ^ 2 - 3 * p + 32) := by
+  cases p with | zero => omega | succ p' =>
+    have hnot : ¬(p' + 1 ≤ 5) := by omega
+    simp only [D32_s95, hnot, ↓reduceIte, Nat.add_sub_cancel]
+
+private def maxList_s95 : List Nat → Nat
+  | [] => 0
+  | x :: xs => max x (maxList_s95 xs)
+
+private theorem le_maxList_s95 : ∀ {x : Nat} {xs : List Nat}, x ∈ xs → x ≤ maxList_s95 xs
+  | _, [], h => by cases h
+  | x, y :: ys, h => by
+      dsimp only [maxList_s95]
+      rcases List.mem_cons.mp h with rfl | hm
+      · exact Nat.le_max_left _ _
+      · exact Nat.le_trans (le_maxList_s95 hm) (Nat.le_max_right _ _)
+
+private theorem maxList_mem_or_zero_s95 : ∀ (xs : List Nat), maxList_s95 xs = 0 ∨ ∃ x ∈ xs, maxList_s95 xs ≤ x
+  | [] => Or.inl rfl
+  | y :: ys => by
+      dsimp only [maxList_s95]
+      by_cases h : y ≤ maxList_s95 ys
+      · rw [Nat.max_eq_right h]
+        rcases maxList_mem_or_zero_s95 ys with hz | ⟨x, hx, hle⟩
+        · exact Or.inl hz
+        · exact Or.inr ⟨x, List.mem_cons_of_mem y hx, hle⟩
+      · rw [Nat.max_eq_left (by omega)]
+        exact Or.inr ⟨y, List.mem_cons_self .., Nat.le_refl y⟩
+
+def fGenTerms_s95 (p m : Nat) : List Nat :=
+  [ 2 * m - (p - 2), 4 * m - (p ^ 2 - 4),
+    6 * m - D6_s95 p, 8 * m - D8_s95 p, 10 * m - D10_s95 p, 12 * m - D12_s95 p,
+    14 * m - D14_s95 p, 16 * m - D16_s95 p, 18 * m - D18_s95 p, 20 * m - D20_s95 p,
+    22 * m - D22_s95 p, 24 * m - D24_s95 p, 26 * m - D26_s95 p, 28 * m - D28_s95 p,
+    30 * m - D30_s95 p, 32 * m - D32_s95 p ]
+
+def fGen_s95 (p m : Nat) : Nat :=
+  if p ≤ 5 then f5_slope64_s95 m else maxList_s95 (fGenTerms_s95 p m)
+
+private theorem fGen_s95_zero (p : Nat) : fGen_s95 p 0 = 0 := by
+  unfold fGen_s95
+  by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; decide
+  · rw [ite_eq_right h5]; simp [fGenTerms_s95, maxList_s95]
+
+private theorem fGen_s95_ge_2m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 2 * r ≤ fGen_s95 p r + (p - 2) := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; exact f5_slope64_ge_2m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 2 * r - (p - 2) ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_4m {p : Nat} (hp : 6 ≤ p) (r : Nat) : 4 * r ≤ fGen_s95 p r + (p ^ 2 - 4) := by
+  unfold fGen_s95; rw [ite_eq_right (by omega : ¬(p ≤ 5))]
+  have hm : 4 * r - (p ^ 2 - 4) ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+  have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_6m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 6 * r ≤ fGen_s95 p r + D6_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D6_s95_five]; exact f5_slope64_ge_6m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 6 * r - D6_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_8m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 8 * r ≤ fGen_s95 p r + D8_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D8_s95_five]; exact f5_slope64_ge_8m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 8 * r - D8_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_10m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 10 * r ≤ fGen_s95 p r + D10_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D10_s95_five]; exact f5_slope64_ge_10m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 10 * r - D10_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_12m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 12 * r ≤ fGen_s95 p r + D12_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D12_s95_five]; exact f5_slope64_ge_12m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 12 * r - D12_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_14m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 14 * r ≤ fGen_s95 p r + D14_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D14_s95_five]; exact f5_slope64_ge_14m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 14 * r - D14_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_16m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 16 * r ≤ fGen_s95 p r + D16_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D16_s95_five]; exact f5_slope64_ge_16m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 16 * r - D16_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_18m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 18 * r ≤ fGen_s95 p r + D18_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D18_s95_five]; exact f5_slope64_ge_18m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 18 * r - D18_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_20m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 20 * r ≤ fGen_s95 p r + D20_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D20_s95_five]; exact f5_slope64_ge_20m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 20 * r - D20_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_22m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 22 * r ≤ fGen_s95 p r + D22_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D22_s95_five]; exact f5_slope64_ge_22m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 22 * r - D22_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_24m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 24 * r ≤ fGen_s95 p r + D24_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D24_s95_five]; exact f5_slope64_ge_24m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 24 * r - D24_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_26m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 26 * r ≤ fGen_s95 p r + D26_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D26_s95_five]; exact f5_slope64_ge_26m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 26 * r - D26_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_28m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 28 * r ≤ fGen_s95 p r + D28_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D28_s95_five]; exact f5_slope64_ge_28m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 28 * r - D28_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_30m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 30 * r ≤ fGen_s95 p r + D30_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D30_s95_five]; exact f5_slope64_ge_30m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 30 * r - D30_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem fGen_s95_ge_32m {p : Nat} (hp : 5 ≤ p) (r : Nat) : 32 * r ≤ fGen_s95 p r + D32_s95 p := by
+  unfold fGen_s95; by_cases h5 : p ≤ 5
+  · rw [ite_eq_left h5]; have hp5 : p = 5 := by omega
+    subst hp5; rw [D32_s95_five]; exact f5_slope64_ge_32m_s95 r
+  · rw [ite_eq_right h5]
+    have hm : 32 * r - D32_s95 p ∈ fGenTerms_s95 p r := by simp [fGenTerms_s95]
+    have hle := le_maxList_s95 hm; omega
+
+private theorem bestTp_ge_2t_s95 {p : Nat} (hp : 3 ≤ p) (f : Nat → Nat) (t : Nat) :
+    2 * t ≤ bestTp_s83 p f t := by
+  have h := minSumK_ge_linear_s83 (tPegCost_s83 f) 2 0 (fun x => by
+    dsimp only [tPegCost_s83]
+    by_cases hx : x = 0
+    · simp [hx]
+    · simp only [hx, ite_false]; have := Nat.le_max_left (2 * x) (f (x - 1) + 2); omega) (p - 2) t (by omega)
+  simpa [bestTp_s83] using h
+
+private theorem bestCp_ge_2c_s95 {p : Nat} (hp : 6 ≤ p) (fPrev : Nat → Nat)
+    (hPrev : ∀ x, 2 * x ≤ fPrev x + (p - 3)) (c : Nat) :
+    2 * c ≤ bestCp_s83 p fPrev c + (p - 3) * (p - 1) := by
+  have hct : ∀ x, 2 * x ≤ cTgtCost_s83 fPrev x + (p - 2) := fun x => by
+    dsimp only [cTgtCost_s83]
+    by_cases hx : x = 0
+    · simp [hx]
+    · simp only [hx, ite_false]; have h1 := hPrev (x - 1); omega
+  have h2 := minSumK_ge_linear_s83 (cTgtCost_s83 fPrev) 2 (p - 2) hct (p - 3)
+  have hmc := minConv_ge_linear_s83 fPrev
+    (minSumK_s83 (cTgtCost_s83 fPrev) (p - 3)) 2 (p - 3) ((p - 3) * (p - 2)) c
+    (fun x _ => hPrev x) (fun y _ => h2 y (by omega))
+  have hprod : (p - 3) + (p - 3) * (p - 2) = (p - 3) * (p - 1) := by
+    calc (p - 3) + (p - 3) * (p - 2)
+        = (p - 3) * 1 + (p - 3) * (p - 2) := by rw [Nat.mul_one]
+      _ = (p - 3) * (1 + (p - 2)) := (Nat.mul_add ..).symm
+      _ = (p - 3) * (p - 1) := by congr 1; omega
+  rw [hprod] at hmc
+  simpa [bestCp_s83] using hmc
+
+private theorem p_sq_ident_s95 {p : Nat} (hp : 6 ≤ p) :
+    (p - 3) * (p - 1) = p ^ 2 - 4 * p + 3 := by
+  have h1 : (p - 3) * (p - 1) + 4 * p = p ^ 2 + 3 := by
+    obtain ⟨q, rfl⟩ : ∃ q, p = q + 6 := ⟨p - 6, by omega⟩
+    rw [Nat.pow_two, show q + 6 - 3 = q + 3 by omega, show q + 6 - 1 = q + 5 by omega]
+    simp only [Nat.add_mul, Nat.mul_add]; omega
+  have h2 : 4 * p ≤ p ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right p (by omega)
+  omega
+
+private theorem fGen_valid_s95 {p : Nat} (hp : 6 ≤ p) :
+    IsValidHpLB_s83 p (fGen_s95 (p - 1)) (fGen_s95 p) := by
+  refine ⟨fGen_s95_zero p, fun m hm => ?_⟩
+  have hnot5 : ¬(p ≤ 5) := by omega
+  have hdef : fGen_s95 p m = maxList_s95 (fGenTerms_s95 p m) := by unfold fGen_s95; rw [ite_eq_right hnot5]
+  have hp_prev : 5 ≤ p - 1 := by omega
+  have hprev2 : ∀ x, 2 * x ≤ fGen_s95 (p - 1) x + (p - 3) := fun x => by
+    have h := fGen_s95_ge_2m hp_prev x
+    rwa [show p - 1 - 2 = p - 3 by omega] at h
+  have hpsq := p_sq_ident_s95 hp
+  have h4p_le : 4 * p ≤ p ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul_right p (by omega)
+  have h3p_le : 3 * p ≤ 2 * p ^ 2 := by omega
+  rcases maxList_mem_or_zero_s95 (fGenTerms_s95 p m) with hz | ⟨x, hx, hle⟩
+  · left; omega
+  · rw [← hdef] at hle
+    simp only [fGenTerms_s95, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · by_cases h0 : 2 * m < p - 2
+      · left; omega
+      · right; left; omega
+    · by_cases h0 : 4 * m < p ^ 2 - 4
+      · left; omega
+      · right; right; left; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc4 := fGen_s95_ge_4m hp (u + t + c); have hb6 := fGen_s95_ge_6m hp_prev b; have hd6 := D6_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_6m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_8m hp_prev b; have hd := D8_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_8m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_10m hp_prev b; have hd := D10_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_10m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_12m hp_prev b; have hd := D12_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_12m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_14m hp_prev b; have hd := D14_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_14m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_16m hp_prev b; have hd := D16_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_16m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_18m hp_prev b; have hd := D18_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_18m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_20m hp_prev b; have hd := D20_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_20m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_22m hp_prev b; have hd := D22_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_22m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_24m hp_prev b; have hd := D24_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_24m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_26m hp_prev b; have hd := D26_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_26m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_28m hp_prev b; have hd := D28_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_28m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_30m hp_prev b; have hd := D30_s95_step hp; omega
+    · right; right; right; right; intro u t c b hsum
+      have hu2 := fGen_s95_ge_2m (by omega : 5 ≤ p) u; have ht2 := bestTp_ge_2t_s95 (by omega : 3 ≤ p) (fGen_s95 p) t
+      have hc2 := bestCp_ge_2c_s95 hp (fGen_s95 (p - 1)) hprev2 c; rw [hpsq] at hc2
+      have hutc := fGen_s95_ge_30m (by omega : 5 ≤ p) (u + t + c); have hb := fGen_s95_ge_32m hp_prev b; have hd := D32_s95_step hp; omega
+
+private theorem fGen_halfWalkLB_s95 : ∀ {p : Nat}, 5 ≤ p → HalfWalkLB_s83 p (fGen_s95 p) := by
+  intro p
+  induction p with
+  | zero => intro h; omega
+  | succ p' ih =>
+      intro hp
+      by_cases h5 : p' + 1 = 5
+      · rw [h5]
+        have heq : fGen_s95 5 = f5_slope64_s95 := funext fun m => by unfold fGen_s95; simp
+        rw [heq]
+        exact hanoi5_half_walk_ge_of_validLB_s94 f5_slope64_s95 f5_slope64_valid_s95
+      · have hp6 : 6 ≤ p' + 1 := by omega
+        have hp'5 : 5 ≤ p' := by omega
+        have hprev : HalfWalkLB_s83 ((p' + 1) - 1) (fGen_s95 ((p' + 1) - 1)) := by
+          rw [Nat.add_sub_cancel]; exact ih hp'5
+        exact hanoi_p_half_walk_ge_of_validLB_s83 (p' + 1) hp (fGen_s95 ((p' + 1) - 1)) (fGen_s95 (p' + 1))
+          hprev (fGen_valid_s95 hp6)
+
+private theorem hanoi_p_ext_dist_ge_fGen_s95 {p n k : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    2 * fGen_s95 p (n - 1) + 1 ≤ k := by
+  by_cases h5 : p = 5
+  · subst h5
+    have heq : fGen_s95 5 (n - 1) = f5_slope64_s95 (n - 1) := by unfold fGen_s95; simp
+    rw [heq]
+    exact hanoi5_ext_dist_ge_of_validLB_s94 f5_slope64_s95 f5_slope64_valid_s95 hn a b hab hw
+  · have hp6 : 6 ≤ p := by omega
+    exact hanoi_p_ext_dist_ge_of_validLB_s83 p hp (fGen_s95 (p - 1)) (fGen_s95 p)
+      (fGen_halfWalkLB_s95 (by omega)) (fGen_valid_s95 hp6) hn a b hab hw
+
+/-- **Headline (`v53.0.0`)**: Universal 2-parameter ALL-`p` (`p ≥ 5`) slope-48 extreme-distance lower bound! -/
+theorem hanoi_p_ext_dist_lower_48n_all_p {p n k : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    48 * n ≤ k + 2 * D24_s95 p + 47 := by
+  have h1 := hanoi_p_ext_dist_ge_fGen_s95 hp hn a b hab hw
+  have h2 := fGen_s95_ge_24m hp (n - 1)
+  omega
+
+/-- **Headline (`v53.0.0`)**: Universal 2-parameter ALL-`p` (`p ≥ 5`) slope-56 extreme-distance lower bound! -/
+theorem hanoi_p_ext_dist_lower_56n_all_p {p n k : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    56 * n ≤ k + 2 * D28_s95 p + 55 := by
+  have h1 := hanoi_p_ext_dist_ge_fGen_s95 hp hn a b hab hw
+  have h2 := fGen_s95_ge_28m hp (n - 1)
+  omega
+
+/-- **Headline (`v53.0.0`)**: Universal 2-parameter ALL-`p` (`p ≥ 5`) slope-64 extreme-distance lower bound! -/
+theorem hanoi_p_ext_dist_lower_64n_all_p {p n k : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (a b : Fin p) (hab : a ≠ b)
+    (hw : Walk (HanoiAdj (p := p) (n := n)) (extState a) (extState b) k) :
+    64 * n ≤ k + 2 * D32_s95 p + 63 := by
+  have h1 := hanoi_p_ext_dist_ge_fGen_s95 hp hn a b hab hw
+  have h2 := fGen_s95_ge_32m hp (n - 1)
+  omega
+
+/-- **Headline (`v53.0.0`)**: Universal 2-parameter ALL-`p` (`p ≥ 5`) septic radius lower bounds (`24n / 28n / 32n`)! -/
+theorem hanoi_p_radius_septic_lower_all_p {p n R : Nat} (hp : 5 ≤ p) (hn : 1 ≤ n)
+    (u : State p n)
+    (hecc : ∀ v : State p n, ∃ d, HasDist (HanoiAdj (p := p) (n := n)) u v d ∧ d ≤ R) :
+    24 * n ≤ R + D24_s95 p + 24 ∧ 28 * n ≤ R + D28_s95 p + 28 ∧ 32 * n ≤ R + D32_s95 p + 32 := by
+  let a : Fin p := ⟨0, by omega⟩
+  let b : Fin p := ⟨1, by omega⟩
+  have hab : a ≠ b := fun h => by have := congrArg Fin.val h; dsimp only [a, b] at this; omega
+  obtain ⟨d1, hd1, hle1⟩ := hecc (extState a)
+  obtain ⟨d2, hd2, hle2⟩ := hecc (extState b)
+  have hw := Walk.trans (Walk.symm hanoiAdj_symm hd1.1) hd2.1
+  have h48 := hanoi_p_ext_dist_lower_48n_all_p hp hn a b hab hw
+  have h56 := hanoi_p_ext_dist_lower_56n_all_p hp hn a b hab hw
+  have h64 := hanoi_p_ext_dist_lower_64n_all_p hp hn a b hab hw
+  exact ⟨by omega, by omega, by omega⟩
+
 end HanoiSierpinski
